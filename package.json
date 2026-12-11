@@ -1,0 +1,25 @@
+{
+  "name": "threshold",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "vp config",
+    "lint": "vp lint",
+    "lint:fix": "vp lint --fix",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "knip": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.10.0"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

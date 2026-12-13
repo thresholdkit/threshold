@@ -198,6 +198,9 @@ catalogs:
     vite-plus:
       specifier: 1.10.0
       version: 1.10.0
+    zod:
+      specifier: ^4.6.7
+      version: 4.6.7
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
@@ -243,6 +246,15 @@ importers:
       '@thresholdkit/shared-utilities':
         specifier: workspace:*
         version: link:../shared-utilities
+
+  packages/migration-protocol:
+    dependencies:
+      '@thresholdkit/domain':
+        specifier: workspace:*
+        version: link:../domain
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/shared-utilities: {}
 

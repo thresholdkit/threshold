@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/shared-utilities/types";
+
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 import { calleeName } from "../utils/ast";
@@ -22,7 +24,7 @@ const chainHasDataStatement = (call: ESTree.CallExpression): boolean => {
 
 // A join or subquery is inside a data statement when it sits in that statement's chain or argument subtree.
 const isInsideDataStatement = (node: ESTree.Node): boolean => {
-  for (let current: ESTree.Node | null = node; current; current = current.parent) {
+  for (let current: Nullable<ESTree.Node> = node; current; current = current.parent) {
     if (current.type === "CallExpression" && chainHasDataStatement(current)) {
       return true;
     }

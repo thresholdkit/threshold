@@ -1,0 +1,30 @@
+{
+  "name": "@thresholdkit/domain",
+  "version": "0.0.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/domain"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./applyMessages": "./dist/applyMessages.mjs",
+    "./catalogPaths": "./dist/catalogPaths.mjs",
+    "./ledger": "./dist/ledger.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/shared-utilities": "workspace:*"
+  }
+}

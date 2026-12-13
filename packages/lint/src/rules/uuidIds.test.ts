@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { uuidIds } from "./uuidIds.js";
+import { uuidIds } from "./uuidIds";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

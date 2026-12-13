@@ -1,8 +1,8 @@
 import { defineRule, type ESTree, type SourceCode } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
-import { isMemberChain, isRecordKey } from "../utils/matchUtils.js";
+import { isMemberChain, isRecordKey } from "../utils/matchUtils";
 
 type Node = ESTree.Node;
 

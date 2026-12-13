@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type PlugEntry, type PlugFile, findPlugViolations } from "./findPlugViolations.ts";
+import { type PlugEntry, type PlugFile, findPlugViolations } from "./findPlugViolations";
 
 const plugFile = {
   firstLine: "// PLUG P1: fakes the outlet. Replaced in M2.",

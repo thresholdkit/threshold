@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { type PlugEntry, type PlugFile, findPlugViolations } from "./findPlugViolations.ts";
+import { type PlugEntry, type PlugFile, findPlugViolations } from "./findPlugViolations";
 
 const plugSuffixes = [".plug.ts", ".plug.sql"] as const;
 const skippedDirs = new Set(["node_modules", "dist", ".git"]);

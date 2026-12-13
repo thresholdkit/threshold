@@ -1,6 +1,6 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-import { isMigrationFile } from "../utils/migrationFile.js";
+import { isMigrationFile } from "../utils/migrationFile";
 
 const charIdTypes = new Set(["varchar(26)", "char(26)"]);
 const ulidName = /ulid/i;

@@ -1,7 +1,7 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-import { calleeName } from "../utils/ast.js";
-import { isMigrationFile } from "../utils/migrationFile.js";
+import { calleeName } from "../utils/ast";
+import { isMigrationFile } from "../utils/migrationFile";
 
 const columnLevelConstraints = new Set(["unique", "references"]);
 const nullingForeignKeyActions = new Set(["set null", "set default"]);

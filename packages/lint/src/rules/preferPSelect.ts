@@ -1,9 +1,9 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
-import { childNodes } from "../utils/ast.js";
-import { findMatchRoot, methodName, trackMatchImports } from "../utils/matchUtils.js";
+import { childNodes } from "../utils/ast";
+import { findMatchRoot, methodName, trackMatchImports } from "../utils/matchUtils";
 
 type Node = ESTree.Node;
 

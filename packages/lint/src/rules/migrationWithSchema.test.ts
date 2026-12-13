@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { migrationWithSchema } from "./migrationWithSchema.js";
+import { migrationWithSchema } from "./migrationWithSchema";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

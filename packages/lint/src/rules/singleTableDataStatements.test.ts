@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { singleTableDataStatements } from "./singleTableDataStatements.js";
+import { singleTableDataStatements } from "./singleTableDataStatements";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

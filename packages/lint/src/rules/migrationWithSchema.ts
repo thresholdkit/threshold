@@ -1,7 +1,7 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import { calleeName } from "../utils/ast.js";
-import { isMigrationFile } from "../utils/migrationFile.js";
+import { calleeName } from "../utils/ast";
+import { isMigrationFile } from "../utils/migrationFile";
 
 const isDbWithSchemaCall = (node: ESTree.Node): node is ESTree.CallExpression =>
   node.type === "CallExpression" &&

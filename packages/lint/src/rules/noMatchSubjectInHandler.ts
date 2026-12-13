@@ -1,6 +1,6 @@
 import { defineRule, type ESTree, type Fix, type Fixer, type SourceCode, type Variable } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
 import {
   collectReferences,
@@ -8,8 +8,8 @@ import {
   planDestructure,
   referencesTo,
   asFieldRead
-} from "../utils/destructure.js";
-import { findMatchRoot, methodName, subjectRoots, trackMatchImports, unwrapExpression } from "../utils/matchUtils.js";
+} from "../utils/destructure";
+import { findMatchRoot, methodName, subjectRoots, trackMatchImports, unwrapExpression } from "../utils/matchUtils";
 
 type Node = ESTree.Node;
 

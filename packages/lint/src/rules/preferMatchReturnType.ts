@@ -1,6 +1,6 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
 type Node = ESTree.Node;
 

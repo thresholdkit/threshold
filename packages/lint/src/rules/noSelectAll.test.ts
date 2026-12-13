@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { noSelectAll } from "./noSelectAll.js";
+import { noSelectAll } from "./noSelectAll";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferPSelect } from "./preferPSelect.js";
+import { preferPSelect } from "./preferPSelect";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

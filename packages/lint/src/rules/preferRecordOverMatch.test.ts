@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferRecordOverMatch } from "./preferRecordOverMatch.js";
+import { preferRecordOverMatch } from "./preferRecordOverMatch";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

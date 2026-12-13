@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferMatchReturnType } from "./preferMatchReturnType.js";
+import { preferMatchReturnType } from "./preferMatchReturnType";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

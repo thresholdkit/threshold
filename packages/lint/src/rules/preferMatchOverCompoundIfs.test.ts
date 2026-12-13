@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferMatchOverCompoundIfs } from "./preferMatchOverCompoundIfs.js";
+import { preferMatchOverCompoundIfs } from "./preferMatchOverCompoundIfs";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

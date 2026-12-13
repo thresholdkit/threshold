@@ -1,6 +1,6 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-import { calleeName } from "../utils/ast.js";
+import { calleeName } from "../utils/ast";
 
 const allColumnsCalls = new Set(["selectAll", "returningAll"]);
 

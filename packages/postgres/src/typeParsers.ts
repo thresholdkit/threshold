@@ -19,6 +19,7 @@ const parseJsonb = (value: string) => {
 };
 
 const textParsers = new Map<number, (value: string) => unknown>([
+  // Exact only up to Number.MAX_SAFE_INTEGER (2^53 - 1); larger bigint values silently lose precision.
   [types.builtins.INT8, Number],
   [types.builtins.NUMERIC, Number],
   [types.builtins.TIMESTAMP, parseTimestamp],

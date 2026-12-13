@@ -13,6 +13,23 @@ const AUTH_CLEARTEXT_CODE = 3;
 const AUTH_CODE_BYTES = 4;
 const AUTH_REQUEST_LENGTH = LENGTH_BYTES + AUTH_CODE_BYTES;
 const INVALID_PASSWORD_CODE = "28P01";
+const AUTH_OK_CODE = 0;
+const READY_MESSAGE_TYPE = "Z";
+const READY_LENGTH = 5;
+const IDLE_STATUS = "I";
+
+const buildLoginAccepted = () => {
+  const authOk = Buffer.alloc(HEADER_BYTES + AUTH_CODE_BYTES);
+  authOk.write(AUTH_MESSAGE_TYPE, 0);
+  authOk.writeInt32BE(AUTH_REQUEST_LENGTH, TYPE_BYTES);
+  authOk.writeInt32BE(AUTH_OK_CODE, HEADER_BYTES);
+  const ready = Buffer.alloc(TYPE_BYTES + READY_LENGTH);
+  ready.write(READY_MESSAGE_TYPE, 0);
+  ready.writeInt32BE(READY_LENGTH, TYPE_BYTES);
+  ready.write(IDLE_STATUS, HEADER_BYTES);
+
+  return Buffer.concat([authOk, ready]);
+};
 
 const buildCleartextRequest = () => {
   const message = Buffer.alloc(TYPE_BYTES + AUTH_REQUEST_LENGTH);
@@ -46,8 +63,11 @@ export type FakeAuthServer = {
   port: number;
 };
 
-// Speaks only enough of the Postgres protocol to ask for a cleartext password, record it and refuse it with 28P01.
-export const startFakeAuthServer = async (): Promise<FakeAuthServer> => {
+// Speaks only enough of the Postgres protocol to ask for a cleartext password and record it. It refuses the login
+// with 28P01, or accepts it (AuthenticationOk, ReadyForQuery) when acceptLogins is set.
+export const startFakeAuthServer = async ({
+  acceptLogins = false
+}: { acceptLogins?: boolean } = {}): Promise<FakeAuthServer> => {
   const passwords: string[] = [];
   const sockets = new Set<Socket>();
   const server: Server = createServer((socket) => {
@@ -69,7 +89,12 @@ export const startFakeAuthServer = async (): Promise<FakeAuthServer> => {
 
       if (password !== null) {
         passwords.push(password);
-        socket.end(buildFatalError());
+
+        if (acceptLogins) {
+          socket.write(buildLoginAccepted());
+        } else {
+          socket.end(buildFatalError());
+        }
       }
     });
   });

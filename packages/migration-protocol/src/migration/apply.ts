@@ -3,12 +3,12 @@ import { MAX_MIGRATION_NAME_LENGTH, MIN_KEY_LENGTH, MIN_OP_ID } from "@threshold
 import { z } from "zod";
 
 import { opSchema } from "./ops";
-import { checksumSchema, issuePathSchema, issueSchema, nullableIntSchema } from "./primitives";
+import { checksumSchema, issuePathSchema, issueSchema, nullableIntSchema, opIdSchema } from "./primitives";
 
 export type ProtocolIssue = z.infer<typeof issueSchema>;
 
 const opEntrySchema = z.strictObject({
-  id: z.int().min(MIN_OP_ID),
+  id: opIdSchema,
   op: opSchema,
   path: z.string()
 });
@@ -55,7 +55,7 @@ const readySchema = z.strictObject({
 });
 
 const resultSchema = z.strictObject({
-  id: z.int().min(MIN_OP_ID),
+  id: opIdSchema,
   type: z.literal(applyMessageTypes.result),
   warnings: z.array(issueSchema)
 });
@@ -63,7 +63,7 @@ const resultSchema = z.strictObject({
 const errorSchema = z.strictObject({
   code: z.enum(applyErrorCodes),
   detail: z.string(),
-  id: z.int().min(MIN_OP_ID).optional(),
+  id: opIdSchema.optional(),
   issues: z.array(issueSchema).optional(),
   path: issuePathSchema.optional(),
   type: z.literal(applyMessageTypes.error)

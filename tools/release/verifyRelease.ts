@@ -37,7 +37,7 @@ const main = () => {
   const tag = readTag();
 
   if (tag === undefined) {
-    console.error("usage: pnpm release:verify --tag <vMAJOR.MINOR.PATCH[-prerelease]>");
+    console.error("usage: vp run release:verify --tag <vMAJOR.MINOR.PATCH[-prerelease]>");
     process.exitCode = 1;
     return;
   }

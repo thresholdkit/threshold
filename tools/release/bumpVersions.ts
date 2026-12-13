@@ -19,7 +19,7 @@ const main = () => {
   const version = requested === patchFlag ? nextPatch(rootRaw.version) : requested;
 
   if (version === undefined || !isSemver(version)) {
-    console.error("usage: pnpm release:bump <MAJOR.MINOR.PATCH[-prerelease]> | --patch");
+    console.error("usage: vp run release:bump <MAJOR.MINOR.PATCH[-prerelease]> | --patch");
     process.exitCode = 1;
     return;
   }

@@ -9,6 +9,7 @@ export const thresholdLintRules = {
   "eslint/id-length": "off",
   "eslint/max-statements": "off",
   "eslint/no-continue": "off",
+  "eslint/no-magic-numbers": ["warn", { ignore: [-1, 0, 1, 2], ignoreArrayIndexes: true, ignoreDefaultValues: true }],
   "eslint/no-nested-ternary": "error",
   "eslint/no-ternary": "off",
   "eslint/no-void": "error",

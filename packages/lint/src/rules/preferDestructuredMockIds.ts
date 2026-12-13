@@ -2,21 +2,22 @@ import { defineRule, type ESTree, type Fix } from "vite-plus/lint/plugins";
 
 import type { Nullable } from "../types.js";
 
-import { MINUS_ONE, MINUS_THREE, MINUS_TWO, ONE, ZERO } from "../constants.js";
-
 type Node = ESTree.Node;
+
+const IES_SUFFIX_LENGTH = 3;
+const ES_SUFFIX_LENGTH = 2;
 
 const singular = (plural: string): string => {
   if (plural.endsWith("ies")) {
-    return `${plural.slice(ZERO, MINUS_THREE)}y`;
+    return `${plural.slice(0, -IES_SUFFIX_LENGTH)}y`;
   }
 
   if (/(?:s|x|ch|sh)es$/.test(plural)) {
-    return plural.slice(ZERO, MINUS_TWO);
+    return plural.slice(0, -ES_SUFFIX_LENGTH);
   }
 
   if (/[^s]s$/.test(plural)) {
-    return plural.slice(ZERO, MINUS_ONE);
+    return plural.slice(0, -1);
   }
 
   return plural;
@@ -80,7 +81,7 @@ export const preferDestructuredMockIds = defineRule({
           const { array, index, field } = first;
 
           // Only `[0].id` gets a name we can derive; later elements need one that says which they are.
-          if (index !== ZERO || field !== "id") {
+          if (index !== 0 || field !== "id") {
             for (const { node } of group) {
               // `const nightDriverIdMock = mockDrivers[1].id;` already names it: destructure in place.
               const declarator = node.parent;
@@ -90,7 +91,7 @@ export const preferDestructuredMockIds = defineRule({
                 declarator.id.type === "Identifier" &&
                 declarator.parent.type === "VariableDeclaration" &&
                 declarator.parent.kind === "const" &&
-                declarator.parent.declarations.length === ONE;
+                declarator.parent.declarations.length === 1;
               const holes = ", ".repeat(index);
               context.report({
                 data: { array, index: String(index) },
@@ -127,11 +128,10 @@ export const preferDestructuredMockIds = defineRule({
             !existing &&
             anchor !== undefined &&
             group.every(({ node }) => node.start > anchor.end || topLevelStatement(node) !== anchor);
+          type ReportFixer = Parameters<NonNullable<Parameters<typeof context.report>[number]["fix"]>>[number];
           const fix =
             anchor && isSafe
-              ? (
-                  fixer: Parameters<NonNullable<Parameters<typeof context.report>[typeof ZERO]["fix"]>>[typeof ZERO]
-                ) => {
+              ? (fixer: ReportFixer) => {
                   const fixes: Fix[] = group.map(({ node }) => fixer.replaceText(node, name));
                   fixes.push(fixer.insertTextAfter(anchor, `\n\nconst [{ id: ${name} }] = ${array};`));
 
@@ -141,7 +141,7 @@ export const preferDestructuredMockIds = defineRule({
           group.forEach(({ node }, position) => {
             context.report({
               data: { array, field, index: String(index), name },
-              fix: position === ZERO ? fix : undefined,
+              fix: position === 0 ? fix : undefined,
               messageId: "destructure",
               node
             });

@@ -2,8 +2,6 @@ import type { ESTree, Reference, Scope, SourceCode, Variable } from "vite-plus/l
 
 import type { Nullable } from "../types.js";
 
-import { ONE, ZERO } from "../constants.js";
-
 type Node = ESTree.Node;
 type Range = [number, number];
 
@@ -22,7 +20,7 @@ export const collectReferences = (scope: Scope): Reference[] => [
 const collectScopes = (scope: Scope): Scope[] => [scope, ...scope.childScopes.flatMap(collectScopes)];
 
 const isWithin = ({ node, range }: { node: Node; range: Range }): boolean =>
-  node.start >= range[ZERO] && node.end <= range[ONE];
+  node.start >= range[0] && node.end <= range[1];
 
 // `run.x` read as a value — not `run.x = …`, `run.x++`, `delete run.x`, or `run.x()` (loses `this`).
 const asFieldRead = (identifier: Node): Nullable<ESTree.MemberExpression> => {
@@ -105,8 +103,8 @@ export const applyReplacements = ({
 }): string => {
   let text = sourceCode.getText(node);
 
-  for (const { range, text: replacement } of replacements.toSorted((a, b) => b.range[ZERO] - a.range[ZERO])) {
-    text = text.slice(ZERO, range[ZERO] - node.start) + replacement + text.slice(range[ONE] - node.start);
+  for (const { range, text: replacement } of replacements.toSorted((a, b) => b.range[0] - a.range[0])) {
+    text = text.slice(0, range[0] - node.start) + replacement + text.slice(range[1] - node.start);
   }
 
   return text;

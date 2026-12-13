@@ -2,7 +2,6 @@ import { defineRule, type ESTree, type Fixer, type SourceCode } from "vite-plus/
 
 import type { Nullable } from "../types.js";
 
-import { ONE, ZERO } from "../constants.js";
 import { calleeName, isFunction } from "../utils/ast.js";
 import { applyReplacements, collectReferences, planDestructure, referencesTo } from "../utils/destructure.js";
 
@@ -45,13 +44,13 @@ const returnedExpression = (body: Nullable<Node>): Nullable<Node> => {
   }
   const [statement] = body.body;
 
-  return body.body.length === ONE && statement?.type === "ReturnStatement" ? statement.argument : null;
+  return body.body.length === 1 && statement?.type === "ReturnStatement" ? statement.argument : null;
 };
 
 // `(x) => expr`, `({ a }) => expr`, `(x) => { return expr; }`, or `() => expr` — one parameter at
 // most, so it can't depend on the index (which differs once filter and map are merged).
 const asSimpleCallback = (node: Node | undefined): Nullable<Callback> => {
-  if (!isFunction(node) || node.async || node.generator || node.params.length > ONE) {
+  if (!isFunction(node) || node.async || node.generator || node.params.length > 1) {
     return null;
   }
   const [param] = node.params;
@@ -154,7 +153,7 @@ const renamedBody = ({
   let renamed = text;
 
   for (const { identifier } of uses) {
-    renamed = renamed.slice(ZERO, identifier.start - body.start) + name + renamed.slice(identifier.end - body.start);
+    renamed = renamed.slice(0, identifier.start - body.start) + name + renamed.slice(identifier.end - body.start);
   }
 
   return renamed;
@@ -247,7 +246,7 @@ export const preferFlatMap = defineRule({
 
     return {
       CallExpression(node) {
-        if (calleeName(node) !== "map" || node.callee.type !== "MemberExpression" || node.arguments.length !== ONE) {
+        if (calleeName(node) !== "map" || node.callee.type !== "MemberExpression" || node.arguments.length !== 1) {
           return;
         }
         const filterCall = node.callee.object;
@@ -256,12 +255,12 @@ export const preferFlatMap = defineRule({
           filterCall.type !== "CallExpression" ||
           calleeName(filterCall) !== "filter" ||
           filterCall.callee.type !== "MemberExpression" ||
-          filterCall.arguments.length !== ONE
+          filterCall.arguments.length !== 1
         ) {
           return;
         }
         const list = filterCall.callee.object;
-        const mapper = asSimpleCallback(node.arguments[ZERO]);
+        const mapper = asSimpleCallback(node.arguments[0]);
         const [filter] = filterCall.arguments;
         const merged = mapper && filter ? mergeCallbacks({ filter, mapper, sourceCode }) : null;
 

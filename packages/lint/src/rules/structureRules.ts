@@ -2,7 +2,6 @@ import { defineRule } from "vite-plus/lint/plugins";
 
 import type { Nullable } from "../types.js";
 
-import { MINUS_ONE, ONE, TWO, ZERO } from "../constants.js";
 import { isGeneratedOrVendor } from "../utils/ast.js";
 
 // A hook or component is a folder named after it, holding its file and its test,
@@ -25,17 +24,17 @@ type Problem =
       data: { module: string; dir: string; file: string };
     };
 
-const lowerFirst = (name: string): string => `${name.charAt(ZERO).toLowerCase()}${name.slice(ONE)}`;
+const lowerFirst = (name: string): string => `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 
-const stemOf = (file: string): string => MODULE_FILE.exec(file)?.[ONE] ?? file;
+const stemOf = (file: string): string => MODULE_FILE.exec(file)?.[1] ?? file;
 
 // What is wrong with where a file sits relative to one `hooks/` or `components/` directory;
 // `rest` is the path below it. null when the layout is satisfied.
 const problemBelow = ({ folder, rest }: { folder: string; rest: string[] }): Nullable<Problem> => {
-  const file = rest.at(MINUS_ONE) ?? "";
+  const file = rest.at(-1) ?? "";
   const name = stemOf(file);
 
-  if (rest.length === ONE) {
+  if (rest.length === 1) {
     if (name === "index" || file.endsWith(".d.ts")) {
       return null;
     }
@@ -48,7 +47,7 @@ const problemBelow = ({ folder, rest }: { folder: string; rest: string[] }): Nul
     return { data: { folder, module, suggested: lowerFirst(module) }, messageId: problemKinds.moduleCase };
   }
 
-  if (rest.length === TWO) {
+  if (rest.length === 2) {
     const isOwnFile = name.toLowerCase() === module.toLowerCase() || name === "index" || file.endsWith(".d.ts");
 
     return isOwnFile ? null : { data: { file, module }, messageId: problemKinds.stray };
@@ -63,13 +62,13 @@ const placementProblem = (filename: string): Nullable<Problem> => {
     return null;
   }
   const parts = filename.split("/");
-  const below = parts.slice(parts.lastIndexOf("src") + ONE);
+  const below = parts.slice(parts.lastIndexOf("src") + 1);
 
   return (
     below
-      .map((part, index) => ({ part, rest: below.slice(index + ONE) }))
+      .map((part, index) => ({ part, rest: below.slice(index + 1) }))
       .flatMap(({ part, rest }) =>
-        MODULE_DIRS.has(part) && rest.length > ZERO ? [problemBelow({ folder: part, rest })] : []
+        MODULE_DIRS.has(part) && rest.length > 0 ? [problemBelow({ folder: part, rest })] : []
       )
       .find((problem) => problem !== null) ?? null
   );

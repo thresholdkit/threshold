@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config.js";
 import plugin from "./plugin.js";
-const ZERO = 0;
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
 const PORTED_RULE_SOURCE_FILE_COUNT = 12;
@@ -50,7 +49,7 @@ describe("@thresholdkit/lint plugin", () => {
       key.startsWith("threshold/") ? [key.slice("threshold/".length)] : []
     );
 
-    expect(configuredNames.length).toBeGreaterThan(ZERO);
+    expect(configuredNames.length).toBeGreaterThan(0);
 
     for (const name of configuredNames) {
       expect(plugin.rules, name).toHaveProperty([name]);
@@ -64,7 +63,7 @@ describe("@thresholdkit/lint plugin", () => {
       files.some((pattern) => matchesGlob(testFile, pattern))
     );
 
-    expect(testOverrides).not.toHaveLength(ZERO);
+    expect(testOverrides).not.toHaveLength(0);
 
     for (const { rules } of testOverrides) {
       expect(rules).toMatchObject({

@@ -2,7 +2,6 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 import type { Nullable } from "../types.js";
 
-import { ONE, TWO, ZERO } from "../constants.js";
 import { isGeneratedOrVendor } from "../utils/ast.js";
 
 type Node = ESTree.Node;
@@ -154,7 +153,7 @@ const stringLiteralMembers = (node: ESTree.TSTypeAliasDeclaration): Nullable<str
   return values;
 };
 
-const lowerFirst = (name: string): string => name.charAt(ZERO).toLowerCase() + name.slice(ONE);
+const lowerFirst = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);
 
 // `const colorTarget = { fg: "fg", bg: "bg" } as const;` plus the type read back from it.
 const constDeclaration = ({ name, values }: { name: string; values: string[] }): Nullable<string> => {
@@ -180,7 +179,7 @@ export const noLiteralUnionType = defineRule({
       TSTypeAliasDeclaration(node) {
         const values = stringLiteralMembers(node);
 
-        if (!values || values.length < TWO || node.typeParameters) {
+        if (!values || values.length < 2 || node.typeParameters) {
           return;
         }
         const { name } = node.id;
@@ -190,7 +189,7 @@ export const noLiteralUnionType = defineRule({
         const holder = node.parent.type === "ExportNamedDeclaration" ? node.parent : node;
         const prefix = holder === node ? "" : "export ";
         context.report({
-          data: { constName, key: toKey(values[ZERO] ?? ""), name },
+          data: { constName, key: toKey(values[0] ?? ""), name },
           messageId: "literalUnion",
           node,
           ...(declaration &&

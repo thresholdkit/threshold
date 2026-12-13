@@ -78,11 +78,8 @@ const lockKeyOf = ({ id, lockClass }: { id: number; lockClass: number }) => {
   return result.key;
 };
 
-const OPEN_KEY_ID = 0;
+const INSTANCE_GATE_KEY_ID = 0;
 
-// Fixed keys of the open classes: one process-wide lock per class.
-export const openLockKeys = {
-  catalog: lockKeyOf({ id: OPEN_KEY_ID, lockClass: lockClasses.catalog }),
-  instanceGate: lockKeyOf({ id: OPEN_KEY_ID, lockClass: lockClasses.instanceGate }),
-  jobs: lockKeyOf({ id: OPEN_KEY_ID, lockClass: lockClasses.jobs })
-} as const;
+// The instance gate is the only lock with a fixed key. Catalog and job keys carry an id of their own
+// (a tenant or job hash, or 0 where there is no tenancy), so callers build them with createLockKey.
+export const instanceGateLockKey = lockKeyOf({ id: INSTANCE_GATE_KEY_ID, lockClass: lockClasses.instanceGate });

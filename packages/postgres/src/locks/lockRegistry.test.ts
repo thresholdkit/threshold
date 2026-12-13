@@ -6,7 +6,7 @@ import {
   lockClasses,
   type LockKey,
   lockKeyErrors,
-  openLockKeys,
+  instanceGateLockKey,
   POLICY_LOCK_CLASS_RANGE
 } from "./lockRegistry";
 
@@ -41,10 +41,8 @@ describe("lockRegistry", () => {
     expect(last - first + 1).toBeGreaterThanOrEqual(POLICY_CLASSES_NEEDED);
   });
 
-  it("builds the open keys through the validated constructor", () => {
-    expect(openLockKeys.instanceGate).toStrictEqual([lockClasses.instanceGate, 0]);
-    expect(openLockKeys.catalog).toStrictEqual([lockClasses.catalog, 0]);
-    expect(openLockKeys.jobs).toStrictEqual([lockClasses.jobs, 0]);
+  it("the instance gate is the one fixed key", () => {
+    expect(instanceGateLockKey).toStrictEqual([lockClasses.instanceGate, 0]);
   });
 });
 
@@ -75,13 +73,12 @@ describe("createLockKey and the policy range", () => {
     expect(createLockKey({ id: KEY_ID, lockClass })).toStrictEqual({ code: lockKeyErrors.reserved, ok: false });
   });
 
-  it("rejects a raw tuple where a LockKey is required", () => {
+  it("requires a LockKey rather than a raw tuple at compile time", () => {
+    const requireKey = (key: LockKey) => key;
     const rawKey: [number, number] = [lockClasses.jobs, KEY_ID];
 
     // @ts-expect-error a raw tuple is not a LockKey
-    const typed: LockKey = rawKey;
-
-    expect(typed).toBe(rawKey);
+    requireKey(rawKey);
   });
 });
 

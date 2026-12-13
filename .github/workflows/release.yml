@@ -30,7 +30,9 @@ jobs:
       - run: pnpm exec vp check && pnpm exec vp test run && pnpm exec knip && pnpm check:graph && pnpm check:plugs
       - run: pnpm exec vp run -r build
       - id: verify_release
-        run: pnpm release:verify --tag "${{ github.event.release.tag_name }}"
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: pnpm release:verify --tag "$TAG"
 
   publish:
     needs: verify
@@ -49,10 +51,14 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vp run -r build
-      - run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks --tag ${{ needs.verify.outputs.dist_tag }} --report-summary
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - env:
+          DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
+        run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks --tag "$DIST_TAG" --report-summary
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pnpm-publish-summary
           path: pnpm-publish-summary.json

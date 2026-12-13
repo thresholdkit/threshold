@@ -1,14 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync } from "node:fs";
 
-import { type Manifest, findReleaseViolations } from "./versions.ts";
+import { packageManifestPaths, readJson, readManifest, rootManifestPath, toManifest } from "./manifests.ts";
+import { findReleaseViolations } from "./versions.ts";
 
-type RawManifest = Record<string, unknown> & { name: string; version: string; private?: boolean };
-
-const rootManifestPath = "package.json";
-const packagesDir = "packages";
-const manifestFile = "package.json";
 const plugInventoryPath = "plugs.json";
 const tagFlag = "--tag";
 const mainRef = "origin/main";
@@ -16,19 +11,6 @@ const npmNotFoundCode = "E404";
 const successStatus = 0;
 const noViolations = 0;
 const outputKey = "dist_tag";
-
-const readJson = <Value>(path: string): Value => JSON.parse(readFileSync(path, "utf8"));
-
-const toManifest = (raw: RawManifest): Manifest => ({
-  name: raw.name,
-  private: raw.private === true,
-  version: raw.version
-});
-
-const packageManifestPaths = (): readonly string[] =>
-  readdirSync(packagesDir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? [join(packagesDir, entry.name, manifestFile)] : []
-  );
 
 const isOnMain = (): boolean =>
   spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", mainRef], { stdio: "ignore" }).status === successStatus;
@@ -60,9 +42,9 @@ const main = () => {
     return;
   }
 
-  const rootManifests = [readJson<RawManifest>(rootManifestPath)];
-  const packageManifests = packageManifestPaths().map((path) => readJson<RawManifest>(path));
-  const manifests = [...rootManifests, ...packageManifests].map(toManifest);
+  const manifests = [readManifest(rootManifestPath), ...packageManifestPaths().map((path) => readManifest(path))].map(
+    toManifest
+  );
   const publishedNames = new Set(
     manifests.flatMap((manifest) => (!manifest.private && isPublished(manifest.name) ? [manifest.name] : []))
   );

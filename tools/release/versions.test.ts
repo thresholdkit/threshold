@@ -33,6 +33,7 @@ describe("isSemver", () => {
 
   it("rejects partial or prefixed versions", () => {
     expect(isSemver("v1")).toBe(false);
+    expect(isSemver("01.0.0")).toBe(false);
     expect(isSemver("0.1")).toBe(false);
   });
 });
@@ -44,6 +45,11 @@ describe("nextPatch", () => {
 
   it("throws for a prerelease input", () => {
     expect(() => nextPatch("0.1.0-dev.1")).toThrow();
+  });
+
+  it("throws for malformed input", () => {
+    expect(() => nextPatch("v1")).toThrow();
+    expect(() => nextPatch("01.0.0")).toThrow();
   });
 });
 
@@ -59,6 +65,21 @@ describe("setVersions", () => {
 });
 
 describe("findReleaseViolations", () => {
+  it("short-circuits to invalid_tag before the other checks", () => {
+    const result = findReleaseViolations({
+      manifests: [{ ...publicPackage, version: "0.0.9" }],
+      onMain: false,
+      plugCount: 2,
+      publishedNames: new Set(),
+      tag: "0.1.0"
+    });
+
+    expect(result).toEqual({
+      distTag: "next",
+      violations: [{ code: "invalid_tag", packageName: null }]
+    });
+  });
+
   it("reports no violations for a clean input", () => {
     const result = findReleaseViolations(cleanInput);
 

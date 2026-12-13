@@ -4,12 +4,16 @@
   "type": "module",
   "scripts": {
     "prepare": "vp config",
+    "test": "vp test run",
+    "check": "vp check",
+    "check:graph": "node tools/packageGraph/checkPackageGraph.ts",
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check"
   },
   "devDependencies": {
+    "@thresholdkit/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native-preview": "catalog:",
     "knip": "catalog:",

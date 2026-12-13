@@ -6,7 +6,9 @@ Threshold decides what each of your customers can use: which features they get a
 
 No more `if (plan === "pro")` scattered through your codebase.
 
-> **Status:** pre-1.0. The codebase is being assembled in this repository, and the packages are not published yet. APIs will change until 1.0.
+## Status
+
+Pre-1.0. The codebase is being assembled in this repository, and the packages are not published yet. APIs will change until 1.0.
 
 ## Why Threshold
 
@@ -17,7 +19,7 @@ No more `if (plan === "pro")` scattered through your codebase.
 - **Every request is checked.** Nothing reaches the engine without passing authentication and permissions first.
 - **Runs where you run.** One service on PostgreSQL, next to your app.
 
-## What's coming
+## Roadmap
 
 The first packages land here soon: the engine, the `threshold` CLI and a TypeScript SDK where every migration is checked by the compiler before it ever touches your data.
 

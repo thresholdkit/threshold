@@ -1,6 +1,7 @@
 import type { OxlintConfig } from "vite-plus/lint";
 
 type Overrides = NonNullable<OxlintConfig["overrides"]>;
+export type OxlintOverride = Overrides[number];
 
 export const thresholdLintPlugin = { name: "threshold", specifier: "@thresholdkit/lint" };
 
@@ -26,6 +27,8 @@ export const thresholdLintRules = {
   "threshold/no-duplicate-id-literals": "error",
   "threshold/no-internal-constants-in-tests": "error",
   "threshold/no-literal-union-type": "error",
+  "threshold/no-match-subject-in-handler": "error",
+  "threshold/no-raw-kysely-sql": "error",
   "threshold/no-reexport": "error",
   "threshold/no-repeated-test-setup": "warn",
   "threshold/no-useless-array-copy": "error",
@@ -33,6 +36,11 @@ export const thresholdLintRules = {
   "threshold/prefer-destructured-mock-ids": "error",
   "threshold/prefer-flat-map": "error",
   "threshold/prefer-immutable-array-methods": "error",
+  // Enabled with the console packages.
+  "threshold/prefer-match-over-compound-ifs": "off",
+  "threshold/prefer-match-return-type": "error",
+  "threshold/prefer-p-select": "error",
+  "threshold/prefer-record-over-match": "error",
   "threshold/prefer-satisfies-fixtures": "warn",
   // The console apps enable this with their own src path; the rule matches any `src/` path.
   "threshold/require-module-folder": "off",
@@ -40,6 +48,30 @@ export const thresholdLintRules = {
   "unicorn/filename-case": ["error", { cases: { camelCase: true } }],
   "unicorn/no-null": "off"
 } satisfies OxlintConfig["rules"];
+
+export const engineOverrides: OxlintOverride[] = [
+  {
+    files: ["packages/engine/**"],
+    rules: {
+      "eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              message: "The engine must not import the postgres package; the edge runs postgres to engine only.",
+              name: "@thresholdkit/postgres"
+            }
+          ]
+        }
+      ],
+      "threshold/migration-with-schema": "error",
+      "threshold/named-table-constraints": "error",
+      "threshold/no-select-all": "error",
+      "threshold/single-table-data-statements": "error",
+      "threshold/uuid-ids": "error"
+    }
+  }
+];
 
 export const thresholdLintOverrides: Overrides = [
   {

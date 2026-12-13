@@ -3,26 +3,37 @@ import { dirname, join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import { thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config";
+import { engineOverrides, thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config";
 import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
-const PORTED_RULE_SOURCE_FILE_COUNT = 12;
+const RULE_SOURCE_FILE_COUNT = 23;
 
-const portedRuleNames = [
+const registeredRuleNames = [
+  "migration-with-schema",
+  "named-table-constraints",
   "no-deep-relative-imports",
   "no-duplicate-id-literals",
   "no-internal-constants-in-tests",
   "no-literal-union-type",
+  "no-match-subject-in-handler",
+  "no-raw-kysely-sql",
   "no-reexport",
   "no-repeated-test-setup",
+  "no-select-all",
   "no-useless-array-copy",
   "prefer-const-for-literal-types",
   "prefer-destructured-mock-ids",
   "prefer-flat-map",
   "prefer-immutable-array-methods",
+  "prefer-match-over-compound-ifs",
+  "prefer-match-return-type",
+  "prefer-p-select",
+  "prefer-record-over-match",
   "prefer-satisfies-fixtures",
-  "require-module-folder"
+  "require-module-folder",
+  "single-table-data-statements",
+  "uuid-ids"
 ];
 
 describe("@thresholdkit/lint plugin", () => {
@@ -30,8 +41,8 @@ describe("@thresholdkit/lint plugin", () => {
     expect(plugin.meta?.name).toBe("@thresholdkit/lint");
   });
 
-  it("registers every ported rule with meta and create", () => {
-    for (const name of portedRuleNames) {
+  it("registers every rule with meta and create", () => {
+    for (const name of registeredRuleNames) {
       const rule = plugin.rules[name];
 
       expect(rule, name).toBeDefined();
@@ -40,12 +51,16 @@ describe("@thresholdkit/lint plugin", () => {
     }
   });
 
-  it("registers exactly the ported rules", () => {
-    expect(Object.keys(plugin.rules).toSorted()).toEqual(portedRuleNames.toSorted());
+  it("registers exactly the expected rules", () => {
+    expect(Object.keys(plugin.rules).toSorted()).toEqual(registeredRuleNames.toSorted());
   });
 
   it("configures only rules the plugin registers", () => {
-    const configuredNames = Object.keys(thresholdLintRules).flatMap((key) =>
+    const configuredKeys = [
+      ...Object.keys(thresholdLintRules),
+      ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
+    ];
+    const configuredNames = configuredKeys.flatMap((key) =>
       key.startsWith("threshold/") ? [key.slice("threshold/".length)] : []
     );
 
@@ -55,6 +70,25 @@ describe("@thresholdkit/lint plugin", () => {
       expect(plugin.rules, name).toHaveProperty([name]);
     }
     expect(thresholdLintPlugin).toEqual({ name: "threshold", specifier: "@thresholdkit/lint" });
+  });
+
+  it("enables the engine authoring rules only for the engine package", () => {
+    const engineFile = "packages/engine/src/plans/read.ts";
+    const otherFile = "packages/lint/src/plugin.ts";
+    const engineRules = engineOverrides.filter(({ files }) =>
+      files.some((pattern) => matchesGlob(engineFile, pattern))
+    );
+
+    expect(engineRules).toHaveLength(1);
+    expect(engineOverrides.some(({ files }) => files.some((pattern) => matchesGlob(otherFile, pattern)))).toBe(false);
+    expect(engineRules[0]?.rules).toMatchObject({
+      "eslint/no-restricted-imports": ["error", expect.any(Object)],
+      "threshold/migration-with-schema": "error",
+      "threshold/named-table-constraints": "error",
+      "threshold/no-select-all": "error",
+      "threshold/single-table-data-statements": "error",
+      "threshold/uuid-ids": "error"
+    });
   });
 
   it("turns the literal-type rules off for test files", () => {
@@ -79,7 +113,7 @@ describe("@thresholdkit/lint plugin", () => {
       (file) => file.endsWith(".ts") && !file.endsWith(".test.ts")
     );
 
-    expect(ruleFiles).toHaveLength(PORTED_RULE_SOURCE_FILE_COUNT);
+    expect(ruleFiles).toHaveLength(RULE_SOURCE_FILE_COUNT);
 
     for (const file of ruleFiles) {
       expect(pluginSource, file).toContain(`./rules/${file.replace(/\.ts$/, "")}"`);

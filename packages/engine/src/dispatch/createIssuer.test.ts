@@ -14,7 +14,7 @@ const SYMBOL_KEY = Symbol("symbolKey");
 const REF = { scopeId: "scope" } satisfies Ref;
 const OTHER_REF = { scopeId: "other" } satisfies Ref;
 
-// A factory, because issuing freezes the call in place.
+// A factory, because each call starts from fresh caller-owned objects.
 const applyCall = (): Authorized<ApplyCommand, Ref> => ({
   actor: "actor",
   command: {
@@ -53,22 +53,41 @@ describe("createIssuer", () => {
     expect(Object.isFrozen(issued.tenant)).toBe(true);
   });
 
-  it("freezes symbol-keyed and non-enumerable nested values", () => {
-    const hiddenValue = { deep: {} };
-    const symbolValue = { deep: {} };
-    const tenant = { scopeId: "scope" };
-    Object.defineProperty(tenant, "hidden", { enumerable: false, value: hiddenValue });
-    Object.defineProperty(tenant, SYMBOL_KEY, { enumerable: true, value: symbolValue });
+  it("returns a snapshot, not the caller's object, and later caller mutation does not reach it", () => {
+    const caller = readCall();
+    const issued = createIssuer<Ref>().issue(caller);
 
-    createIssuer<Ref>().issue({ ...readCall(), tenant });
+    expect(issued).not.toBe(caller);
+    expect(issued.command).not.toBe(caller.command);
+    expect(Object.isFrozen(caller)).toBe(false);
 
-    expect(Object.isFrozen(hiddenValue)).toBe(true);
-    expect(Object.isFrozen(hiddenValue.deep)).toBe(true);
-    expect(Object.isFrozen(symbolValue)).toBe(true);
-    expect(Object.isFrozen(tenant)).toBe(true);
+    caller.command.version = 2;
+    caller.tenant.scopeId = "changed";
+
+    expect(issued.command.version).toBeNull();
+    expect(issued.tenant.scopeId).toBe("scope");
   });
 
-  it("refuses an accessor property and freezes nothing", () => {
+  it("refuses an object that inherits its command through a getter on the prototype", () => {
+    const secret = { type: "catalog.read", version: 1 };
+    const inherited = {
+      get command() {
+        return secret;
+      }
+    };
+    const caller = Object.assign(Object.create(inherited), { actor: "actor", requestId: "request", tenant: REF });
+
+    expect(() => createIssuer<Ref>().issue(caller)).toThrow(TypeError);
+    expect(Object.isFrozen(secret)).toBe(false);
+  });
+
+  it("refuses a Proxy input with TypeError", () => {
+    const proxy = new Proxy(readCall(), {});
+
+    expect(() => createIssuer<Ref>().issue(proxy)).toThrow(TypeError);
+  });
+
+  it("refuses an own accessor property and freezes nothing", () => {
     const command = {
       type: "catalog.read" as const,
       get version(): null {
@@ -80,7 +99,24 @@ describe("createIssuer", () => {
     expect(Object.isFrozen(command)).toBe(false);
   });
 
-  it("refuses a cyclic input with TypeError and freezes nothing", () => {
+  it("refuses a nested object whose prototype is not plain", () => {
+    const command = Object.create({ type: "catalog.read" });
+    Object.assign(command, { version: null });
+
+    expect(() => createIssuer<Ref>().issue({ ...readCall(), command })).toThrow(TypeError);
+  });
+
+  it("refuses symbol-keyed and non-enumerable values rather than dropping them", () => {
+    const tenant = { scopeId: "scope" };
+    Object.defineProperty(tenant, SYMBOL_KEY, { enumerable: true, value: { deep: 1 } });
+    const hiddenTenant = { scopeId: "scope" };
+    Object.defineProperty(hiddenTenant, "hidden", { enumerable: false, value: { deep: 1 } });
+
+    expect(() => createIssuer<Ref>().issue({ ...readCall(), tenant })).toThrow(TypeError);
+    expect(() => createIssuer<Ref>().issue({ ...readCall(), tenant: hiddenTenant })).toThrow(TypeError);
+  });
+
+  it("refuses a cyclic input with TypeError and leaves the caller unfrozen", () => {
     const cyclicTenant: { scopeId: string; self?: unknown } = { scopeId: "scope" };
     cyclicTenant.self = cyclicTenant;
     const command = { type: "catalog.read", version: null } as const satisfies ReadCommand;

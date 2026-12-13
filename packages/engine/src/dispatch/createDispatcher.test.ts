@@ -4,6 +4,7 @@ import { nook, ok } from "@thresholdkit/shared-utilities/output";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Authorized } from "../engine";
+import type { EngineStorage } from "../storagePort";
 
 import { type CommandHandler, type CommandHandlers, type EngineCommand, catalogReadErrorCodes } from "../engineCommand";
 import { createDispatcher } from "./createDispatcher";
@@ -124,8 +125,36 @@ describe("createDispatcher", () => {
     readHandler.mockResolvedValueOnce(failure);
     const call = issuer.issue(readCall());
 
-    expect(await dispatcher.run(call)).toBe(failure);
+    const result = await dispatcher.run(call);
+
+    expect(result).toBe(failure);
+    expect(result).not.toBeInstanceOf(Error);
     expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("surfaces the storage's own error when storage wraps instead of rethrowing", async () => {
+    // Documents the storagePort contract: only an unchanged rethrow lets the failure result reach the caller.
+    const { tx } = createStorageDouble<Ref>();
+    const wrapping: EngineStorage<Ref> = {
+      tenantScoped: async ({ work }) => {
+        try {
+          return await work(tx);
+        } catch {
+          throw new Error("wrapped by storage");
+        }
+      }
+    };
+    const issuer = createIssuer<Ref>();
+    const failure = nook({ code: catalogReadErrorCodes.versionNotFound, message: "missing" });
+    const handlers = {
+      "catalog.ledger": vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT),
+      "catalog.read": vi.fn<CommandHandler<ReadCommand>>(async () => failure)
+    } satisfies CommandHandlers;
+    const dispatcher = createDispatcher<Ref>({ handlers, isIssued: issuer.isIssued, storage: wrapping });
+
+    const call = issuer.issue(readCall());
+
+    await expect(dispatcher.run(call)).rejects.toThrow("wrapped by storage");
   });
 
   it("lets an unexpected error escape and rolls back", async () => {

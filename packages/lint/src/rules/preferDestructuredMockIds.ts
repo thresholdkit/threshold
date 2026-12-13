@@ -1,6 +1,6 @@
-import { defineRule, type ESTree, type Fix } from "vite-plus/lint/plugins";
+import type { Nullable } from "@thresholdkit/shared-utilities/types";
 
-import type { Nullable } from "../types";
+import { defineRule, type ESTree, type Fix } from "vite-plus/lint/plugins";
 
 type Node = ESTree.Node;
 

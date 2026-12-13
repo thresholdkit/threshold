@@ -1,8 +1,8 @@
+import type { Nullable } from "@thresholdkit/shared-utilities/types";
+
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
-
-import type { Nullable } from "../types";
 
 const DEEP_RELATIVE = /^(?:\.\.\/){3,}/;
 

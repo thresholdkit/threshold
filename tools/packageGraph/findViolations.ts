@@ -1,7 +1,6 @@
-import type { AllowedEdges } from "./allowedEdges";
+import type { Nullable } from "@thresholdkit/shared-utilities/types";
 
-// Local on purpose: tools stay dependency-free and do not import the shared utilities package.
-type Nullable<Value> = Value | null;
+import type { AllowedEdges } from "./allowedEdges";
 
 const packageLicenses = ["MIT", "AGPL-3.0-only"] as const;
 

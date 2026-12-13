@@ -2,19 +2,21 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { getErrorCode, getErrorConstraint, isDataFault } from "./pgErrors";
 
+const UNIQUE_VIOLATION_CODE = "23505";
+const UNIQUE_VIOLATION_NUMERIC_CODE = 23_505;
 const errorWith = (properties: object): Error => Object.assign(new Error("x"), properties);
 
 describe("getErrorCode", () => {
   it("reads a string code from an Error", () => {
-    expect(getErrorCode(errorWith({ code: "23505" }))).toBe("23505");
+    expect(getErrorCode(errorWith({ code: UNIQUE_VIOLATION_CODE }))).toBe(UNIQUE_VIOLATION_CODE);
   });
 
   it("returns null for a non-Error", () => {
-    expect(getErrorCode({ code: "23505" })).toBeNull();
+    expect(getErrorCode({ code: UNIQUE_VIOLATION_CODE })).toBeNull();
   });
 
   it("returns null for a numeric code", () => {
-    expect(getErrorCode(errorWith({ code: 23_505 }))).toBeNull();
+    expect(getErrorCode(errorWith({ code: UNIQUE_VIOLATION_NUMERIC_CODE }))).toBeNull();
   });
 
   it("returns null for a missing code", () => {
@@ -35,7 +37,7 @@ describe("getErrorConstraint", () => {
 describe("isDataFault", () => {
   it("is true for SQLSTATE classes 22 and 23", () => {
     expect(isDataFault(errorWith({ code: "22P02" }))).toBe(true);
-    expect(isDataFault(errorWith({ code: "23505" }))).toBe(true);
+    expect(isDataFault(errorWith({ code: UNIQUE_VIOLATION_CODE }))).toBe(true);
   });
 
   it("is false for other SQLSTATE classes, Node errno codes and missing codes", () => {

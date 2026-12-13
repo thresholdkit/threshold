@@ -10,12 +10,12 @@ import { createDispatcher } from "./createDispatcher";
 import { createIssuer } from "./createIssuer";
 import { createStorageDouble } from "./storageDouble.testUtils";
 
-type Ref = { projectId: string };
+type Ref = { scopeId: string };
 type ReadCommand = Extract<EngineCommand, { type: "catalog.read" }>;
 type LedgerCommand = Extract<EngineCommand, { type: "catalog.ledger" }>;
 
-const REF = { projectId: "project" } satisfies Ref;
-const OTHER_REF = { projectId: "other" } satisfies Ref;
+const REF = { scopeId: "scope" } satisfies Ref;
+const OTHER_REF = { scopeId: "other" } satisfies Ref;
 const CATALOG = { grants: {}, limits: {}, namespaces: {}, plans: {}, version: null } satisfies CatalogResponse;
 const LEDGER = [] satisfies LedgerResponse;
 const READ_RESULT = ok({ catalog: CATALOG });
@@ -96,6 +96,15 @@ describe("createDispatcher", () => {
     const { dispatcher, readHandler, storage } = setUp();
 
     expect(await dispatcher.run(readCall())).toStrictEqual(UNAUTHORIZED);
+    expect(storage.scopes).toHaveLength(0);
+    expect(readHandler).not.toHaveBeenCalled();
+  });
+
+  it("refuses an object that inherits from an issued call", async () => {
+    const { dispatcher, issuer, readHandler, storage } = setUp();
+    const forged: Authorized<ReadCommand, Ref> = Object.create(issuer.issue(readCall()));
+
+    expect(await dispatcher.run(forged)).toStrictEqual(UNAUTHORIZED);
     expect(storage.scopes).toHaveLength(0);
     expect(readHandler).not.toHaveBeenCalled();
   });

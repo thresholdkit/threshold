@@ -1,8 +1,8 @@
 import type { EngineDB } from "../engineDb";
-import type { EngineStorage, TenantIsolation, TenantTransaction } from "../storagePort";
+import type { EngineStorage, TenantTransaction } from "../storagePort";
 
-type Scope<Ref> = { tenant: Ref; isolation?: TenantIsolation; readOnly?: boolean; timeoutMs?: number };
-type ScopeArgs<Ref, Result> = Scope<Ref> & { work: (tx: TenantTransaction<EngineDB>) => Promise<Result> };
+type ScopeArgs<Ref> = Parameters<EngineStorage<Ref>["tenantScoped"]>[0];
+type Scope<Ref> = Omit<ScopeArgs<Ref>, "work">;
 
 export type StorageDouble<Ref> = {
   storage: EngineStorage<Ref>;
@@ -18,7 +18,7 @@ export const createStorageDouble = <Ref>(): StorageDouble<Ref> => {
   const scopes: Scope<Ref>[] = [];
   let rollbacks = 0;
 
-  const tenantScoped = async <Result>({ work, ...scope }: ScopeArgs<Ref, Result>): Promise<Result> => {
+  const tenantScoped: EngineStorage<Ref>["tenantScoped"] = async ({ work, ...scope }) => {
     scopes.push(scope);
 
     try {

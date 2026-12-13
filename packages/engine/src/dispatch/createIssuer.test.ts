@@ -5,13 +5,14 @@ import type { ApplyCommand, EngineCommand } from "../engineCommand";
 
 import { createIssuer } from "./createIssuer";
 
-type Ref = { projectId: string };
+type Ref = { scopeId: string };
 type ReadCommand = Extract<EngineCommand, { type: "catalog.read" }>;
 
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
-const REF = { projectId: "project" } satisfies Ref;
-const OTHER_REF = { projectId: "other" } satisfies Ref;
+const SYMBOL_KEY = Symbol("symbolKey");
+const REF = { scopeId: "scope" } satisfies Ref;
+const OTHER_REF = { scopeId: "other" } satisfies Ref;
 
 // A factory, because issuing freezes the call in place.
 const applyCall = (): Authorized<ApplyCommand, Ref> => ({
@@ -24,7 +25,7 @@ const applyCall = (): Authorized<ApplyCommand, Ref> => ({
         {
           checksum: CHECKSUM,
           migration: "init",
-          ops: [{ id: 1, op: { definition: "plan", op: "create" }, path: "plans/free" }]
+          ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
         }
       ]
     },
@@ -52,6 +53,42 @@ describe("createIssuer", () => {
     expect(Object.isFrozen(issued.tenant)).toBe(true);
   });
 
+  it("freezes symbol-keyed and non-enumerable nested values", () => {
+    const hiddenValue = { deep: {} };
+    const symbolValue = { deep: {} };
+    const tenant = { scopeId: "scope" };
+    Object.defineProperty(tenant, "hidden", { enumerable: false, value: hiddenValue });
+    Object.defineProperty(tenant, SYMBOL_KEY, { enumerable: true, value: symbolValue });
+
+    createIssuer<Ref>().issue({ ...readCall(), tenant });
+
+    expect(Object.isFrozen(hiddenValue)).toBe(true);
+    expect(Object.isFrozen(hiddenValue.deep)).toBe(true);
+    expect(Object.isFrozen(symbolValue)).toBe(true);
+    expect(Object.isFrozen(tenant)).toBe(true);
+  });
+
+  it("refuses an accessor property and freezes nothing", () => {
+    const command = {
+      type: "catalog.read" as const,
+      get version(): null {
+        return null;
+      }
+    };
+
+    expect(() => createIssuer<Ref>().issue({ ...readCall(), command })).toThrow(TypeError);
+    expect(Object.isFrozen(command)).toBe(false);
+  });
+
+  it("refuses a cyclic input with TypeError and freezes nothing", () => {
+    const cyclicTenant: { scopeId: string; self?: unknown } = { scopeId: "scope" };
+    cyclicTenant.self = cyclicTenant;
+    const command = { type: "catalog.read", version: null } as const satisfies ReadCommand;
+
+    expect(() => createIssuer<Ref>().issue({ ...readCall(), command, tenant: cyclicTenant })).toThrow(TypeError);
+    expect(Object.isFrozen(command)).toBe(false);
+  });
+
   it("mutating an issued apply call throws TypeError", () => {
     const issued = createIssuer<Ref>().issue(applyCall());
 
@@ -59,7 +96,11 @@ describe("createIssuer", () => {
       issued.command.request.expectedHeadVersion = 3;
     }).toThrow(TypeError);
     expect(() => {
-      issued.command.request.files[0].ops.push({ id: 2, op: { definition: "plan", op: "create" }, path: "plans/pro" });
+      issued.command.request.files[0].ops.push({
+        id: 2,
+        op: { definition: "namespace", op: "create" },
+        path: "items/beta"
+      });
     }).toThrow(TypeError);
   });
 

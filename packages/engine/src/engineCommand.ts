@@ -13,11 +13,11 @@ export const engineCommandTypes = {
 } as const;
 
 export type EngineCommand =
-  | { type: "catalog.read"; version: Nullable<number> }
-  | { type: "catalog.ledger" }
-  | { type: "catalog.apply"; request: ApplyRequest };
+  | { type: typeof engineCommandTypes.catalogRead; version: Nullable<number> }
+  | { type: typeof engineCommandTypes.catalogLedger }
+  | { type: typeof engineCommandTypes.catalogApply; request: ApplyRequest };
 
-export type ApplyCommand = Extract<EngineCommand, { type: "catalog.apply" }>;
+export type ApplyCommand = Extract<EngineCommand, { type: typeof engineCommandTypes.catalogApply }>;
 export type RunCommand = Exclude<EngineCommand, ApplyCommand>;
 
 export const catalogReadErrorCodes = {
@@ -25,10 +25,10 @@ export const catalogReadErrorCodes = {
 } as const;
 
 export type CommandResult<C extends RunCommand> = {
-  "catalog.read":
+  [engineCommandTypes.catalogRead]:
     | SuccessOutput<{ catalog: CatalogResponse }>
     | FailureOutput<{ code: typeof catalogReadErrorCodes.versionNotFound; message: string }>;
-  "catalog.ledger": SuccessOutput<{ ledger: LedgerResponse }>;
+  [engineCommandTypes.catalogLedger]: SuccessOutput<{ ledger: LedgerResponse }>;
 }[C["type"]];
 
 export type CommandHandler<C extends RunCommand> = (a: {
@@ -44,6 +44,6 @@ export type CommandHandlers = {
 
 // Reads that span several statements take one snapshot; a single-statement read needs none.
 export const commandTransactions: Record<RunCommand["type"], { isolation: TenantIsolation; readOnly: boolean }> = {
-  "catalog.ledger": { isolation: tenantIsolationLevels.repeatableRead, readOnly: true },
-  "catalog.read": { isolation: tenantIsolationLevels.repeatableRead, readOnly: true }
+  [engineCommandTypes.catalogRead]: { isolation: tenantIsolationLevels.repeatableRead, readOnly: true },
+  [engineCommandTypes.catalogLedger]: { isolation: tenantIsolationLevels.repeatableRead, readOnly: true }
 };

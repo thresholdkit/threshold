@@ -26,6 +26,8 @@ export type TenantTransaction<DB> = Pick<
 };
 
 export type EngineStorage<Ref> = {
+  // Storage rolls back when work rejects, then rethrows that same error unchanged. The dispatcher
+  // reads its expected-failure sentinel from that rethrow.
   tenantScoped: <T>(a: {
     tenant: Ref;
     isolation?: TenantIsolation;

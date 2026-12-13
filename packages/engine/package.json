@@ -1,0 +1,33 @@
+{
+  "name": "@thresholdkit/engine",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/engine"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./storagePort": "./dist/storagePort.mjs",
+    "./pgErrors": "./dist/pgErrors.mjs",
+    "./engineCommand": "./dist/engineCommand.mjs",
+    "./engine": "./dist/engine.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/migration-protocol": "workspace:*",
+    "@thresholdkit/shared-utilities": "workspace:*",
+    "kysely": "catalog:"
+  }
+}

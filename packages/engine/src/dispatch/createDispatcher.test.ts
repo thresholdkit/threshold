@@ -1,0 +1,166 @@
+import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol/migration/catalog";
+
+import { nook, ok } from "@thresholdkit/shared-utilities/output";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import type { Authorized } from "../engine";
+
+import { type CommandHandler, type CommandHandlers, type EngineCommand, catalogReadErrorCodes } from "../engineCommand";
+import { createDispatcher } from "./createDispatcher";
+import { createIssuer } from "./createIssuer";
+import { createStorageDouble } from "./storageDouble.testUtils";
+
+type Ref = { projectId: string };
+type ReadCommand = Extract<EngineCommand, { type: "catalog.read" }>;
+type LedgerCommand = Extract<EngineCommand, { type: "catalog.ledger" }>;
+
+const REF = { projectId: "project" } satisfies Ref;
+const OTHER_REF = { projectId: "other" } satisfies Ref;
+const CATALOG = { grants: {}, limits: {}, namespaces: {}, plans: {}, version: null } satisfies CatalogResponse;
+const LEDGER = [] satisfies LedgerResponse;
+const READ_RESULT = ok({ catalog: CATALOG });
+const LEDGER_RESULT = ok({ ledger: LEDGER });
+const UNAUTHORIZED = { code: "unauthorized_call", ok: false };
+
+const readCall = (): Authorized<ReadCommand, Ref> => ({
+  actor: "actor",
+  command: { type: "catalog.read", version: null },
+  requestId: "request",
+  tenant: REF
+});
+
+const ledgerCall = (): Authorized<LedgerCommand, Ref> => ({
+  actor: "actor",
+  command: { type: "catalog.ledger" },
+  requestId: "request",
+  tenant: REF
+});
+
+const setUp = () => {
+  const storage = createStorageDouble<Ref>();
+  const issuer = createIssuer<Ref>();
+  const readHandler = vi.fn<CommandHandler<ReadCommand>>(async () => READ_RESULT);
+  const ledgerHandler = vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT);
+  const handlers = { "catalog.ledger": ledgerHandler, "catalog.read": readHandler } satisfies CommandHandlers;
+  const dispatcher = createDispatcher<Ref>({ handlers, isIssued: issuer.isIssued, storage: storage.storage });
+
+  return { dispatcher, issuer, ledgerHandler, readHandler, storage };
+};
+
+describe("createDispatcher", () => {
+  it("runs catalog.read in one read-only repeatable read transaction for the call's tenant", async () => {
+    const { dispatcher, issuer, readHandler, storage } = setUp();
+    const call = issuer.issue(readCall());
+
+    await dispatcher.run(call);
+
+    expect(storage.scopes).toEqual([
+      expect.objectContaining({ isolation: "repeatable read", readOnly: true, tenant: REF })
+    ]);
+    expect(readHandler.mock.calls[0]?.[0]).toStrictEqual({
+      actor: "actor",
+      command: call.command,
+      requestId: "request",
+      tx: storage.tx
+    });
+  });
+
+  it("passes the handler result through by reference", async () => {
+    const { dispatcher, issuer, readHandler, storage } = setUp();
+    const result = ok({ catalog: CATALOG });
+    readHandler.mockResolvedValueOnce(result);
+    const call = issuer.issue(readCall());
+
+    expect(await dispatcher.run(call)).toBe(result);
+    expect(storage.rollbackCount()).toBe(0);
+  });
+
+  it("runs catalog.ledger the same way", async () => {
+    const { dispatcher, issuer, ledgerHandler, storage } = setUp();
+    const call = issuer.issue(ledgerCall());
+
+    await dispatcher.run(call);
+
+    expect(storage.scopes).toEqual([
+      expect.objectContaining({ isolation: "repeatable read", readOnly: true, tenant: REF })
+    ]);
+    expect(ledgerHandler.mock.calls[0]?.[0]).toStrictEqual({
+      actor: "actor",
+      command: call.command,
+      requestId: "request",
+      tx: storage.tx
+    });
+  });
+
+  it("refuses an unissued call", async () => {
+    const { dispatcher, readHandler, storage } = setUp();
+
+    expect(await dispatcher.run(readCall())).toStrictEqual(UNAUTHORIZED);
+    expect(storage.scopes).toHaveLength(0);
+    expect(readHandler).not.toHaveBeenCalled();
+  });
+
+  it("refuses a modified copy of an issued call", async () => {
+    const { dispatcher, issuer, readHandler, storage } = setUp();
+    const issued = issuer.issue(readCall());
+
+    expect(await dispatcher.run({ ...issued, tenant: OTHER_REF })).toStrictEqual(UNAUTHORIZED);
+    expect(storage.scopes).toHaveLength(0);
+    expect(readHandler).not.toHaveBeenCalled();
+  });
+
+  it("rolls back a failed result and still returns it", async () => {
+    const { dispatcher, issuer, readHandler, storage } = setUp();
+    const failure = nook({ code: catalogReadErrorCodes.versionNotFound, message: "Version 4 does not exist." });
+    readHandler.mockResolvedValueOnce(failure);
+    const call = issuer.issue(readCall());
+
+    expect(await dispatcher.run(call)).toBe(failure);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("lets an unexpected error escape and rolls back", async () => {
+    const { dispatcher, issuer, readHandler, storage } = setUp();
+    readHandler.mockRejectedValueOnce(new Error("boom"));
+    const call = issuer.issue(readCall());
+
+    await expect(dispatcher.run(call)).rejects.toThrow("boom");
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("rejects an apply call at compile time", async () => {
+    const { dispatcher } = setUp();
+    const unissuedApply = {
+      actor: "actor",
+      command: { request: { dryRun: false, expectedHeadVersion: null, files: [] }, type: "catalog.apply" as const },
+      requestId: "request",
+      tenant: REF
+    };
+
+    // @ts-expect-error catalog.apply is not a run command
+    expect(await dispatcher.run(unissuedApply)).toStrictEqual(UNAUTHORIZED);
+  });
+
+  it("rejects a call whose tenant does not match the dispatcher's Ref at compile time", async () => {
+    const { dispatcher, storage } = setUp();
+    const nullTenantCall = createIssuer<null>().issue({ ...readCall(), tenant: null });
+
+    // @ts-expect-error a null tenant does not match the dispatcher's Ref
+    expect(await dispatcher.run(nullTenantCall)).toStrictEqual(UNAUTHORIZED);
+    expect(storage.scopes).toHaveLength(0);
+  });
+
+  it("requires a handler for every run command at compile time", () => {
+    const { readHandler, storage, issuer } = setUp();
+    const incompleteHandlers = { "catalog.read": readHandler };
+
+    const dispatcher = createDispatcher<Ref>({
+      // @ts-expect-error catalog.ledger handler is missing
+      handlers: incompleteHandlers,
+      isIssued: issuer.isIssued,
+      storage: storage.storage
+    });
+
+    expect(dispatcher.run).toBeTypeOf("function");
+  });
+});

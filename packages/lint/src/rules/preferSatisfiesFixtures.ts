@@ -1,8 +1,8 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
-import { findDescendant, isFunction } from "../utils/ast.js";
+import { findDescendant, isFunction } from "../utils/ast";
 
 type Node = ESTree.Node;
 

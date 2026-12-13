@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { noLiteralUnionType, preferConstForLiteralTypes } from "./literalTypeRules.js";
+import { noLiteralUnionType, preferConstForLiteralTypes } from "./literalTypeRules";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

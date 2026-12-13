@@ -1,8 +1,8 @@
 import type { ESTree } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
-import { calleeName } from "./ast.js";
+import { calleeName } from "./ast";
 
 type Node = ESTree.Node;
 

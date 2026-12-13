@@ -38,6 +38,7 @@ export default defineConfig({
       typeCheck: true
     },
     overrides: thresholdLintOverrides,
+    plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
     rules: thresholdLintRules
   },
   staged: {

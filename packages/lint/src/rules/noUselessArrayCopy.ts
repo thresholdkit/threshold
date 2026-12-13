@@ -1,9 +1,9 @@
 import { defineRule, type ESTree, type Scope, type SourceCode } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
-import { copiedSource } from "../utils/arrayCopy.js";
-import { calleeName } from "../utils/ast.js";
+import { copiedSource } from "../utils/arrayCopy";
+import { calleeName } from "../utils/ast";
 
 type Node = ESTree.Node;
 

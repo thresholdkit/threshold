@@ -3,8 +3,8 @@ import { dirname, join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import { thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config.js";
-import plugin from "./plugin.js";
+import { thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config";
+import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
 const PORTED_RULE_SOURCE_FILE_COUNT = 12;
@@ -82,7 +82,7 @@ describe("@thresholdkit/lint plugin", () => {
     expect(ruleFiles).toHaveLength(PORTED_RULE_SOURCE_FILE_COUNT);
 
     for (const file of ruleFiles) {
-      expect(pluginSource, file).toContain(`./rules/${file.replace(/\.ts$/, ".js")}"`);
+      expect(pluginSource, file).toContain(`./rules/${file.replace(/\.ts$/, "")}"`);
     }
   });
 });

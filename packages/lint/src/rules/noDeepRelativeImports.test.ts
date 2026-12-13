@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { noDeepRelativeImports } from "./noDeepRelativeImports.js";
+import { noDeepRelativeImports } from "./noDeepRelativeImports";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

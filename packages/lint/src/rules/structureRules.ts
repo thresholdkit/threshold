@@ -1,8 +1,8 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
-import { isGeneratedOrVendor } from "../utils/ast.js";
+import { isGeneratedOrVendor } from "../utils/ast";
 
 // A hook or component is a folder named after it, holding its file and its test,
 // so nothing sits loose in the `hooks/` or `components/` directory itself. `utils/` may be flat

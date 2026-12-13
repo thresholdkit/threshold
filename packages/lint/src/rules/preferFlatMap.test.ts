@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferFlatMap } from "./preferFlatMap.js";
+import { preferFlatMap } from "./preferFlatMap";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

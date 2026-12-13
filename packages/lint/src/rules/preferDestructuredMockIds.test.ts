@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferDestructuredMockIds } from "./preferDestructuredMockIds.js";
+import { preferDestructuredMockIds } from "./preferDestructuredMockIds";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

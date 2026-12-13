@@ -1,7 +1,7 @@
 import { defineRule } from "vite-plus/lint/plugins";
 
-import { copiedSource } from "../utils/arrayCopy.js";
-import { calleeName } from "../utils/ast.js";
+import { copiedSource } from "../utils/arrayCopy";
+import { calleeName } from "../utils/ast";
 
 // A Map, not an object literal: `COPYING["toString"]` would find Object.prototype's.
 const COPYING = new Map([

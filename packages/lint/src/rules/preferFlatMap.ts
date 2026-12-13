@@ -1,9 +1,9 @@
 import { defineRule, type ESTree, type Fixer, type SourceCode } from "vite-plus/lint/plugins";
 
-import type { Nullable } from "../types.js";
+import type { Nullable } from "../types";
 
-import { calleeName, isFunction } from "../utils/ast.js";
-import { applyReplacements, collectReferences, planDestructure, referencesTo } from "../utils/destructure.js";
+import { calleeName, isFunction } from "../utils/ast";
+import { applyReplacements, collectReferences, planDestructure, referencesTo } from "../utils/destructure";
 
 type Node = ESTree.Node;
 

@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { noUselessArrayCopy } from "./noUselessArrayCopy.js";
+import { noUselessArrayCopy } from "./noUselessArrayCopy";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

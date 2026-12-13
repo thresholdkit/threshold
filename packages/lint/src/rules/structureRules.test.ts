@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { requireModuleFolder } from "./structureRules.js";
+import { requireModuleFolder } from "./structureRules";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

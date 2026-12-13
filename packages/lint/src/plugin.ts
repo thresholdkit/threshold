@@ -1,17 +1,17 @@
 import { definePlugin } from "vite-plus/lint/plugins";
 
-import { noLiteralUnionType, preferConstForLiteralTypes } from "./rules/literalTypeRules.js";
-import { noDeepRelativeImports } from "./rules/noDeepRelativeImports.js";
-import { noDuplicateIdLiterals } from "./rules/noDuplicateIdLiterals.js";
-import noInternalConstantsInTests from "./rules/noInternalConstantsInTests.js";
-import noReexport from "./rules/noReexport.js";
-import { noUselessArrayCopy } from "./rules/noUselessArrayCopy.js";
-import { preferDestructuredMockIds } from "./rules/preferDestructuredMockIds.js";
-import { preferFlatMap } from "./rules/preferFlatMap.js";
-import { preferImmutableArrayMethods } from "./rules/preferImmutableArrayMethods.js";
-import { preferSatisfiesFixtures } from "./rules/preferSatisfiesFixtures.js";
-import { requireModuleFolder } from "./rules/structureRules.js";
-import { noRepeatedTestSetup } from "./rules/testBoilerplateRules.js";
+import { noLiteralUnionType, preferConstForLiteralTypes } from "./rules/literalTypeRules";
+import { noDeepRelativeImports } from "./rules/noDeepRelativeImports";
+import { noDuplicateIdLiterals } from "./rules/noDuplicateIdLiterals";
+import noInternalConstantsInTests from "./rules/noInternalConstantsInTests";
+import noReexport from "./rules/noReexport";
+import { noUselessArrayCopy } from "./rules/noUselessArrayCopy";
+import { preferDestructuredMockIds } from "./rules/preferDestructuredMockIds";
+import { preferFlatMap } from "./rules/preferFlatMap";
+import { preferImmutableArrayMethods } from "./rules/preferImmutableArrayMethods";
+import { preferSatisfiesFixtures } from "./rules/preferSatisfiesFixtures";
+import { requireModuleFolder } from "./rules/structureRules";
+import { noRepeatedTestSetup } from "./rules/testBoilerplateRules";
 
 export default definePlugin({
   meta: { name: "@thresholdkit/lint" },

@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferSatisfiesFixtures } from "./preferSatisfiesFixtures.js";
+import { preferSatisfiesFixtures } from "./preferSatisfiesFixtures";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

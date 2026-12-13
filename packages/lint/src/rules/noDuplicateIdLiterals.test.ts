@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { noDuplicateIdLiterals } from "./noDuplicateIdLiterals.js";
+import { noDuplicateIdLiterals } from "./noDuplicateIdLiterals";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

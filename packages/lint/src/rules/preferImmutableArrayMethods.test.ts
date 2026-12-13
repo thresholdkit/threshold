@@ -1,7 +1,7 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { preferImmutableArrayMethods } from "./preferImmutableArrayMethods.js";
+import { preferImmutableArrayMethods } from "./preferImmutableArrayMethods";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

@@ -1,0 +1,64 @@
+name: release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      dist_tag: ${{ steps.verify_release.outputs.dist_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - run: vp check && vp test run && vp dlx knip && vp run check:graph && vp run check:plugs
+      - run: vp run -r build
+      - id: verify_release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: vp run release:verify --tag "$TAG"
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest # trusted publishing supports GitHub-hosted runners only
+    environment: npm-publish # waits for the user's approval
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+          cache: true
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - run: vp run -r build
+      - env:
+          DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
+        run: vp pm publish -r --filter "./packages/*" --access public --no-git-checks --tag "$DIST_TAG" --report-summary
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pnpm-publish-summary
+          path: pnpm-publish-summary.json

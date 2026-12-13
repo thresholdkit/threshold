@@ -2,6 +2,7 @@ import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
 import noInternalConstantsInTests from "./noInternalConstantsInTests.js";
+const ZERO = 0;
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -25,12 +26,15 @@ tester.run("no-internal-constants-in-tests", noInternalConstantsInTests, {
       "/repo/apps/server/src/a.typetest.ts",
       "/repo/packages/node/src/migration/types/a.misuse.ts",
       "/repo/apps/server/src/a.testUtils.ts"
-    ].map((filename) => ({ code: invalidCases[0] ?? "", errors: [{ messageId: "inlineLiteral" }], filename }))
+    ].map((filename) => ({ code: invalidCases[ZERO] ?? "", errors: [{ messageId: "inlineLiteral" }], filename }))
   ],
   valid: [
     { code: 'import type { A } from "@/constants/auth";', filename: testFile },
     { code: 'import { type A } from "@/constants/auth";', filename: testFile },
     { code: 'import { A } from "./constantsHelper";', filename: testFile },
-    { code: invalidCases[0] ?? "", filename: "/repo/apps/server/src/features/orders/services/readOrder/readOrder.ts" }
+    {
+      code: invalidCases[ZERO] ?? "",
+      filename: "/repo/apps/server/src/features/orders/services/readOrder/readOrder.ts"
+    }
   ]
 });

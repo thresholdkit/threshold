@@ -4,6 +4,8 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 import type { Nullable } from "../types.js";
 
+import { ONE, ZERO } from "../constants.js";
+
 const DEEP_RELATIVE = /^(?:\.\.\/){3,}/;
 
 // Directory the nearest tsconfig maps `@/*` to (for example `src`), or null when there's no alias.
@@ -21,7 +23,7 @@ const findAliasRoot = (fromDir: string): Nullable<string> => {
     if (!existsSync(tsconfig)) {
       continue;
     }
-    const target = /"@\/\*"\s*:\s*\[\s*"\.\/(?<target>[^"*]*)\*"/.exec(readFileSync(tsconfig, "utf8"))?.[1];
+    const target = /"@\/\*"\s*:\s*\[\s*"\.\/(?<target>[^"*]*)\*"/.exec(readFileSync(tsconfig, "utf8"))?.[ONE];
     const root = target === undefined ? null : resolve(dir, target);
     aliasRoots.set(dir, root);
 
@@ -51,7 +53,7 @@ export const noDeepRelativeImports = defineRule({
       if (typeof source !== "string" || !DEEP_RELATIVE.test(source) || !node.source) {
         return;
       }
-      const levels = String(source.match(/\.\.\//g)?.length ?? 0);
+      const levels = String(source.match(/\.\.\//g)?.length ?? ZERO);
       const fileDir = dirname(context.filename);
       const root = findAliasRoot(fileDir);
       const target = resolve(fileDir, source);
@@ -70,7 +72,7 @@ export const noDeepRelativeImports = defineRule({
         return;
       }
       const alias = `@/${relative(root, target).split(sep).join("/")}`;
-      const quote = context.sourceCode.getText(node.source).at(0) ?? '"';
+      const quote = context.sourceCode.getText(node.source).at(ZERO) ?? '"';
       const literal = node.source;
       context.report({
         data: { alias, levels },

@@ -2,6 +2,7 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 import type { Nullable } from "../types.js";
 
+import { ONE, ZERO } from "../constants.js";
 import { calleeName, isFunction } from "../utils/ast.js";
 
 type Node = ESTree.Node;
@@ -29,8 +30,8 @@ type Run = { length: number; startInLater: number };
 const longestSharedRun = ({ earlier, later }: { earlier: Step[]; later: Step[] }): Run => {
   let best: Run = { length: 0, startInLater: 0 };
 
-  for (let i = 0; i < earlier.length; i += 1) {
-    for (let j = 0; j < later.length; j += 1) {
+  for (let i = 0; i < earlier.length; i += ONE) {
+    for (let j = 0; j < later.length; j += ONE) {
       let length = 0;
 
       while (
@@ -39,7 +40,7 @@ const longestSharedRun = ({ earlier, later }: { earlier: Step[]; later: Step[] }
         earlier[i + length]?.text === later[j + length]?.text &&
         !isAssertion(earlier[i + length]?.text ?? "")
       ) {
-        length += 1;
+        length += ONE;
       }
 
       if (length > best.length) {
@@ -79,10 +80,10 @@ export const noRepeatedTestSetup = defineRule({
       },
       "Program:exit"() {
         for (const [index, later] of flows.entries()) {
-          const best = flows.slice(0, index).reduce<Nullable<{ line: number; run: Run }>>((current, earlier) => {
+          const best = flows.slice(ZERO, index).reduce<Nullable<{ line: number; run: Run }>>((current, earlier) => {
             const run = longestSharedRun({ earlier: earlier.steps, later: later.steps });
 
-            return run.length >= MIN_SHARED_STATEMENTS && run.length > (current?.run.length ?? 0)
+            return run.length >= MIN_SHARED_STATEMENTS && run.length > (current?.run.length ?? ZERO)
               ? { line: earlier.line, run }
               : current;
           }, null);

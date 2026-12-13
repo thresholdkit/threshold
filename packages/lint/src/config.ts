@@ -1,10 +1,17 @@
 import type { OxlintConfig } from "vite-plus/lint";
 
+type Overrides = NonNullable<OxlintConfig["overrides"]>;
+
 export const thresholdLintPlugin = { name: "threshold", specifier: "@thresholdkit/lint" };
 
 export const thresholdLintRules = {
   "eslint/capitalized-comments": "off",
+  "eslint/id-length": "off",
+  "eslint/max-statements": "off",
+  "eslint/no-continue": "off",
+  "eslint/no-nested-ternary": "error",
   "eslint/no-ternary": "off",
+  "eslint/no-void": "error",
   "eslint/one-var": ["error", "never"],
   "eslint/sort-imports": "off",
   "threshold/no-deep-relative-imports": "error",
@@ -19,8 +26,25 @@ export const thresholdLintRules = {
   "threshold/prefer-flat-map": "error",
   "threshold/prefer-immutable-array-methods": "error",
   "threshold/prefer-satisfies-fixtures": "warn",
-  "threshold/require-module-folder": "warn",
+  // The console apps enable this with their own src path; the rule matches any `src/` path.
+  "threshold/require-module-folder": "off",
   "typescript/consistent-type-definitions": ["error", "type"],
   "unicorn/filename-case": ["error", { cases: { camelCase: true } }],
   "unicorn/no-null": "off"
 } satisfies OxlintConfig["rules"];
+
+export const thresholdLintOverrides: Overrides = [
+  {
+    files: [
+      "**/*.test.{ts,tsx}",
+      "**/*.testUtils.ts",
+      "**/*.typetest.ts",
+      "**/*.misuse.ts",
+      "packages/engine/src/migrations/**/*.ts"
+    ],
+    rules: {
+      "threshold/no-literal-union-type": "off",
+      "threshold/prefer-const-for-literal-types": "off"
+    }
+  }
+];

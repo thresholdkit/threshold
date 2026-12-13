@@ -15,6 +15,6 @@
     "test": "vp test run"
   },
   "inlinedDependencies": {
-    "@oxlint/plugins": "1.96.0"
+    "@oxlint/plugins": "1.97.0"
   }
 }

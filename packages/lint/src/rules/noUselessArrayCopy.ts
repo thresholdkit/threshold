@@ -2,6 +2,7 @@ import { defineRule, type ESTree, type Scope, type SourceCode } from "vite-plus/
 
 import type { Nullable } from "../types.js";
 
+import { ONE } from "../constants.js";
 import { copiedSource } from "../utils/arrayCopy.js";
 import { calleeName } from "../utils/ast.js";
 
@@ -84,7 +85,7 @@ const isKnownArray = ({ node, sourceCode }: { node: Node; sourceCode: SourceCode
     const [def] = variable.defs;
 
     return (
-      variable.defs.length === 1 &&
+      variable.defs.length === ONE &&
       def?.node.type === "VariableDeclarator" &&
       def.node.id.type === "Identifier" &&
       def.node.init !== null &&

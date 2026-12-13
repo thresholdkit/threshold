@@ -1,4 +1,4 @@
-import { thresholdLintPlugin, thresholdLintRules } from "@thresholdkit/lint/config";
+import { thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "@thresholdkit/lint/config";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -37,6 +37,7 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true
     },
+    overrides: thresholdLintOverrides,
     rules: thresholdLintRules
   },
   staged: {

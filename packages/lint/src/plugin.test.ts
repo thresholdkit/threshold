@@ -1,12 +1,14 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import { thresholdLintPlugin, thresholdLintRules } from "./config.js";
+import { thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config.js";
 import plugin from "./plugin.js";
+const ZERO = 0;
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
+const PORTED_RULE_SOURCE_FILE_COUNT = 12;
 
 const portedRuleNames = [
   "no-deep-relative-imports",
@@ -48,12 +50,28 @@ describe("@thresholdkit/lint plugin", () => {
       key.startsWith("threshold/") ? [key.slice("threshold/".length)] : []
     );
 
-    expect(configuredNames.length).toBeGreaterThan(0);
+    expect(configuredNames.length).toBeGreaterThan(ZERO);
 
     for (const name of configuredNames) {
       expect(plugin.rules, name).toHaveProperty([name]);
     }
     expect(thresholdLintPlugin).toEqual({ name: "threshold", specifier: "@thresholdkit/lint" });
+  });
+
+  it("turns the literal-type rules off for test files", () => {
+    const testFile = "packages/lint/src/rules/example.test.ts";
+    const testOverrides = thresholdLintOverrides.filter(({ files }) =>
+      files.some((pattern) => matchesGlob(testFile, pattern))
+    );
+
+    expect(testOverrides).not.toHaveLength(ZERO);
+
+    for (const { rules } of testOverrides) {
+      expect(rules).toMatchObject({
+        "threshold/no-literal-union-type": "off",
+        "threshold/prefer-const-for-literal-types": "off"
+      });
+    }
   });
 
   it("imports every rule source file into the plugin", () => {
@@ -62,7 +80,7 @@ describe("@thresholdkit/lint plugin", () => {
       (file) => file.endsWith(".ts") && !file.endsWith(".test.ts")
     );
 
-    expect(ruleFiles).toHaveLength(12);
+    expect(ruleFiles).toHaveLength(PORTED_RULE_SOURCE_FILE_COUNT);
 
     for (const file of ruleFiles) {
       expect(pluginSource, file).toContain(`./rules/${file.replace(/\.ts$/, ".js")}"`);

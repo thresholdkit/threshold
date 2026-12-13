@@ -60,7 +60,7 @@ tester.run("no-raw-kysely-sql", noRawKyselySql, {
       filename: "/repo/packages/engine/src/plans/read.integration.test.ts",
       name: "integration test file"
     },
-    { code: rawQuery, filename: "/repo/apps/api/src/features/plans/services/read.ts", name: "outside packages" },
+    { code: rawQuery, filename: "/repo/apps/server/src/features/orders/services/read.ts", name: "outside packages" },
     { code: rawQuery, filename: "/repo/other-packages/engine/src/plans/read.ts", name: "other folder prefix" },
     { code: rawQuery, filename: "/repo/packages/engine/lib/read.ts", name: "outside src" },
     { code: 'import { sql } from "another-library"; sql.raw("select 1");', filename: source },

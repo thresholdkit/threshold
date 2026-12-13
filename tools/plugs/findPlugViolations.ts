@@ -22,7 +22,7 @@ const headerPatterns = {
 const headerPatternFor = (path: string): RegExp =>
   path.endsWith(".plug.sql") ? headerPatterns.sql : headerPatterns.ts;
 
-// A release tag with a prerelease suffix (`-`) is allowed to ship plugs; open decision 7 decides the rest.
+// A prerelease tag may ship with plugs; stable tags are refused while plugs remain.
 const isBlockingReleaseTag = (releaseTag: Nullable<string>): releaseTag is string =>
   releaseTag !== null && !releaseTag.includes("-");
 

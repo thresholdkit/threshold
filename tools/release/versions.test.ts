@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type Manifest, findReleaseViolations, isSemver, nextPatch, setVersions } from "./versions.ts";
+import { type Manifest, findReleaseViolations, isSemver, nextPatch, setVersions } from "./versions";
 
 const publicPackage = { name: "@thresholdkit/lint", private: false, version: "0.0.0" } as const satisfies Manifest;
 const otherPublicPackage = {

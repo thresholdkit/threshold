@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 
-import { type RawManifest, packageManifestPaths, readManifest, rootManifestPath, toManifest } from "./manifests.ts";
-import { isSemver, nextPatch, setVersions } from "./versions.ts";
+import { type RawManifest, packageManifestPaths, readManifest, rootManifestPath, toManifest } from "./manifests";
+import { isSemver, nextPatch, setVersions } from "./versions";
 
 type ManifestEntry = { path: string; raw: RawManifest };
 type VersionedEntry = ManifestEntry & { version: string };

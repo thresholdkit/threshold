@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { type Manifest } from "./versions.ts";
+import { type Manifest } from "./versions";
 
 export type RawManifest = Record<string, unknown> & { name: string; version: string; private?: boolean };
 

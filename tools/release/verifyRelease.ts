@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
-import { packageManifestPaths, readJson, readManifest, rootManifestPath, toManifest } from "./manifests.ts";
-import { findReleaseViolations } from "./versions.ts";
+import { packageManifestPaths, readJson, readManifest, rootManifestPath, toManifest } from "./manifests";
+import { findReleaseViolations } from "./versions";
 
 const plugInventoryPath = "plugs.json";
 const tagFlag = "--tag";

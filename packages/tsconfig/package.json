@@ -1,0 +1,11 @@
+{
+  "name": "@thresholdkit/tsconfig",
+  "license": "MIT",
+  "files": [
+    "*.json"
+  ],
+  "exports": {
+    "./base.json": "./base.json",
+    "./library.json": "./library.json"
+  }
+}

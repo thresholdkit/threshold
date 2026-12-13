@@ -30,7 +30,15 @@ export default defineConfig({
       es6: true,
       node: true
     },
-    ignorePatterns: ["dist/**", "node_modules/**"]
+    ignorePatterns: ["dist/**", "node_modules/**"],
+    rules: {
+      "eslint/no-ternary": "off",
+      "eslint/one-var": ["error", "never"],
+      "eslint/sort-imports": "off",
+      "typescript/consistent-type-definitions": ["error", "type"],
+      "unicorn/filename-case": ["error", { cases: { camelCase: true } }],
+      "unicorn/no-null": "off"
+    }
   },
   staged: {
     "*": "vp check --fix"

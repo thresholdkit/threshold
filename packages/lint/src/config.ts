@@ -5,6 +5,15 @@ export type OxlintOverride = Overrides[number];
 
 export const thresholdLintPlugin = { name: "threshold", specifier: "@thresholdkit/lint" };
 
+// Oxlint built-in plugins the shared rules require.
+export const thresholdLintPlugins: NonNullable<OxlintConfig["plugins"]> = [
+  "eslint",
+  "typescript",
+  "unicorn",
+  "oxc",
+  "import"
+];
+
 export const thresholdLintRules = {
   "eslint/capitalized-comments": "off",
   "eslint/id-length": "off",

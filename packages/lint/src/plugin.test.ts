@@ -3,7 +3,13 @@ import { dirname, join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import { engineOverrides, thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config";
+import {
+  engineOverrides,
+  thresholdLintOverrides,
+  thresholdLintPlugin,
+  thresholdLintPlugins,
+  thresholdLintRules
+} from "./config";
 import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +76,25 @@ describe("@thresholdkit/lint plugin", () => {
       expect(plugin.rules, name).toHaveProperty([name]);
     }
     expect(thresholdLintPlugin).toEqual({ name: "threshold", specifier: "@thresholdkit/lint" });
+  });
+
+  it("lists the oxlint plugins the shared rules need", () => {
+    expect(thresholdLintPlugins).toStrictEqual(["eslint", "typescript", "unicorn", "oxc", "import"]);
+  });
+
+  it("enables a plugin for every configured rule prefix", () => {
+    const configuredRuleKeys = [
+      ...Object.keys(thresholdLintRules),
+      ...thresholdLintOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
+      ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
+    ];
+    const enabledPrefixes = new Set<string>([...thresholdLintPlugins, thresholdLintPlugin.name]);
+
+    for (const key of configuredRuleKeys) {
+      const prefix = key.slice(0, key.indexOf("/"));
+
+      expect(enabledPrefixes.has(prefix), key).toBe(true);
+    }
   });
 
   it("enables the engine authoring rules only for the engine package", () => {

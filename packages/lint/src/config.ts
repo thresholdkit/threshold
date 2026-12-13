@@ -28,8 +28,7 @@ export const thresholdLintRules = {
   "threshold/no-internal-constants-in-tests": "error",
   "threshold/no-literal-union-type": "error",
   "threshold/no-match-subject-in-handler": "error",
-  // Targets `apps/api` service files, which this repo does not have yet.
-  "threshold/no-raw-kysely-sql": "off",
+  "threshold/no-raw-kysely-sql": "error",
   "threshold/no-reexport": "error",
   "threshold/no-repeated-test-setup": "warn",
   "threshold/no-useless-array-copy": "error",
@@ -37,7 +36,7 @@ export const thresholdLintRules = {
   "threshold/prefer-destructured-mock-ids": "error",
   "threshold/prefer-flat-map": "error",
   "threshold/prefer-immutable-array-methods": "error",
-  // Targets the frontend `apps/app` and component-library paths, which this repo does not have yet.
+  // Enabled for the console packages when they exist (M10).
   "threshold/prefer-match-over-compound-ifs": "off",
   "threshold/prefer-match-return-type": "error",
   "threshold/prefer-p-select": "error",

@@ -7,7 +7,8 @@ RuleTester.describe = describe;
 RuleTester.it = it;
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
-const service = "/repo/apps/api/src/features/plans/services/readPlan/readPlan.ts";
+const source = "/repo/packages/engine/src/plans/y.ts";
+const nestedSource = "/repo/packages/engine/src/plans/nested/deeper/read.ts";
 const rawQuery = 'import { sql } from "kysely"; sql`select 1`;';
 const rawCall = 'import { sql } from "kysely"; sql.raw("select 1");';
 
@@ -18,85 +19,87 @@ tester.run("no-raw-kysely-sql", noRawKyselySql, {
       'import { sql } from "kysely"; sql.raw(runtimeValue);',
       'import { sql as query } from "kysely"; query.raw<number>(runtimeValue);',
       'import * as database from "kysely"; database.sql.raw("select 1");'
-    ].map((code) => ({ code, errors: [{ messageId: "useBuilder" }], filename: service })),
+    ].map((code) => ({ code, errors: [{ messageId: "useBuilder" }], filename: source })),
     {
       code: rawQuery,
       errors: [{ messageId: "useBuilder" }],
-      filename: service,
-      name: "direct Kysely sql tag in a service"
+      filename: source,
+      name: "direct Kysely sql tag in package source"
     },
     {
       code: 'import { sql as query } from "kysely"; query<number>`select 1`;',
       errors: [{ messageId: "useBuilder" }],
-      filename: "/repo/apps/api/src/features/plans/services/publish/services/check/check.ts",
-      name: "aliased typed Kysely sql tag in a nested service"
+      filename: nestedSource,
+      name: "aliased typed Kysely sql tag at depth"
     },
     {
       code: 'import * as kysely from "kysely"; kysely.sql`select 1`;',
       errors: [{ messageId: "useBuilder" }],
-      filename: service,
+      filename: source,
       name: "Kysely namespace sql tag"
     },
     {
       code: rawQuery,
       errors: [{ messageId: "useBuilder" }],
-      filename: "apps/api/src/features/plans/services/read.ts",
-      name: "relative service path"
+      filename: "packages/node/src/services/read.ts",
+      name: "relative package path"
     },
     {
       code: rawQuery,
       errors: [{ messageId: "useBuilder" }],
-      filename: String.raw`C:\repo\apps\api\src\features\plans\services\read.ts`,
-      name: "Windows service path"
+      filename: String.raw`C:\repo\packages\engine\src\plans\read.ts`,
+      name: "Windows package path"
     }
   ],
   valid: [
-    ...[
-      "/repo/packages/postgres/src/expressions.ts",
-      "/repo/apps/api/src/database/migrations/123_example.ts",
-      "/repo/apps/api/src/features/plans/routes/read.ts",
-      "/repo/apps/app/src/features/plans/services/read.ts",
-      "/repo/packages/node/src/services/read.ts",
-      "/repo/apps/api/src/features/plans/servicesExtra/read.ts",
-      "/repo/other-apps/api/src/features/plans/services/read.ts"
-    ].flatMap((filename) => [rawQuery, rawCall].map((code) => ({ code, filename }))),
-    { code: 'import { sql } from "another-library"; sql.raw("select 1");', filename: service },
-    { code: 'const sql = other; sql.raw("select 1");', filename: service },
+    { code: rawQuery, filename: "/repo/packages/engine/src/migrations/123_example.ts", name: "migration file" },
+    { code: rawCall, filename: "/repo/packages/engine/src/migrations/123_example.ts", name: "migration raw call" },
+    { code: rawQuery, filename: "/repo/packages/engine/src/plans/read.test.ts", name: "unit test file" },
+    {
+      code: rawQuery,
+      filename: "/repo/packages/engine/src/plans/read.integration.test.ts",
+      name: "integration test file"
+    },
+    { code: rawQuery, filename: "/repo/apps/api/src/features/plans/services/read.ts", name: "outside packages" },
+    { code: rawQuery, filename: "/repo/other-packages/engine/src/plans/read.ts", name: "other folder prefix" },
+    { code: rawQuery, filename: "/repo/packages/engine/lib/read.ts", name: "outside src" },
+    { code: 'import { sql } from "another-library"; sql.raw("select 1");', filename: source },
+    { code: 'const sql = other; sql.raw("select 1");', filename: source },
     {
       code: 'import { sql } from "kysely"; function run(sql) { return sql.raw("select 1"); }',
-      filename: service
+      filename: source
     },
     {
       code: 'import { sql as query } from "kysely"; { const query = other; query.raw("select 1"); }',
-      filename: service
+      filename: source
     },
     {
       code: 'import * as database from "kysely"; function run(database) { return database.sql.raw("select 1"); }',
-      filename: service
+      filename: source
     },
-    { code: 'import * as database from "another-library"; database.sql.raw("select 1");', filename: service },
-    { code: 'import { sql } from "kysely"; other.sql.raw("select 1");', filename: service },
-    { code: 'import { sql } from "kysely"; sql.val("value");', filename: service },
+    { code: 'import * as database from "another-library"; database.sql.raw("select 1");', filename: source },
+    { code: 'import { sql } from "kysely"; other.sql.raw("select 1");', filename: source },
+    { code: 'import { sql } from "kysely"; sql.val("value");', filename: source },
     {
       code: 'import * as database from "kysely"; database.sql.ref("id"); database.sql.val("value");',
-      filename: service
+      filename: source
     },
-    { code: 'import { sql } from "another-library"; sql`select 1`;', filename: service },
-    { code: "const sql = String.raw; sql`hello`;", filename: service },
+    { code: 'import { sql } from "another-library"; sql`select 1`;', filename: source },
+    { code: "const sql = String.raw; sql`hello`;", filename: source },
     {
       code: 'import { sql } from "kysely"; function run(sql) { return sql`hello`; }',
-      filename: service
+      filename: source
     },
     {
       code: 'import { sql as query } from "kysely"; { const query = String.raw; query`hello`; }',
-      filename: service
+      filename: source
     },
     {
       code: 'import * as kysely from "kysely"; function run(kysely) { return kysely.sql`hello`; }',
-      filename: service
+      filename: source
     },
-    { code: 'import { sql } from "kysely"; other.sql`hello`;', filename: service },
-    { code: 'import { sql } from "kysely"; sql.ref("id");', filename: service },
-    { code: 'import * as kysely from "another-library"; kysely.sql`hello`;', filename: service }
+    { code: 'import { sql } from "kysely"; other.sql`hello`;', filename: source },
+    { code: 'import { sql } from "kysely"; sql.ref("id");', filename: source },
+    { code: 'import * as kysely from "another-library"; kysely.sql`hello`;', filename: source }
   ]
 });

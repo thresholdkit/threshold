@@ -51,14 +51,19 @@ const isKyselySqlExpression = ({
   );
 };
 
-// Service code must use builders/helpers: both sql tags and all sql.raw calls are
-// Prohibited, including constant strings. sql.ref and sql.val remain supported.
+// Package source must use builders/helpers: both sql tags and all sql.raw calls are
+// prohibited, including constant strings. sql.ref and sql.val remain supported.
+// Migrations and tests are exempt.
+const isGuardedSource = (filename: string): boolean =>
+  /(?:^|\/)packages\/[^/]+\/src\/(?:.+\/)?[^/]+\.[cm]?[jt]sx?$/.test(filename) &&
+  !/\/migrations\//.test(filename) &&
+  !/\.test\.[cm]?[jt]sx?$/.test(filename);
+
 export default defineRule({
   create(context) {
     const filename = context.filename.replaceAll("\\", "/");
-    const isApiService = /(?:^|\/)apps\/api\/src\/(?:[^/]+\/)*services\/.*\.[cm]?[jt]sx?$/.test(filename);
 
-    if (!isApiService) {
+    if (!isGuardedSource(filename)) {
       return {};
     }
 
@@ -86,7 +91,7 @@ export default defineRule({
   meta: {
     messages: {
       useBuilder:
-        "Use Kysely builders or existing expression helpers instead of raw sql in services. Move unsupported SQL into a small shared helper."
+        "Use Kysely builders or existing expression helpers instead of raw sql in package source. Move unsupported SQL into a small shared helper."
     },
     schema: [],
     type: "problem"

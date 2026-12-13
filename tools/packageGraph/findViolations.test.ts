@@ -3,18 +3,19 @@ import { describe, expect, it } from "vite-plus/test";
 import { type WorkspacePackage, findViolations } from "./findViolations.ts";
 
 const basePackage: WorkspacePackage = {
-    bundles: false,
-    dependencies: [],
-    devDependencies: [],
-    dir: "packages/domain",
-    hasLicenseFile: true,
-    license: "MIT",
-    name: "@thresholdkit/domain",
-    peerDependencies: [],
-    private: false
-  },
-  emptyEdges = {},
-  codesOf = (violations: ReturnType<typeof findViolations>): string[] => violations.map((violation) => violation.code);
+  bundles: false,
+  dependencies: [],
+  devDependencies: [],
+  dir: "packages/domain",
+  hasLicenseFile: true,
+  license: "MIT",
+  name: "@thresholdkit/domain",
+  peerDependencies: [],
+  private: false
+};
+const emptyEdges = {};
+const codesOf = (violations: ReturnType<typeof findViolations>): string[] =>
+  violations.map((violation) => violation.code);
 
 describe("findViolations", () => {
   it("reports missing_license for a public package without a license field", () => {
@@ -57,21 +58,21 @@ describe("findViolations", () => {
   });
 
   it("reports license_direction for devDependencies of a bundling MIT package", () => {
-    const engine = { ...basePackage, dir: "packages/engine", license: "AGPL-3.0-only", name: "@thresholdkit/engine" },
-      violations = findViolations({
-        allowedEdges: { "@thresholdkit/domain": ["@thresholdkit/engine"] },
-        packages: [{ ...basePackage, bundles: true, devDependencies: ["@thresholdkit/engine"] }, engine]
-      });
+    const engine = { ...basePackage, dir: "packages/engine", license: "AGPL-3.0-only", name: "@thresholdkit/engine" };
+    const violations = findViolations({
+      allowedEdges: { "@thresholdkit/domain": ["@thresholdkit/engine"] },
+      packages: [{ ...basePackage, bundles: true, devDependencies: ["@thresholdkit/engine"] }, engine]
+    });
 
     expect(codesOf(violations)).toEqual(["license_direction"]);
   });
 
   it("ignores devDependencies of a non-bundling MIT package for licence direction", () => {
-    const engine = { ...basePackage, dir: "packages/engine", license: "AGPL-3.0-only", name: "@thresholdkit/engine" },
-      violations = findViolations({
-        allowedEdges: { "@thresholdkit/domain": ["@thresholdkit/engine"] },
-        packages: [{ ...basePackage, bundles: false, devDependencies: ["@thresholdkit/engine"] }, engine]
-      });
+    const engine = { ...basePackage, dir: "packages/engine", license: "AGPL-3.0-only", name: "@thresholdkit/engine" };
+    const violations = findViolations({
+      allowedEdges: { "@thresholdkit/domain": ["@thresholdkit/engine"] },
+      packages: [{ ...basePackage, bundles: false, devDependencies: ["@thresholdkit/engine"] }, engine]
+    });
 
     expect(violations).toEqual([]);
   });

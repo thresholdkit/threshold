@@ -1,4 +1,9 @@
-import { thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "@thresholdkit/lint/config";
+import {
+  engineOverrides,
+  thresholdLintOverrides,
+  thresholdLintPlugin,
+  thresholdLintRules
+} from "@thresholdkit/lint/config";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -37,7 +42,7 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true
     },
-    overrides: thresholdLintOverrides,
+    overrides: [...thresholdLintOverrides, ...engineOverrides],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
     rules: thresholdLintRules
   },

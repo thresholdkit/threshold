@@ -23,3 +23,4 @@ jobs:
       - run: vp test run
       - run: vp dlx knip
       - run: vp run check:graph
+      - run: vp run check:plugs

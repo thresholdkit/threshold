@@ -7,6 +7,7 @@
     "test": "vp test run",
     "check": "vp check",
     "check:graph": "vpx tools/packageGraph/checkPackageGraph.ts",
+    "check:plugs": "vpx tools/plugs/checkPlugs.ts",
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "fmt": "vp fmt",

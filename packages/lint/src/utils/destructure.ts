@@ -23,7 +23,7 @@ const isWithin = ({ node, range }: { node: Node; range: Range }): boolean =>
   node.start >= range[0] && node.end <= range[1];
 
 // `run.x` read as a value — not `run.x = …`, `run.x++`, `delete run.x`, or `run.x()` (loses `this`).
-const asFieldRead = (identifier: Node): Nullable<ESTree.MemberExpression> => {
+export const asFieldRead = (identifier: Node): Nullable<ESTree.MemberExpression> => {
   const member = identifier.parent;
 
   if (

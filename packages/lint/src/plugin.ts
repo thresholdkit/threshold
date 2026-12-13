@@ -1,33 +1,55 @@
 import { definePlugin } from "vite-plus/lint/plugins";
 
 import { noLiteralUnionType, preferConstForLiteralTypes } from "./rules/literalTypeRules";
+import { migrationWithSchema } from "./rules/migrationWithSchema";
+import { namedTableConstraints } from "./rules/namedTableConstraints";
 import { noDeepRelativeImports } from "./rules/noDeepRelativeImports";
 import { noDuplicateIdLiterals } from "./rules/noDuplicateIdLiterals";
 import noInternalConstantsInTests from "./rules/noInternalConstantsInTests";
+import { noMatchSubjectInHandler } from "./rules/noMatchSubjectInHandler";
+import noRawKyselySql from "./rules/noRawKyselySql";
 import noReexport from "./rules/noReexport";
+import { noSelectAll } from "./rules/noSelectAll";
 import { noUselessArrayCopy } from "./rules/noUselessArrayCopy";
 import { preferDestructuredMockIds } from "./rules/preferDestructuredMockIds";
 import { preferFlatMap } from "./rules/preferFlatMap";
 import { preferImmutableArrayMethods } from "./rules/preferImmutableArrayMethods";
+import { preferMatchOverCompoundIfs } from "./rules/preferMatchOverCompoundIfs";
+import { preferMatchReturnType } from "./rules/preferMatchReturnType";
+import { preferPSelect } from "./rules/preferPSelect";
+import { preferRecordOverMatch } from "./rules/preferRecordOverMatch";
 import { preferSatisfiesFixtures } from "./rules/preferSatisfiesFixtures";
+import { singleTableDataStatements } from "./rules/singleTableDataStatements";
 import { requireModuleFolder } from "./rules/structureRules";
 import { noRepeatedTestSetup } from "./rules/testBoilerplateRules";
+import { uuidIds } from "./rules/uuidIds";
 
 export default definePlugin({
   meta: { name: "@thresholdkit/lint" },
   rules: {
+    "migration-with-schema": migrationWithSchema,
+    "named-table-constraints": namedTableConstraints,
     "no-deep-relative-imports": noDeepRelativeImports,
     "no-duplicate-id-literals": noDuplicateIdLiterals,
     "no-internal-constants-in-tests": noInternalConstantsInTests,
     "no-literal-union-type": noLiteralUnionType,
+    "no-match-subject-in-handler": noMatchSubjectInHandler,
+    "no-raw-kysely-sql": noRawKyselySql,
     "no-reexport": noReexport,
     "no-repeated-test-setup": noRepeatedTestSetup,
+    "no-select-all": noSelectAll,
     "no-useless-array-copy": noUselessArrayCopy,
     "prefer-const-for-literal-types": preferConstForLiteralTypes,
     "prefer-destructured-mock-ids": preferDestructuredMockIds,
     "prefer-flat-map": preferFlatMap,
     "prefer-immutable-array-methods": preferImmutableArrayMethods,
+    "prefer-match-over-compound-ifs": preferMatchOverCompoundIfs,
+    "prefer-match-return-type": preferMatchReturnType,
+    "prefer-p-select": preferPSelect,
+    "prefer-record-over-match": preferRecordOverMatch,
     "prefer-satisfies-fixtures": preferSatisfiesFixtures,
-    "require-module-folder": requireModuleFolder
+    "require-module-folder": requireModuleFolder,
+    "single-table-data-statements": singleTableDataStatements,
+    "uuid-ids": uuidIds
   }
 });

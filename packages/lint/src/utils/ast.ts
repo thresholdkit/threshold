@@ -12,7 +12,7 @@ export const isFunction = (node: Nullable<Node> | undefined): node is FunctionNo
   node?.type === "FunctionDeclaration";
 
 // Child nodes in source order, for walks the visitor API can't express (e.g. "inside this block").
-const childNodes = (node: Node): Node[] => {
+export const childNodes = (node: Node): Node[] => {
   const children: Node[] = [];
 
   for (const [key, value] of Object.entries(node)) {

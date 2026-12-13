@@ -4,7 +4,9 @@ import {
   createLockKey,
   createPolicyLockKey,
   lockClasses,
+  type LockKey,
   lockKeyErrors,
+  openLockKeys,
   POLICY_LOCK_CLASS_RANGE
 } from "./lockRegistry";
 
@@ -16,6 +18,7 @@ const UNDER_INT4 = -2_147_483_649;
 const POLICY_CLASS = 101;
 const KEY_ID = 7;
 const FRACTIONAL = 1.5;
+const POLICY_CLASSES_NEEDED = 3;
 
 describe("lockRegistry", () => {
   it("open lock classes are fixed", () => {
@@ -24,6 +27,24 @@ describe("lockRegistry", () => {
 
   it("the policy range is fixed", () => {
     expect(POLICY_LOCK_CLASS_RANGE).toStrictEqual([EXPECTED_FIRST, EXPECTED_LAST]);
+  });
+
+  it("no open class falls inside the policy range", () => {
+    const [first, last] = POLICY_LOCK_CLASS_RANGE;
+
+    expect(Object.values(lockClasses).filter((classId) => classId >= first && classId <= last)).toStrictEqual([]);
+  });
+
+  it("the policy range holds at least three classes", () => {
+    const [first, last] = POLICY_LOCK_CLASS_RANGE;
+
+    expect(last - first + 1).toBeGreaterThanOrEqual(POLICY_CLASSES_NEEDED);
+  });
+
+  it("builds the open keys through the validated constructor", () => {
+    expect(openLockKeys.instanceGate).toStrictEqual([lockClasses.instanceGate, 0]);
+    expect(openLockKeys.catalog).toStrictEqual([lockClasses.catalog, 0]);
+    expect(openLockKeys.jobs).toStrictEqual([lockClasses.jobs, 0]);
   });
 });
 
@@ -46,6 +67,21 @@ describe("createLockKey", () => {
     { id: 0, lockClass: Number.NaN }
   ])("rejects $lockClass / $id as not int4", (input) => {
     expect(createLockKey(input)).toStrictEqual({ code: lockKeyErrors.notInt4, ok: false });
+  });
+});
+
+describe("createLockKey and the policy range", () => {
+  it.each([EXPECTED_FIRST, POLICY_CLASS, EXPECTED_LAST])("refuses policy class %s", (lockClass) => {
+    expect(createLockKey({ id: KEY_ID, lockClass })).toStrictEqual({ code: lockKeyErrors.reserved, ok: false });
+  });
+
+  it("rejects a raw tuple where a LockKey is required", () => {
+    const rawKey: [number, number] = [lockClasses.jobs, KEY_ID];
+
+    // @ts-expect-error a raw tuple is not a LockKey
+    const typed: LockKey = rawKey;
+
+    expect(typed).toBe(rawKey);
   });
 });
 

@@ -32,7 +32,7 @@ The first packages land here soon: the engine, the `threshold` CLI and a TypeScr
 
 ## Development
 
-Threshold uses [Vite+](https://viteplus.dev) (`vp`) with pnpm and Node.js 26.
+Threshold uses [Vite+](https://viteplus.dev) (`vp`) for every command. Vite+ drives pnpm as the package manager, and the project uses Node.js 26.
 
 ```sh
 vp install          # install dependencies

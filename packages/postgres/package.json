@@ -1,0 +1,36 @@
+{
+  "name": "@thresholdkit/postgres",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/postgres"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./pools": "./dist/pools.mjs",
+    "./locks/lockRegistry": "./dist/locks/lockRegistry.mjs",
+    "./locks/advisoryLocks": "./dist/locks/advisoryLocks.mjs",
+    "./instanceGate": "./dist/instanceGate.mjs",
+    "./tracks/componentDescriptor": "./dist/tracks/componentDescriptor.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/engine": "workspace:*",
+    "@thresholdkit/shared-utilities": "workspace:*",
+    "@types/pg": "catalog:",
+    "kysely": "catalog:",
+    "pg": "catalog:"
+  }
+}

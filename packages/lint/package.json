@@ -1,6 +1,12 @@
 {
   "name": "@thresholdkit/lint",
+  "version": "0.0.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/lint"
+  },
   "files": [
     "dist"
   ],
@@ -9,6 +15,9 @@
     ".": "./dist/plugin.mjs",
     "./config": "./dist/config.mjs",
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "vp pack",

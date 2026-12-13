@@ -19,12 +19,14 @@ export type WorkspacePackage = {
   peerDependencies: readonly string[];
 };
 
-export type ViolationCode =
-  | "missing_license"
-  | "missing_license_file"
-  | "invalid_license"
-  | "license_direction"
-  | "forbidden_edge";
+export const violationCode = {
+  forbidden_edge: "forbidden_edge",
+  invalid_license: "invalid_license",
+  license_direction: "license_direction",
+  missing_license: "missing_license",
+  missing_license_file: "missing_license_file"
+} as const;
+export type ViolationCode = (typeof violationCode)[keyof typeof violationCode];
 
 export type Violation = {
   code: ViolationCode;
@@ -76,13 +78,17 @@ const licenseDirectionViolations = ({
     return [];
   }
   const declared = [...pkg.dependencies, ...pkg.peerDependencies, ...(pkg.bundles ? pkg.devDependencies : [])];
-  return declared
-    .filter((depName) => packagesByName.get(depName)?.license === agplLicense)
-    .map((depName): Violation => ({
-      code: "license_direction",
-      detail: `depends on ${depName} (${agplLicense}); MIT packages must not depend on AGPL packages`,
-      packageName: pkg.name
-    }));
+  return declared.flatMap((depName) =>
+    packagesByName.get(depName)?.license === agplLicense
+      ? [
+          {
+            code: "license_direction",
+            detail: `depends on ${depName} (${agplLicense}); MIT packages must not depend on AGPL packages`,
+            packageName: pkg.name
+          }
+        ]
+      : []
+  );
 };
 
 const edgeViolations = ({
@@ -97,15 +103,17 @@ const edgeViolations = ({
   const workspaceNames = new Set(packages.map((workspacePackage) => workspacePackage.name));
   const allowed = allowedEdges[pkg.name] ?? [];
   const declared = [...pkg.dependencies, ...pkg.peerDependencies, ...pkg.devDependencies];
-  return declared
-    .filter(
-      (depName) => depName.startsWith(thresholdScope) && workspaceNames.has(depName) && !allowed.includes(depName)
-    )
-    .map((depName): Violation => ({
-      code: "forbidden_edge",
-      detail: `depends on ${depName}, which is not in allowedEdges for ${pkg.name}`,
-      packageName: pkg.name
-    }));
+  return declared.flatMap((depName) =>
+    depName.startsWith(thresholdScope) && workspaceNames.has(depName) && !allowed.includes(depName)
+      ? [
+          {
+            code: "forbidden_edge",
+            detail: `depends on ${depName}, which is not in allowedEdges for ${pkg.name}`,
+            packageName: pkg.name
+          }
+        ]
+      : []
+  );
 };
 
 export const findViolations = ({ packages, allowedEdges }: Workspace): readonly Violation[] => {

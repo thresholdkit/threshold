@@ -1,0 +1,58 @@
+import type { OxlintConfig } from "vite-plus/lint";
+
+type Overrides = NonNullable<OxlintConfig["overrides"]>;
+
+export const thresholdLintPlugin = { name: "threshold", specifier: "@thresholdkit/lint" };
+
+export const thresholdLintRules = {
+  "eslint/capitalized-comments": "off",
+  "eslint/id-length": "off",
+  "eslint/max-statements": "off",
+  "eslint/no-continue": "off",
+  "eslint/no-magic-numbers": ["warn", { ignore: [-1, 0, 1, 2], ignoreArrayIndexes: true, ignoreDefaultValues: true }],
+  "eslint/no-nested-ternary": "error",
+  "eslint/no-ternary": "off",
+  "eslint/no-void": "error",
+  "eslint/one-var": ["error", "never"],
+  "eslint/sort-imports": "off",
+  "import/consistent-type-specifier-style": "off",
+  "import/exports-last": "off",
+  "import/extensions": ["error", "never", { ignorePackages: true }],
+  "import/group-exports": "off",
+  "import/no-named-export": "off",
+  "import/no-nodejs-modules": "off",
+  "import/prefer-default-export": "off",
+  "threshold/no-deep-relative-imports": "error",
+  "threshold/no-duplicate-id-literals": "error",
+  "threshold/no-internal-constants-in-tests": "error",
+  "threshold/no-literal-union-type": "error",
+  "threshold/no-reexport": "error",
+  "threshold/no-repeated-test-setup": "warn",
+  "threshold/no-useless-array-copy": "error",
+  "threshold/prefer-const-for-literal-types": "error",
+  "threshold/prefer-destructured-mock-ids": "error",
+  "threshold/prefer-flat-map": "error",
+  "threshold/prefer-immutable-array-methods": "error",
+  "threshold/prefer-satisfies-fixtures": "warn",
+  // The console apps enable this with their own src path; the rule matches any `src/` path.
+  "threshold/require-module-folder": "off",
+  "typescript/consistent-type-definitions": ["error", "type"],
+  "unicorn/filename-case": ["error", { cases: { camelCase: true } }],
+  "unicorn/no-null": "off"
+} satisfies OxlintConfig["rules"];
+
+export const thresholdLintOverrides: Overrides = [
+  {
+    files: [
+      "**/*.test.{ts,tsx}",
+      "**/*.testUtils.ts",
+      "**/*.typetest.ts",
+      "**/*.misuse.ts",
+      "packages/engine/src/migrations/**/*.ts"
+    ],
+    rules: {
+      "threshold/no-literal-union-type": "off",
+      "threshold/prefer-const-for-literal-types": "off"
+    }
+  }
+];

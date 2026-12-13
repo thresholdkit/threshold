@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { type WorkspacePackage, findViolations } from "./findViolations";
 
-const basePackage: WorkspacePackage = {
+const basePackage = {
   bundles: false,
   dependencies: [],
   devDependencies: [],
@@ -12,7 +12,7 @@ const basePackage: WorkspacePackage = {
   name: "@thresholdkit/domain",
   peerDependencies: [],
   private: false
-};
+} as const satisfies WorkspacePackage;
 const emptyEdges = {};
 const codesOf = (violations: ReturnType<typeof findViolations>): string[] =>
   violations.map((violation) => violation.code);

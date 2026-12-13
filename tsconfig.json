@@ -1,4 +1,4 @@
 {
   "extends": "@thresholdkit/tsconfig/base.json",
-  "include": ["tools/**/*.ts"]
+  "include": ["tools/**/*.ts", "vite.config.ts"]
 }

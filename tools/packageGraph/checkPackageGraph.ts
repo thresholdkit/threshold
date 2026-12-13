@@ -22,9 +22,9 @@ const packageDirs = (root: string): readonly string[] => {
   if (!existsSync(root)) {
     return [];
   }
-  return readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, "package.json")))
-    .map((entry) => join(root, entry.name));
+  return readdirSync(root, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() && existsSync(join(root, entry.name, "package.json")) ? [join(root, entry.name)] : []
+  );
 };
 
 const readManifest = (dir: string): PackageManifest => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));

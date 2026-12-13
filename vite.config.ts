@@ -1,3 +1,4 @@
+import { thresholdLintPlugin, thresholdLintRules } from "@thresholdkit/lint/config";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -31,14 +32,12 @@ export default defineConfig({
       node: true
     },
     ignorePatterns: ["dist/**", "node_modules/**"],
-    rules: {
-      "eslint/no-ternary": "off",
-      "eslint/one-var": ["error", "never"],
-      "eslint/sort-imports": "off",
-      "typescript/consistent-type-definitions": ["error", "type"],
-      "unicorn/filename-case": ["error", { cases: { camelCase: true } }],
-      "unicorn/no-null": "off"
-    }
+    jsPlugins: [thresholdLintPlugin],
+    options: {
+      typeAware: true,
+      typeCheck: true
+    },
+    rules: thresholdLintRules
   },
   staged: {
     "*": "vp check --fix"

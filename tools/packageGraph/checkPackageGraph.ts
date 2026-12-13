@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { allowedEdges } from "./allowedEdges.ts";
-import { type WorkspacePackage, findViolations } from "./findViolations.ts";
+import { allowedEdges } from "./allowedEdges";
+import { type WorkspacePackage, findViolations } from "./findViolations";
 
 type PackageManifest = {
   name: string;

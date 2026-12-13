@@ -1,4 +1,4 @@
-import type { AllowedEdges } from "./allowedEdges.ts";
+import type { AllowedEdges } from "./allowedEdges";
 
 // Local on purpose: tools stay dependency-free and do not import the shared utilities package.
 type Nullable<Value> = Value | null;

@@ -6,7 +6,7 @@
     "prepare": "vp config",
     "test": "vp test run",
     "check": "vp check",
-    "check:graph": "node tools/packageGraph/checkPackageGraph.ts",
+    "check:graph": "vpx tools/packageGraph/checkPackageGraph.ts",
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "fmt": "vp fmt",

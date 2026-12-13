@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type WorkspacePackage, findViolations } from "./findViolations.ts";
+import { type WorkspacePackage, findViolations } from "./findViolations";
 
 const basePackage: WorkspacePackage = {
   bundles: false,

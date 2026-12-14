@@ -184,10 +184,27 @@ describe("@thresholdkit/lint plugin", () => {
     const packagesDir = mkdtempSync(join(tmpdir(), "boundaries-packages-"));
 
     try {
+      mkdirSync(join(packagesDir, "engine"));
+      writeFileSync(join(packagesDir, "engine", "package.json"), JSON.stringify({ license: "AGPL-3.0-only" }));
       mkdirSync(join(packagesDir, "unlicensed"));
       writeFileSync(join(packagesDir, "unlicensed", "package.json"), JSON.stringify({ license: "Proprietary" }));
 
       expect(() => createBoundariesElements({ packagesDir })).toThrow("license must be");
+    } finally {
+      rmSync(packagesDir, { force: true, recursive: true });
+    }
+  });
+
+  it("rejects an engine whose license is not AGPL-3.0-only", () => {
+    const packagesDir = mkdtempSync(join(tmpdir(), "boundaries-engine-"));
+
+    try {
+      mkdirSync(join(packagesDir, "engine"));
+      writeFileSync(join(packagesDir, "engine", "package.json"), JSON.stringify({ license: "MIT" }));
+
+      expect(() => createBoundariesElements({ packagesDir })).toThrow(
+        'engine license must be "AGPL-3.0-only", got MIT'
+      );
     } finally {
       rmSync(packagesDir, { force: true, recursive: true });
     }

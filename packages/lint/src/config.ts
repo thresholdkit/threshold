@@ -33,7 +33,13 @@ export type BoundariesPolicy = {
 export const createBoundariesRule = ({ policies }: { policies: BoundariesPolicy[] }) =>
   ["error", { default: "allow", policies }] satisfies NonNullable<OxlintConfig["rules"]>[string];
 
-export const boundariesElementTypes = { agpl: "agpl", app: "app", dispatch: "dispatch", engine: "engine", mit: "mit" };
+export const boundariesElementTypes = {
+  agpl: "agpl",
+  app: "app",
+  dispatch: "dispatch",
+  engine: "engine",
+  mit: "mit"
+} as const;
 
 const MIT_LICENSE = "MIT";
 const AGPL_LICENSE = "AGPL-3.0-only";
@@ -56,11 +62,20 @@ const readPackageLicense = ({ packageJsonPath }: { packageJsonPath: string }) =>
 };
 
 /**
- * Element order matters: the plugin keeps the first matching element (`elementsSingleMatch` defaults to true),
- * so `dispatch` must precede the `engine` element that also covers its files.
+ * Element order matters: in `@boundaries/elements` the first matching element wins by default,
+ * so `dispatch` must precede the `engine` element that also covers its files. The ordering fixture test proves it.
  * Package elements come from each `packages/<dir>/package.json` license, so a new package is classified on load.
+ * The engine's license is read the same way and must be AGPL-3.0-only.
  */
 export const createBoundariesElements = ({ packagesDir }: { packagesDir: string }): BoundariesElement[] => {
+  const engineLicense = readPackageLicense({ packageJsonPath: join(packagesDir, ENGINE_PACKAGE_DIR, "package.json") });
+
+  if (engineLicense !== AGPL_LICENSE) {
+    throw new Error(
+      `${packagesDir}/${ENGINE_PACKAGE_DIR}: engine license must be "${AGPL_LICENSE}", got ${engineLicense}`
+    );
+  }
+
   const packageDirs = readdirSync(packagesDir, { withFileTypes: true })
     .flatMap((entry) =>
       entry.isDirectory() && existsSync(join(packagesDir, entry.name, "package.json")) ? [entry.name] : []

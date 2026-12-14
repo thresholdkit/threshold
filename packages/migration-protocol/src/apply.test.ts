@@ -8,7 +8,6 @@ import { applyMessageSchema, applyRequestSchema, type ApplyRequest } from "./app
 const CHECKSUM_LENGTH = 64;
 const DRY_RUN_FILE_COUNT = 3;
 const DRY_RUN_HEAD_VERSION = 4;
-const SKIPPED_OP_ID = 3;
 
 const grantOp = { definition: "grant", key: "sso", op: "create" } satisfies Op;
 
@@ -19,22 +18,10 @@ const realRequest = {
     {
       checksum: "b".repeat(CHECKSUM_LENGTH),
       migration: "1796855800165_init",
-      ops: [{ id: 1, op: grantOp, path: "grant:sso" }]
+      ops: [{ op: grantOp, path: "grant:sso" }]
     }
   ]
 } satisfies ApplyRequest;
-
-const requestWithOpIds = (opIds: readonly number[]): unknown => ({
-  dryRun: true,
-  expectedHeadVersion: null,
-  files: [
-    {
-      checksum: "b".repeat(CHECKSUM_LENGTH),
-      migration: "1796855800165_init",
-      ops: opIds.map((id) => ({ id, op: grantOp, path: "grant:sso" }))
-    }
-  ]
-});
 
 describe("applyRequestSchema", () => {
   it("round-trips a real run with one file", () => {
@@ -48,7 +35,7 @@ describe("applyRequestSchema", () => {
       files: Array.from({ length: DRY_RUN_FILE_COUNT }, (_, index) => ({
         checksum: "b".repeat(CHECKSUM_LENGTH),
         migration: `179685580016${index}_init`,
-        ops: [{ id: 1, op: grantOp, path: "grant:sso" }]
+        ops: [{ op: grantOp, path: "grant:sso" }]
       }))
     };
 
@@ -69,17 +56,13 @@ describe("applyRequestSchema", () => {
     expect(applyRequestSchema.safeParse({ dryRun: true, expectedHeadVersion: null, files: [] }).success).toBe(false);
   });
 
-  it("rejects op ids that are not 1..n", () => {
-    expect(applyRequestSchema.safeParse(requestWithOpIds([2])).success).toBe(false);
-    expect(applyRequestSchema.safeParse(requestWithOpIds([1, SKIPPED_OP_ID])).success).toBe(false);
-    expect(applyRequestSchema.safeParse(requestWithOpIds([1, 1])).success).toBe(false);
-  });
+  it("rejects an op entry with an id key", () => {
+    const withId = {
+      ...realRequest,
+      files: [{ ...realRequest.files[0], ops: [{ id: 1, op: grantOp, path: "grant:sso" }] }]
+    };
 
-  it("points the op-id issue at the first bad op", () => {
-    const result = applyRequestSchema.safeParse(requestWithOpIds([1, SKIPPED_OP_ID]));
-
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.path).toStrictEqual(["files", 0, "ops", 1, "id"]);
+    expect(applyRequestSchema.safeParse(withId).success).toBe(false);
   });
 
   it("rejects a migration name over 255 chars", () => {
@@ -104,7 +87,7 @@ describe("applyRequestSchema", () => {
   it("rejects an op with definition role", () => {
     const roleOp = {
       ...realRequest,
-      files: [{ ...realRequest.files[0], ops: [{ id: 1, op: { definition: "role", op: "create" }, path: "role:x" }] }]
+      files: [{ ...realRequest.files[0], ops: [{ op: { definition: "role", op: "create" }, path: "role:x" }] }]
     };
 
     expect(applyRequestSchema.safeParse(roleOp).success).toBe(false);
@@ -114,7 +97,7 @@ describe("applyRequestSchema", () => {
     expectTypeOf<ApplyRequest>().toExtend<{
       dryRun: boolean;
       expectedHeadVersion: number | null;
-      files: readonly { migration: string; checksum: string; ops: readonly { id: number; op: Op; path: string }[] }[];
+      files: readonly { migration: string; checksum: string; ops: readonly { op: Op; path: string }[] }[];
     }>();
   });
 });

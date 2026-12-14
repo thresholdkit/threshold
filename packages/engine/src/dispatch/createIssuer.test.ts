@@ -24,7 +24,7 @@ const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
         {
           checksum: CHECKSUM,
           migration: "init",
-          ops: [{ op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
+          ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
         }
       ]
     },
@@ -134,6 +134,7 @@ describe("createIssuer", () => {
     }).toThrow(TypeError);
     expect(() => {
       issued.command.request.files[0].ops.push({
+        id: 2,
         op: { definition: "namespace", op: "create" },
         path: "items/beta"
       });

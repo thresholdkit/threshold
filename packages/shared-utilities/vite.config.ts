@@ -2,7 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   pack: {
-    entry: ["src/types.ts", "src/output.ts", "src/time.ts"]
+    entry: ["src/*.ts", "!src/*.test.ts", "!src/*.testUtils.ts"]
   },
   test: { name: "shared-utilities" }
 });

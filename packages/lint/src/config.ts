@@ -14,6 +14,16 @@ export const thresholdLintPlugins: NonNullable<OxlintConfig["plugins"]> = [
   "import"
 ];
 
+export const boundariesLintPlugin = "eslint-plugin-boundaries";
+
+// Without an extension list the resolver leaves `.ts` imports unresolved and nothing is checked.
+export const boundariesLintSettings = {
+  "import/resolver": { node: { extensions: [".ts", ".js"] } }
+} satisfies OxlintConfig["settings"];
+
+export const createBoundariesRule = ({ policies }: { policies: Record<string, unknown>[] }) =>
+  ["error", { default: "allow", policies }] satisfies NonNullable<OxlintConfig["rules"]>[string];
+
 export const thresholdLintRules = {
   "eslint/capitalized-comments": "off",
   "eslint/id-length": "off",

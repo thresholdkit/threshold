@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  boundariesLintPlugin,
+  boundariesLintSettings,
+  createBoundariesRule,
   engineOverrides,
   thresholdLintOverrides,
   thresholdLintPlugin,
@@ -95,6 +98,20 @@ describe("@thresholdkit/lint plugin", () => {
 
       expect(enabledPrefixes.has(prefix), key).toBe(true);
     }
+  });
+
+  it("exposes the boundaries plugin and the resolver setting that lets it see TypeScript files", () => {
+    expect(boundariesLintPlugin).toBe("eslint-plugin-boundaries");
+    expect(boundariesLintSettings).toStrictEqual({ "import/resolver": { node: { extensions: [".ts", ".js"] } } });
+  });
+
+  it("builds a boundaries rule that allows by default and applies the given policies", () => {
+    const policy = { disallow: { to: { element: { type: "b" } } }, from: { element: { type: "a" } }, message: "no" };
+
+    expect(createBoundariesRule({ policies: [policy] })).toStrictEqual([
+      "error",
+      { default: "allow", policies: [policy] }
+    ]);
   });
 
   it("enables the engine authoring rules only for the engine package", () => {

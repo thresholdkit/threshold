@@ -1,4 +1,7 @@
 import {
+  boundariesLintPlugin,
+  boundariesLintSettings,
+  createBoundariesRule,
   engineOverrides,
   thresholdLintOverrides,
   thresholdLintPlugin,
@@ -38,14 +41,43 @@ export default defineConfig({
       node: true
     },
     ignorePatterns: ["dist/**", "node_modules/**"],
-    jsPlugins: [thresholdLintPlugin],
+    jsPlugins: [thresholdLintPlugin, boundariesLintPlugin],
     options: {
       typeAware: true,
       typeCheck: true
     },
     overrides: [...thresholdLintOverrides, ...engineOverrides],
     plugins: thresholdLintPlugins,
-    rules: thresholdLintRules
+    rules: {
+      ...thresholdLintRules,
+      "boundaries/dependencies": createBoundariesRule({
+        policies: [
+          {
+            disallow: { to: { element: { type: "engine" } } },
+            from: { element: { type: "mit" } },
+            message: "MIT packages must not import AGPL packages"
+          },
+          {
+            disallow: { to: { element: { type: "dispatch" } } },
+            from: { element: { type: ["mit", "app"] } },
+            message: "Only the engine imports dispatch"
+          }
+        ]
+      })
+    },
+    settings: {
+      ...boundariesLintSettings,
+      "boundaries/elements": [
+        { mode: "full", pattern: "packages/engine/src/dispatch/**", type: "dispatch" },
+        { mode: "full", pattern: "packages/engine/**", type: "engine" },
+        {
+          mode: "full",
+          pattern: "packages/{domain,lint,migration-protocol,shared-utilities,tsconfig}/**",
+          type: "mit"
+        },
+        { mode: "full", pattern: "apps/**", type: "app" }
+      ]
+    }
   },
   staged: {
     "*": "vp check --fix"

@@ -1,5 +1,5 @@
 import { applyErrorCodes, applyMessageTypes, doneStatuses } from "@thresholdkit/domain/applyMessages";
-import { MAX_MIGRATION_NAME_LENGTH, MIN_KEY_LENGTH } from "@thresholdkit/domain/ledger";
+import { MAX_MIGRATION_NAME_LENGTH, MIN_KEY_LENGTH, MIN_OP_ID } from "@thresholdkit/domain/ledger";
 import { z } from "zod";
 
 import { opSchema } from "./ops";
@@ -7,16 +7,31 @@ import { checksumSchema, issuePathSchema, issueSchema, nullableIntSchema, opIdSc
 
 export type ProtocolIssue = z.infer<typeof issueSchema>;
 
-// An op's id on the apply stream is its 1-based position in `ops`.
 const opEntrySchema = z.strictObject({
+  id: opIdSchema,
   op: opSchema,
   path: z.string()
+});
+
+// Ids must run 1..n in order: the runner addresses ops by position on the stream.
+const opsSchema = z.array(opEntrySchema).superRefine((ops, context) => {
+  const badIndex = ops.findIndex((entry, index) => entry.id !== index + MIN_OP_ID);
+
+  if (badIndex === -1) {
+    return;
+  }
+
+  context.addIssue({
+    code: "custom",
+    message: "Op ids must be 1..n in order within a file.",
+    path: [badIndex, "id"]
+  });
 });
 
 const fileSchema = z.strictObject({
   checksum: checksumSchema,
   migration: z.string().min(MIN_KEY_LENGTH).max(MAX_MIGRATION_NAME_LENGTH),
-  ops: z.array(opEntrySchema)
+  ops: opsSchema
 });
 
 const realApplyRequestSchema = z.strictObject({

@@ -18,10 +18,15 @@ const realRequest = {
     {
       checksum: "b".repeat(CHECKSUM_LENGTH),
       migration: "1796855800165_init",
-      ops: [{ op: grantOp, path: "grant:sso" }]
+      ops: [{ id: 1, op: grantOp, path: "grant:sso" }]
     }
   ]
 } satisfies ApplyRequest;
+
+const withOps = (ops: ApplyRequest["files"][number]["ops"]) => ({
+  ...realRequest,
+  files: [{ ...realRequest.files[0], ops }]
+});
 
 describe("applyRequestSchema", () => {
   it("round-trips a real run with one file", () => {
@@ -35,7 +40,7 @@ describe("applyRequestSchema", () => {
       files: Array.from({ length: DRY_RUN_FILE_COUNT }, (_, index) => ({
         checksum: "b".repeat(CHECKSUM_LENGTH),
         migration: `179685580016${index}_init`,
-        ops: [{ op: grantOp, path: "grant:sso" }]
+        ops: [{ id: 1, op: grantOp, path: "grant:sso" }]
       }))
     };
 
@@ -56,13 +61,54 @@ describe("applyRequestSchema", () => {
     expect(applyRequestSchema.safeParse({ dryRun: true, expectedHeadVersion: null, files: [] }).success).toBe(false);
   });
 
-  it("rejects an op entry with an id key", () => {
-    const withId = {
-      ...realRequest,
-      files: [{ ...realRequest.files[0], ops: [{ id: 1, op: grantOp, path: "grant:sso" }] }]
-    };
+  it("accepts op ids 1..n in order", () => {
+    const request = withOps([
+      { id: 1, op: grantOp, path: "grant:sso" },
+      { id: 2, op: grantOp, path: "grant:sso" },
+      { id: 3, op: grantOp, path: "grant:sso" }
+    ]);
 
-    expect(applyRequestSchema.safeParse(withId).success).toBe(false);
+    expect(applyRequestSchema.parse(request)).toStrictEqual(request);
+  });
+
+  it("rejects op ids out of order at the offending op's id path", () => {
+    const result = applyRequestSchema.safeParse(
+      withOps([
+        { id: 2, op: grantOp, path: "grant:sso" },
+        { id: 1, op: grantOp, path: "grant:sso" }
+      ])
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", 0, "id"]]);
+  });
+
+  it("rejects a gap in op ids at the op's id path", () => {
+    const result = applyRequestSchema.safeParse(
+      withOps([
+        { id: 1, op: grantOp, path: "grant:sso" },
+        { id: 3, op: grantOp, path: "grant:sso" }
+      ])
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", 1, "id"]]);
+  });
+
+  it("rejects a duplicate op id at the duplicate's id path", () => {
+    const result = applyRequestSchema.safeParse(
+      withOps([
+        { id: 1, op: grantOp, path: "grant:sso" },
+        { id: 1, op: grantOp, path: "grant:sso" }
+      ])
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", 1, "id"]]);
+  });
+
+  it("rejects op ids starting at 0", () => {
+    expect(applyRequestSchema.safeParse(withOps([{ id: 0, op: grantOp, path: "grant:sso" }])).success).toBe(false);
   });
 
   it("rejects a migration name over 255 chars", () => {
@@ -97,7 +143,7 @@ describe("applyRequestSchema", () => {
     expectTypeOf<ApplyRequest>().toExtend<{
       dryRun: boolean;
       expectedHeadVersion: number | null;
-      files: readonly { migration: string; checksum: string; ops: readonly { op: Op; path: string }[] }[];
+      files: readonly { migration: string; checksum: string; ops: readonly { id: number; op: Op; path: string }[] }[];
     }>();
   });
 });

@@ -10,7 +10,6 @@ type RecordingPoolOptions = {
 
 const NO_ROWS: readonly object[] = [];
 
-// Records every statement a pooled client runs, including transaction control, in order.
 export const createRecordingPool = ({ failOn = null, respond = () => NO_ROWS }: RecordingPoolOptions = {}) => {
   const queries: RecordedQuery[] = [];
   const client = {

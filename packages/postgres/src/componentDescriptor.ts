@@ -6,7 +6,6 @@ export const componentTenancies = {
   scoped: "scoped"
 } as const;
 
-// The engine is scoped; the gateway and modules are instance.
 export type ComponentTenancy = UnionOf<typeof componentTenancies>;
 
 export type ComponentDescriptor = {

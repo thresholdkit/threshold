@@ -37,7 +37,7 @@ const isInt4 = (value: number) => Number.isInteger(value) && value >= INT4_MIN &
 
 const isPolicyClass = (lockClass: number) => lockClass >= POLICY_FIRST_CLASS && lockClass <= POLICY_LAST_CLASS;
 
-// The one place a plain pair becomes a LockKey.
+// Postgres takes two int4 lock keys; anything else fails at the server or wraps silently.
 const buildLockKey = ({ id, lockClass }: { id: number; lockClass: number }) => {
   if (!isInt4(lockClass) || !isInt4(id)) {
     return nook({ code: lockKeyErrors.notInt4 });
@@ -48,8 +48,6 @@ const buildLockKey = ({ id, lockClass }: { id: number; lockClass: number }) => {
   return ok({ key });
 };
 
-// Postgres takes two int4 lock keys; anything else fails at the server or wraps silently.
-// Policy-range classes are refused here so an open use can never collide with a policy.
 export const createLockKey = ({ id, lockClass }: { id: number; lockClass: number }) => {
   if (isPolicyClass(lockClass)) {
     return nook({ code: lockKeyErrors.reserved });
@@ -58,7 +56,6 @@ export const createLockKey = ({ id, lockClass }: { id: number; lockClass: number
   return buildLockKey({ id, lockClass });
 };
 
-// For tenancy policies, whose classes come only from POLICY_LOCK_CLASS_RANGE.
 export const createPolicyLockKey = ({ id, lockClass }: { id: number; lockClass: number }) => {
   if (!isPolicyClass(lockClass)) {
     return nook({ code: lockKeyErrors.notPolicyClass });

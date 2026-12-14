@@ -12,11 +12,7 @@
   ],
   "type": "module",
   "exports": {
-    "./pools": "./dist/pools.mjs",
-    "./locks/lockRegistry": "./dist/locks/lockRegistry.mjs",
-    "./locks/advisoryLocks": "./dist/locks/advisoryLocks.mjs",
-    "./instanceGate": "./dist/instanceGate.mjs",
-    "./tracks/componentDescriptor": "./dist/tracks/componentDescriptor.mjs",
+    "./*": "./dist/*.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {

@@ -16,14 +16,14 @@ const lockFunctions: Record<AdvisoryLockMode, string> = {
 };
 
 // Never waits, so the loser learns at once. Transaction-scoped, so a dropped connection cannot leave it held.
-export const tryTransactionLock = async <DB>({
+export const tryTransactionLock = async <Database>({
   key: [classId, key],
   mode,
   tx
 }: {
   key: LockKey;
   mode: AdvisoryLockMode;
-  tx: Pick<Transaction<DB>, "selectNoFrom">;
+  tx: Pick<Transaction<Database>, "selectNoFrom">;
 }): Promise<boolean> => {
   const { acquired } = await tx
     .selectNoFrom((eb) => eb.fn<boolean>(lockFunctions[mode], [eb.val(classId), eb.val(key)]).as("acquired"))

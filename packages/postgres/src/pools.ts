@@ -22,7 +22,6 @@ export type PoolLimits = {
   maxLifetimeSeconds: number;
 };
 
-// The pool the engine runs on; pg.Pool satisfies it.
 export type RuntimePool = PostgresPool;
 
 // For work that spans tenants or tracks: migration, preflight, reconcile and owner bootstrap.

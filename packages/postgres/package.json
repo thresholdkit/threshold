@@ -29,5 +29,8 @@
     "kysely": "catalog:",
     "pg": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@thresholdkit/postgres-testkit": "workspace:*"
   }
 }

@@ -3,8 +3,8 @@
   "ignoreDependencies": ["@typescript/native-preview"],
   "workspaces": {
     ".": {
-      "entry": ["tools/**/*.ts"]
+      "entry": ["tools/**/*.ts", "vite.integration.config.ts"]
     },
-    "packages/*": {}
+    "packages/*": { "entry": ["src/**/*.integration.test.ts"] }
   }
 }

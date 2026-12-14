@@ -64,5 +64,6 @@ export default defineConfig({
   },
   staged: {
     "*": "vp check --fix"
-  }
+  },
+  test: { exclude: ["**/node_modules/**", "**/dist/**", "**/*.integration.test.ts"] }
 });

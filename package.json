@@ -6,6 +6,7 @@
   "scripts": {
     "prepare": "vp config && vp run -r build",
     "test": "vp test run",
+    "test:integration": "vp test run --config vite.integration.config.ts",
     "check": "vp check",
     "release:bump": "vpx tools/release/bumpVersions.ts",
     "release:verify": "vpx tools/release/verifyRelease.ts",

@@ -1,6 +1,8 @@
 import {
   boundariesLintPlugin,
   boundariesLintSettings,
+  boundariesPolicies,
+  createBoundariesElements,
   createBoundariesRule,
   engineOverrides,
   thresholdLintOverrides,
@@ -8,6 +10,7 @@ import {
   thresholdLintPlugins,
   thresholdLintRules
 } from "@thresholdkit/lint/config";
+import { join } from "node:path";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -40,7 +43,7 @@ export default defineConfig({
       es6: true,
       node: true
     },
-    ignorePatterns: ["dist/**", "node_modules/**"],
+    ignorePatterns: ["dist/**", "node_modules/**", "**/fixtures/**"],
     jsPlugins: [thresholdLintPlugin, boundariesLintPlugin],
     options: {
       typeAware: true,
@@ -50,33 +53,11 @@ export default defineConfig({
     plugins: thresholdLintPlugins,
     rules: {
       ...thresholdLintRules,
-      "boundaries/dependencies": createBoundariesRule({
-        policies: [
-          {
-            disallow: { to: { element: { type: "engine" } } },
-            from: { element: { type: "mit" } },
-            message: "MIT packages must not import AGPL packages"
-          },
-          {
-            disallow: { to: { element: { type: "dispatch" } } },
-            from: { element: { type: ["mit", "app"] } },
-            message: "Only the engine imports dispatch"
-          }
-        ]
-      })
+      "boundaries/dependencies": createBoundariesRule({ policies: boundariesPolicies })
     },
     settings: {
       ...boundariesLintSettings,
-      "boundaries/elements": [
-        { mode: "full", pattern: "packages/engine/src/dispatch/**", type: "dispatch" },
-        { mode: "full", pattern: "packages/engine/**", type: "engine" },
-        {
-          mode: "full",
-          pattern: "packages/{domain,lint,migration-protocol,shared-utilities,tsconfig}/**",
-          type: "mit"
-        },
-        { mode: "full", pattern: "apps/**", type: "app" }
-      ]
+      "boundaries/elements": createBoundariesElements({ packagesDir: join(import.meta.dirname, "packages") })
     }
   },
   staged: {

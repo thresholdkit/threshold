@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
@@ -6,6 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   boundariesLintPlugin,
   boundariesLintSettings,
+  createBoundariesElements,
   createBoundariesRule,
   engineOverrides,
   thresholdLintOverrides,
@@ -159,6 +161,35 @@ describe("@thresholdkit/lint plugin", () => {
 
     for (const file of ruleFiles) {
       expect(pluginSource, file).toContain(`./rules/${file.replace(/\.ts$/, "")}"`);
+    }
+  });
+
+  it("classifies every workspace package by license, with dispatch ahead of engine", () => {
+    const packagesDir = join(srcDir, "..", "..");
+    const elements = createBoundariesElements({ packagesDir });
+    const patterns = elements.map(({ pattern }) => pattern);
+    const packageDirs = readdirSync(packagesDir, { withFileTypes: true }).filter(
+      (entry) => entry.isDirectory() && existsSync(join(packagesDir, entry.name, "package.json"))
+    );
+
+    for (const { name } of packageDirs) {
+      expect(patterns, name).toContain(`packages/${name}/**`);
+    }
+    expect(patterns.indexOf("packages/engine/src/dispatch/**")).toBeLessThan(patterns.indexOf("packages/engine/**"));
+    expect(elements.find(({ pattern }) => pattern === "packages/lint/**")?.type).toBe("mit");
+    expect(elements.find(({ pattern }) => pattern === "packages/engine/**")?.type).toBe("engine");
+  });
+
+  it("rejects a package whose license is not classified", () => {
+    const packagesDir = mkdtempSync(join(tmpdir(), "boundaries-packages-"));
+
+    try {
+      mkdirSync(join(packagesDir, "unlicensed"));
+      writeFileSync(join(packagesDir, "unlicensed", "package.json"), JSON.stringify({ license: "Proprietary" }));
+
+      expect(() => createBoundariesElements({ packagesDir })).toThrow("license must be");
+    } finally {
+      rmSync(packagesDir, { force: true, recursive: true });
     }
   });
 });

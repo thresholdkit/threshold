@@ -87,14 +87,11 @@ const findPolicyMismatch = ({
 const reportsOf = ({ known, ledgers }: { known: readonly KnownTrack[]; ledgers: TrackLedgers }) => {
   const knownNames = new Set(known.map(({ name }) => name));
   const knownReports = known.map(({ migrations, name }): TrackReport => {
-    const ledger = ledgers.get(name);
+    const ledger = ledgers.get(name) ?? [];
 
     return {
       known: true,
-      state:
-        ledger === undefined
-          ? classifyTrack({ code: sortNames(migrations), ledger: [] })
-          : classifyTrack({ code: sortNames(migrations), ledger: sortNames(ledger) }),
+      state: classifyTrack({ code: sortNames(migrations), ledger: sortNames(ledger) }),
       track: name
     };
   });

@@ -1,0 +1,4 @@
+{
+  "extends": "@thresholdkit/tsconfig/library.json",
+  "include": ["src/**/*", "vite.config.ts"]
+}

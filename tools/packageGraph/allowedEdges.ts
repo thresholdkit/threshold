@@ -12,7 +12,7 @@ export const allowedEdges: AllowedEdges = {
   ],
   "@thresholdkit/gateway": ["@thresholdkit/engine", "@thresholdkit/postgres"],
   "@thresholdkit/instance-ops": ["@thresholdkit/gateway", "@thresholdkit/postgres"],
-  "@thresholdkit/lint": [],
+  "@thresholdkit/lint": ["@thresholdkit/shared-utilities"],
   "@thresholdkit/migration-contract": [],
   "@thresholdkit/migration-protocol": ["@thresholdkit/domain"],
   "@thresholdkit/migrator-testkit": [],

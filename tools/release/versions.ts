@@ -1,5 +1,4 @@
-// Local on purpose: tools stay dependency-free and do not import the shared utilities package.
-type Nullable<Value> = Value | null;
+import type { Nullable } from "@thresholdkit/shared-utilities/types";
 
 export type Manifest = { name: string; private: boolean; version: string };
 

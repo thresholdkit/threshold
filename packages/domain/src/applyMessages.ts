@@ -1,7 +1,5 @@
 import type { UnionOf } from "@thresholdkit/shared-utilities/types";
 
-// Objects rather than arrays: UnionOf indexes every key, which on an array would also include `length` and methods.
-
 export const applyMessageTypes = {
   done: "done",
   error: "error",

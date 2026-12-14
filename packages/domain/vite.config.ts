@@ -2,7 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   pack: {
-    entry: ["src/applyMessages.ts", "src/catalogPaths.ts", "src/ledger.ts"]
+    entry: ["src/*.ts", "!src/*.test.ts", "!src/*.testUtils.ts"]
   },
   test: { name: "domain" }
 });

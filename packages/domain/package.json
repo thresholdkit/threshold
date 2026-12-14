@@ -12,9 +12,7 @@
   ],
   "type": "module",
   "exports": {
-    "./applyMessages": "./dist/applyMessages.mjs",
-    "./catalogPaths": "./dist/catalogPaths.mjs",
-    "./ledger": "./dist/ledger.mjs",
+    "./*": "./dist/*.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {

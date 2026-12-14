@@ -1,4 +1,4 @@
-import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol/migration/catalog";
+import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol/catalog";
 
 import { nook, ok } from "@thresholdkit/shared-utilities/output";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -11,26 +11,26 @@ import { createDispatcher } from "./createDispatcher";
 import { createIssuer } from "./createIssuer";
 import { createStorageDouble } from "./storageDouble.testUtils";
 
-type Ref = { scopeId: string };
+type TestTenantRef = { scopeId: string };
 type ReadCommand = Extract<EngineCommand, { type: "catalog.read" }>;
 type LedgerCommand = Extract<EngineCommand, { type: "catalog.ledger" }>;
 
-const REF = { scopeId: "scope" } satisfies Ref;
-const OTHER_REF = { scopeId: "other" } satisfies Ref;
+const REF = { scopeId: "scope" } satisfies TestTenantRef;
+const OTHER_REF = { scopeId: "other" } satisfies TestTenantRef;
 const CATALOG = { grants: {}, limits: {}, namespaces: {}, plans: {}, version: null } satisfies CatalogResponse;
 const LEDGER = [] satisfies LedgerResponse;
 const READ_RESULT = ok({ catalog: CATALOG });
 const LEDGER_RESULT = ok({ ledger: LEDGER });
 const UNAUTHORIZED = { code: "unauthorized_call", ok: false };
 
-const readCall = (): Authorized<ReadCommand, Ref> => ({
+const readCall = (): Authorized<ReadCommand, TestTenantRef> => ({
   actor: "actor",
   command: { type: "catalog.read", version: null },
   requestId: "request",
   tenant: REF
 });
 
-const ledgerCall = (): Authorized<LedgerCommand, Ref> => ({
+const ledgerCall = (): Authorized<LedgerCommand, TestTenantRef> => ({
   actor: "actor",
   command: { type: "catalog.ledger" },
   requestId: "request",
@@ -38,12 +38,12 @@ const ledgerCall = (): Authorized<LedgerCommand, Ref> => ({
 });
 
 const setUp = () => {
-  const storage = createStorageDouble<Ref>();
-  const issuer = createIssuer<Ref>();
+  const storage = createStorageDouble<TestTenantRef>();
+  const issuer = createIssuer<TestTenantRef>();
   const readHandler = vi.fn<CommandHandler<ReadCommand>>(async () => READ_RESULT);
   const ledgerHandler = vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT);
   const handlers = { "catalog.ledger": ledgerHandler, "catalog.read": readHandler } satisfies CommandHandlers;
-  const dispatcher = createDispatcher<Ref>({ handlers, isIssued: issuer.isIssued, storage: storage.storage });
+  const dispatcher = createDispatcher<TestTenantRef>({ handlers, isIssued: issuer.isIssued, storage: storage.storage });
 
   return { dispatcher, issuer, ledgerHandler, readHandler, storage };
 };
@@ -56,7 +56,7 @@ describe("createDispatcher", () => {
     await dispatcher.run(call);
 
     expect(storage.scopes).toEqual([
-      expect.objectContaining({ isolation: "repeatable read", readOnly: true, tenant: REF })
+      expect.objectContaining({ accessMode: "read only", isolation: "repeatable read", tenant: REF })
     ]);
     expect(readHandler.mock.calls[0]?.[0]).toStrictEqual({
       actor: "actor",
@@ -83,7 +83,7 @@ describe("createDispatcher", () => {
     await dispatcher.run(call);
 
     expect(storage.scopes).toEqual([
-      expect.objectContaining({ isolation: "repeatable read", readOnly: true, tenant: REF })
+      expect.objectContaining({ accessMode: "read only", isolation: "repeatable read", tenant: REF })
     ]);
     expect(ledgerHandler.mock.calls[0]?.[0]).toStrictEqual({
       actor: "actor",
@@ -103,7 +103,7 @@ describe("createDispatcher", () => {
 
   it("refuses an object that inherits from an issued call", async () => {
     const { dispatcher, issuer, readHandler, storage } = setUp();
-    const forged: Authorized<ReadCommand, Ref> = Object.create(issuer.issue(readCall()));
+    const forged: Authorized<ReadCommand, TestTenantRef> = Object.create(issuer.issue(readCall()));
 
     expect(await dispatcher.run(forged)).toStrictEqual(UNAUTHORIZED);
     expect(storage.scopes).toHaveLength(0);
@@ -134,8 +134,8 @@ describe("createDispatcher", () => {
 
   it("surfaces the storage's own error when storage wraps instead of rethrowing", async () => {
     // Documents the storagePort contract: only an unchanged rethrow lets the failure result reach the caller.
-    const { tx } = createStorageDouble<Ref>();
-    const wrapping: EngineStorage<Ref> = {
+    const { tx } = createStorageDouble<TestTenantRef>();
+    const wrapping: EngineStorage<TestTenantRef> = {
       tenantScoped: async ({ work }) => {
         try {
           return await work(tx);
@@ -144,13 +144,13 @@ describe("createDispatcher", () => {
         }
       }
     };
-    const issuer = createIssuer<Ref>();
+    const issuer = createIssuer<TestTenantRef>();
     const failure = nook({ code: catalogReadErrorCodes.versionNotFound, message: "missing" });
     const handlers = {
       "catalog.ledger": vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT),
       "catalog.read": vi.fn<CommandHandler<ReadCommand>>(async () => failure)
     } satisfies CommandHandlers;
-    const dispatcher = createDispatcher<Ref>({ handlers, isIssued: issuer.isIssued, storage: wrapping });
+    const dispatcher = createDispatcher<TestTenantRef>({ handlers, isIssued: issuer.isIssued, storage: wrapping });
 
     const call = issuer.issue(readCall());
 
@@ -179,11 +179,11 @@ describe("createDispatcher", () => {
     expect(await dispatcher.run(unissuedApply)).toStrictEqual(UNAUTHORIZED);
   });
 
-  it("rejects a call whose tenant does not match the dispatcher's Ref at compile time", async () => {
+  it("rejects a call whose tenant does not match the dispatcher's tenant type at compile time", async () => {
     const { dispatcher, storage } = setUp();
     const nullTenantCall = createIssuer<null>().issue({ ...readCall(), tenant: null });
 
-    // @ts-expect-error a null tenant does not match the dispatcher's Ref
+    // @ts-expect-error a null tenant does not match the dispatcher's tenant type
     expect(await dispatcher.run(nullTenantCall)).toStrictEqual(UNAUTHORIZED);
     expect(storage.scopes).toHaveLength(0);
   });
@@ -192,7 +192,7 @@ describe("createDispatcher", () => {
     const { readHandler, storage, issuer } = setUp();
     const incompleteHandlers = { "catalog.read": readHandler };
 
-    const dispatcher = createDispatcher<Ref>({
+    const dispatcher = createDispatcher<TestTenantRef>({
       // @ts-expect-error catalog.ledger handler is missing
       handlers: incompleteHandlers,
       isIssued: issuer.isIssued,

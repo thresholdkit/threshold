@@ -5,17 +5,16 @@ import type { ApplyCommand, EngineCommand } from "../engineCommand";
 
 import { createIssuer } from "./createIssuer";
 
-type Ref = { scopeId: string };
+type TestTenantRef = { scopeId: string };
 type ReadCommand = Extract<EngineCommand, { type: "catalog.read" }>;
 
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
 const SYMBOL_KEY = Symbol("symbolKey");
-const REF = { scopeId: "scope" } satisfies Ref;
-const OTHER_REF = { scopeId: "other" } satisfies Ref;
+const REF = { scopeId: "scope" } satisfies TestTenantRef;
+const OTHER_REF = { scopeId: "other" } satisfies TestTenantRef;
 
-// A factory, because each call starts from fresh caller-owned objects.
-const applyCall = (): Authorized<ApplyCommand, Ref> => ({
+const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
   actor: "actor",
   command: {
     request: {
@@ -25,7 +24,7 @@ const applyCall = (): Authorized<ApplyCommand, Ref> => ({
         {
           checksum: CHECKSUM,
           migration: "init",
-          ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
+          ops: [{ op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
         }
       ]
     },
@@ -35,7 +34,7 @@ const applyCall = (): Authorized<ApplyCommand, Ref> => ({
   tenant: REF
 });
 
-const readCall = (): Authorized<ReadCommand, Ref> => ({
+const readCall = (): Authorized<ReadCommand, TestTenantRef> => ({
   actor: "actor",
   command: { type: "catalog.read", version: null },
   requestId: "request",
@@ -44,7 +43,7 @@ const readCall = (): Authorized<ReadCommand, Ref> => ({
 
 describe("createIssuer", () => {
   it("issue returns a deeply frozen call", () => {
-    const issued = createIssuer<Ref>().issue(applyCall());
+    const issued = createIssuer<TestTenantRef>().issue(applyCall());
 
     expect(Object.isFrozen(issued)).toBe(true);
     expect(Object.isFrozen(issued.command)).toBe(true);
@@ -55,7 +54,7 @@ describe("createIssuer", () => {
 
   it("returns a snapshot, not the caller's object, and later caller mutation does not reach it", () => {
     const caller = readCall();
-    const issued = createIssuer<Ref>().issue(caller);
+    const issued = createIssuer<TestTenantRef>().issue(caller);
 
     expect(issued).not.toBe(caller);
     expect(issued.command).not.toBe(caller.command);
@@ -77,14 +76,14 @@ describe("createIssuer", () => {
     };
     const caller = Object.assign(Object.create(inherited), { actor: "actor", requestId: "request", tenant: REF });
 
-    expect(() => createIssuer<Ref>().issue(caller)).toThrow(TypeError);
+    expect(() => createIssuer<TestTenantRef>().issue(caller)).toThrow(TypeError);
     expect(Object.isFrozen(secret)).toBe(false);
   });
 
   it("refuses a Proxy input with TypeError", () => {
     const proxy = new Proxy(readCall(), {});
 
-    expect(() => createIssuer<Ref>().issue(proxy)).toThrow(TypeError);
+    expect(() => createIssuer<TestTenantRef>().issue(proxy)).toThrow(TypeError);
   });
 
   it("refuses an own accessor property and freezes nothing", () => {
@@ -95,7 +94,7 @@ describe("createIssuer", () => {
       }
     };
 
-    expect(() => createIssuer<Ref>().issue({ ...readCall(), command })).toThrow(TypeError);
+    expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), command })).toThrow(TypeError);
     expect(Object.isFrozen(command)).toBe(false);
   });
 
@@ -103,7 +102,7 @@ describe("createIssuer", () => {
     const command = Object.create({ type: "catalog.read" });
     Object.assign(command, { version: null });
 
-    expect(() => createIssuer<Ref>().issue({ ...readCall(), command })).toThrow(TypeError);
+    expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), command })).toThrow(TypeError);
   });
 
   it("refuses symbol-keyed and non-enumerable values rather than dropping them", () => {
@@ -112,8 +111,8 @@ describe("createIssuer", () => {
     const hiddenTenant = { scopeId: "scope" };
     Object.defineProperty(hiddenTenant, "hidden", { enumerable: false, value: { deep: 1 } });
 
-    expect(() => createIssuer<Ref>().issue({ ...readCall(), tenant })).toThrow(TypeError);
-    expect(() => createIssuer<Ref>().issue({ ...readCall(), tenant: hiddenTenant })).toThrow(TypeError);
+    expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), tenant })).toThrow(TypeError);
+    expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), tenant: hiddenTenant })).toThrow(TypeError);
   });
 
   it("refuses a cyclic input with TypeError and leaves the caller unfrozen", () => {
@@ -121,19 +120,20 @@ describe("createIssuer", () => {
     cyclicTenant.self = cyclicTenant;
     const command = { type: "catalog.read", version: null } as const satisfies ReadCommand;
 
-    expect(() => createIssuer<Ref>().issue({ ...readCall(), command, tenant: cyclicTenant })).toThrow(TypeError);
+    expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), command, tenant: cyclicTenant })).toThrow(
+      TypeError
+    );
     expect(Object.isFrozen(command)).toBe(false);
   });
 
   it("mutating an issued apply call throws TypeError", () => {
-    const issued = createIssuer<Ref>().issue(applyCall());
+    const issued = createIssuer<TestTenantRef>().issue(applyCall());
 
     expect(() => {
       issued.command.request.expectedHeadVersion = 3;
     }).toThrow(TypeError);
     expect(() => {
       issued.command.request.files[0].ops.push({
-        id: 2,
         op: { definition: "namespace", op: "create" },
         path: "items/beta"
       });
@@ -141,7 +141,7 @@ describe("createIssuer", () => {
   });
 
   it("mutating an issued read call throws TypeError", () => {
-    const issued = createIssuer<Ref>().issue(readCall());
+    const issued = createIssuer<TestTenantRef>().issue(readCall());
 
     expect(() => {
       issued.command.version = 2;
@@ -149,7 +149,7 @@ describe("createIssuer", () => {
   });
 
   it("isIssued is true only for the issued object", () => {
-    const issuer = createIssuer<Ref>();
+    const issuer = createIssuer<TestTenantRef>();
     const issued = issuer.issue(applyCall());
 
     expect(issuer.isIssued(issued)).toBe(true);
@@ -160,8 +160,8 @@ describe("createIssuer", () => {
   });
 
   it("a call issued by one issuer is not issued for another", () => {
-    const issued = createIssuer<Ref>().issue(applyCall());
+    const issued = createIssuer<TestTenantRef>().issue(applyCall());
 
-    expect(createIssuer<Ref>().isIssued(issued)).toBe(false);
+    expect(createIssuer<TestTenantRef>().isIssued(issued)).toBe(false);
   });
 });

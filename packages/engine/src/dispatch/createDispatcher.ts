@@ -23,25 +23,25 @@ class CommandFailedError extends Error {
 }
 
 // The registry is keyed by command type, which the compiler cannot correlate with a generic command.
-const handlerFor = <C extends RunCommand>(handlers: CommandHandlers, command: C): CommandHandler<C> =>
-  handlers[command.type] as unknown as CommandHandler<C>;
+const handlerFor = <Command extends RunCommand>(handlers: CommandHandlers, command: Command): CommandHandler<Command> =>
+  handlers[command.type] as unknown as CommandHandler<Command>;
 
-export const createDispatcher = <Ref>({
+export const createDispatcher = <TenantRef>({
   storage,
   handlers,
   isIssued
 }: {
-  storage: EngineStorage<Ref>;
+  storage: EngineStorage<TenantRef>;
   handlers: CommandHandlers;
   isIssued: (call: object) => boolean;
-}): Pick<Engine<Ref>, "run"> => {
-  const invoke = async <C extends RunCommand>({
+}): Pick<Engine<TenantRef>, "run"> => {
+  const invoke = async <Command extends RunCommand>({
     call,
     tx
   }: {
-    call: Authorized<C, Ref>;
-    tx: Parameters<CommandHandler<C>>[0]["tx"];
-  }): Promise<CommandResult<C>> => {
+    call: Authorized<Command, TenantRef>;
+    tx: Parameters<CommandHandler<Command>>[0]["tx"];
+  }): Promise<CommandResult<Command>> => {
     const { actor, command, requestId } = call;
     const result = await handlerFor(handlers, command)({ actor, command, requestId, tx });
 
@@ -52,24 +52,24 @@ export const createDispatcher = <Ref>({
     return result;
   };
 
-  const run = async <C extends RunCommand>(call: Authorized<C, Ref>): Promise<RunResult<C>> => {
+  const run = async <Command extends RunCommand>(call: Authorized<Command, TenantRef>): Promise<RunResult<Command>> => {
     if (!isIssued(call)) {
       return nook({ code: engineErrorCodes.unauthorizedCall });
     }
 
-    const { isolation, readOnly } = commandTransactions[call.command.type];
+    const { accessMode, isolation } = commandTransactions[call.command.type];
 
     try {
       return await storage.tenantScoped({
+        accessMode,
         isolation,
-        readOnly,
         tenant: call.tenant,
         work: (tx) => invoke({ call, tx })
       });
     } catch (error) {
       // Return the expected failure only after the rollback resolves; rollback errors escape.
       if (error instanceof CommandFailedError) {
-        return error.result as CommandResult<C>;
+        return error.result as CommandResult<Command>;
       }
 
       throw error;

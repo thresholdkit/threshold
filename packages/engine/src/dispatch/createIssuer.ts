@@ -54,14 +54,13 @@ const toPlainSnapshot = <Call>(call: Call): Call => {
   }
 };
 
-// Each issuer keeps its own registry, so a call issued by one issuer is not issued by another.
 // issue never freezes the caller's object: it returns a frozen snapshot, and only that snapshot is registered.
-export const createIssuer = <Ref>() => {
+export const createIssuer = <TenantRef>() => {
   const issuedCalls = new WeakSet<object>();
 
   return {
     isIssued: (call: object): boolean => issuedCalls.has(call),
-    issue: <C extends EngineCommand>(call: Authorized<C, Ref>): Authorized<C, Ref> => {
+    issue: <Command extends EngineCommand>(call: Authorized<Command, TenantRef>): Authorized<Command, TenantRef> => {
       assertPlainData(call, new WeakSet());
 
       const snapshot = deepFreeze(toPlainSnapshot(call));

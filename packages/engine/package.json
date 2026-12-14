@@ -12,10 +12,7 @@
   ],
   "type": "module",
   "exports": {
-    "./storagePort": "./dist/storagePort.mjs",
-    "./pgErrors": "./dist/pgErrors.mjs",
-    "./engineCommand": "./dist/engineCommand.mjs",
-    "./engine": "./dist/engine.mjs",
+    "./*": "./dist/*.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {

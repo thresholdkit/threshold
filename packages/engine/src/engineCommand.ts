@@ -1,10 +1,16 @@
-import type { ApplyRequest } from "@thresholdkit/migration-protocol/migration/apply";
-import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol/migration/catalog";
+import type { ApplyRequest } from "@thresholdkit/migration-protocol/apply";
+import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol/catalog";
 import type { FailureOutput, Nullable, SuccessOutput } from "@thresholdkit/shared-utilities/types";
 
 import type { EngineDB } from "./engineDb";
 
-import { type TenantIsolation, type TenantTransaction, tenantIsolationLevels } from "./storagePort";
+import {
+  type TenantAccessMode,
+  type TenantIsolation,
+  type TenantTransaction,
+  tenantAccessModes,
+  tenantIsolationLevels
+} from "./storagePort";
 
 export const engineCommandTypes = {
   catalogApply: "catalog.apply",
@@ -24,26 +30,35 @@ export const catalogReadErrorCodes = {
   versionNotFound: "versionNotFound"
 } as const;
 
-export type CommandResult<C extends RunCommand> = {
+export type CommandResult<Command extends RunCommand> = {
   [engineCommandTypes.catalogRead]:
     | SuccessOutput<{ catalog: CatalogResponse }>
     | FailureOutput<{ code: typeof catalogReadErrorCodes.versionNotFound; message: string }>;
   [engineCommandTypes.catalogLedger]: SuccessOutput<{ ledger: LedgerResponse }>;
-}[C["type"]];
+}[Command["type"]];
 
-export type CommandHandler<C extends RunCommand> = (a: {
-  command: C;
+export type CommandHandler<Command extends RunCommand> = (a: {
+  command: Command;
   actor: string;
   requestId: string;
   tx: TenantTransaction<EngineDB>;
-}) => Promise<CommandResult<C>>;
+}) => Promise<CommandResult<Command>>;
 
 export type CommandHandlers = {
-  [K in RunCommand["type"]]: CommandHandler<Extract<RunCommand, { type: K }>>;
+  [CommandType in RunCommand["type"]]: CommandHandler<Extract<RunCommand, { type: CommandType }>>;
 };
 
-// Reads that span several statements take one snapshot; a single-statement read needs none.
-export const commandTransactions: Record<RunCommand["type"], { isolation: TenantIsolation; readOnly: boolean }> = {
-  [engineCommandTypes.catalogRead]: { isolation: tenantIsolationLevels.repeatableRead, readOnly: true },
-  [engineCommandTypes.catalogLedger]: { isolation: tenantIsolationLevels.repeatableRead, readOnly: true }
+// Multi-statement reads need one snapshot.
+export const commandTransactions: Record<
+  RunCommand["type"],
+  { accessMode: TenantAccessMode; isolation: TenantIsolation }
+> = {
+  [engineCommandTypes.catalogRead]: {
+    accessMode: tenantAccessModes.readOnly,
+    isolation: tenantIsolationLevels.repeatableRead
+  },
+  [engineCommandTypes.catalogLedger]: {
+    accessMode: tenantAccessModes.readOnly,
+    isolation: tenantIsolationLevels.repeatableRead
+  }
 };

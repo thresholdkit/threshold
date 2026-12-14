@@ -1,5 +1,5 @@
 import type { UnionOf } from "@thresholdkit/shared-utilities/types";
-import type { IsolationLevel, Transaction } from "kysely";
+import type { AccessMode, IsolationLevel, Transaction } from "kysely";
 
 import type { EngineDB } from "./engineDb";
 
@@ -10,6 +10,13 @@ export const tenantIsolationLevels = {
 
 export type TenantIsolation = UnionOf<typeof tenantIsolationLevels>;
 
+export const tenantAccessModes = {
+  readOnly: "read only",
+  readWrite: "read write"
+} as const satisfies Record<string, AccessMode>;
+
+export type TenantAccessMode = UnionOf<typeof tenantAccessModes>;
+
 export const constraintModes = {
   deferred: "deferred",
   immediate: "immediate"
@@ -17,24 +24,24 @@ export const constraintModes = {
 
 export type ConstraintMode = UnionOf<typeof constraintModes>;
 
-export type TenantTransaction<DB> = Pick<
-  Transaction<DB>,
+export type TenantTransaction<Database> = Pick<
+  Transaction<Database>,
   "selectFrom" | "selectNoFrom" | "insertInto" | "updateTable" | "deleteFrom" | "fn"
 > & {
   setConstraints: (mode: ConstraintMode) => Promise<void>;
   tryCatalogLock: () => Promise<boolean>;
 };
 
-export type EngineStorage<Ref> = {
+export type EngineStorage<TenantRef> = {
   // Storage rolls back when work rejects, then rethrows that same error unchanged. The dispatcher
   // reads its expected-failure sentinel from that rethrow.
-  tenantScoped: <T>(a: {
-    tenant: Ref;
+  tenantScoped: <Result>(a: {
+    tenant: TenantRef;
     isolation?: TenantIsolation;
-    readOnly?: boolean;
+    accessMode?: TenantAccessMode;
     timeoutMs?: number;
-    work: (tx: TenantTransaction<EngineDB>) => Promise<T>;
-  }) => Promise<T>;
+    work: (tx: TenantTransaction<EngineDB>) => Promise<Result>;
+  }) => Promise<Result>;
 };
 
 export type InstanceGate = {

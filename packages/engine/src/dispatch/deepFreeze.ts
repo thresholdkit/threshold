@@ -2,7 +2,6 @@ type Walk = { objects: object[]; path: WeakSet<object>; seen: WeakSet<object> };
 
 const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
 
-// Checks every reachable own property (string, symbol and non-enumerable) before anything is frozen.
 const collect = (value: object, walk: Walk): void => {
   if (walk.path.has(value)) {
     throw new TypeError("Cannot freeze a cyclic value.");

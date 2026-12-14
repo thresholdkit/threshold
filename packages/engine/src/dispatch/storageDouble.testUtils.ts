@@ -1,12 +1,12 @@
 import type { EngineDB } from "../engineDb";
 import type { EngineStorage, TenantTransaction } from "../storagePort";
 
-type ScopeArgs<Ref> = Parameters<EngineStorage<Ref>["tenantScoped"]>[0];
-type Scope<Ref> = Omit<ScopeArgs<Ref>, "work">;
+type ScopeArgs<TenantRef> = Parameters<EngineStorage<TenantRef>["tenantScoped"]>[0];
+type Scope<TenantRef> = Omit<ScopeArgs<TenantRef>, "work">;
 
-export type StorageDouble<Ref> = {
-  storage: EngineStorage<Ref>;
-  scopes: Scope<Ref>[];
+export type StorageDouble<TenantRef> = {
+  storage: EngineStorage<TenantRef>;
+  scopes: Scope<TenantRef>[];
   tx: TenantTransaction<EngineDB>;
   rollbackCount: () => number;
 };
@@ -14,11 +14,11 @@ export type StorageDouble<Ref> = {
 // Stands in for a Kysely transaction; the dispatcher only forwards it, so no query runs.
 const SENTINEL_TX = Object.freeze({ sentinel: true }) as unknown as TenantTransaction<EngineDB>;
 
-export const createStorageDouble = <Ref>(): StorageDouble<Ref> => {
-  const scopes: Scope<Ref>[] = [];
+export const createStorageDouble = <TenantRef>(): StorageDouble<TenantRef> => {
+  const scopes: Scope<TenantRef>[] = [];
   let rollbacks = 0;
 
-  const tenantScoped: EngineStorage<Ref>["tenantScoped"] = async ({ work, ...scope }) => {
+  const tenantScoped: EngineStorage<TenantRef>["tenantScoped"] = async ({ work, ...scope }) => {
     scopes.push(scope);
 
     try {

@@ -1,9 +1,16 @@
 import {
+  boundariesLintPlugin,
+  boundariesLintSettings,
+  boundariesPolicies,
+  createBoundariesElements,
+  createBoundariesRule,
   engineOverrides,
   thresholdLintOverrides,
   thresholdLintPlugin,
+  thresholdLintPlugins,
   thresholdLintRules
 } from "@thresholdkit/lint/config";
+import { join } from "node:path";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -36,15 +43,22 @@ export default defineConfig({
       es6: true,
       node: true
     },
-    ignorePatterns: ["dist/**", "node_modules/**"],
-    jsPlugins: [thresholdLintPlugin],
+    ignorePatterns: ["dist/**", "node_modules/**", "**/fixtures/**"],
+    jsPlugins: [thresholdLintPlugin, boundariesLintPlugin],
     options: {
       typeAware: true,
       typeCheck: true
     },
     overrides: [...thresholdLintOverrides, ...engineOverrides],
-    plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
-    rules: thresholdLintRules
+    plugins: thresholdLintPlugins,
+    rules: {
+      ...thresholdLintRules,
+      "boundaries/dependencies": createBoundariesRule({ policies: boundariesPolicies })
+    },
+    settings: {
+      ...boundariesLintSettings,
+      "boundaries/elements": createBoundariesElements({ packagesDir: join(import.meta.dirname, "packages") })
+    }
   },
   staged: {
     "*": "vp check --fix"

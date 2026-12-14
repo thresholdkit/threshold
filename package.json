@@ -22,6 +22,7 @@
     "@thresholdkit/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native-preview": "catalog:",
+    "eslint-plugin-boundaries": "catalog:",
     "knip": "catalog:",
     "vite-plus": "catalog:"
   },

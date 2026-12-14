@@ -13,7 +13,7 @@ const invalidCases = [
   'import { A } from "@/constants/auth";',
   'import { A } from "../../constants/orders";',
   'import { A } from "./constants";',
-  'import { A } from "@thresholdkit/migration-protocol/migration/constants";',
+  'import { A } from "@thresholdkit/migration-protocol/constants";',
   'import { type B, A } from "../constants/orders";'
 ];
 

@@ -1,9 +1,20 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import { engineOverrides, thresholdLintOverrides, thresholdLintPlugin, thresholdLintRules } from "./config";
+import {
+  boundariesLintPlugin,
+  boundariesLintSettings,
+  createBoundariesElements,
+  createBoundariesRule,
+  engineOverrides,
+  thresholdLintOverrides,
+  thresholdLintPlugin,
+  thresholdLintPlugins,
+  thresholdLintRules
+} from "./config";
 import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
@@ -72,6 +83,39 @@ describe("@thresholdkit/lint plugin", () => {
     expect(thresholdLintPlugin).toEqual({ name: "threshold", specifier: "@thresholdkit/lint" });
   });
 
+  it("lists the oxlint plugins the shared rules need", () => {
+    expect(thresholdLintPlugins).toStrictEqual(["eslint", "typescript", "unicorn", "oxc", "import"]);
+  });
+
+  it("enables a plugin for every configured rule prefix", () => {
+    const configuredRuleKeys = [
+      ...Object.keys(thresholdLintRules),
+      ...thresholdLintOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
+      ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
+    ];
+    const enabledPrefixes = new Set<string>([...thresholdLintPlugins, thresholdLintPlugin.name]);
+
+    for (const key of configuredRuleKeys) {
+      const prefix = key.slice(0, key.indexOf("/"));
+
+      expect(enabledPrefixes.has(prefix), key).toBe(true);
+    }
+  });
+
+  it("exposes the boundaries plugin and the resolver setting that lets it see TypeScript files", () => {
+    expect(boundariesLintPlugin).toBe("eslint-plugin-boundaries");
+    expect(boundariesLintSettings).toStrictEqual({ "import/resolver": { node: { extensions: [".ts", ".js"] } } });
+  });
+
+  it("builds a boundaries rule that allows by default and applies the given policies", () => {
+    const policy = { disallow: { to: { element: { type: "b" } } }, from: { element: { type: "a" } }, message: "no" };
+
+    expect(createBoundariesRule({ policies: [policy] })).toStrictEqual([
+      "error",
+      { default: "allow", policies: [policy] }
+    ]);
+  });
+
   it("enables the engine authoring rules only for the engine package", () => {
     const engineFile = "packages/engine/src/plans/read.ts";
     const otherFile = "packages/lint/src/plugin.ts";
@@ -117,6 +161,52 @@ describe("@thresholdkit/lint plugin", () => {
 
     for (const file of ruleFiles) {
       expect(pluginSource, file).toContain(`./rules/${file.replace(/\.ts$/, "")}"`);
+    }
+  });
+
+  it("classifies every workspace package by license, with dispatch ahead of engine", () => {
+    const packagesDir = join(srcDir, "..", "..");
+    const elements = createBoundariesElements({ packagesDir });
+    const patterns = elements.map(({ pattern }) => pattern);
+    const packageDirs = readdirSync(packagesDir, { withFileTypes: true }).filter(
+      (entry) => entry.isDirectory() && existsSync(join(packagesDir, entry.name, "package.json"))
+    );
+
+    for (const { name } of packageDirs) {
+      expect(patterns, name).toContain(`packages/${name}/**`);
+    }
+    expect(patterns.indexOf("packages/engine/src/dispatch/**")).toBeLessThan(patterns.indexOf("packages/engine/**"));
+    expect(elements.find(({ pattern }) => pattern === "packages/lint/**")?.type).toBe("mit");
+    expect(elements.find(({ pattern }) => pattern === "packages/engine/**")?.type).toBe("engine");
+  });
+
+  it("rejects a package whose license is not classified", () => {
+    const packagesDir = mkdtempSync(join(tmpdir(), "boundaries-packages-"));
+
+    try {
+      mkdirSync(join(packagesDir, "engine"));
+      writeFileSync(join(packagesDir, "engine", "package.json"), JSON.stringify({ license: "AGPL-3.0-only" }));
+      mkdirSync(join(packagesDir, "unlicensed"));
+      writeFileSync(join(packagesDir, "unlicensed", "package.json"), JSON.stringify({ license: "Proprietary" }));
+
+      expect(() => createBoundariesElements({ packagesDir })).toThrow("license must be");
+    } finally {
+      rmSync(packagesDir, { force: true, recursive: true });
+    }
+  });
+
+  it("rejects an engine whose license is not AGPL-3.0-only", () => {
+    const packagesDir = mkdtempSync(join(tmpdir(), "boundaries-engine-"));
+
+    try {
+      mkdirSync(join(packagesDir, "engine"));
+      writeFileSync(join(packagesDir, "engine", "package.json"), JSON.stringify({ license: "MIT" }));
+
+      expect(() => createBoundariesElements({ packagesDir })).toThrow(
+        'engine license must be "AGPL-3.0-only", got MIT'
+      );
+    } finally {
+      rmSync(packagesDir, { force: true, recursive: true });
     }
   });
 });

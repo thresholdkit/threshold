@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/shared-utilities/types";
+
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -27,7 +29,7 @@ const toPlugFile = (path: string): PlugFile => ({
 
 const readInventory = (): readonly PlugEntry[] => JSON.parse(readFileSync("plugs.json", "utf8"));
 
-const releaseTag = (): string | null =>
+const releaseTag = (): Nullable<string> =>
   process.env.GITHUB_REF_TYPE === tagRefType ? (process.env.GITHUB_REF_NAME ?? null) : null;
 
 const files = plugPaths(".").map(toPlugFile);

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Authorized } from "../engine";
-import type { ApplyCommand, EngineCommand } from "../engineCommand";
 
+import { type ApplyCommand, type ReadCommand, catalogActions, catalogCommand } from "../engineCommand";
 import { createIssuer } from "./createIssuer";
 
 type TestTenantRef = { scopeId: string };
-type ReadCommand = Extract<EngineCommand, { type: "catalog.read" }>;
 
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
@@ -28,7 +27,7 @@ const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
         }
       ]
     },
-    type: "catalog.apply"
+    type: catalogCommand(catalogActions.apply)
   },
   requestId: "request",
   tenant: REF
@@ -36,7 +35,7 @@ const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
 
 const readCall = (): Authorized<ReadCommand, TestTenantRef> => ({
   actor: "actor",
-  command: { type: "catalog.read", version: null },
+  command: { type: catalogCommand(catalogActions.read), version: null },
   requestId: "request",
   tenant: REF
 });
@@ -88,7 +87,7 @@ describe("createIssuer", () => {
 
   it("refuses an own accessor property and freezes nothing", () => {
     const command = {
-      type: "catalog.read" as const,
+      type: catalogCommand(catalogActions.read),
       get version(): null {
         return null;
       }
@@ -118,7 +117,7 @@ describe("createIssuer", () => {
   it("refuses a cyclic input with TypeError and leaves the caller unfrozen", () => {
     const cyclicTenant: { scopeId: string; self?: unknown } = { scopeId: "scope" };
     cyclicTenant.self = cyclicTenant;
-    const command = { type: "catalog.read", version: null } as const satisfies ReadCommand;
+    const command = { type: catalogCommand(catalogActions.read), version: null } as const satisfies ReadCommand;
 
     expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), command, tenant: cyclicTenant })).toThrow(
       TypeError

@@ -6,14 +6,20 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { Authorized } from "../engine";
 import type { EngineStorage } from "../storagePort";
 
-import { type CommandHandler, type CommandHandlers, type EngineCommand, catalogReadErrorCodes } from "../engineCommand";
+import {
+  type CommandHandler,
+  type CommandHandlers,
+  type LedgerCommand,
+  type ReadCommand,
+  catalogActions,
+  catalogCommand,
+  catalogReadErrorCodes
+} from "../engineCommand";
 import { createDispatcher } from "./createDispatcher";
 import { createIssuer } from "./createIssuer";
 import { createStorageDouble } from "./storageDouble.testUtils";
 
 type TestTenantRef = { scopeId: string };
-type ReadCommand = Extract<EngineCommand, { type: "catalog.read" }>;
-type LedgerCommand = Extract<EngineCommand, { type: "catalog.ledger" }>;
 
 const REF = { scopeId: "scope" } satisfies TestTenantRef;
 const OTHER_REF = { scopeId: "other" } satisfies TestTenantRef;
@@ -25,14 +31,14 @@ const UNAUTHORIZED = { code: "unauthorized_call", ok: false };
 
 const readCall = (): Authorized<ReadCommand, TestTenantRef> => ({
   actor: "actor",
-  command: { type: "catalog.read", version: null },
+  command: { type: catalogCommand(catalogActions.read), version: null },
   requestId: "request",
   tenant: REF
 });
 
 const ledgerCall = (): Authorized<LedgerCommand, TestTenantRef> => ({
   actor: "actor",
-  command: { type: "catalog.ledger" },
+  command: { type: catalogCommand(catalogActions.ledger) },
   requestId: "request",
   tenant: REF
 });
@@ -42,7 +48,10 @@ const setUp = () => {
   const issuer = createIssuer<TestTenantRef>();
   const readHandler = vi.fn<CommandHandler<ReadCommand>>(async () => READ_RESULT);
   const ledgerHandler = vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT);
-  const handlers = { "catalog.ledger": ledgerHandler, "catalog.read": readHandler } satisfies CommandHandlers;
+  const handlers = {
+    [catalogCommand(catalogActions.ledger)]: ledgerHandler,
+    [catalogCommand(catalogActions.read)]: readHandler
+  } satisfies CommandHandlers;
   const dispatcher = createDispatcher<TestTenantRef>({ handlers, isIssued: issuer.isIssued, storage: storage.storage });
 
   return { dispatcher, issuer, ledgerHandler, readHandler, storage };
@@ -147,8 +156,8 @@ describe("createDispatcher", () => {
     const issuer = createIssuer<TestTenantRef>();
     const failure = nook({ code: catalogReadErrorCodes.versionNotFound, message: "missing" });
     const handlers = {
-      "catalog.ledger": vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT),
-      "catalog.read": vi.fn<CommandHandler<ReadCommand>>(async () => failure)
+      [catalogCommand(catalogActions.ledger)]: vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT),
+      [catalogCommand(catalogActions.read)]: vi.fn<CommandHandler<ReadCommand>>(async () => failure)
     } satisfies CommandHandlers;
     const dispatcher = createDispatcher<TestTenantRef>({ handlers, isIssued: issuer.isIssued, storage: wrapping });
 
@@ -170,7 +179,10 @@ describe("createDispatcher", () => {
     const { dispatcher } = setUp();
     const unissuedApply = {
       actor: "actor",
-      command: { request: { dryRun: false, expectedHeadVersion: null, files: [] }, type: "catalog.apply" as const },
+      command: {
+        request: { dryRun: false, expectedHeadVersion: null, files: [] },
+        type: catalogCommand(catalogActions.apply)
+      },
       requestId: "request",
       tenant: REF
     };
@@ -190,7 +202,7 @@ describe("createDispatcher", () => {
 
   it("requires a handler for every run command at compile time", () => {
     const { readHandler, storage, issuer } = setUp();
-    const incompleteHandlers = { "catalog.read": readHandler };
+    const incompleteHandlers = { [catalogCommand(catalogActions.read)]: readHandler };
 
     const dispatcher = createDispatcher<TestTenantRef>({
       // @ts-expect-error catalog.ledger handler is missing

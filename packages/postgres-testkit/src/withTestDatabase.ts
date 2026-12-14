@@ -48,9 +48,12 @@ export const withTestDatabase = async <Result>(work: (database: TestDatabase) =>
     try {
       return await work({ connection, db });
     } finally {
-      await db.destroy();
-      await tracked.whenDisconnected();
-      await dropDatabase({ name }).execute(admin);
+      try {
+        await db.destroy();
+        await tracked.whenDisconnected();
+      } finally {
+        await dropDatabase({ name }).execute(admin);
+      }
     }
   } finally {
     await admin.destroy();

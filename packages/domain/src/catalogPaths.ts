@@ -20,8 +20,10 @@ export const opDefinitions = {
   plan: pathSegmentKinds.plan
 } as const;
 
+// Each definition owns its op list; they grow independently.
 export const opNames = {
-  create: "create",
-  edit: "edit",
-  rename: "rename"
+  grant: { create: "create", rename: "rename" },
+  limit: { create: "create", rename: "rename" },
+  namespace: { create: "create", edit: "edit", rename: "rename" },
+  plan: { create: "create" }
 } as const;

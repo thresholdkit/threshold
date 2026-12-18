@@ -19,6 +19,7 @@ const SECRET_DETAIL = "relation secret_table is broken";
 const QUERY_CANCELED = "57014";
 const RECHECK_TAIL = 2;
 const RUNNING_BEFORE_RECHECK = 3;
+const NEVER = new Promise<never>(() => undefined);
 
 const fileNamed = ({ migration, ops = 1 }: { migration: string; ops?: number }): ApplyFile => ({
   checksum: CHECKSUM,
@@ -83,27 +84,38 @@ const setUp = ({
   beforeRollbackSettles,
   ledger = [],
   overrides = {},
+  overridesFor,
   recheck
 }: {
   beforeCommitSettles?: () => Promise<void>;
   beforeRollbackSettles?: () => Promise<void>;
   ledger?: LedgerEntry[];
   overrides?: Partial<ApplyStore>;
-  recheck?: (a: { controller: AbortController }) => Promise<boolean>;
+  overridesFor?: (a: { index: number }) => Partial<ApplyStore>;
+  recheck?: (a: { controller: AbortController; index: number }) => Promise<boolean>;
 } = {}) => {
   const calls: string[] = [];
   const storage = createStorageDouble<TestTenantRef>({ beforeCommitSettles, beforeRollbackSettles });
   const issuer = createIssuer<TestTenantRef>();
   const controller = new AbortController();
+  let rechecks = 0;
+  let stores = 0;
   const guard = {
     recheck: vi.fn(async () => {
       calls.push("recheck");
 
-      return recheck === undefined ? true : recheck({ controller });
+      const index = rechecks;
+
+      rechecks += 1;
+
+      return recheck === undefined ? true : recheck({ controller, index });
     })
   };
   const openStore = (): ApplyStore => {
     const entries = [...ledger];
+    const index = stores;
+
+    stores += 1;
 
     return {
       openVersion: async ({ checksum, migrationName, version }) => {
@@ -125,7 +137,8 @@ const setUp = ({
 
         return true;
       },
-      ...overrides
+      ...overrides,
+      ...overridesFor?.({ index })
     };
   };
   const applyWith = createApply<TestTenantRef>({
@@ -325,16 +338,14 @@ describe("createApply", () => {
     expect(guard.recheck).not.toHaveBeenCalled();
   });
 
-  it("times out with sessionTimeout", async () => {
+  it("times out with sessionTimeout even when the recheck never settles", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    const release = Promise.withResolvers<boolean>();
-    const { apply, guard, storage } = setUp({ recheck: () => release.promise });
+    const { apply, guard, storage } = setUp({ recheck: () => NEVER });
     const reading = collect(apply({ call: realCall({ file: first }) }));
 
     await untilCalled(guard.recheck);
     await vi.advanceTimersByTimeAsync(APPLY_TIMEOUT_MS);
-    release.resolve(true);
 
     const { failure, received } = await reading;
 
@@ -552,5 +563,238 @@ describe("createApply", () => {
     const rest = await collect({ [Symbol.asyncIterator]: () => iterator });
 
     expect(rest.received.map(({ type }) => type)).toStrictEqual(["result", "result", "done"]);
+  });
+});
+
+type Scenario = {
+  name: string;
+  overridesFor?: (a: { index: number }) => Partial<ApplyStore>;
+  recheck?: (a: { controller: AbortController; index: number }) => Promise<boolean>;
+  run: (a: {
+    advance: () => Promise<void>;
+    applyFirst: () => AsyncIterable<ApplyMessage>;
+    controller: AbortController;
+    settle: () => Promise<void>;
+  }) => Promise<void>;
+};
+
+describe("createApply slot, timer and listener release", () => {
+  const fail = async () => {
+    throw new Error(SECRET_DETAIL);
+  };
+  const scenarios: Scenario[] = [
+    {
+      name: "a refusal",
+      overridesFor: ({ index }) => (index === 0 ? { tryCatalogLock: async () => false } : {}),
+      run: async ({ applyFirst }) => {
+        await collect(applyFirst());
+      }
+    },
+    {
+      name: "a store error",
+      overridesFor: ({ index }) => (index === 0 ? { readLedger: fail } : {}),
+      run: async ({ applyFirst }) => {
+        await collect(applyFirst());
+      }
+    },
+    {
+      name: "an abort",
+      recheck: async ({ controller, index }) => {
+        if (index === 0) {
+          controller.abort();
+
+          return true;
+        }
+
+        return NEVER;
+      },
+      run: async ({ applyFirst }) => {
+        await collect(applyFirst());
+      }
+    },
+    {
+      name: "a deadline",
+      recheck: () => NEVER,
+      run: async ({ advance, applyFirst }) => {
+        const reading = collect(applyFirst());
+
+        await advance();
+        await reading;
+      }
+    },
+    {
+      name: "a reader leaving",
+      recheck: () => NEVER,
+      run: async ({ applyFirst }) => {
+        for await (const message of applyFirst()) {
+          if (message.type === "ready") {
+            break;
+          }
+        }
+      }
+    }
+  ];
+
+  it.each(scenarios)("leaves MAX_ACTIVE_APPLIES free slots after $name", async ({ overridesFor, recheck, run }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    const release = Promise.withResolvers<boolean>();
+    const { apply, controller } = setUp({
+      overridesFor,
+      recheck: async (a) => (a.index === 0 && recheck !== undefined ? recheck(a) : release.promise)
+    });
+    const applyFirst = () => apply({ call: realCall({ file: first }), signal: controller.signal });
+
+    await run({
+      advance: async () => {
+        await vi.advanceTimersByTimeAsync(APPLY_TIMEOUT_MS);
+      },
+      applyFirst,
+      controller,
+      settle: flush
+    });
+
+    const fresh = Array.from({ length: MAX_ACTIVE_APPLIES }, () =>
+      apply({ call: realCall({ file: first }), signal: new AbortController().signal })[Symbol.asyncIterator]()
+    );
+    const firstMessages = await Promise.all(fresh.map((iterator) => iterator.next()));
+
+    expect(firstMessages.map(({ value }) => value)).toStrictEqual(
+      fresh.map(() => ({ headVersion: null, type: "ready" }))
+    );
+
+    release.resolve(true);
+    await Promise.all(fresh.map((iterator) => collect({ [Symbol.asyncIterator]: () => iterator })));
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["completion", "a reader leaving"])("removes the abort listener after %s", async (ending) => {
+    const { signal } = new AbortController();
+    const added = vi.spyOn(signal, "addEventListener");
+    const removed = vi.spyOn(signal, "removeEventListener");
+    const { apply } = setUp({ recheck: () => (ending === "completion" ? Promise.resolve(true) : NEVER) });
+
+    for await (const message of apply({ call: realCall({ file: first }), signal })) {
+      if (ending !== "completion" && message.type === "ready") {
+        break;
+      }
+    }
+
+    const [, listener] = added.mock.calls[0] ?? [];
+
+    expect(removed).toHaveBeenCalledWith("abort", listener);
+  });
+});
+
+const startPending = async () => {
+  const release = Promise.withResolvers<boolean>();
+  const { apply, guard, storage } = setUp({ recheck: () => release.promise });
+  const iterator = apply({ call: realCall({ file: first }) })[Symbol.asyncIterator]();
+
+  await Promise.all(Array.from({ length: RUNNING_BEFORE_RECHECK }, () => iterator.next()));
+  await untilCalled(guard.recheck);
+
+  return { iterator, pending: iterator.next(), release, storage };
+};
+
+describe("createApply stopping", () => {
+  it("return() while next() is pending stops the work before it can commit", async () => {
+    const { iterator, pending, release, storage } = await startPending();
+    const returning = iterator.return?.();
+
+    release.resolve(true);
+    await Promise.all([pending, returning]);
+
+    expect(storage.commitCount()).toBe(0);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("throw() while next() is pending stops the work and rejects with its error", async () => {
+    const { iterator, pending, release, storage } = await startPending();
+    const reason = new Error("caller gave up");
+    const throwing = iterator.throw?.(reason);
+
+    release.resolve(true);
+    await pending;
+
+    await expect(throwing).rejects.toBe(reason);
+    expect(storage.commitCount()).toBe(0);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("return() before the first next() takes no slot and opens no transaction", async () => {
+    const release = Promise.withResolvers<boolean>();
+    const { apply, storage } = setUp({ recheck: () => release.promise });
+    const idle = apply({ call: realCall({ file: first }) })[Symbol.asyncIterator]();
+
+    await idle.return?.();
+
+    const running = Array.from({ length: MAX_ACTIVE_APPLIES }, () =>
+      apply({ call: realCall({ file: first }) })[Symbol.asyncIterator]()
+    );
+    const firstMessages = await Promise.all(running.map((iterator) => iterator.next()));
+
+    expect(firstMessages.every(({ done }) => done === false)).toBe(true);
+    expect(storage.scopes).toHaveLength(MAX_ACTIVE_APPLIES);
+
+    release.resolve(true);
+    await Promise.all(running.map((iterator) => collect({ [Symbol.asyncIterator]: () => iterator })));
+  });
+
+  it("leaves a recheck that never settles when the signal aborts", async () => {
+    const { apply, controller, guard, storage } = setUp({ recheck: () => NEVER });
+    const reading = collect(apply({ call: realCall({ file: first }) }));
+
+    await untilCalled(guard.recheck);
+    controller.abort();
+
+    const { failure, received } = await reading;
+
+    expect(failure).toBeNull();
+    expect(received.map(({ type }) => type)).toStrictEqual(["ready", "result", "result"]);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("a recheck that rejects after the stop won is not an unhandled rejection", async () => {
+    const unhandled = vi.fn();
+    const rejecting = Promise.withResolvers<boolean>();
+    const { apply, controller, guard, storage } = setUp({ recheck: () => rejecting.promise });
+
+    process.on("unhandledRejection", unhandled);
+
+    try {
+      const reading = collect(apply({ call: realCall({ file: first }) }));
+
+      await untilCalled(guard.recheck);
+      controller.abort();
+      await reading;
+      rejecting.reject(new Error(SECRET_DETAIL));
+      await flush();
+      await flush();
+
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(storage.rollbackCount()).toBe(1);
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
+  it("return() rejects with an unexpected error that happens while the reader leaves", async () => {
+    const ledgerRead = Promise.withResolvers<LedgerEntry[]>();
+    const original = new Error(SECRET_DETAIL);
+    const readLedger = vi.fn(() => ledgerRead.promise);
+    const { apply } = setUp({ overrides: { readLedger } });
+    const iterator = apply({ call: realCall({ file: first }) })[Symbol.asyncIterator]();
+    const pending = iterator.next();
+
+    await untilCalled(readLedger);
+
+    const returning = iterator.return?.();
+
+    ledgerRead.reject(original);
+    await pending;
+
+    await expect(returning).rejects.toBe(original);
   });
 });

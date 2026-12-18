@@ -3,7 +3,7 @@ import type { ApplyMessage } from "@thresholdkit/migration-protocol";
 import { type ApplyErrorCode, applyErrorCodes, applyMessageTypes, doneStatuses } from "@thresholdkit/domain";
 import { MINUTE, type Nullable, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 
-import type { Authorized, Engine } from "../engine";
+import type { ApplyGuard, Authorized, Engine } from "../engine";
 import type { ApplyCommand } from "../engineCommand";
 import type { EngineDB } from "../engineDb";
 import type { ApplyFile, ApplyStore } from "./applyStore";
@@ -21,7 +21,7 @@ const APPLY_TIMEOUT_MINUTES = 10;
 export const APPLY_TIMEOUT_MS = APPLY_TIMEOUT_MINUTES * MINUTE;
 export const MAX_ACTIVE_APPLIES = 3;
 
-const FIRST_VERSION = 1;
+const VERSION_INCREMENT = 1;
 
 const stopReasons = {
   readerLeft: "readerLeft",
@@ -70,6 +70,44 @@ const toDone = ({ after, before, ops, startedAt }: Committed) =>
     warnings: []
   }) satisfies ApplyMessage;
 
+type UnexpectedFailure = { error: unknown };
+
+type StopControl = {
+  isStopped: () => boolean;
+  reason: () => Nullable<StopReason>;
+  setFailure: (failure: Nullable<UnexpectedFailure>) => void;
+  stop: (reason: StopReason) => void;
+  // Hands the failure to the one caller that rethrows it.
+  takeFailure: () => Nullable<UnexpectedFailure>;
+  whenStopped: Promise<void>;
+};
+
+const createStopControl = (): StopControl => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let stopReason: Nullable<StopReason> = null;
+  let failure: Nullable<UnexpectedFailure> = null;
+
+  return {
+    isStopped: () => stopReason !== null,
+    reason: () => stopReason,
+    setFailure: (next) => {
+      failure = next;
+    },
+    stop: (reason) => {
+      stopReason ??= reason;
+      resolve();
+    },
+    takeFailure: () => {
+      const taken = failure;
+
+      failure = null;
+
+      return taken;
+    },
+    whenStopped: promise
+  };
+};
+
 export const createApply = <TenantRef>({
   isIssued,
   openStore,
@@ -81,22 +119,37 @@ export const createApply = <TenantRef>({
 }): Engine<TenantRef>["apply"] => {
   const slots = createApplySlots({ max: MAX_ACTIVE_APPLIES });
 
+  // The recheck is the one call that is not a database call: nothing bounds it, so a stop must leave it.
+  // Database calls are not raced. A query in flight finishes before the rollback, and statement_timeout and
+  // the pool's connection timeout already bound it. Promise.race handles the loser, so a recheck that rejects
+  // after the stop won is not an unhandled rejection.
+  const recheckUnlessStopped = async ({ guard, stop }: { guard: ApplyGuard; stop: StopControl }): Promise<boolean> => {
+    const stopped = stop.whenStopped.then(() => false as const);
+    const authorized = await Promise.race([guard.recheck(), stopped]);
+
+    if (stop.isStopped()) {
+      throw new ApplyStoppedError();
+    }
+
+    return authorized;
+  };
+
   // Never rejects: the outcome is data, so no caller path leaves an unhandled rejection.
   const settleTransaction = async ({
     call,
     guard,
-    isStopped,
-    push
+    push,
+    stop
   }: {
     call: Authorized<ApplyCommand, TenantRef>;
-    guard: { recheck: () => Promise<boolean> };
-    isStopped: () => boolean;
+    guard: ApplyGuard;
     push: (message: ApplyMessage) => void;
+    stop: StopControl;
   }) => {
-    const { dryRun, expectedHeadVersion, files } = call.command.request;
+    const { request } = call.command;
 
     const throwIfStopped = () => {
-      if (isStopped()) {
+      if (stop.isStopped()) {
         throw new ApplyStoppedError();
       }
     };
@@ -119,7 +172,7 @@ export const createApply = <TenantRef>({
         throw new ApplyRefusedError(check);
       }
 
-      const after = (before ?? 0) + FIRST_VERSION;
+      const after = (before ?? 0) + VERSION_INCREMENT;
 
       await store.openVersion({ checksum: file.checksum, migrationName: file.migration, version: after });
       throwIfStopped();
@@ -135,6 +188,25 @@ export const createApply = <TenantRef>({
       return { after, before, ops: file.ops.length, startedAt };
     };
 
+    const applyDryRun = async ({
+      files,
+      store
+    }: {
+      files: readonly ApplyFile[];
+      store: ApplyStore;
+    }): Promise<never> => {
+      let expectedHead = request.expectedHeadVersion;
+
+      for (const file of files) {
+        const applied = await applyFile({ expectedHead, file, store });
+
+        expectedHead = applied.after;
+        push(toDone(applied));
+      }
+
+      throw new DryRunCompleteError();
+    };
+
     const work = async (tx: TenantTransaction<EngineDB>) => {
       const store = openStore(tx);
 
@@ -148,30 +220,20 @@ export const createApply = <TenantRef>({
 
       throwIfStopped();
 
-      let expectedHead = expectedHeadVersion;
-      let lastFile: Nullable<Committed> = null;
-
-      for (const file of files) {
-        lastFile = await applyFile({ expectedHead, file, store });
-        expectedHead = lastFile.after;
-
-        if (dryRun) {
-          push(toDone(lastFile));
-        }
+      if (request.dryRun) {
+        return applyDryRun({ files: request.files, store });
       }
 
-      if (dryRun || lastFile === null) {
-        throw new DryRunCompleteError();
-      }
+      // A real request carries exactly one file: the request schema makes it a one-element tuple.
+      const [file] = request.files;
+      const applied = await applyFile({ expectedHead: request.expectedHeadVersion, file, store });
 
-      if (!(await guard.recheck())) {
+      if (!(await recheckUnlessStopped({ guard, stop }))) {
         throw new ApplyRefusedError({ code: applyErrorCodes.unauthorized, detail: applyErrorDetails.unauthorized });
       }
 
       // From here an abort has no effect: the commit follows.
-      throwIfStopped();
-
-      return lastFile;
+      return applied;
     };
 
     try {
@@ -189,11 +251,12 @@ export const createApply = <TenantRef>({
     }
   };
 
-  const apply = async function* apply({
+  const run = async function* run({
     call,
     guard,
-    signal
-  }: Parameters<Engine<TenantRef>["apply"]>[0]): AsyncGenerator<ApplyMessage, void> {
+    signal,
+    stop
+  }: Parameters<Engine<TenantRef>["apply"]>[0] & { stop: StopControl }): AsyncGenerator<ApplyMessage, void> {
     if (!isIssued(call)) {
       yield toErrorMessage({ code: applyErrorCodes.unauthorized, detail: applyErrorDetails.unauthorized });
 
@@ -211,17 +274,13 @@ export const createApply = <TenantRef>({
     }
 
     const queue = createMessageQueue<ApplyMessage>();
-    let stopReason: Nullable<StopReason> = null;
-    const stop = (reason: StopReason) => {
-      stopReason ??= reason;
-    };
-    const onAbort = () => stop(stopReasons.signalAborted);
-    const deadline = setTimeout(() => stop(stopReasons.timedOut), APPLY_TIMEOUT_MS);
+    const onAbort = () => stop.stop(stopReasons.signalAborted);
+    const deadline = setTimeout(() => stop.stop(stopReasons.timedOut), APPLY_TIMEOUT_MS);
 
     signal.addEventListener("abort", onAbort, { once: true });
 
     // Error lines come only after the transaction has settled, so each one follows its rollback.
-    const report = ({ error }: { error: unknown }): Nullable<{ error: unknown }> => {
+    const report = ({ error }: { error: unknown }): Nullable<UnexpectedFailure> => {
       if (error instanceof ApplyRefusedError) {
         queue.push(toErrorMessage(error));
 
@@ -229,7 +288,7 @@ export const createApply = <TenantRef>({
       }
 
       if (error instanceof ApplyStoppedError) {
-        if (stopReason === stopReasons.timedOut) {
+        if (stop.reason() === stopReasons.timedOut) {
           queue.push(toErrorMessage({ code: applyErrorCodes.sessionTimeout, detail: applyErrorDetails.timedOut }));
         }
 
@@ -252,12 +311,7 @@ export const createApply = <TenantRef>({
     };
 
     const finished = (async () => {
-      const outcome = await settleTransaction({
-        call,
-        guard,
-        isStopped: () => stopReason !== null,
-        push: queue.push
-      });
+      const outcome = await settleTransaction({ call, guard, push: queue.push, stop });
 
       clearTimeout(deadline);
       slots.release();
@@ -276,19 +330,48 @@ export const createApply = <TenantRef>({
 
     try {
       yield* queue.read();
-
-      const failure = await finished;
-
-      if (failure !== null) {
-        throw failure.error;
-      }
     } finally {
-      stop(stopReasons.readerLeft);
-      await finished;
+      stop.stop(stopReasons.readerLeft);
+      stop.setFailure(await finished);
       clearTimeout(deadline);
       signal.removeEventListener("abort", onAbort);
     }
+
+    const failure = stop.takeFailure();
+
+    if (failure !== null) {
+      throw failure.error;
+    }
   };
 
-  return apply;
+  // return() and throw() stop the work before they queue behind a pending next(); the generator alone
+  // would serve them only after it.
+  return (args) => ({
+    [Symbol.asyncIterator]: () => {
+      const stop = createStopControl();
+      const generator = run({ ...args, stop });
+
+      return {
+        next: () => generator.next(),
+        // An unexpected error while the reader leaves surfaces here, so the caller can log it.
+        return: async (value) => {
+          stop.stop(stopReasons.readerLeft);
+
+          const result = await generator.return(value);
+          const failure = stop.takeFailure();
+
+          if (failure !== null) {
+            throw failure.error;
+          }
+
+          return result;
+        },
+        throw: (reason) => {
+          stop.stop(stopReasons.readerLeft);
+
+          return generator.throw(reason);
+        }
+      } satisfies AsyncIterator<ApplyMessage, void>;
+    }
+  });
 };

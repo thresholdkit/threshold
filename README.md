@@ -8,7 +8,7 @@ No more `if (plan === "pro")` scattered through your codebase.
 
 ## Status
 
-Pre-1.0. The packages are published as prereleases under `@thresholdkit/*` on the npm `next` tag, starting with `0.1.0-alpha.1`. APIs will change until 1.0.
+Pre-1.0. The packages are published as prereleases under `@thresholdkit/*` on the npm `next` tag, starting with `0.1.0-alpha.2`. APIs will change until 1.0.
 
 ## Packages
 

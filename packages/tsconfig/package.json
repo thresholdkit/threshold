@@ -1,6 +1,18 @@
 {
   "name": "@thresholdkit/tsconfig",
   "version": "0.1.0-alpha.1",
+  "description": "Shared TypeScript compiler configurations for Threshold packages: a base and a library preset.",
+  "keywords": [
+    "config",
+    "threshold",
+    "thresholdkit",
+    "tsconfig",
+    "typescript"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/tsconfig#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,6 +1,18 @@
 {
   "name": "@thresholdkit/utilities",
   "version": "0.1.0-alpha.1",
+  "description": "Small shared helpers for Threshold: result outputs, nullable and union types, and time constants.",
+  "keywords": [
+    "output",
+    "threshold",
+    "thresholdkit",
+    "typescript",
+    "utilities"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/utilities#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

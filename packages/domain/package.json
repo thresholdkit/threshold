@@ -1,6 +1,19 @@
 {
   "name": "@thresholdkit/domain",
   "version": "0.1.0-alpha.1",
+  "description": "Shared constants and types for Threshold: catalog path kinds, catalog ops, apply messages and error codes.",
+  "keywords": [
+    "catalog",
+    "domain",
+    "entitlements",
+    "limits",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/domain#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

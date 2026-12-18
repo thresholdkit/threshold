@@ -1,6 +1,19 @@
 {
   "name": "@thresholdkit/gateway",
   "version": "0.1.0-alpha.1",
+  "description": "Threshold gateway: tenancy definitions that pair a tenant schema with its storage binding.",
+  "keywords": [
+    "entitlements",
+    "multi-tenant",
+    "tenancy",
+    "threshold",
+    "thresholdkit",
+    "zod"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

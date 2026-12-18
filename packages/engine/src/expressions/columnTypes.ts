@@ -2,18 +2,18 @@ import { type Expression, expressionBuilder, sql } from "kysely";
 
 const builder = expressionBuilder<never>();
 
-const engineEnumNames = [
-  "entity_type",
-  "grant_def_type",
-  "layer_period",
-  "layer_window_kind",
-  "limit_def_type",
-  "number_value_type",
-  "plan_cycle_period",
-  "pool_kind"
-] as const;
+export const engineEnums = {
+  entity_type: ["group", "individual"],
+  grant_def_type: ["boolean", "enum", "enumSet", "number"],
+  layer_period: ["hourly", "daily", "weekly", "monthly", "custom"],
+  layer_window_kind: ["cycle", "calendar", "rolling", "firstUse"],
+  limit_def_type: ["capacity", "usage"],
+  number_value_type: ["decimal", "integer"],
+  plan_cycle_period: ["monthly", "quarterly", "yearly"],
+  pool_kind: ["shared", "individual"]
+} as const;
 
-export type EngineEnumName = (typeof engineEnumNames)[number];
+type EngineEnumName = keyof typeof engineEnums;
 
 export const now = builder.fn<Date>("now", []);
 

@@ -262,7 +262,7 @@ export const thresholdLintOverrides: Overrides = [
     }
   },
   {
-    files: ["packages/*/src/migrations/**/*.ts"],
+    files: ["packages/engine/src/migrations/**/*.ts"],
     rules: { "unicorn/filename-case": "off" }
   }
 ];

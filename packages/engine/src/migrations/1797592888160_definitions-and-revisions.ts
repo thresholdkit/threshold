@@ -1,23 +1,12 @@
 import type { ColumnDefinitionBuilder, ForeignKeyConstraintBuilder, Kysely } from "kysely";
 
 import { buildCheckExpression } from "../expressions/checkExpression";
-import { engineEnum, now, randomUuid } from "../expressions/columnTypes";
+import { engineEnum, engineEnums, now, randomUuid } from "../expressions/columnTypes";
 
 const KEY_PATTERN =
   "^[abcdefghijklmnopqrstuvwxyz]([abcdefghijklmnopqrstuvwxyz0123456789-]*[abcdefghijklmnopqrstuvwxyz0123456789])?$";
 const MAXIMUM_SAFE_INTEGER = 9_007_199_254_740_991;
 const DESCRIPTION_TYPE = "varchar(200)";
-
-const enums = {
-  entity_type: ["group", "individual"],
-  grant_def_type: ["boolean", "enum", "enumSet", "number"],
-  layer_period: ["hourly", "daily", "weekly", "monthly", "custom"],
-  layer_window_kind: ["cycle", "calendar", "rolling", "firstUse"],
-  limit_def_type: ["capacity", "usage"],
-  number_value_type: ["decimal", "integer"],
-  plan_cycle_period: ["monthly", "quarterly", "yearly"],
-  pool_kind: ["shared", "individual"]
-} as const;
 
 const notNull = (column: ColumnDefinitionBuilder) => column.notNull();
 const identifier = (column: ColumnDefinitionBuilder) => column.notNull().defaultTo(randomUuid);
@@ -33,7 +22,8 @@ const grantNumberFieldsCheck = buildCheckExpression(({ eb, literal }) => {
   const nullColumns = (columns: string[]) => columns.map((column) => eb(column, "is", null));
   const orderedOrOpen = ({ max, min }: { max: string; min: string }) =>
     eb.or([eb(min, "is", null), eb(max, "is", null), eb(min, "<=", eb.ref(max))]);
-  const valueTypeIs = (valueType: string) => eb(eb.cast("number_value_type", "text"), "=", literal(valueType));
+  const valueTypeIs = (valueType: string) =>
+    eb(eb.cast("number_value_type", "text"), "is not distinct from", literal(valueType));
   const integerBounds = ["number_integer_min", "number_integer_max"];
   const decimalBounds = ["number_decimal_min", "number_decimal_max"];
 
@@ -96,7 +86,7 @@ const allowanceSafeRangeCheck = buildCheckExpression(({ eb, literal }) => {
 export const up = async (db: Kysely<unknown>) => {
   await db.withSchema("engine").schema.createSchema("engine").ifNotExists().execute();
 
-  for (const [name, values] of Object.entries(enums)) {
+  for (const [name, values] of Object.entries(engineEnums)) {
     await db
       .withSchema("engine")
       .schema.createType(name)

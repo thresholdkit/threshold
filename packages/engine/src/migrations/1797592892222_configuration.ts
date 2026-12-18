@@ -43,14 +43,18 @@ const capToleranceCheck = buildCheckExpression(({ eb }) =>
   eb.or([eb("cap_tolerance", "is", null), eb("hard_cap", "is not", null)])
 );
 
+// Never NULL: `is not distinct from` keeps a NULL period from turning the check NULL, and a NULL check accepts the row.
 const customMinutesCheck = buildCheckExpression(({ eb, literal }) => {
   const periodText = eb.cast("period", "text");
-  const isCustom = eb(periodText, "=", literal("custom"));
+  const isCustom = eb(periodText, "is not distinct from", literal("custom"));
+  const notCustom = eb(periodText, "is distinct from", literal("custom"));
+  const hasMinutes = eb("custom_minutes", "is not", null);
   const atLeastOne = eb("custom_minutes", ">=", literal(1));
   const atMostMaximum = eb("custom_minutes", "<=", literal(MAXIMUM_CUSTOM_MINUTES));
-  const notCustom = eb.or([eb("period", "is", null), eb(periodText, "<>", literal("custom"))]);
+  const customWithMinutes = eb.and([isCustom, hasMinutes, atLeastOne, atMostMaximum]);
+  const otherWithoutMinutes = eb.and([notCustom, eb("custom_minutes", "is", null)]);
 
-  return eb.or([eb.and([isCustom, atLeastOne, atMostMaximum]), eb.and([notCustom, eb("custom_minutes", "is", null)])]);
+  return eb.or([customWithMinutes, otherWithoutMinutes]);
 });
 
 const cycleFirstCheck = buildCheckExpression(({ eb, literal }) => {

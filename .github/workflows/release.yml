@@ -27,7 +27,7 @@ jobs:
           cache: true
           run-install: false
       - run: vp install --frozen-lockfile
-      - run: vp check && vp test run && vp dlx knip && vp run check:graph && vp run check:plugs
+      - run: vp check && vp test run && vp dlx knip
       - run: vp run -r build
       - id: verify_release
         env:

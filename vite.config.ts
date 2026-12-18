@@ -1,8 +1,8 @@
 import {
   boundariesLintPlugin,
   boundariesLintSettings,
-  boundariesPolicies,
   createBoundariesElements,
+  createBoundariesPolicies,
   createBoundariesRule,
   engineOverrides,
   thresholdLintOverrides,
@@ -12,6 +12,8 @@ import {
 } from "@thresholdkit/lint/config";
 import { join } from "node:path";
 import { defineConfig } from "vite-plus";
+
+const packagesDir = join(import.meta.dirname, "packages");
 
 export default defineConfig({
   fmt: {
@@ -53,11 +55,11 @@ export default defineConfig({
     plugins: thresholdLintPlugins,
     rules: {
       ...thresholdLintRules,
-      "boundaries/dependencies": createBoundariesRule({ policies: boundariesPolicies })
+      "boundaries/dependencies": createBoundariesRule({ policies: createBoundariesPolicies({ packagesDir }) })
     },
     settings: {
       ...boundariesLintSettings,
-      "boundaries/elements": createBoundariesElements({ packagesDir: join(import.meta.dirname, "packages") })
+      "boundaries/elements": createBoundariesElements({ packagesDir })
     }
   },
   staged: {

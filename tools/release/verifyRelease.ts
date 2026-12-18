@@ -1,10 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
-import { packageManifestPaths, readJson, readManifest, rootManifestPath, toManifest } from "./manifests";
+import { packageManifestPaths, readManifest, rootManifestPath, toManifest } from "./manifests";
 import { findReleaseViolations } from "./versions";
 
-const plugInventoryPath = "plugs.json";
 const tagFlag = "--tag";
 const mainRef = "origin/main";
 const npmNotFoundCode = "E404";
@@ -48,12 +47,10 @@ const main = () => {
   const publishedNames = new Set(
     manifests.flatMap((manifest) => (!manifest.private && isPublished(manifest.name) ? [manifest.name] : []))
   );
-  const plugCount = readJson<readonly unknown[]>(plugInventoryPath).length;
 
   const { violations, distTag } = findReleaseViolations({
     manifests,
     onMain: isOnMain(),
-    plugCount,
     publishedNames,
     tag
   });

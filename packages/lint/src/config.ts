@@ -19,19 +19,26 @@ export const thresholdLintPlugins: NonNullable<OxlintConfig["plugins"]> = [
 
 export const boundariesLintPlugin = "eslint-plugin-boundaries";
 
+const WORKSPACE_SCOPE = "@thresholdkit";
+
 // Without an extension list the resolver leaves `.ts` imports unresolved and nothing is checked.
+// Workspace specifiers resolve into `dist`, which maps to no element, so they are flagged external
+// and judged by package name (see `createBoundariesPolicies`).
 export const boundariesLintSettings = {
+  "boundaries/flag-as-external": { customSourcePatterns: [`${WORKSPACE_SCOPE}/*`] },
   "import/resolver": { node: { extensions: [".ts", ".js"] } }
 } satisfies OxlintConfig["settings"];
 
 export type BoundariesPolicy = {
-  disallow: { to: { element: { type: string | string[] } } };
+  disallow: {
+    to: { element: { type: string | string[] } } | { module: { origin: string; source: string | string[] } };
+  };
   from: { element: { type: string | string[] } };
   message: string;
 };
 
 export const createBoundariesRule = ({ policies }: { policies: BoundariesPolicy[] }) =>
-  ["error", { default: "allow", policies }] satisfies NonNullable<OxlintConfig["rules"]>[string];
+  ["error", { checkAllOrigins: true, default: "allow", policies }] satisfies NonNullable<OxlintConfig["rules"]>[string];
 
 export const boundariesElementTypes = {
   agpl: "agpl",
@@ -49,8 +56,11 @@ const ELEMENT_MODE = { full: "full" } as const;
 
 type BoundariesElement = { mode: typeof ELEMENT_MODE.full; pattern: string; type: string };
 
-const readPackageLicense = ({ packageJsonPath }: { packageJsonPath: string }) => {
-  const { license } = JSON.parse(readFileSync(packageJsonPath, "utf8")) as { license?: string };
+type WorkspacePackage = { dir: string; license: typeof MIT_LICENSE | typeof AGPL_LICENSE; name: string };
+
+const readWorkspacePackage = ({ dir, packagesDir }: { dir: string; packagesDir: string }): WorkspacePackage => {
+  const packageJsonPath = join(packagesDir, dir, "package.json");
+  const { license, name } = JSON.parse(readFileSync(packageJsonPath, "utf8")) as { license?: string; name?: string };
 
   if (license !== MIT_LICENSE && license !== AGPL_LICENSE) {
     throw new Error(
@@ -58,39 +68,40 @@ const readPackageLicense = ({ packageJsonPath }: { packageJsonPath: string }) =>
     );
   }
 
-  return license;
+  return { dir, license, name: name ?? dir };
 };
+
+const readWorkspacePackages = ({ packagesDir }: { packagesDir: string }): WorkspacePackage[] =>
+  readdirSync(packagesDir, { withFileTypes: true })
+    .flatMap((entry) =>
+      entry.isDirectory() && existsSync(join(packagesDir, entry.name, "package.json")) ? [entry.name] : []
+    )
+    .toSorted()
+    .map((dir) => readWorkspacePackage({ dir, packagesDir }));
 
 /**
  * Element order matters: in `@boundaries/elements` the first matching element wins by default,
- * so `dispatch` must precede the `engine` element that also covers its files. The ordering fixture test proves it.
+ * so `dispatch` must precede the `engine` element that also covers its files.
  * Package elements come from each `packages/<dir>/package.json` license, so a new package is classified on load.
  * The engine's license is read the same way and must be AGPL-3.0-only.
  */
 export const createBoundariesElements = ({ packagesDir }: { packagesDir: string }): BoundariesElement[] => {
-  const engineLicense = readPackageLicense({ packageJsonPath: join(packagesDir, ENGINE_PACKAGE_DIR, "package.json") });
+  const packages = readWorkspacePackages({ packagesDir });
+  const engineLicense = packages.find(({ dir }) => dir === ENGINE_PACKAGE_DIR)?.license;
 
   if (engineLicense !== AGPL_LICENSE) {
     throw new Error(
-      `${packagesDir}/${ENGINE_PACKAGE_DIR}: engine license must be "${AGPL_LICENSE}", got ${engineLicense}`
+      `${packagesDir}/${ENGINE_PACKAGE_DIR}: engine license must be "${AGPL_LICENSE}", got ${String(engineLicense)}`
     );
   }
 
-  const packageDirs = readdirSync(packagesDir, { withFileTypes: true })
-    .flatMap((entry) =>
-      entry.isDirectory() && existsSync(join(packagesDir, entry.name, "package.json")) ? [entry.name] : []
-    )
-    .toSorted();
-  const packageElements = packageDirs.flatMap((dir) =>
+  const packageElements = packages.flatMap(({ dir, license }) =>
     dir !== ENGINE_PACKAGE_DIR
       ? [
           {
             mode: ELEMENT_MODE.full,
             pattern: `packages/${dir}/**`,
-            type:
-              readPackageLicense({ packageJsonPath: join(packagesDir, dir, "package.json") }) === MIT_LICENSE
-                ? boundariesElementTypes.mit
-                : boundariesElementTypes.agpl
+            type: license === MIT_LICENSE ? boundariesElementTypes.mit : boundariesElementTypes.agpl
           }
         ]
       : []
@@ -122,6 +133,25 @@ export const boundariesPolicies: BoundariesPolicy[] = [
       }
     },
     message: "Only the engine imports dispatch"
+  }
+];
+
+// The relative-path policies above cannot see `@thresholdkit/<name>` specifiers; this one bans them by package name.
+export const createBoundariesPolicies = ({ packagesDir }: { packagesDir: string }): BoundariesPolicy[] => [
+  ...boundariesPolicies,
+  {
+    disallow: {
+      to: {
+        module: {
+          origin: "external",
+          source: readWorkspacePackages({ packagesDir }).flatMap(({ license, name }) =>
+            license === AGPL_LICENSE ? [name] : []
+          )
+        }
+      }
+    },
+    from: { element: { type: boundariesElementTypes.mit } },
+    message: "MIT packages must not import AGPL packages"
   }
 ];
 

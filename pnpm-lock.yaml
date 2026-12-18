@@ -222,12 +222,12 @@ importers:
       '@thresholdkit/lint':
         specifier: workspace:*
         version: link:packages/lint
-      '@thresholdkit/shared-utilities':
-        specifier: workspace:*
-        version: link:packages/shared-utilities
       '@thresholdkit/tsconfig':
         specifier: workspace:*
         version: link:packages/tsconfig
+      '@thresholdkit/utilities':
+        specifier: workspace:*
+        version: link:packages/utilities
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -246,27 +246,27 @@ importers:
 
   packages/domain:
     dependencies:
-      '@thresholdkit/shared-utilities':
+      '@thresholdkit/utilities':
         specifier: workspace:*
-        version: link:../shared-utilities
+        version: link:../utilities
 
   packages/engine:
     dependencies:
       '@thresholdkit/migration-protocol':
         specifier: workspace:*
         version: link:../migration-protocol
-      '@thresholdkit/shared-utilities':
+      '@thresholdkit/utilities':
         specifier: workspace:*
-        version: link:../shared-utilities
+        version: link:../utilities
       kysely:
         specifier: 'catalog:'
         version: 0.29.9
 
   packages/lint:
     devDependencies:
-      '@thresholdkit/shared-utilities':
+      '@thresholdkit/utilities':
         specifier: workspace:*
-        version: link:../shared-utilities
+        version: link:../utilities
 
   packages/migration-protocol:
     dependencies:
@@ -277,9 +277,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
-  packages/shared-utilities: {}
-
   packages/tsconfig: {}
+
+  packages/utilities: {}
 
 packages:
 

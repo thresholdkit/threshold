@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/shared-utilities/types";
+import type { Nullable } from "@thresholdkit/utilities/types";
 
 export type PlugEntry = { id: string; file: string; fakes: string; replacedIn: string };
 export type PlugFile = { path: string; firstLine: string };

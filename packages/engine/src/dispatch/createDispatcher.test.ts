@@ -1,6 +1,6 @@
 import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol/catalog";
 
-import { nook, ok } from "@thresholdkit/shared-utilities/output";
+import { nook, ok } from "@thresholdkit/utilities/output";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Authorized } from "../engine";

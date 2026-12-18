@@ -23,6 +23,6 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@thresholdkit/shared-utilities": "workspace:*"
+    "@thresholdkit/utilities": "workspace:*"
   }
 }

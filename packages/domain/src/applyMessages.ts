@@ -1,4 +1,4 @@
-import type { UnionOf } from "@thresholdkit/shared-utilities/types";
+import type { UnionOf } from "@thresholdkit/utilities/types";
 
 export const applyMessageTypes = {
   done: "done",

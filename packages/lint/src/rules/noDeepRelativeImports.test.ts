@@ -32,7 +32,7 @@ ruleTester.run("no-deep-relative-imports", noDeepRelativeImports, {
       output: `import type { Weight } from "@/common/types/weight";`
     },
     {
-      code: `import { parseDate } from "../../../../../packages/shared-utilities/src";`,
+      code: `import { parseDate } from "../../../../../packages/utilities/src";`,
       errors: [{ data: { levels: "5" }, messageId: "crossPackage" }],
       filename: `${aliasProject}src/common/dates/clock.ts`,
       output: null

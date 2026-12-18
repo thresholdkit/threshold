@@ -18,8 +18,8 @@
   },
   "devDependencies": {
     "@thresholdkit/lint": "workspace:*",
-    "@thresholdkit/shared-utilities": "workspace:*",
     "@thresholdkit/tsconfig": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native-preview": "catalog:",
     "eslint-plugin-boundaries": "catalog:",

@@ -70,22 +70,21 @@ console.log(result);
 
 ## Exports
 
-| Export                                                                        | What it does                                                                                   |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `defineEngine({ instanceGate, storage })`                                     | Composes the engine. Returns `{ engine, issue }`, where `engine` has `run` and `apply`         |
-| `issue(call)`                                                                 | Returns an authorized copy of a call. Use it only after your code has authenticated the caller |
-| `Engine`, `Authorized`, `RunResult`, `ApplyGuard`                             | Types of the engine, an authorized call, the result of `run`, and the guard for `apply`        |
-| `createCommands`, `catalogCommands`                                           | Builds typed command names; the catalog command names                                          |
-| `EngineCommand`, `ReadCommand`, `LedgerCommand`, `ApplyCommand`, `RunCommand` | Command types                                                                                  |
-| `engineTrack`                                                                 | The engine's migration track, for `prepareStorage` in `@thresholdkit/postgres`                 |
-| `EngineStorage`, `InstanceGate`, `TenantTransaction`                          | Storage port types the engine depends on                                                       |
-| `dbErrorCodes`, `getErrorCode`, `isDataFault`                                 | Helpers for PostgreSQL error codes                                                             |
-| `EngineDB`                                                                    | Type of the engine's database tables                                                           |
+| Export                                                                        | What it does                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineEngine({ instanceGate, storage })`                                     | Composes the engine. Returns `{ engine, issue }`: `engine` has `run` and `apply`; `issue(call)` returns an authorized copy of a call. Use `issue` only after your code has authenticated the caller |
+| `Engine`, `Authorized`, `RunResult`, `ApplyGuard`                             | Types of the engine, an authorized call, the result of `run`, and the guard for `apply`                                                                                                             |
+| `createCommands`, `catalogCommands`                                           | Builds typed command names; the catalog command names                                                                                                                                               |
+| `EngineCommand`, `ReadCommand`, `LedgerCommand`, `ApplyCommand`, `RunCommand` | Command types                                                                                                                                                                                       |
+| `engineTrack`                                                                 | The engine's migration track, for `prepareStorage` in `@thresholdkit/postgres`                                                                                                                      |
+| `EngineStorage`, `InstanceGate`, `TenantTransaction`                          | Storage port types the engine depends on                                                                                                                                                            |
+| `dbErrorCodes`, `getErrorCode`, `isDataFault`                                 | Helpers for PostgreSQL error codes                                                                                                                                                                  |
+| `EngineDB`                                                                    | Type of the engine's database tables                                                                                                                                                                |
 
 ## Requirements
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
-- PostgreSQL 13 or later, because `gen_random_uuid()` is built in from 13. The project's CI runs PostgreSQL 15.
+- PostgreSQL 15 or later.
 - The engine's tables must exist before `run` is called. Create them with `prepareStorage` from `@thresholdkit/postgres`, as shown in that package's usage.
 
 ## Related packages

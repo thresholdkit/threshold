@@ -80,7 +80,7 @@ await db.destroy();
 ## Requirements
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
-- PostgreSQL 13 or later, because `gen_random_uuid()` is built in from 13. The project's CI runs PostgreSQL 15.
+- PostgreSQL 15 or later.
 - `kysely` and `pg` are dependencies and are installed with this package.
 
 ## Related packages

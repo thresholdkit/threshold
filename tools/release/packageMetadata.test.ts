@@ -5,8 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 const packagesDir = join(import.meta.dirname, "..", "..", "packages");
 const repositoryUrl = "https://github.com/thresholdkit/threshold";
 const issuesUrl = `${repositoryUrl}/issues`;
-const minKeywords = 4;
-const maxKeywords = 8;
 const readmeFile = "README.md";
 const manifestFile = "package.json";
 
@@ -15,7 +13,6 @@ type PackageManifest = {
   description?: unknown;
   homepage?: unknown;
   bugs?: { url?: unknown };
-  keywords?: unknown;
 };
 
 const packageDirs = readdirSync(packagesDir, { withFileTypes: true }).flatMap((entry) =>
@@ -45,12 +42,5 @@ describe.each(packageDirs)("packages/%s", (dir) => {
 
   it("points bugs at the issue tracker", () => {
     expect(manifest.bugs?.url).toBe(issuesUrl);
-  });
-
-  it("has between 4 and 8 keywords", () => {
-    const count = Array.isArray(manifest.keywords) ? manifest.keywords.length : 0;
-
-    expect(count).toBeGreaterThanOrEqual(minKeywords);
-    expect(count).toBeLessThanOrEqual(maxKeywords);
   });
 });

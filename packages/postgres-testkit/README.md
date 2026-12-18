@@ -45,7 +45,7 @@ it("runs a query against a fresh database", async () => {
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 - Connection settings come from the environment variables `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`.
 - The user needs the `CREATEDB` privilege, because each test creates and drops a database.
-- PostgreSQL 13 or later, because `gen_random_uuid()` is built in from 13. The project's CI runs PostgreSQL 15.
+- PostgreSQL 15 or later.
 
 ## Related packages
 

@@ -7,8 +7,6 @@
     "prepare": "vp config && vp run -r build",
     "test": "vp test run",
     "check": "vp check",
-    "check:graph": "vpx tools/packageGraph/checkPackageGraph.ts",
-    "check:plugs": "vpx tools/plugs/checkPlugs.ts",
     "release:bump": "vpx tools/release/bumpVersions.ts",
     "release:verify": "vpx tools/release/verifyRelease.ts",
     "lint": "vp lint",

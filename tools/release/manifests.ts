@@ -9,7 +9,7 @@ export const rootManifestPath = "package.json";
 const packagesDir = "packages";
 const manifestFile = "package.json";
 
-export const readJson = <Value>(path: string): Value => JSON.parse(readFileSync(path, "utf8"));
+const readJson = <Value>(path: string): Value => JSON.parse(readFileSync(path, "utf8"));
 
 export const readManifest = (path: string): RawManifest => readJson<RawManifest>(path);
 

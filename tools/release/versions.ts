@@ -12,7 +12,6 @@ export const releaseViolationCode = {
   first_publish_required: "first_publish_required",
   invalid_tag: "invalid_tag",
   not_on_main: "not_on_main",
-  plugs_on_release: "plugs_on_release",
   version_mismatch: "version_mismatch"
 } as const;
 export type ReleaseViolationCode = (typeof releaseViolationCode)[keyof typeof releaseViolationCode];
@@ -24,7 +23,6 @@ const prereleaseSeparator = "-";
 const numericPart = String.raw`(?:0|[1-9]\d*)`;
 const semverPattern = new RegExp(`^${numericPart}\\.${numericPart}\\.${numericPart}(?:-[0-9A-Za-z.-]+)?$`);
 const patchIncrement = 1;
-const noPlugs = 0;
 
 export const isSemver = (version: string): boolean => semverPattern.test(version);
 
@@ -75,7 +73,6 @@ const publishedViolations = ({
 export const findReleaseViolations = ({
   manifests,
   onMain,
-  plugCount,
   publishedNames,
   tag
 }: {
@@ -83,7 +80,6 @@ export const findReleaseViolations = ({
   manifests: readonly Manifest[];
   onMain: boolean;
   publishedNames: ReadonlySet<string>;
-  plugCount: number;
 }): { violations: readonly ReleaseViolation[]; distTag: ReleaseDistTag } => {
   const version = tag.startsWith(releaseTagPrefix) ? tag.slice(releaseTagPrefix.length) : "";
 
@@ -92,16 +88,14 @@ export const findReleaseViolations = ({
   }
 
   const prerelease = isPrerelease(version);
-  const hasPlugs = plugCount > noPlugs;
   const violations: readonly ReleaseViolation[] = [
     ...versionMismatchViolations({ manifests, version }),
     ...(onMain ? [] : [{ code: releaseViolationCode.not_on_main, packageName: null }]),
-    ...publishedViolations({ manifests, publishedNames }),
-    ...(hasPlugs && !prerelease ? [{ code: releaseViolationCode.plugs_on_release, packageName: null }] : [])
+    ...publishedViolations({ manifests, publishedNames })
   ];
 
   return {
-    distTag: prerelease || hasPlugs ? releaseDistTag.next : releaseDistTag.latest,
+    distTag: prerelease ? releaseDistTag.next : releaseDistTag.latest,
     violations
   };
 };

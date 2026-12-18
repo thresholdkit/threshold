@@ -17,7 +17,6 @@ const cleanInput = {
     { ...rootManifest, version: "0.1.0" }
   ],
   onMain: true,
-  plugCount: 0,
   publishedNames: new Set(["@thresholdkit/lint", "@thresholdkit/tsconfig"]),
   tag: "v0.1.0"
 } as const;
@@ -69,7 +68,6 @@ describe("findReleaseViolations", () => {
     const result = findReleaseViolations({
       manifests: [{ ...publicPackage, version: "0.0.9" }],
       onMain: false,
-      plugCount: 2,
       publishedNames: new Set(),
       tag: "0.1.0"
     });
@@ -114,19 +112,7 @@ describe("findReleaseViolations", () => {
     expect(result.violations).toEqual([{ code: "first_publish_required", packageName: "@thresholdkit/lint" }]);
   });
 
-  it("reports plugs_on_release for a non-prerelease tag with plugs, and none for a prerelease", () => {
-    expect(codesOf(findReleaseViolations({ ...cleanInput, plugCount: 2 }).violations)).toEqual(["plugs_on_release"]);
-
-    const prerelease = findReleaseViolations({
-      ...cleanInput,
-      manifests: cleanInput.manifests.map((manifest) => ({ ...manifest, version: "0.1.0-dev.1" })),
-      plugCount: 2,
-      tag: "v0.1.0-dev.1"
-    });
-    expect(prerelease.violations).toEqual([]);
-  });
-
-  it("uses the next dist tag for a prerelease or when plugs exist", () => {
+  it("uses the next dist tag for a prerelease", () => {
     const prerelease = findReleaseViolations({
       ...cleanInput,
       manifests: cleanInput.manifests.map((manifest) => ({ ...manifest, version: "0.1.0-dev.1" })),
@@ -134,6 +120,5 @@ describe("findReleaseViolations", () => {
     });
 
     expect(prerelease.distTag).toBe("next");
-    expect(findReleaseViolations({ ...cleanInput, plugCount: 1 }).distTag).toBe("next");
   });
 });

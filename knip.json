@@ -5,7 +5,6 @@
     ".": {
       "entry": ["tools/**/*.ts"]
     },
-    "packages/*": {},
-    "packages/lint": { "ignore": ["fixtures/**"] }
+    "packages/*": {}
   }
 }

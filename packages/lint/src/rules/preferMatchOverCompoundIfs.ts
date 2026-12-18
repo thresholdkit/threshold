@@ -9,24 +9,22 @@ type Node = ESTree.Node;
 // `video.status === S.failed || isError` → ["video.status", "S.failed"]: both sides of each
 // `===`/`!==` against a key, so the side the tests share (the discriminant) can be found.
 const comparedSides = ({ test, sourceCode }: { test: Node; sourceCode: SourceCode }): string[] => {
-  if (test.type === "LogicalExpression") {
-    return [...comparedSides({ sourceCode, test: test.left }), ...comparedSides({ sourceCode, test: test.right })];
+  switch (test.type) {
+    case "LogicalExpression": {
+      return [...comparedSides({ sourceCode, test: test.left }), ...comparedSides({ sourceCode, test: test.right })];
+    }
+    case "UnaryExpression": {
+      return test.operator === "!" ? comparedSides({ sourceCode, test: test.argument }) : [];
+    }
+    case "BinaryExpression": {
+      return (test.operator === "===" || test.operator === "!==") && isMemberChain(test.left) && isRecordKey(test.right)
+        ? [sourceCode.getText(test.left), sourceCode.getText(test.right)]
+        : [];
+    }
+    default: {
+      return [];
+    }
   }
-
-  if (test.type === "UnaryExpression" && test.operator === "!") {
-    return comparedSides({ sourceCode, test: test.argument });
-  }
-
-  if (
-    test.type === "BinaryExpression" &&
-    (test.operator === "===" || test.operator === "!==") &&
-    isMemberChain(test.left) &&
-    isRecordKey(test.right)
-  ) {
-    return [sourceCode.getText(test.left), sourceCode.getText(test.right)];
-  }
-
-  return [];
 };
 
 const earlyReturnTest = (statement: Node): Nullable<Node> => {

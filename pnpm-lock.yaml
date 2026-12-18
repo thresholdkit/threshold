@@ -198,6 +198,9 @@ catalogs:
     kysely:
       specifier: ^0.29.9
       version: 0.29.9
+    ts-pattern:
+      specifier: ^5.9.2
+      version: 5.9.2
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -261,6 +264,9 @@ importers:
       kysely:
         specifier: 'catalog:'
         version: 0.29.9
+      ts-pattern:
+        specifier: 'catalog:'
+        version: 5.9.2
 
   packages/lint:
     devDependencies:
@@ -1946,6 +1952,9 @@ packages:
     resolution: {integrity: sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ==}
     engines: {node: '>=6'}
 
+  ts-pattern@5.9.2:
+    resolution: {integrity: sha512-qAf+7M7Jjk7uebZeIo9uEzyintfuRtgHdzM9dqxRKcMi2dt76Ec+FH2wW3bnU9TuGLkZIJLoLs7cCQnU7Tu8ig==}
+
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
@@ -3357,6 +3366,8 @@ snapshots:
   tinyrainbow@3.2.1: {}
 
   totalist@3.0.1: {}
+
+  ts-pattern@5.9.2: {}
 
   tslib@2.9.1:
     optional: true

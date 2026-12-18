@@ -62,15 +62,17 @@ export const findDescendant = ({
 export const calleeName = (call: ESTree.CallExpression): Nullable<string> => {
   const { callee } = call;
 
-  if (callee.type === "Identifier") {
-    return callee.name;
+  switch (callee.type) {
+    case "Identifier": {
+      return callee.name;
+    }
+    case "MemberExpression": {
+      return !callee.computed && callee.property.type === "Identifier" ? callee.property.name : null;
+    }
+    default: {
+      return null;
+    }
   }
-
-  if (callee.type === "MemberExpression" && !callee.computed && callee.property.type === "Identifier") {
-    return callee.property.name;
-  }
-
-  return null;
 };
 
 export const isGeneratedOrVendor = (filename: string): boolean => /\/(?:vendor|gen|node_modules|dist)\//.test(filename);

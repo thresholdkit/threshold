@@ -186,8 +186,8 @@ export const thresholdLintRules = {
   "threshold/prefer-destructured-mock-ids": "error",
   "threshold/prefer-flat-map": "error",
   "threshold/prefer-immutable-array-methods": "error",
-  // Enabled with the console packages.
-  "threshold/prefer-match-over-compound-ifs": "off",
+  "threshold/prefer-is-matching": "error",
+  "threshold/prefer-match-over-compound-ifs": "error",
   "threshold/prefer-match-return-type": "error",
   "threshold/prefer-p-select": "error",
   "threshold/prefer-record-over-match": "error",

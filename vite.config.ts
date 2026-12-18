@@ -5,6 +5,7 @@ import {
   createBoundariesPolicies,
   createBoundariesRule,
   engineOverrides,
+  postgresOverrides,
   thresholdLintOverrides,
   thresholdLintPlugin,
   thresholdLintPlugins,
@@ -51,7 +52,7 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true
     },
-    overrides: [...thresholdLintOverrides, ...engineOverrides],
+    overrides: [...thresholdLintOverrides, ...engineOverrides, ...postgresOverrides],
     plugins: thresholdLintPlugins,
     rules: {
       ...thresholdLintRules,

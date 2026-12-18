@@ -274,6 +274,19 @@ importers:
         specifier: 'catalog:'
         version: 5.9.2
 
+  packages/gateway:
+    dependencies:
+      '@thresholdkit/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      kysely:
+        specifier: 'catalog:'
+        version: 0.29.9
+
   packages/lint:
     devDependencies:
       '@thresholdkit/utilities':

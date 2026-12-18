@@ -53,10 +53,10 @@ const isKyselySqlExpression = ({
 
 // Package source must use builders/helpers: both sql tags and all sql.raw calls are
 // prohibited, including constant strings. sql.ref and sql.val remain supported.
-// Migrations and tests are exempt.
+// Migrations, tests and expression helpers (`/expressions/` directories) are exempt.
 const isGuardedSource = (filename: string): boolean =>
   /(?:^|\/)packages\/[^/]+\/src\/(?:.+\/)?[^/]+\.[cm]?[jt]sx?$/.test(filename) &&
-  !/\/migrations\//.test(filename) &&
+  !/\/(?:migrations|expressions)\//.test(filename) &&
   !/\.test\.[cm]?[jt]sx?$/.test(filename);
 
 export default defineRule({

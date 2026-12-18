@@ -41,6 +41,12 @@ tester.run("no-raw-kysely-sql", noRawKyselySql, {
     {
       code: rawQuery,
       errors: [{ messageId: "useBuilder" }],
+      filename: "/repo/packages/postgres-testkit/src/other/createDatabase.ts",
+      name: "same call outside an expressions directory"
+    },
+    {
+      code: rawQuery,
+      errors: [{ messageId: "useBuilder" }],
       filename: "packages/node/src/services/read.ts",
       name: "relative package path"
     },
@@ -54,6 +60,16 @@ tester.run("no-raw-kysely-sql", noRawKyselySql, {
   valid: [
     { code: rawQuery, filename: "/repo/packages/engine/src/migrations/123_example.ts", name: "migration file" },
     { code: rawCall, filename: "/repo/packages/engine/src/migrations/123_example.ts", name: "migration raw call" },
+    {
+      code: rawQuery,
+      filename: "/repo/packages/postgres-testkit/src/expressions/createDatabase.ts",
+      name: "expression helper"
+    },
+    {
+      code: rawCall,
+      filename: "/repo/packages/postgres-testkit/src/expressions/nested/dropDatabase.ts",
+      name: "nested expression helper raw call"
+    },
     { code: rawQuery, filename: "/repo/packages/engine/src/plans/read.test.ts", name: "unit test file" },
     {
       code: rawQuery,

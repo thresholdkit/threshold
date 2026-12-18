@@ -3,7 +3,8 @@ import {
   type TrackScoping,
   bindLocks,
   catalogLockKey,
-  componentTenancies
+  componentTenancies,
+  lockClasses
 } from "@thresholdkit/postgres";
 import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from "kysely";
 import { type MigrationProvider } from "kysely/migration";
@@ -43,6 +44,10 @@ const regionBinding = {
   catalogLock: () => catalogLockKey
 } satisfies TenantBinding<RegionRef>;
 
+const CATALOG_KEY_ID = 0;
+
+const forced = defineTenancy as (definition: object) => unknown;
+
 const db = new Kysely<unknown>({
   dialect: {
     createAdapter: () => new PostgresAdapter(),
@@ -66,7 +71,7 @@ describe("defineTenancy with a null tenant", () => {
   });
 
   it("uses the catalog lock key and has no scoping", () => {
-    expect(tenancy.binding.catalogLock(null)).toStrictEqual([2, 0]);
+    expect(tenancy.binding.catalogLock(null)).toStrictEqual([lockClasses.catalog, CATALOG_KEY_ID]);
     expect(tenancy.scoping).toBeNull();
   });
 
@@ -76,17 +81,44 @@ describe("defineTenancy with a null tenant", () => {
 });
 
 describe("defineTenancy with a tenant", () => {
-  it("returns the definition unchanged", () => {
+  it("returns the given binding, schema and scoping", () => {
     const definition = { binding: workspaceBinding, schema: workspaceSchema, scoping };
 
-    expect(defineTenancy(definition)).toBe(definition);
+    expect(defineTenancy(definition)).toStrictEqual(definition);
   });
 
-  it("throws when a cast leaves out the hooks of a tenant schema", () => {
-    // @ts-expect-error a tenant schema without hooks does not compile; the cast simulates a caller that forces it
-    const forced = defineTenancy as (definition: { schema: typeof workspaceSchema }) => unknown;
+  it("accepts a two-column definition", () => {
+    const definition = { binding: regionBinding, schema: regionSchema, scoping };
 
+    expect(defineTenancy(definition)).toStrictEqual(definition);
+  });
+
+  it("throws when a tenant schema comes without hooks", () => {
     expect(() => forced({ schema: workspaceSchema })).toThrow(TypeError);
+  });
+
+  it("throws when a tenant schema comes with null scoping", () => {
+    expect(() => forced({ binding: workspaceBinding, schema: workspaceSchema, scoping: null })).toThrow(TypeError);
+  });
+
+  it("throws when a tenant schema comes with undefined scoping", () => {
+    expect(() => forced({ binding: workspaceBinding, schema: workspaceSchema, scoping: undefined })).toThrow(TypeError);
+  });
+
+  it("throws when a tenant schema comes without a binding", () => {
+    expect(() => forced({ schema: workspaceSchema, scoping })).toThrow(TypeError);
+  });
+
+  it("throws when a nullable tenant schema comes without hooks", () => {
+    expect(() => forced({ schema: workspaceSchema.nullable() })).toThrow(TypeError);
+  });
+
+  it("throws when the null schema comes with a scoping", () => {
+    expect(() => forced({ schema: z.null(), scoping })).toThrow(TypeError);
+  });
+
+  it("throws when the null schema comes with a binding", () => {
+    expect(() => forced({ binding: workspaceBinding, schema: z.null() })).toThrow(TypeError);
   });
 });
 
@@ -128,9 +160,10 @@ describe("defineTenancy types", () => {
   });
 
   it("refuses a hand-built tenancy with null scoping for a tenant", () => {
-    // @ts-expect-error a tenant needs scoping
-    const handBuilt: Tenancy<WorkspaceRef> = { binding: workspaceBinding, schema: workspaceSchema, scoping: null };
+    const acceptTenancy = (tenancy: Tenancy<WorkspaceRef>) => tenancy;
+    const handBuilt = { binding: workspaceBinding, schema: workspaceSchema, scoping: null };
 
-    expect(handBuilt.scoping).toBeNull();
+    // @ts-expect-error a tenant needs scoping
+    expect(acceptTenancy(handBuilt).scoping).toBeNull();
   });
 });

@@ -23,6 +23,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@thresholdkit/domain": "workspace:*",
     "@thresholdkit/migration-protocol": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "kysely": "catalog:",

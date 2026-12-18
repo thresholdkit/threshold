@@ -5,6 +5,7 @@ import { P, match } from "ts-pattern";
 export const dbErrorCodes = {
   checkViolation: "23514",
   foreignKeyViolation: "23503",
+  queryCanceled: "57014",
   uniqueViolation: "23505"
 } as const;
 

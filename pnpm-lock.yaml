@@ -282,6 +282,9 @@ importers:
 
   packages/engine:
     dependencies:
+      '@thresholdkit/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@thresholdkit/migration-protocol':
         specifier: workspace:*
         version: link:../migration-protocol

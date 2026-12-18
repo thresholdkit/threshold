@@ -26,6 +26,20 @@ const patchIncrement = 1;
 
 export const isSemver = (version: string): boolean => semverPattern.test(version);
 
+const releaseTagFlag = "--tag";
+
+const releaseTagFromVersion = (version: string): string => `${releaseTagPrefix}${version}`;
+
+// A missing flag means a manual run, so the tag comes from the root version. A flag without a value resolves to ""
+// and fails as invalid_tag instead of falling back.
+export const resolveReleaseTag = ({ args, rootVersion }: { args: readonly string[]; rootVersion: string }): string => {
+  const index = args.indexOf(releaseTagFlag);
+  if (index === -1) {
+    return releaseTagFromVersion(rootVersion);
+  }
+  return args[index + 1] ?? "";
+};
+
 const isPrerelease = (version: string): boolean => version.includes(prereleaseSeparator);
 
 export const nextPatch = (version: string): string => {

@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
 import { packageManifestPaths, readManifest, rootManifestPath, toManifest } from "./manifests";
-import { findReleaseViolations } from "./versions";
+import { findReleaseViolations, resolveReleaseTag } from "./versions";
 
-const tagFlag = "--tag";
+const argsStart = 2;
 const mainRef = "origin/main";
 const npmNotFoundCode = "E404";
 const successStatus = 0;
@@ -27,23 +27,14 @@ const isPublished = (name: string): boolean => {
   throw new Error(`npm view ${name} failed: ${result.stderr}`);
 };
 
-const readTag = (): string | undefined => {
-  const index = process.argv.indexOf(tagFlag);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-
 const main = () => {
-  const tag = readTag();
-
-  if (tag === undefined) {
-    console.error("usage: vp run release:verify --tag <vMAJOR.MINOR.PATCH[-prerelease]>");
-    process.exitCode = 1;
-    return;
-  }
-
-  const manifests = [readManifest(rootManifestPath), ...packageManifestPaths().map((path) => readManifest(path))].map(
-    toManifest
-  );
+  const rootManifest = readManifest(rootManifestPath);
+  const rawManifests = [rootManifest, ...packageManifestPaths().map((path) => readManifest(path))];
+  const tag = resolveReleaseTag({
+    args: process.argv.slice(argsStart),
+    rootVersion: rootManifest.version
+  });
+  const manifests = rawManifests.map(toManifest);
   const publishedNames = new Set(
     manifests.flatMap((manifest) => (!manifest.private && isPublished(manifest.name) ? [manifest.name] : []))
   );

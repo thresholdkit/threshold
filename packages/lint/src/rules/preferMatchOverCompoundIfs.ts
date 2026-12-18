@@ -1,5 +1,6 @@
 import type { Nullable } from "@thresholdkit/utilities";
 
+import { P, match } from "ts-pattern";
 import { defineRule, type ESTree, type SourceCode } from "vite-plus/lint/plugins";
 
 import { isMemberChain, isRecordKey } from "../utils/matchUtils";
@@ -8,24 +9,24 @@ type Node = ESTree.Node;
 
 // `video.status === S.failed || isError` → ["video.status", "S.failed"]: both sides of each
 // `===`/`!==` against a key, so the side the tests share (the discriminant) can be found.
-const comparedSides = ({ test, sourceCode }: { test: Node; sourceCode: SourceCode }): string[] => {
-  switch (test.type) {
-    case "LogicalExpression": {
-      return [...comparedSides({ sourceCode, test: test.left }), ...comparedSides({ sourceCode, test: test.right })];
-    }
-    case "UnaryExpression": {
-      return test.operator === "!" ? comparedSides({ sourceCode, test: test.argument }) : [];
-    }
-    case "BinaryExpression": {
-      return (test.operator === "===" || test.operator === "!==") && isMemberChain(test.left) && isRecordKey(test.right)
-        ? [sourceCode.getText(test.left), sourceCode.getText(test.right)]
-        : [];
-    }
-    default: {
-      return [];
-    }
-  }
-};
+type ComparedSides = (args: { test: Node; sourceCode: SourceCode }) => string[];
+
+const comparedSides: ComparedSides = ({ test, sourceCode }) =>
+  match(test)
+    .returnType<string[]>()
+    .with({ type: "LogicalExpression" }, ({ left, right }) => [
+      ...comparedSides({ sourceCode, test: left }),
+      ...comparedSides({ sourceCode, test: right })
+    ])
+    .with({ argument: P.select(), operator: "!", type: "UnaryExpression" }, (argument) =>
+      comparedSides({ sourceCode, test: argument })
+    )
+    .with(
+      { operator: P.union("===", "!=="), type: "BinaryExpression" },
+      ({ left, right }) => isMemberChain(left) && isRecordKey(right),
+      ({ left, right }) => [sourceCode.getText(left), sourceCode.getText(right)]
+    )
+    .otherwise(() => []);
 
 const earlyReturnTest = (statement: Node): Nullable<Node> => {
   if (statement.type !== "IfStatement" || statement.alternate) {

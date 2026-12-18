@@ -1,9 +1,10 @@
-import type { Nullable } from "@thresholdkit/utilities/types";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { defineRule, type ESTree, type SourceCode } from "vite-plus/lint/plugins";
 
 type Node = ESTree.Node;
 type KeyCheck = { key: string; subject: string };
+type PatternCheck = KeyCheck & { pattern: string };
 
 const flattenAnd = (node: Node): Node[] =>
   node.type === "LogicalExpression" && node.operator === "&&"
@@ -25,22 +26,38 @@ const inCheck = ({ node, sourceCode }: { node: Node; sourceCode: SourceCode }): 
   return key === null ? null : { key, subject: sourceCode.getText(node.right) };
 };
 
-// `typeof error.code === "string"` (or the reverse) → { key: "code", subject: "error" }
-const typeofCheck = ({ node, sourceCode }: { node: Node; sourceCode: SourceCode }): Nullable<KeyCheck> => {
-  if (node.type !== "BinaryExpression" || (node.operator !== "===" && node.operator !== "!==")) {
+// `typeof` results that have a ts-pattern wildcard; `object`, `function` and `undefined` do not.
+const typeofPatterns: Record<string, string> = {
+  bigint: "P.bigint",
+  boolean: "P.boolean",
+  number: "P.number",
+  string: "P.string",
+  symbol: "P.symbol"
+};
+
+// `typeof error.code === "string"` (or the reverse) → { key: "code", subject: "error", pattern: "P.string" }
+// `!==` is skipped: a negated check is not the shape `isMatching` states.
+const typeofCheck = ({ node, sourceCode }: { node: Node; sourceCode: SourceCode }): Nullable<PatternCheck> => {
+  if (node.type !== "BinaryExpression" || node.operator !== "===") {
     return null;
   }
   const typeofSide = [node.left, node.right].find(
     (side) => side.type === "UnaryExpression" && side.operator === "typeof"
   );
+  const typeName = staticKey(typeofSide === node.left ? node.right : node.left);
+  const pattern = typeName === null ? undefined : typeofPatterns[typeName];
 
-  if (typeofSide?.type !== "UnaryExpression" || typeofSide.argument.type !== "MemberExpression") {
+  if (
+    typeofSide?.type !== "UnaryExpression" ||
+    typeofSide.argument.type !== "MemberExpression" ||
+    pattern === undefined
+  ) {
     return null;
   }
   const { computed, object, property } = typeofSide.argument;
   const key = computed ? staticKey(property) : identifierName(property);
 
-  return key === null ? null : { key, subject: sourceCode.getText(object) };
+  return key === null ? null : { key, pattern, subject: sourceCode.getText(object) };
 };
 
 const sharesCheck = ({
@@ -48,10 +65,10 @@ const sharesCheck = ({
   typeofChecks
 }: {
   inChecks: KeyCheck[];
-  typeofChecks: KeyCheck[];
-}): Nullable<KeyCheck> =>
-  inChecks.find((checked) =>
-    typeofChecks.some(({ key, subject }) => key === checked.key && subject === checked.subject)
+  typeofChecks: PatternCheck[];
+}): Nullable<PatternCheck> =>
+  typeofChecks.find(({ key, subject }) =>
+    inChecks.some((checked) => key === checked.key && subject === checked.subject)
   ) ?? null;
 
 /**
@@ -94,7 +111,7 @@ export const preferIsMatching = defineRule({
     },
     messages: {
       useIsMatching:
-        'Checking `"{{key}}" in {{subject}}` and `typeof {{subject}}.{{key}}` by hand — use ts-pattern `isMatching({ {{key}}: P.string }, {{subject}})`.'
+        'Checking `"{{key}}" in {{subject}}` and `typeof {{subject}}.{{key}}` by hand — use ts-pattern `isMatching({ {{key}}: {{pattern}} }, {{subject}})`.'
     },
     schema: [],
     type: "suggestion"

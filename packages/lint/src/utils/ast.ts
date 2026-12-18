@@ -1,6 +1,8 @@
 import type { Nullable } from "@thresholdkit/utilities";
 import type { ESTree } from "vite-plus/lint/plugins";
 
+import { P, match } from "ts-pattern";
+
 type Node = ESTree.Node;
 // `ESTree.Function` covers both FunctionDeclaration and FunctionExpression.
 export type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
@@ -59,20 +61,14 @@ export const findDescendant = ({
   return null;
 };
 
-export const calleeName = (call: ESTree.CallExpression): Nullable<string> => {
-  const { callee } = call;
-
-  switch (callee.type) {
-    case "Identifier": {
-      return callee.name;
-    }
-    case "MemberExpression": {
-      return !callee.computed && callee.property.type === "Identifier" ? callee.property.name : null;
-    }
-    default: {
-      return null;
-    }
-  }
-};
+export const calleeName = ({ callee }: ESTree.CallExpression) =>
+  match(callee)
+    .returnType<Nullable<string>>()
+    .with({ name: P.select(), type: "Identifier" }, (name) => name)
+    .with(
+      { computed: false, property: { name: P.select(), type: "Identifier" }, type: "MemberExpression" },
+      (name) => name
+    )
+    .otherwise(() => null);
 
 export const isGeneratedOrVendor = (filename: string): boolean => /\/(?:vendor|gen|node_modules|dist)\//.test(filename);

@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/shared-utilities/types";
+import type { Nullable } from "@thresholdkit/utilities/types";
 
 export const dbErrorCodes = {
   checkViolation: "23514",

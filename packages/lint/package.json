@@ -24,7 +24,7 @@
     "test": "vp test run"
   },
   "devDependencies": {
-    "@thresholdkit/shared-utilities": "workspace:*"
+    "@thresholdkit/utilities": "workspace:*"
   },
   "inlinedDependencies": {
     "@oxlint/plugins": "1.97.0"

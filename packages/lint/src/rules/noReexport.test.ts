@@ -19,6 +19,6 @@ tester.run("no-reexport", noReexport, {
   valid: [
     { code: "export const a = 1;", filename: appFile },
     { code: 'import { a } from "./orders"; export { a as b };', filename: appFile },
-    { code: 'export * from "./entry";', filename: "/repo/packages/shared-utilities/src/index.ts" }
+    { code: 'export * from "./entry";', filename: "/repo/packages/utilities/src/index.ts" }
   ]
 });

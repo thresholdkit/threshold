@@ -4,5 +4,5 @@ export default defineConfig({
   pack: {
     entry: ["src/*.ts", "!src/*.test.ts", "!src/*.testUtils.ts"]
   },
-  test: { name: "shared-utilities" }
+  test: { name: "utilities" }
 });

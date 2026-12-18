@@ -1,0 +1,17 @@
+import type { MigrationProvider } from "kysely/migration";
+
+// Structural: the engine cannot import ComponentDescriptor from the postgres package.
+export const engineTrack = {
+  name: "engine",
+  // Names are the ledger ids of applied migrations: renaming one makes databases and backups treat it as unapplied.
+  provider: {
+    getMigrations: async () => ({
+      "1797592888160_definitions-and-revisions": await import("./migrations/1797592888160_definitions-and-revisions"),
+      "1797592889503_catalog-manifests": await import("./migrations/1797592889503_catalog-manifests"),
+      "1797592890874_contexts": await import("./migrations/1797592890874_contexts"),
+      "1797592892222_configuration": await import("./migrations/1797592892222_configuration")
+    })
+  } satisfies MigrationProvider,
+  schema: "engine",
+  tenancy: "scoped"
+} as const;

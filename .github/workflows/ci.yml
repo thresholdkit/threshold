@@ -54,3 +54,5 @@ jobs:
           run-install: false
       - run: vp install --frozen-lockfile
       - run: vp run test:integration
+      - run: vp run gen:db
+      - run: git diff --exit-code -- packages/engine/src/engineDb.ts

@@ -13,16 +13,23 @@
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "fmt": "vp fmt",
-    "fmt:check": "vp fmt --check"
+    "fmt:check": "vp fmt --check",
+    "gen:db": "vp run -r build && vpx tools/codegen/generateEngineDb.ts && vp check --fix packages/engine/src/engineDb.ts"
   },
   "devDependencies": {
+    "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/lint": "workspace:*",
+    "@thresholdkit/postgres": "workspace:*",
+    "@thresholdkit/postgres-testkit": "workspace:*",
     "@thresholdkit/tsconfig": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native-preview": "catalog:",
     "eslint-plugin-boundaries": "catalog:",
     "knip": "catalog:",
+    "kysely": "catalog:",
+    "kysely-codegen": "catalog:",
+    "pg": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {

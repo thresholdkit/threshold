@@ -7,10 +7,12 @@ allowBuilds:
 
 catalog:
   "@types/node": ^26.6.11
+  "@types/pg": ^8.23.1
   "@typescript/native-preview": 7.0.0-dev.20260707.2
   eslint-plugin-boundaries: ^7.4.5
   knip: ^6.53.0
   kysely: ^0.29.9
+  pg: ^8.23.1
   ts-pattern: ^5.9.2
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000

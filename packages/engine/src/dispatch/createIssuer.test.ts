@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Authorized } from "../engine";
 
-import { type ApplyCommand, type ReadCommand, catalogActions, catalogCommand } from "../engineCommand";
+import { type ApplyCommand, type ReadCommand, catalogCommands } from "../engineCommand";
 import { createIssuer } from "./createIssuer";
 
 type TestTenantRef = { scopeId: string };
@@ -27,7 +27,7 @@ const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
         }
       ]
     },
-    type: catalogCommand(catalogActions.apply)
+    type: catalogCommands.apply
   },
   requestId: "request",
   tenant: REF
@@ -35,7 +35,7 @@ const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
 
 const readCall = (): Authorized<ReadCommand, TestTenantRef> => ({
   actor: "actor",
-  command: { type: catalogCommand(catalogActions.read), version: null },
+  command: { type: catalogCommands.read, version: null },
   requestId: "request",
   tenant: REF
 });
@@ -67,7 +67,7 @@ describe("createIssuer", () => {
   });
 
   it("refuses an object that inherits its command through a getter on the prototype", () => {
-    const secret = { type: "catalog.read", version: 1 };
+    const secret = { type: catalogCommands.read, version: 1 };
     const inherited = {
       get command() {
         return secret;
@@ -87,7 +87,7 @@ describe("createIssuer", () => {
 
   it("refuses an own accessor property and freezes nothing", () => {
     const command = {
-      type: catalogCommand(catalogActions.read),
+      type: catalogCommands.read,
       get version(): null {
         return null;
       }
@@ -98,7 +98,7 @@ describe("createIssuer", () => {
   });
 
   it("refuses a nested object whose prototype is not plain", () => {
-    const command = Object.create({ type: "catalog.read" });
+    const command = Object.create({ type: catalogCommands.read });
     Object.assign(command, { version: null });
 
     expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), command })).toThrow(TypeError);
@@ -117,7 +117,7 @@ describe("createIssuer", () => {
   it("refuses a cyclic input with TypeError and leaves the caller unfrozen", () => {
     const cyclicTenant: { scopeId: string; self?: unknown } = { scopeId: "scope" };
     cyclicTenant.self = cyclicTenant;
-    const command = { type: catalogCommand(catalogActions.read), version: null } as const satisfies ReadCommand;
+    const command = { type: catalogCommands.read, version: null } as const satisfies ReadCommand;
 
     expect(() => createIssuer<TestTenantRef>().issue({ ...readCall(), command, tenant: cyclicTenant })).toThrow(
       TypeError

@@ -11,8 +11,7 @@ import {
   type CommandHandlers,
   type LedgerCommand,
   type ReadCommand,
-  catalogActions,
-  catalogCommand,
+  catalogCommands,
   catalogReadErrorCodes
 } from "../engineCommand";
 import { createDispatcher } from "./createDispatcher";
@@ -31,14 +30,14 @@ const UNAUTHORIZED = { code: "unauthorized_call", ok: false };
 
 const readCall = (): Authorized<ReadCommand, TestTenantRef> => ({
   actor: "actor",
-  command: { type: catalogCommand(catalogActions.read), version: null },
+  command: { type: catalogCommands.read, version: null },
   requestId: "request",
   tenant: REF
 });
 
 const ledgerCall = (): Authorized<LedgerCommand, TestTenantRef> => ({
   actor: "actor",
-  command: { type: catalogCommand(catalogActions.ledger) },
+  command: { type: catalogCommands.ledger },
   requestId: "request",
   tenant: REF
 });
@@ -49,8 +48,8 @@ const setUp = () => {
   const readHandler = vi.fn<CommandHandler<ReadCommand>>(async () => READ_RESULT);
   const ledgerHandler = vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT);
   const handlers = {
-    [catalogCommand(catalogActions.ledger)]: ledgerHandler,
-    [catalogCommand(catalogActions.read)]: readHandler
+    [catalogCommands.ledger]: ledgerHandler,
+    [catalogCommands.read]: readHandler
   } satisfies CommandHandlers;
   const dispatcher = createDispatcher<TestTenantRef>({ handlers, isIssued: issuer.isIssued, storage: storage.storage });
 
@@ -156,8 +155,8 @@ describe("createDispatcher", () => {
     const issuer = createIssuer<TestTenantRef>();
     const failure = nook({ code: catalogReadErrorCodes.versionNotFound, message: "missing" });
     const handlers = {
-      [catalogCommand(catalogActions.ledger)]: vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT),
-      [catalogCommand(catalogActions.read)]: vi.fn<CommandHandler<ReadCommand>>(async () => failure)
+      [catalogCommands.ledger]: vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT),
+      [catalogCommands.read]: vi.fn<CommandHandler<ReadCommand>>(async () => failure)
     } satisfies CommandHandlers;
     const dispatcher = createDispatcher<TestTenantRef>({ handlers, isIssued: issuer.isIssued, storage: wrapping });
 
@@ -181,7 +180,7 @@ describe("createDispatcher", () => {
       actor: "actor",
       command: {
         request: { dryRun: false, expectedHeadVersion: null, files: [] },
-        type: catalogCommand(catalogActions.apply)
+        type: catalogCommands.apply
       },
       requestId: "request",
       tenant: REF
@@ -202,7 +201,7 @@ describe("createDispatcher", () => {
 
   it("requires a handler for every run command at compile time", () => {
     const { readHandler, storage, issuer } = setUp();
-    const incompleteHandlers = { [catalogCommand(catalogActions.read)]: readHandler };
+    const incompleteHandlers = { [catalogCommands.read]: readHandler };
 
     const dispatcher = createDispatcher<TestTenantRef>({
       // @ts-expect-error catalog.ledger handler is missing

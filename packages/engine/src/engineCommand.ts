@@ -1,8 +1,9 @@
 import type { ApplyRequest, CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol";
-import type { FailureOutput, Nullable, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
+import type { FailureOutput, Nullable, SuccessOutput } from "@thresholdkit/utilities";
 
 import type { EngineDB } from "./engineDb";
 
+import { createCommands } from "./createCommands";
 import {
   type TenantAccessMode,
   type TenantIsolation,
@@ -11,28 +12,11 @@ import {
   tenantIsolationLevels
 } from "./storagePort";
 
-export const commandScopes = { catalog: "catalog" } as const;
+export const catalogCommands = createCommands("catalog", ["apply", "ledger", "read"]);
 
-export const catalogActions = { apply: "apply", ledger: "ledger", read: "read" } as const;
-export type CatalogAction = UnionOf<typeof catalogActions>;
-
-export type ScopedCommandType<Scope extends string, Action extends string> = `${Scope}.${Action}`;
-export type CatalogCommandType<Action extends CatalogAction> = ScopedCommandType<typeof commandScopes.catalog, Action>;
-
-export const scopedCommand = <Scope extends string, Action extends string>({
-  scope,
-  action
-}: {
-  scope: Scope;
-  action: Action;
-}): ScopedCommandType<Scope, Action> => `${scope}.${action}`;
-
-export const catalogCommand = <Action extends CatalogAction>(action: Action): CatalogCommandType<Action> =>
-  scopedCommand({ action, scope: commandScopes.catalog });
-
-export type ReadCommand = { type: CatalogCommandType<typeof catalogActions.read>; version: Nullable<number> };
-export type LedgerCommand = { type: CatalogCommandType<typeof catalogActions.ledger> };
-export type ApplyCommand = { type: CatalogCommandType<typeof catalogActions.apply>; request: ApplyRequest };
+export type ReadCommand = { type: typeof catalogCommands.read; version: Nullable<number> };
+export type LedgerCommand = { type: typeof catalogCommands.ledger };
+export type ApplyCommand = { type: typeof catalogCommands.apply; request: ApplyRequest };
 
 export type EngineCommand = ReadCommand | LedgerCommand | ApplyCommand;
 export type RunCommand = Exclude<EngineCommand, ApplyCommand>;
@@ -64,11 +48,11 @@ export const commandTransactions: Record<
   RunCommand["type"],
   { accessMode: TenantAccessMode; isolation: TenantIsolation }
 > = {
-  [catalogCommand(catalogActions.read)]: {
+  [catalogCommands.read]: {
     accessMode: tenantAccessModes.readOnly,
     isolation: tenantIsolationLevels.repeatableRead
   },
-  [catalogCommand(catalogActions.ledger)]: {
+  [catalogCommands.ledger]: {
     accessMode: tenantAccessModes.readOnly,
     isolation: tenantIsolationLevels.repeatableRead
   }

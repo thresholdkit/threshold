@@ -1,6 +1,20 @@
 {
   "name": "@thresholdkit/engine",
   "version": "0.1.0-alpha.1",
+  "description": "Threshold engine: catalog reads, migration apply and authorized command dispatch on Kysely.",
+  "keywords": [
+    "catalog",
+    "engine",
+    "entitlements",
+    "kysely",
+    "migrations",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

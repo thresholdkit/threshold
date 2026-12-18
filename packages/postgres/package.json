@@ -1,6 +1,20 @@
 {
   "name": "@thresholdkit/postgres",
   "version": "0.1.0-alpha.1",
+  "description": "PostgreSQL storage for Threshold: tenant-scoped transactions, migration tracks, advisory locks and connection pools.",
+  "keywords": [
+    "kysely",
+    "migrations",
+    "multi-tenant",
+    "postgres",
+    "postgresql",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

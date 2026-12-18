@@ -1,6 +1,19 @@
 {
   "name": "@thresholdkit/postgres-testkit",
   "version": "0.1.0-alpha.1",
+  "description": "Test helpers that create and drop throwaway PostgreSQL databases for Threshold integration tests.",
+  "keywords": [
+    "integration-tests",
+    "kysely",
+    "postgres",
+    "testing",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/postgres-testkit#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

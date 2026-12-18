@@ -8,7 +8,21 @@ No more `if (plan === "pro")` scattered through your codebase.
 
 ## Status
 
-Pre-1.0. The codebase is being assembled in this repository, and the packages are not published yet. APIs will change until 1.0.
+Pre-1.0. The packages are published as prereleases under `@thresholdkit/*` on the npm `next` tag, starting with `0.1.0-alpha.1`. APIs will change until 1.0.
+
+## Packages
+
+| Package                                                                                              | What it is for                                                             | License       |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------- |
+| [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages       | MIT           |
+| [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Catalog reads, ledger reads and migration applies for an authorized caller | AGPL-3.0-only |
+| [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Tenancy declarations: the tenant schema and how tenants bind to storage    | AGPL-3.0-only |
+| [`@thresholdkit/lint`](https://www.npmjs.com/package/@thresholdkit/lint)                             | Oxlint plugin and shared lint configuration                                | MIT           |
+| [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol) | Zod schemas and types for the migration apply protocol                     | MIT           |
+| [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks and tenant transactions        | AGPL-3.0-only |
+| [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database             | MIT           |
+| [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                         | MIT           |
+| [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants               | MIT           |
 
 ## Why Threshold
 
@@ -21,14 +35,14 @@ Pre-1.0. The codebase is being assembled in this repository, and the packages ar
 
 ## Roadmap
 
-The first packages land here soon: the engine, the `threshold` CLI and a TypeScript SDK where every migration is checked by the compiler before it ever touches your data.
+Still to come: the `threshold` CLI and a TypeScript SDK, where every migration is checked by the compiler before it reaches your data.
 
 ## Repository layout
 
-| Path        | Contents                                                                            |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `apps/`     | Deployables that are not published: the server and console, documentation, examples |
-| `packages/` | Libraries published to npm under `@thresholdkit/*`                                  |
+| Path        | Contents                                                    |
+| ----------- | ----------------------------------------------------------- |
+| `apps/`     | Deployables built from the packages. Never published to npm |
+| `packages/` | Libraries published to npm under `@thresholdkit/*`          |
 
 ## Development
 
@@ -42,4 +56,4 @@ vp test             # run tests
 
 ## License
 
-The server-side code (engine, gateway, server and console) is licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as the SDK, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+The server-side packages (`engine`, `gateway` and `postgres`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.

@@ -1,6 +1,19 @@
 {
   "name": "@thresholdkit/lint",
   "version": "0.1.0-alpha.1",
+  "description": "Oxlint plugin and shared lint configuration for Threshold projects.",
+  "keywords": [
+    "kysely",
+    "linting",
+    "oxlint",
+    "threshold",
+    "thresholdkit",
+    "typescript"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/lint#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

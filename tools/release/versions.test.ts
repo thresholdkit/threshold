@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type Manifest, findReleaseViolations, isSemver, nextPatch, setVersions } from "./versions";
+import { type Manifest, findReleaseViolations, isSemver, nextPatch, resolveReleaseTag, setVersions } from "./versions";
 
 const publicPackage = { name: "@thresholdkit/lint", private: false, version: "0.0.0" } as const satisfies Manifest;
 const otherPublicPackage = {
@@ -49,6 +49,20 @@ describe("nextPatch", () => {
   it("throws for malformed input", () => {
     expect(() => nextPatch("v1")).toThrow();
     expect(() => nextPatch("01.0.0")).toThrow();
+  });
+});
+
+describe("resolveReleaseTag", () => {
+  it("derives the tag from the root version when no --tag flag is passed", () => {
+    expect(resolveReleaseTag({ args: [], rootVersion: "0.1.0-alpha.0" })).toBe("v0.1.0-alpha.0");
+  });
+
+  it("returns the value after --tag", () => {
+    expect(resolveReleaseTag({ args: ["--tag", "v0.1.0"], rootVersion: "0.1.0" })).toBe("v0.1.0");
+  });
+
+  it("returns an empty tag when --tag has no value so it fails as invalid", () => {
+    expect(resolveReleaseTag({ args: ["--tag"], rootVersion: "0.1.0" })).toBe("");
   });
 });
 

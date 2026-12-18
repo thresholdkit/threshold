@@ -1,6 +1,6 @@
-import type { FailureOutput, Nullable, SuccessOutput, UnionOf } from "@thresholdkit/shared-utilities/types";
+import type { FailureOutput, Nullable, SuccessOutput, UnionOf } from "@thresholdkit/utilities/types";
 
-import { nook, ok } from "@thresholdkit/shared-utilities/output";
+import { nook, ok } from "@thresholdkit/utilities/output";
 
 import type { MaintenanceDb } from "./pools";
 

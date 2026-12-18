@@ -1,4 +1,4 @@
-import { nook, ok } from "@thresholdkit/shared-utilities/output";
+import { nook, ok } from "@thresholdkit/utilities/output";
 import { Migrator } from "kysely/migration";
 
 import type { ComponentDescriptor } from "./componentDescriptor";

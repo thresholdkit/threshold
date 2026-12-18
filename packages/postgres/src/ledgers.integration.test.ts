@@ -1,5 +1,5 @@
 // The `_migrations` suffix filter reads the real pg_catalog.pg_tables listing, which a mock cannot reproduce.
-import { withTestDatabase } from "@thresholdkit/postgres-testkit/withTestDatabase";
+import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { type Kysely } from "kysely";
 import { describe, expect, it } from "vite-plus/test";
 

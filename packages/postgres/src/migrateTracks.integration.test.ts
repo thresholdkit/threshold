@@ -1,5 +1,5 @@
 // The Migrator's ledger, a real `gen_random_uuid()` default and the catalog listing of ledger tables need Postgres; a mock proves none of them.
-import { withTestDatabase } from "@thresholdkit/postgres-testkit/withTestDatabase";
+import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { type Generated, type Kysely, sql } from "kysely";
 import { type Migration } from "kysely/migration";
 import { describe, expect, it } from "vite-plus/test";

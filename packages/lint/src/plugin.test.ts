@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   engineOverrides,
+  postgresOverrides,
   thresholdLintOverrides,
   thresholdLintPlugin,
   thresholdLintPlugins,
@@ -65,7 +66,8 @@ describe("@thresholdkit/lint plugin", () => {
   it("configures only rules the plugin registers", () => {
     const configuredKeys = [
       ...Object.keys(thresholdLintRules),
-      ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
+      ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
+      ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
     ];
     const configuredNames = configuredKeys.flatMap((key) =>
       key.startsWith("threshold/") ? [key.slice("threshold/".length)] : []
@@ -87,7 +89,8 @@ describe("@thresholdkit/lint plugin", () => {
     const configuredRuleKeys = [
       ...Object.keys(thresholdLintRules),
       ...thresholdLintOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
-      ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
+      ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
+      ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
     ];
     const enabledPrefixes = new Set<string>([...thresholdLintPlugins, thresholdLintPlugin.name]);
 
@@ -114,6 +117,26 @@ describe("@thresholdkit/lint plugin", () => {
       "threshold/no-select-all": "error",
       "threshold/single-table-data-statements": "error",
       "threshold/uuid-ids": "error"
+    });
+  });
+
+  it("bans the gateway import for the engine and the postgres package only", () => {
+    const gatewayBan = { message: expect.any(String), name: "@thresholdkit/gateway" };
+    const postgresFile = "packages/postgres/src/prepareStorage.ts";
+    const gatewayFile = "packages/gateway/src/tenancy/defineTenancy.ts";
+    const postgresRules = postgresOverrides.filter(({ files }) =>
+      files.some((pattern) => matchesGlob(postgresFile, pattern))
+    );
+
+    expect(postgresRules).toHaveLength(1);
+    expect(postgresOverrides.some(({ files }) => files.some((pattern) => matchesGlob(gatewayFile, pattern)))).toBe(
+      false
+    );
+    expect(postgresRules[0]?.rules).toMatchObject({
+      "eslint/no-restricted-imports": ["error", { paths: [gatewayBan] }]
+    });
+    expect(engineOverrides[0]?.rules).toMatchObject({
+      "eslint/no-restricted-imports": ["error", { paths: expect.arrayContaining([gatewayBan]) }]
     });
   });
 

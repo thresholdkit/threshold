@@ -210,6 +210,10 @@ export const engineOverrides: OxlintOverride[] = [
             {
               message: "The engine must not import the postgres package; the edge runs postgres to engine only.",
               name: "@thresholdkit/postgres"
+            },
+            {
+              message: "The engine must not import the gateway package; the edge runs gateway to engine only.",
+              name: "@thresholdkit/gateway"
             }
           ]
         }
@@ -219,6 +223,26 @@ export const engineOverrides: OxlintOverride[] = [
       "threshold/no-select-all": "error",
       "threshold/single-table-data-statements": "error",
       "threshold/uuid-ids": "error"
+    }
+  }
+];
+
+export const postgresOverrides: OxlintOverride[] = [
+  {
+    files: ["packages/postgres/**"],
+    rules: {
+      "eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              message:
+                "The postgres package must not import the gateway package; the edge runs gateway to postgres only.",
+              name: "@thresholdkit/gateway"
+            }
+          ]
+        }
+      ]
     }
   }
 ];

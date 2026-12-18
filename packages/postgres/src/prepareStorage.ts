@@ -31,7 +31,7 @@ export const checkTrackNames = ({
 }: {
   components: readonly ComponentDescriptor[];
   scoping: Nullable<TrackScoping>;
-}): { ok: true } | TrackNameRefusal => {
+}): SuccessOutput | TrackNameRefusal => {
   const misnamed = [
     ...(scoping === null || isPolicyTrack(scoping.track) ? [] : [scoping.track.name]),
     ...components.flatMap(({ name }) => (isPolicyTrack({ name }) ? [name] : []))

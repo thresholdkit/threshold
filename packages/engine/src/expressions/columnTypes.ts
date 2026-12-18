@@ -2,6 +2,8 @@ import { type Expression, expressionBuilder, sql } from "kysely";
 
 const builder = expressionBuilder<never>();
 
+// The first migration creates the types from this list, so after a release it must not change.
+// New values need a new migration.
 export const engineEnums = {
   entity_type: ["group", "individual"],
   grant_def_type: ["boolean", "enum", "enumSet", "number"],

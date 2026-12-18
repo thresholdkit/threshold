@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities/types";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { createServer, type Server, type Socket } from "node:net";
 

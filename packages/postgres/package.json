@@ -12,7 +12,7 @@
   ],
   "type": "module",
   "exports": {
-    "./*": "./dist/*.mjs",
+    ".": "./dist/index.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {

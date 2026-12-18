@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities/types";
+import type { Nullable } from "@thresholdkit/utilities";
 import type { PostgresPool, PostgresPoolClient, PostgresQueryResult } from "kysely";
 
 type RecordedQuery = { parameters: readonly unknown[]; sql: string };

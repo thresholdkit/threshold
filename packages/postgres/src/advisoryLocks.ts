@@ -1,4 +1,4 @@
-import type { UnionOf } from "@thresholdkit/utilities/types";
+import type { UnionOf } from "@thresholdkit/utilities";
 import type { Transaction } from "kysely";
 
 import type { LockKey } from "./lockRegistry";

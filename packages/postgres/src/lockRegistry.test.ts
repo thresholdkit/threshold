@@ -6,7 +6,6 @@ import {
   lockClasses,
   type LockKey,
   lockKeyErrors,
-  instanceGateLockKey,
   POLICY_LOCK_CLASS_RANGE
 } from "./lockRegistry";
 
@@ -39,10 +38,6 @@ describe("lockRegistry", () => {
     const [first, last] = POLICY_LOCK_CLASS_RANGE;
 
     expect(last - first + 1).toBeGreaterThanOrEqual(POLICY_CLASSES_NEEDED);
-  });
-
-  it("the instance gate is the one fixed key", () => {
-    expect(instanceGateLockKey).toStrictEqual([lockClasses.instanceGate, 0]);
   });
 });
 

@@ -6,3 +6,8 @@ export * from "./lockRegistry";
 export * from "./migrateTracks";
 export * from "./pools";
 export * from "./preflight";
+export * from "./prepareStorage";
+export * from "./storageHooks";
+export * from "./createTenantStorage";
+export { POLICY_TRACK_PREFIX } from "./trackNames";
+export { catalogLockKey } from "./constantLockKeys";

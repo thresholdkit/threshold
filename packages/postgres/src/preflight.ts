@@ -4,8 +4,7 @@ import type { MaintenanceDb } from "./pools";
 
 import { type ComponentDescriptor, type ComponentTenancy, componentTenancies } from "./componentDescriptor";
 import { readLedgers, type TrackLedgers } from "./ledgers";
-
-export const POLICY_TRACK_PREFIX = "tenancy_";
+import { isPolicyTrack, namesInState } from "./trackNames";
 
 export const trackStates = {
   codeAhead: "codeAhead",
@@ -31,8 +30,6 @@ export type KnownTrack = { migrations: readonly string[]; name: string; tenancy:
 export type PreflightResult =
   | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: readonly TrackReport[] }>
   | FailureOutput<{ code: PreflightRefusal; tracks: readonly string[] }>;
-
-const isPolicyTrack = ({ name }: { name: string }) => name.startsWith(POLICY_TRACK_PREFIX);
 
 const isPrefix = ({ longer, prefix }: { longer: readonly string[]; prefix: readonly string[] }) =>
   prefix.length <= longer.length && prefix.every((name, index) => name === longer[index]);
@@ -99,9 +96,6 @@ const reportsOf = ({ known, ledgers }: { known: readonly KnownTrack[]; ledgers: 
 
   return [...knownReports, ...unknownReports];
 };
-
-const namesInState = ({ reports, state }: { reports: readonly TrackReport[]; state: TrackState }) =>
-  reports.flatMap((report) => (report.state === state ? [report.track] : []));
 
 export const classifyLedgers = ({
   known,

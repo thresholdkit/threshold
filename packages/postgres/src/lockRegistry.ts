@@ -1,6 +1,6 @@
-import type { UnionOf } from "@thresholdkit/shared-utilities/types";
+import type { UnionOf } from "@thresholdkit/utilities/types";
 
-import { nook, ok } from "@thresholdkit/shared-utilities/output";
+import { nook, ok } from "@thresholdkit/utilities/output";
 
 declare const lockKeyBrand: unique symbol;
 

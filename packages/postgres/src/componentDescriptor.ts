@@ -1,4 +1,4 @@
-import type { UnionOf } from "@thresholdkit/shared-utilities/types";
+import type { UnionOf } from "@thresholdkit/utilities/types";
 import type { MigrationProvider } from "kysely/migration";
 
 export const componentTenancies = {

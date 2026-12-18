@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@thresholdkit/engine": "workspace:*",
-    "@thresholdkit/shared-utilities": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*",
     "@types/pg": "catalog:",
     "kysely": "catalog:",
     "pg": "catalog:"

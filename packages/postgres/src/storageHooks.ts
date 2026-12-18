@@ -1,4 +1,4 @@
-import type { FailureOutput, UnionOf } from "@thresholdkit/utilities";
+import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
 import type { Transaction } from "kysely";
 import type { MigrationProvider } from "kysely/migration";
 
@@ -20,7 +20,7 @@ export const bindLocks = {
 
 export type BindLock = UnionOf<typeof bindLocks>;
 
-export type ReconcileResult = { ok: true } | FailureOutput<{ code: string }>;
+export type ReconcileResult = SuccessOutput | FailureOutput<{ code: string }>;
 
 export type TenantBinding<TenantRef> = {
   bind: <Database>(input: {

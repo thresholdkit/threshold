@@ -260,5 +260,9 @@ export const thresholdLintOverrides: Overrides = [
       "threshold/no-literal-union-type": "off",
       "threshold/prefer-const-for-literal-types": "off"
     }
+  },
+  {
+    files: ["packages/engine/src/migrations/**/*.ts"],
+    rules: { "unicorn/filename-case": "off" }
   }
 ];

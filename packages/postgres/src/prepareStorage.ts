@@ -1,24 +1,22 @@
-import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 
 import type { MaintenanceDb } from "./pools";
 
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
-import { noTenancy } from "./noTenancy";
 import { type TrackReport, type TrackState, preflight, trackStates } from "./preflight";
-import { type TenancyPolicy, type ReconcileMode, reconcileModes } from "./tenancyPolicy";
+import { type ReconcileMode, type TrackScoping, reconcileModes } from "./storageHooks";
 import { isPolicyTrack, namesInState } from "./trackNames";
 
 export const storageRefusals = {
   migrationsPending: "migrations_pending",
-  policyTrackNameInvalid: "policy_track_name_invalid",
-  policyTrackRequired: "policy_track_required"
+  policyTrackNameInvalid: "policy_track_name_invalid"
 } as const;
 
 export type StorageRefusal = UnionOf<typeof storageRefusals>;
 
-export type CompositionRefusal = FailureOutput<{
-  code: typeof storageRefusals.policyTrackNameInvalid | typeof storageRefusals.policyTrackRequired;
+export type TrackNameRefusal = FailureOutput<{
+  code: typeof storageRefusals.policyTrackNameInvalid;
   tracks: readonly string[];
 }>;
 
@@ -26,61 +24,57 @@ export type PrepareStorageResult =
   | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: readonly TrackReport[] }>
   | FailureOutput<{ cause?: unknown; code: string; tracks: readonly string[] }>;
 
-// No I/O: a policy and its components can be checked before any connection exists.
-export const checkTenancyComposition = <TenantRef>({
+// No I/O: the names can be checked before any connection exists. The prefix is reserved with or without scoping.
+export const checkTrackNames = ({
   components,
-  policy
+  scoping
 }: {
   components: readonly ComponentDescriptor[];
-  policy: TenancyPolicy<TenantRef>;
-}): { ok: true } | CompositionRefusal => {
-  const { track } = policy;
-
-  if (track === undefined && policy !== noTenancy) {
-    return nook({ code: storageRefusals.policyTrackRequired, tracks: [] });
-  }
-
+  scoping: Nullable<TrackScoping>;
+}): { ok: true } | TrackNameRefusal => {
   const misnamed = [
-    ...(track === undefined || isPolicyTrack(track) ? [] : [track.name]),
+    ...(scoping === null || isPolicyTrack(scoping.track) ? [] : [scoping.track.name]),
     ...components.flatMap(({ name }) => (isPolicyTrack({ name }) ? [name] : []))
   ];
 
   return misnamed.length === 0 ? ok() : nook({ code: storageRefusals.policyTrackNameInvalid, tracks: misnamed });
 };
 
-const wrapScopedTracks = <TenantRef>({
-  policy,
-  tracks
+const wrapScopedTracks = ({
+  tracks,
+  wrapMigrations
 }: {
-  policy: TenancyPolicy<TenantRef>;
   tracks: readonly ComponentDescriptor[];
+  wrapMigrations: TrackScoping["wrapMigrations"];
 }) =>
   tracks.map((descriptor) =>
     descriptor.tenancy === componentTenancies.scoped
-      ? { ...descriptor, provider: policy.wrapMigrations(descriptor.provider) }
+      ? { ...descriptor, provider: wrapMigrations(descriptor.provider) }
       : descriptor
   );
 
-export const prepareStorage = async <TenantRef>({
+export const prepareStorage = async ({
   components,
   db,
   mode,
-  policy
+  scoping
 }: {
   components: readonly ComponentDescriptor[];
   db: MaintenanceDb;
   mode: ReconcileMode;
-  policy: TenancyPolicy<TenantRef>;
+  scoping: Nullable<TrackScoping>;
 }): Promise<PrepareStorageResult> => {
-  const composition = checkTenancyComposition({ components, policy });
+  const names = checkTrackNames({ components, scoping });
 
-  if (!composition.ok) {
-    return composition;
+  if (!names.ok) {
+    return names;
   }
 
-  const { track } = policy;
-  const tracks = wrapScopedTracks({ policy, tracks: track === undefined ? components : [track, ...components] });
-  const report = await preflight({ components: tracks, db, policyTrack: track?.name ?? null });
+  const tracks =
+    scoping === null
+      ? components
+      : wrapScopedTracks({ tracks: [scoping.track, ...components], wrapMigrations: scoping.wrapMigrations });
+  const report = await preflight({ components: tracks, db, policyTrack: scoping === null ? null : scoping.track.name });
 
   if (!report.ok) {
     return report;
@@ -107,7 +101,11 @@ export const prepareStorage = async <TenantRef>({
     }
   }
 
-  const reconciled = await policy.reconcile?.({
+  if (scoping === null) {
+    return ok({ state, tracks: reports });
+  }
+
+  const reconciled = await scoping.reconcile?.({
     db,
     mode,
     schemas: tracks.flatMap(({ tenancy, schema }) => (tenancy === componentTenancies.scoped ? [schema] : []))

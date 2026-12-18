@@ -100,7 +100,7 @@ describe("classifyLedgers", () => {
     expect(result).toStrictEqual({ code: "ledger_mixed", ok: false, tracks: ["engine", "gateway"] });
   });
 
-  it("noTenancy refuses any policy ledger", () => {
+  it("a null policy track refuses any policy ledger", () => {
     const result = classifyLedgers({
       known: [engine()],
       ledgers: ledgersOf({ engine: [INIT], tenancy_alpha: [INIT] }),
@@ -110,7 +110,7 @@ describe("classifyLedgers", () => {
     expect(result).toStrictEqual({ code: "storage_policy_mismatch", ok: false, tracks: ["tenancy_alpha"] });
   });
 
-  it("noTenancy refuses an empty policy ledger table", () => {
+  it("a null policy track refuses an empty policy ledger table", () => {
     const result = classifyLedgers({ known: [engine()], ledgers: ledgersOf({ tenancy_alpha: [] }), policyTrack: null });
 
     expect(result).toMatchObject({ code: "storage_policy_mismatch", ok: false });

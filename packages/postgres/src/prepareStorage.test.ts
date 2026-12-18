@@ -5,11 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
-import { noTenancy } from "./noTenancy";
 import { preflight } from "./preflight";
-import { checkTenancyComposition, prepareStorage } from "./prepareStorage";
+import { checkTrackNames, prepareStorage } from "./prepareStorage";
 import { createRecordingPool } from "./recordingPool.testUtils";
-import { type ReconcileResult, type TenancyPolicy, reconcileModes } from "./tenancyPolicy";
+import { type ReconcileResult, type TrackScoping, reconcileModes } from "./storageHooks";
 
 vi.mock("./preflight", async (importOriginal) => ({ ...(await importOriginal<object>()), preflight: vi.fn() }));
 vi.mock("./migrateTracks", () => ({ migrateTracks: vi.fn() }));
@@ -33,7 +32,7 @@ const wrappedEngineProvider: MigrationProvider = { getMigrations: async () => ({
 
 const reports = [{ known: true, state: "codeAhead", track: "engine" }] as const;
 
-const createFakePolicy = ({
+const createFakeScoping = ({
   reconcile = async () => ({ ok: true }),
   track = policyTrack
 }: {
@@ -42,9 +41,7 @@ const createFakePolicy = ({
 } = {}) => {
   const wrapped: MigrationProvider[] = [];
   const reconcileCalls: unknown[] = [];
-  const policy: TenancyPolicy<null> = {
-    ...noTenancy,
-    name: "fake",
+  const scoping: TrackScoping = {
     reconcile: async (input) => {
       reconcileCalls.push(input);
       events.push(`reconcile:${input.mode}`);
@@ -59,7 +56,7 @@ const createFakePolicy = ({
     }
   };
 
-  return { policy, reconcileCalls, wrapped };
+  return { reconcileCalls, scoping, wrapped };
 };
 
 const preflightReturns = (state: "codeAhead" | "current" | "databaseAhead") =>
@@ -79,9 +76,9 @@ describe("prepareStorage", () => {
   });
 
   it("wraps only scoped tracks", async () => {
-    const { policy, wrapped } = createFakePolicy();
+    const { scoping, wrapped } = createFakeScoping();
 
-    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy });
+    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     const [{ tracks }] = vi.mocked(migrateTracks).mock.calls[0] ?? [{ tracks: [] }];
 
@@ -97,9 +94,9 @@ describe("prepareStorage", () => {
   });
 
   it("runs the policy track first", async () => {
-    const { policy } = createFakePolicy();
+    const { scoping } = createFakeScoping();
 
-    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy });
+    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     expect(vi.mocked(migrateTracks).mock.calls[0]?.[0].tracks.map(({ name }) => name)).toStrictEqual([
       "tenancy_alpha",
@@ -110,9 +107,9 @@ describe("prepareStorage", () => {
   });
 
   it("reconciles after the tracks with the given mode when code is ahead", async () => {
-    const { policy, reconcileCalls } = createFakePolicy();
+    const { reconcileCalls, scoping } = createFakeScoping();
 
-    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy });
+    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     expect(events).toStrictEqual(["migrateTracks", "reconcile:apply"]);
     expect(reconcileCalls[0]).toMatchObject({ mode: "apply", schemas: ["engine"] });
@@ -122,35 +119,35 @@ describe("prepareStorage", () => {
 
   it("reconciles on a current database without migrating", async () => {
     preflightReturns("current");
-    const { policy } = createFakePolicy();
+    const { scoping } = createFakeScoping();
 
-    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.check, policy });
+    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.check, scoping });
 
     expect(events).toStrictEqual(["reconcile:check"]);
   });
 
   it("skips tracks and reconcile when the database is ahead", async () => {
     preflightReturns("databaseAhead");
-    const { policy } = createFakePolicy();
+    const { scoping } = createFakeScoping();
 
-    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy });
+    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     expect(result).toMatchObject({ ok: true, state: "databaseAhead" });
     expect(events).toStrictEqual([]);
   });
 
   it("a reconcile failure code refuses boot verbatim", async () => {
-    const { policy } = createFakePolicy({ reconcile: async () => ({ code: "fixture_not_enforced", ok: false }) });
+    const { scoping } = createFakeScoping({ reconcile: async () => ({ code: "fixture_not_enforced", ok: false }) });
 
-    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy });
+    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     expect(result).toMatchObject({ code: "fixture_not_enforced", ok: false });
   });
 
   it("check mode refuses pending migrations", async () => {
-    const { policy } = createFakePolicy();
+    const { scoping } = createFakeScoping();
 
-    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.check, policy });
+    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.check, scoping });
 
     expect(result).toStrictEqual({ code: "migrations_pending", ok: false, tracks: ["engine"] });
     expect(events).toStrictEqual([]);
@@ -158,9 +155,9 @@ describe("prepareStorage", () => {
 
   it("a preflight refusal passes through", async () => {
     vi.mocked(preflight).mockResolvedValue({ code: "storage_policy_mismatch", ok: false, tracks: ["engine"] });
-    const { policy } = createFakePolicy();
+    const { scoping } = createFakeScoping();
 
-    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy });
+    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     expect(result).toStrictEqual({ code: "storage_policy_mismatch", ok: false, tracks: ["engine"] });
     expect(events).toStrictEqual([]);
@@ -169,16 +166,16 @@ describe("prepareStorage", () => {
   it("a failed track stops before reconcile", async () => {
     const cause = new Error("boom");
     vi.mocked(migrateTracks).mockResolvedValue({ cause, code: "track_migration_failed", ok: false, track: "engine" });
-    const { policy } = createFakePolicy();
+    const { scoping } = createFakeScoping();
 
-    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy });
+    const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     expect(result).toStrictEqual({ cause, code: "track_migration_failed", ok: false, tracks: ["engine"] });
     expect(events).toStrictEqual([]);
   });
 
-  it("noTenancy runs without a policy track or reconcile", async () => {
-    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, policy: noTenancy });
+  it("null scoping runs without a policy track or reconcile", async () => {
+    await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping: null });
 
     expect(vi.mocked(preflight)).toHaveBeenCalledWith(expect.objectContaining({ policyTrack: null }));
     expect(vi.mocked(migrateTracks).mock.calls[0]?.[0].tracks.map(({ name }) => name)).toStrictEqual([
@@ -187,39 +184,34 @@ describe("prepareStorage", () => {
     ]);
   });
 
-  it("refuses a policy without a track when it is not noTenancy", async () => {
-    const { policy } = createFakePolicy();
-    const { track: _track, ...withoutTrack } = policy;
+  it("does not compile without a policy track", () => {
+    const { scoping } = createFakeScoping();
+    const { track: _track, ...withoutTrack } = scoping;
 
-    const result = await prepareStorage({
-      components: [engine],
-      db,
-      mode: reconcileModes.apply,
-      policy: withoutTrack
-    });
+    // @ts-expect-error scoping needs its policy track
+    const check = () => checkTrackNames({ components: [engine], scoping: withoutTrack });
 
-    expect(result).toStrictEqual({ code: "policy_track_required", ok: false, tracks: [] });
-    expect(vi.mocked(preflight)).not.toHaveBeenCalled();
+    expect(check).toBeTypeOf("function");
   });
 
   it("refuses an unprefixed policy track", async () => {
-    const { policy } = createFakePolicy({
+    const { scoping } = createFakeScoping({
       track: describeTrack({ name: "alpha", tenancy: componentTenancies.instance })
     });
 
-    const result = await prepareStorage({ components: [engine], db, mode: reconcileModes.apply, policy });
+    const result = await prepareStorage({ components: [engine], db, mode: reconcileModes.apply, scoping });
 
     expect(result).toStrictEqual({ code: "policy_track_name_invalid", ok: false, tracks: ["alpha"] });
   });
 
-  it("refuses a prefixed component under noTenancy", async () => {
+  it("refuses a prefixed component under null scoping", async () => {
     const extra = describeTrack({ name: "tenancy_extra", tenancy: componentTenancies.instance });
 
     const result = await prepareStorage({
       components: [engine, extra],
       db,
       mode: reconcileModes.apply,
-      policy: noTenancy
+      scoping: null
     });
 
     expect(result).toStrictEqual({ code: "policy_track_name_invalid", ok: false, tracks: ["tenancy_extra"] });
@@ -227,19 +219,19 @@ describe("prepareStorage", () => {
   });
 
   it("refuses a component that carries the policy prefix", async () => {
-    const { policy } = createFakePolicy();
+    const { scoping } = createFakeScoping();
     const extra = describeTrack({ name: "tenancy_extra", tenancy: componentTenancies.instance });
 
-    const result = await prepareStorage({ components: [engine, extra], db, mode: reconcileModes.apply, policy });
+    const result = await prepareStorage({ components: [engine, extra], db, mode: reconcileModes.apply, scoping });
 
     expect(result).toStrictEqual({ code: "policy_track_name_invalid", ok: false, tracks: ["tenancy_extra"] });
   });
 });
 
-describe("checkTenancyComposition", () => {
-  it("accepts noTenancy and a well-formed policy", () => {
-    expect(checkTenancyComposition({ components: [engine], policy: noTenancy })).toStrictEqual({ ok: true });
-    expect(checkTenancyComposition({ components: [engine], policy: createFakePolicy().policy })).toStrictEqual({
+describe("checkTrackNames", () => {
+  it("accepts null scoping and a well-formed scoping", () => {
+    expect(checkTrackNames({ components: [engine], scoping: null })).toStrictEqual({ ok: true });
+    expect(checkTrackNames({ components: [engine], scoping: createFakeScoping().scoping })).toStrictEqual({
       ok: true
     });
   });

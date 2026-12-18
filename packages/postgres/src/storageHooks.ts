@@ -22,10 +22,18 @@ export type BindLock = UnionOf<typeof bindLocks>;
 
 export type ReconcileResult = { ok: true } | FailureOutput<{ code: string }>;
 
-export type TenancyPolicy<TenantRef> = {
-  name: string;
-  // Required unless the policy is noTenancy; its name starts with POLICY_TRACK_PREFIX.
-  track?: ComponentDescriptor;
+export type TenantBinding<TenantRef> = {
+  bind: <Database>(input: {
+    lock: BindLock;
+    tenant: TenantRef;
+    tx: Transaction<Database>;
+  }) => Promise<Transaction<Database>>;
+  catalogLock: (tenant: TenantRef) => LockKey;
+};
+
+export type TrackScoping = {
+  // The policy track: runs first; its name starts with POLICY_TRACK_PREFIX.
+  track: ComponentDescriptor;
   // Applied to scoped tracks only; instance tracks and the policy track keep their provider.
   // Migration names must stay unchanged: preflight and the ledger compare them.
   wrapMigrations: (provider: MigrationProvider) => MigrationProvider;
@@ -34,10 +42,4 @@ export type TenancyPolicy<TenantRef> = {
     mode: ReconcileMode;
     schemas: readonly string[];
   }) => Promise<ReconcileResult>;
-  bind: <Database>(input: {
-    lock: BindLock;
-    tenant: TenantRef;
-    tx: Transaction<Database>;
-  }) => Promise<Transaction<Database>>;
-  catalogLock: (tenant: TenantRef) => LockKey;
 };

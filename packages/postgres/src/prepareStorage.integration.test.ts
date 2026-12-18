@@ -16,9 +16,8 @@ import { type Migration, type MigrationProvider } from "kysely/migration";
 import { describe, expect, it } from "vite-plus/test";
 
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
-import { noTenancy } from "./noTenancy";
 import { prepareStorage } from "./prepareStorage";
-import { reconcileModes, type TenancyPolicy } from "./tenancyPolicy";
+import { reconcileModes, type TrackScoping } from "./storageHooks";
 
 const ENGINE_SCHEMA = "engine";
 const ENGINE_MIGRATION = "1796855800165_widgets";
@@ -81,9 +80,7 @@ const policyTrack: ComponentDescriptor = {
   tenancy: componentTenancies.instance
 };
 
-const guardingPolicy: TenancyPolicy<null> = {
-  ...noTenancy,
-  name: "guarding",
+const guardingScoping: TrackScoping = {
   track: policyTrack,
   wrapMigrations: (provider) => guardProvider({ provider })
 };
@@ -97,7 +94,7 @@ describe("prepareStorage against Postgres", () => {
         components: [engine],
         db,
         mode: reconcileModes.apply,
-        policy: guardingPolicy
+        scoping: guardingScoping
       });
       const ledger = await db
         .withTables<LedgerTables>()
@@ -108,7 +105,7 @@ describe("prepareStorage against Postgres", () => {
         components: [engine],
         db,
         mode: reconcileModes.apply,
-        policy: guardingPolicy
+        scoping: guardingScoping
       });
 
       expect(first).toMatchObject({ ok: true, state: "codeAhead" });

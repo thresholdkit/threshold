@@ -1,7 +1,7 @@
 import { createLockKey, lockClasses } from "./lockRegistry";
 
 const INSTANCE_GATE_KEY_ID = 0;
-const NO_TENANCY_CATALOG_KEY_ID = 0;
+const CATALOG_KEY_ID = 0;
 
 // A failure here is a programming error in a constant, so it throws at module init.
 const lockKeyOf = ({ id, lockClass }: { id: number; lockClass: number }) => {
@@ -17,4 +17,4 @@ const lockKeyOf = ({ id, lockClass }: { id: number; lockClass: number }) => {
 // Fixed keys; keys that carry an id of their own (a tenant or job hash) are built with createLockKey.
 export const instanceGateLockKey = lockKeyOf({ id: INSTANCE_GATE_KEY_ID, lockClass: lockClasses.instanceGate });
 
-export const noTenancyCatalogLockKey = lockKeyOf({ id: NO_TENANCY_CATALOG_KEY_ID, lockClass: lockClasses.catalog });
+export const catalogLockKey = lockKeyOf({ id: CATALOG_KEY_ID, lockClass: lockClasses.catalog });

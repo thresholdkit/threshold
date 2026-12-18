@@ -3,11 +3,12 @@ import type { KyselyPlugin } from "kysely";
 import { type EngineStorage, tenantAccessModes, tenantIsolationLevels } from "@thresholdkit/engine";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
-import type { TenancyPolicy } from "./tenancyPolicy";
+import type { TenantBinding } from "./storageHooks";
 
+import { catalogLockKey } from "./constantLockKeys";
 import { createTenantStorage } from "./createTenantStorage";
-import { noTenancy } from "./noTenancy";
 import { createRecordingPool } from "./recordingPool.testUtils";
+import { passthroughBinding } from "./storageHooks.testUtils";
 
 const SCHEMA = "engine";
 const FIRST_STATEMENT_AFTER_START = 1;
@@ -19,7 +20,7 @@ const sqlOf = ({ queries }: { queries: readonly { sql: string }[] }) => queries.
 describe("createTenantStorage", () => {
   it("runs work in one read committed, writable transaction by default", async () => {
     const { pool, queries } = createRecordingPool();
-    const storage = createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA });
 
     await storage.tenantScoped({
       tenant: null,
@@ -37,7 +38,7 @@ describe("createTenantStorage", () => {
 
   it("honours isolation and read only", async () => {
     const { pool, queries } = createRecordingPool();
-    const storage = createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA });
 
     await storage.tenantScoped({
       accessMode: tenantAccessModes.readOnly,
@@ -51,7 +52,7 @@ describe("createTenantStorage", () => {
 
   it("sets a transaction-local statement timeout before binding", async () => {
     const { pool, queries } = createRecordingPool();
-    const storage = createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA });
 
     await storage.tenantScoped({ tenant: null, timeoutMs: 5000, work: async () => undefined });
 
@@ -61,21 +62,21 @@ describe("createTenantStorage", () => {
     });
   });
 
-  it("binds through the policy with a shared lock before work runs", async () => {
+  it("binds through the binding with a shared lock before work runs", async () => {
     const { pool, queries } = createRecordingPool();
     const events: string[] = [];
     const binds: unknown[] = [];
-    const policy = {
-      ...noTenancy,
+    const binding = {
+      ...passthroughBinding,
       bind: async ({ lock, tenant, tx }) => {
         events.push("bind");
         binds.push({ lock, tenant });
 
         return tx;
       },
-      catalogLock: () => noTenancy.catalogLock(null)
-    } as const satisfies TenancyPolicy<typeof TENANT_REF>;
-    const storage = createTenantStorage({ policy, pool, schema: SCHEMA });
+      catalogLock: () => catalogLockKey
+    } as const satisfies TenantBinding<typeof TENANT_REF>;
+    const storage = createTenantStorage({ binding, pool, schema: SCHEMA });
 
     await storage.tenantScoped({
       tenant: TENANT_REF,
@@ -93,15 +94,15 @@ describe("createTenantStorage", () => {
   it("sets the statement timeout before bind is called", async () => {
     const { pool, queries } = createRecordingPool();
     const statementsAtBind: string[][] = [];
-    const policy = {
-      ...noTenancy,
+    const binding = {
+      ...passthroughBinding,
       bind: async ({ tx }) => {
         statementsAtBind.push(sqlOf({ queries }));
 
         return tx;
       }
-    } as const satisfies TenancyPolicy<null>;
-    const storage = createTenantStorage({ policy, pool, schema: SCHEMA });
+    } as const satisfies TenantBinding<null>;
+    const storage = createTenantStorage({ binding, pool, schema: SCHEMA });
 
     await storage.tenantScoped({ tenant: null, timeoutMs: 5000, work: async () => undefined });
 
@@ -121,11 +122,11 @@ describe("createTenantStorage", () => {
       },
       transformResult: async ({ result }) => result
     };
-    const policy = {
-      ...noTenancy,
+    const binding = {
+      ...passthroughBinding,
       bind: async ({ tx }) => tx.withPlugin(marker)
-    } as const satisfies TenancyPolicy<null>;
-    const storage = createTenantStorage({ policy, pool, schema: SCHEMA });
+    } as const satisfies TenantBinding<null>;
+    const storage = createTenantStorage({ binding, pool, schema: SCHEMA });
 
     await storage.tenantScoped({
       tenant: null,
@@ -137,11 +138,11 @@ describe("createTenantStorage", () => {
     expect(seen).toStrictEqual(["SelectQueryNode"]);
   });
 
-  it("tryCatalogLock uses the policy's key exclusively", async () => {
+  it("tryCatalogLock uses the binding's key exclusively", async () => {
     const { pool, queries } = createRecordingPool({
       respond: (sql) => (sql.includes("pg_try") ? [{ acquired: true }] : [])
     });
-    const storage = createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA });
 
     const acquired = await storage.tenantScoped({ tenant: null, work: (tx) => tx.tryCatalogLock() });
 
@@ -154,7 +155,7 @@ describe("createTenantStorage", () => {
 
   it("setConstraints issues set constraints", async () => {
     const { pool, queries } = createRecordingPool();
-    const storage = createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA });
 
     await storage.tenantScoped({
       tenant: null,
@@ -172,7 +173,7 @@ describe("createTenantStorage", () => {
 
   it("exposes only the port's members", async () => {
     const { pool } = createRecordingPool();
-    const storage = createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA });
 
     const keys = await storage.tenantScoped({ tenant: null, work: async (tx) => Object.keys(tx).toSorted() });
 
@@ -190,7 +191,7 @@ describe("createTenantStorage", () => {
 
   it("rolls back and rethrows the same error", async () => {
     const { pool, queries } = createRecordingPool();
-    const storage = createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA });
     const boom = new Error("boom");
 
     await expect(
@@ -204,9 +205,11 @@ describe("createTenantStorage", () => {
     expect(sqlOf({ queries }).at(-1)).toBe("rollback");
   });
 
-  it("is an engine storage for the policy's tenant reference", () => {
+  it("is an engine storage for the binding's tenant reference", () => {
     const { pool } = createRecordingPool();
 
-    expectTypeOf(createTenantStorage({ policy: noTenancy, pool, schema: SCHEMA })).toEqualTypeOf<EngineStorage<null>>();
+    expectTypeOf(createTenantStorage({ binding: passthroughBinding, pool, schema: SCHEMA })).toEqualTypeOf<
+      EngineStorage<null>
+    >();
   });
 });

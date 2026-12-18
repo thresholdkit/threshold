@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { instanceGateLockKey, noTenancyCatalogLockKey } from "./constantLockKeys";
+import { instanceGateLockKey, catalogLockKey } from "./constantLockKeys";
 import { lockClasses } from "./lockRegistry";
 
 describe("constant lock keys", () => {
@@ -8,7 +8,7 @@ describe("constant lock keys", () => {
     expect(instanceGateLockKey).toStrictEqual([lockClasses.instanceGate, 0]);
   });
 
-  it("the catalog without tenancy is the catalog class with key 0", () => {
-    expect(noTenancyCatalogLockKey).toStrictEqual([lockClasses.catalog, 0]);
+  it("the catalog key is the catalog class with key 0", () => {
+    expect(catalogLockKey).toStrictEqual([lockClasses.catalog, 0]);
   });
 });

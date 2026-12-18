@@ -4,16 +4,16 @@ import { Kysely, PostgresDialect } from "kysely";
 import { advisoryLockModes, tryTransactionLock } from "./advisoryLocks";
 import { setConstraints } from "./expressions/setConstraints";
 import { type RuntimePool } from "./pools";
-import { type TenancyPolicy, bindLocks } from "./tenancyPolicy";
+import { type TenantBinding, bindLocks } from "./storageHooks";
 
 const STATEMENT_TIMEOUT_SETTING = "statement_timeout";
 
 export const createTenantStorage = <TenantRef>({
-  policy,
+  binding,
   pool,
   schema
 }: {
-  policy: TenancyPolicy<TenantRef>;
+  binding: TenantBinding<TenantRef>;
   pool: RuntimePool;
   schema: string;
 }): EngineStorage<TenantRef> => {
@@ -34,7 +34,7 @@ export const createTenantStorage = <TenantRef>({
             .execute();
         }
 
-        const bound = await policy.bind({ lock: bindLocks.shared, tenant, tx });
+        const bound = await binding.bind({ lock: bindLocks.shared, tenant, tx });
 
         return work({
           deleteFrom: bound.deleteFrom.bind(bound),
@@ -44,7 +44,7 @@ export const createTenantStorage = <TenantRef>({
           selectNoFrom: bound.selectNoFrom.bind(bound),
           setConstraints: (mode) => setConstraints({ mode, tx: bound }),
           tryCatalogLock: () =>
-            tryTransactionLock({ key: policy.catalogLock(tenant), mode: advisoryLockModes.exclusive, tx: bound }),
+            tryTransactionLock({ key: binding.catalogLock(tenant), mode: advisoryLockModes.exclusive, tx: bound }),
           updateTable: bound.updateTable.bind(bound)
         });
       });

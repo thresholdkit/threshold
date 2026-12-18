@@ -3,8 +3,8 @@ import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createTenantStorage } from "./createTenantStorage";
-import { noTenancy } from "./noTenancy";
 import { createPool } from "./pools";
+import { passthroughBinding } from "./storageHooks.testUtils";
 
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
@@ -31,7 +31,7 @@ describe("createTenantStorage against Postgres", () => {
       pool.on("error", () => undefined);
 
       try {
-        const storage = createTenantStorage({ policy: noTenancy, pool, schema: "public" });
+        const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: "public" });
         const acquiredByFirst = createDeferred();
         const releaseFirst = createDeferred();
 

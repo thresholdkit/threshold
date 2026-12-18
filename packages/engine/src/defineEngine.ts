@@ -7,7 +7,7 @@ import { catalogCommandHandlers } from "./catalog/catalogCommandHandlers";
 import { createDispatcher } from "./dispatch/createDispatcher";
 import { createIssuer } from "./dispatch/createIssuer";
 
-export const createEngine = <TenantRef>({
+export const defineEngine = <TenantRef>({
   instanceGate,
   storage
 }: {

@@ -1,5 +1,5 @@
 // Only a server shows that an abort removes rows already written and that a retry sees the committed ledger.
-import { type ApplyCommand, type EngineDB, catalogCommands, createEngine, engineTrack } from "@thresholdkit/engine";
+import { type ApplyCommand, type EngineDB, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -52,7 +52,7 @@ const setUp = async ({
   pool.on("error", () => undefined);
 
   const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: "engine" });
-  const { engine, issue } = createEngine({ instanceGate, storage });
+  const { engine, issue } = defineEngine({ instanceGate, storage });
   const engineDb = db.withSchema("engine").withTables<EngineDB>();
   const applyCall = () =>
     issue({

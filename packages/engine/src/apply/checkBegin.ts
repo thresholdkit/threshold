@@ -1,5 +1,5 @@
 import { applyErrorCodes, compareMigrationNames } from "@thresholdkit/domain";
-import { type Nullable, type FailureOutput, nook, ok } from "@thresholdkit/utilities";
+import { type Nullable, type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 
 import type { ApplyFile, LedgerEntry } from "./applyStore";
 
@@ -9,7 +9,7 @@ type BeginRefusalCode =
   | typeof applyErrorCodes.headMismatch
   | typeof applyErrorCodes.outOfOrder;
 
-type CheckBeginResult = { ok: true } | FailureOutput<{ code: BeginRefusalCode; detail: string }>;
+type CheckBeginOutput = SuccessOutput | FailureOutput<{ code: BeginRefusalCode; detail: string }>;
 
 const laterEntry = (latest: Nullable<LedgerEntry>, entry: LedgerEntry): LedgerEntry =>
   latest === null || entry.catalogVersion > latest.catalogVersion ? entry : latest;
@@ -29,7 +29,7 @@ export const checkBegin = ({
   expectedHeadVersion: Nullable<number>;
   file: Pick<ApplyFile, "checksum" | "migration">;
   ledger: readonly LedgerEntry[];
-}): CheckBeginResult => {
+}): CheckBeginOutput => {
   const applied = ledger.find(({ name }) => name === file.migration);
 
   if (applied !== undefined) {

@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { Engine } from "./engine";
 import type { InstanceGate } from "./storagePort";
 
-import { createEngine } from "./createEngine";
+import { defineEngine } from "./defineEngine";
 import { createStorageDouble } from "./dispatch/storageDouble.testUtils";
 import { catalogCommands } from "./engineCommand";
 import { createRecordingTransaction } from "./recordingTransaction.testUtils";
@@ -15,7 +15,7 @@ const setUp = () => {
   const storage = createStorageDouble<null>();
   const instanceGate: InstanceGate = { tryShared: vi.fn(async () => true) };
 
-  return { ...createEngine({ instanceGate, storage: storage.storage }), storage };
+  return { ...defineEngine({ instanceGate, storage: storage.storage }), storage };
 };
 
 const applyCall = {
@@ -34,7 +34,7 @@ const applyCall = {
   tenant: null
 } as const;
 
-describe("createEngine", () => {
+describe("defineEngine", () => {
   it("is typed as an Engine for the storage's tenant reference", () => {
     const { engine } = setUp();
 
@@ -44,7 +44,7 @@ describe("createEngine", () => {
   it("runs catalog.ledger through issue", async () => {
     const rows = [{ catalogVersion: 1, checksum: CHECKSUM, name: "001-first" }];
     const { tx } = await createRecordingTransaction({ respond: () => rows });
-    const { engine, issue } = createEngine({
+    const { engine, issue } = defineEngine({
       instanceGate: { tryShared: async () => true },
       storage: { tenantScoped: ({ work }) => work(tx) }
     });

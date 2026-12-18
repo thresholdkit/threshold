@@ -24,7 +24,8 @@
   },
   "dependencies": {
     "kysely": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/pg": "catalog:"

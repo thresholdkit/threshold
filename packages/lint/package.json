@@ -13,7 +13,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/plugin.mjs",
-    "./*": "./dist/*.mjs",
+    "./config": "./dist/config.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {

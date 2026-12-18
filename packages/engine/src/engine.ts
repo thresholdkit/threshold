@@ -1,5 +1,5 @@
-import type { ApplyMessage } from "@thresholdkit/migration-protocol/apply";
-import type { FailureOutput } from "@thresholdkit/utilities/types";
+import type { ApplyMessage } from "@thresholdkit/migration-protocol";
+import type { FailureOutput } from "@thresholdkit/utilities";
 
 import type { ApplyCommand, CommandResult, EngineCommand, RunCommand } from "./engineCommand";
 

@@ -1,4 +1,4 @@
-import { nook } from "@thresholdkit/utilities/output";
+import { nook } from "@thresholdkit/utilities";
 
 import type { EngineStorage } from "../storagePort";
 

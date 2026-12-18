@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities/types";
+import type { Nullable } from "@thresholdkit/utilities";
 
 export type Manifest = { name: string; private: boolean; version: string };
 

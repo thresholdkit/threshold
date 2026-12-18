@@ -1,5 +1,4 @@
-import { pathSegmentKinds } from "@thresholdkit/domain/catalogPaths";
-import { MAX_KEY_LENGTH, MIN_KEY_LENGTH, MIN_OP_ID } from "@thresholdkit/domain/ledger";
+import { pathSegmentKinds, MAX_KEY_LENGTH, MIN_KEY_LENGTH, MIN_OP_ID } from "@thresholdkit/domain";
 import { z } from "zod";
 
 const CHECKSUM_HEX_LENGTH = 64;

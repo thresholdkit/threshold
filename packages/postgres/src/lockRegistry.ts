@@ -1,12 +1,7 @@
 import type { UnionOf } from "@thresholdkit/utilities/types";
 
 import { nook, ok } from "@thresholdkit/utilities/output";
-
-declare const lockKeyBrand: unique symbol;
-
-// Advisory locks of one database share one key space, so every use needs its own class or two uses would block each other.
-// Only createLockKey and createPolicyLockKey produce one, so a key is always int4 and in the right class space.
-export type LockKey = readonly [classId: number, key: number] & { readonly [lockKeyBrand]: true };
+import { z } from "zod";
 
 // Class numbers are frozen once released: replicas of two versions share the key space during a rolling deploy.
 export const lockClasses = {
@@ -29,39 +24,44 @@ export const lockKeyErrors = {
 
 export type LockKeyError = UnionOf<typeof lockKeyErrors>;
 
-const INT4_BITS = 32;
-const INT4_MIN = -(2 ** (INT4_BITS - 1));
-const INT4_MAX = 2 ** (INT4_BITS - 1) - 1;
-
-const isInt4 = (value: number) => Number.isInteger(value) && value >= INT4_MIN && value <= INT4_MAX;
-
-const isPolicyClass = (lockClass: number) => lockClass >= POLICY_FIRST_CLASS && lockClass <= POLICY_LAST_CLASS;
+const int4 = z.int32();
+const policyClass = z.number().min(POLICY_FIRST_CLASS).max(POLICY_LAST_CLASS);
 
 // Postgres takes two int4 lock keys; anything else fails at the server or wraps silently.
-const buildLockKey = ({ id, lockClass }: { id: number; lockClass: number }) => {
-  if (!isInt4(lockClass) || !isInt4(id)) {
-    return nook({ code: lockKeyErrors.notInt4 });
-  }
+const openLockKey = z
+  .tuple([z.union([int4.max(POLICY_FIRST_CLASS - 1), int4.min(POLICY_LAST_CLASS + 1)]), int4])
+  .readonly()
+  .brand<"LockKey">();
 
-  const key = [lockClass, id] as unknown as LockKey;
+const policyLockKey = z
+  .tuple([int4.min(POLICY_FIRST_CLASS).max(POLICY_LAST_CLASS), int4])
+  .readonly()
+  .brand<"LockKey">();
 
-  return ok({ key });
-};
+// Advisory locks of one database share one key space, so every use needs its own class or two uses would block each other.
+// Only createLockKey and createPolicyLockKey produce one, so a key is always int4 and in the right class space.
+export type LockKey = z.infer<typeof openLockKey>;
 
 export const createLockKey = ({ id, lockClass }: { id: number; lockClass: number }) => {
-  if (isPolicyClass(lockClass)) {
-    return nook({ code: lockKeyErrors.reserved });
+  const parsed = openLockKey.safeParse([lockClass, id]);
+
+  if (parsed.success) {
+    return ok({ key: parsed.data });
   }
 
-  return buildLockKey({ id, lockClass });
+  return nook({ code: policyClass.safeParse(lockClass).success ? lockKeyErrors.reserved : lockKeyErrors.notInt4 });
 };
 
 export const createPolicyLockKey = ({ id, lockClass }: { id: number; lockClass: number }) => {
-  if (!isPolicyClass(lockClass)) {
-    return nook({ code: lockKeyErrors.notPolicyClass });
+  const parsed = policyLockKey.safeParse([lockClass, id]);
+
+  if (parsed.success) {
+    return ok({ key: parsed.data });
   }
 
-  return buildLockKey({ id, lockClass });
+  return nook({
+    code: policyClass.safeParse(lockClass).success ? lockKeyErrors.notInt4 : lockKeyErrors.notPolicyClass
+  });
 };
 
 // A failure here is a programming error in a constant, so it throws at module init.

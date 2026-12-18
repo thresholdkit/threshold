@@ -27,6 +27,7 @@
     "@thresholdkit/utilities": "workspace:*",
     "@types/pg": "catalog:",
     "kysely": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "zod": "catalog:"
   }
 }

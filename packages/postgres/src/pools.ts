@@ -31,18 +31,15 @@ export type MaintenanceDb = Kysely<unknown>;
 // Only the named fields reach pg, so an extra field on a caller's object cannot slip in.
 // Callers must attach an "error" listener to the pool: pg emits idle-client errors there and Node throws without one.
 export const createPool = ({
-  connection,
-  limits,
+  connection: { database, host, port, ssl, user },
+  limits: { connectionTimeoutMillis, idleTimeoutMillis, max, maxLifetimeSeconds },
   password
 }: {
   connection: PoolConnection;
   limits: PoolLimits;
   password: PoolPassword;
-}) => {
-  const { database, host, port, ssl, user } = connection;
-  const { connectionTimeoutMillis, idleTimeoutMillis, max, maxLifetimeSeconds } = limits;
-
-  return new Pool({
+}) =>
+  new Pool({
     connectionTimeoutMillis,
     database,
     host,
@@ -55,4 +52,3 @@ export const createPool = ({
     types: typeParsers,
     user
   });
-};

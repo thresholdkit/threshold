@@ -125,15 +125,6 @@ export const boundariesPolicies: BoundariesPolicy[] = [
   }
 ];
 
-// Package specifiers resolve into `dist`, which boundaries cannot map back to an element, so they are banned by name.
-export const dispatchSpecifierPatterns = [
-  { group: ["@thresholdkit/*/dispatch", "@thresholdkit/*/dispatch/*"], message: "Only the engine imports dispatch" }
-];
-
-export const dispatchSpecifierRule = ["error", { patterns: dispatchSpecifierPatterns }] satisfies NonNullable<
-  OxlintConfig["rules"]
->[string];
-
 export const thresholdLintRules = {
   "eslint/capitalized-comments": "off",
   "eslint/id-length": "off",
@@ -141,7 +132,6 @@ export const thresholdLintRules = {
   "eslint/no-continue": "off",
   "eslint/no-magic-numbers": ["warn", { ignore: [-1, 0, 1, 2], ignoreArrayIndexes: true, ignoreDefaultValues: true }],
   "eslint/no-nested-ternary": "error",
-  "eslint/no-restricted-imports": dispatchSpecifierRule,
   "eslint/no-ternary": "off",
   "eslint/no-void": "error",
   "eslint/one-var": ["error", "never"],
@@ -191,8 +181,7 @@ export const engineOverrides: OxlintOverride[] = [
               message: "The engine must not import the postgres package; the edge runs postgres to engine only.",
               name: "@thresholdkit/postgres"
             }
-          ],
-          patterns: dispatchSpecifierPatterns
+          ]
         }
       ],
       "threshold/migration-with-schema": "error",

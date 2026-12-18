@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities/types";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";

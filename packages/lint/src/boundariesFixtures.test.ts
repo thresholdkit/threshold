@@ -6,20 +6,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  boundariesLintSettings,
-  boundariesPolicies,
-  createBoundariesElements,
-  createBoundariesRule,
-  dispatchSpecifierRule
-} from "./config";
+import { boundariesLintSettings, boundariesPolicies, createBoundariesElements, createBoundariesRule } from "./config";
 
 type Diagnostic = { code: string; filename: string; message: string };
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
 const fixtureRoot = join(srcDir, "..", "fixtures", "boundaries");
 const BOUNDARIES_CODE = "boundaries(dependencies)";
-const RESTRICTED_IMPORT_CODE = "eslint(no-restricted-imports)";
 const MIT_AGPL_MESSAGE = "MIT packages must not import AGPL packages";
 const DISPATCH_MESSAGE = "Only the engine imports dispatch";
 
@@ -31,8 +24,7 @@ const buildConfig = () => {
     categories: { correctness: "off" },
     jsPlugins: [require.resolve("eslint-plugin-boundaries")],
     rules: {
-      "boundaries/dependencies": createBoundariesRule({ policies: boundariesPolicies }),
-      "eslint/no-restricted-imports": dispatchSpecifierRule
+      "boundaries/dependencies": createBoundariesRule({ policies: boundariesPolicies })
     },
     settings: {
       ...boundariesLintSettings,
@@ -99,12 +91,6 @@ describe("boundaries rules on fixture files", () => {
         expect.objectContaining({ code: BOUNDARIES_CODE, message: expect.stringContaining(DISPATCH_MESSAGE) })
       ]);
     }
-  });
-
-  it("blocks dispatch imported through a package specifier", () => {
-    expect(messagesFor({ file: "packages/domain/src/importsDispatchSpecifier.ts" })).toEqual([
-      expect.objectContaining({ code: RESTRICTED_IMPORT_CODE })
-    ]);
   });
 
   it("allows the engine to import dispatch and apps to import the engine", () => {

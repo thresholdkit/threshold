@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities/types";
+import type { Nullable } from "@thresholdkit/utilities";
 import type { ESTree, Reference, Scope, SourceCode, Variable } from "vite-plus/lint/plugins";
 
 type Node = ESTree.Node;

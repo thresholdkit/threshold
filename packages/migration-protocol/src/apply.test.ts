@@ -1,4 +1,4 @@
-import { MAX_MIGRATION_NAME_LENGTH } from "@thresholdkit/domain/ledger";
+import { MAX_MIGRATION_NAME_LENGTH } from "@thresholdkit/domain";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
 import type { Op } from "./ops";

@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities/types";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { defineRule, type ESTree, type SourceCode } from "vite-plus/lint/plugins";
 

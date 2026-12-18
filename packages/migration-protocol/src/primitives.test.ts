@@ -1,4 +1,4 @@
-import { MAX_KEY_LENGTH } from "@thresholdkit/domain/ledger";
+import { MAX_KEY_LENGTH } from "@thresholdkit/domain";
 import { describe, expect, it } from "vite-plus/test";
 
 import { checksumSchema, keySchema } from "./primitives";

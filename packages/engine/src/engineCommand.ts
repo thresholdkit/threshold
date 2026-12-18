@@ -1,6 +1,5 @@
-import type { ApplyRequest } from "@thresholdkit/migration-protocol/apply";
-import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol/catalog";
-import type { FailureOutput, Nullable, SuccessOutput, UnionOf } from "@thresholdkit/utilities/types";
+import type { ApplyRequest, CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol";
+import type { FailureOutput, Nullable, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
 
 import type { EngineDB } from "./engineDb";
 

@@ -1,4 +1,4 @@
-import { opDefinitions, opNames } from "@thresholdkit/domain/catalogPaths";
+import { opDefinitions, opNames } from "@thresholdkit/domain";
 import { z } from "zod";
 
 // Op bodies are validated from M2; looseObject keeps their keys until then.

@@ -27,6 +27,7 @@ export type TenancyPolicy<TenantRef> = {
   // Required unless the policy is noTenancy; its name starts with POLICY_TRACK_PREFIX.
   track?: ComponentDescriptor;
   // Applied to scoped tracks only; instance tracks and the policy track keep their provider.
+  // Migration names must stay unchanged: preflight and the ledger compare them.
   wrapMigrations: (provider: MigrationProvider) => MigrationProvider;
   reconcile?: (input: {
     db: MaintenanceDb;

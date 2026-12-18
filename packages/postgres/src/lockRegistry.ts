@@ -61,20 +61,3 @@ export const createPolicyLockKey = ({ id, lockClass }: { id: number; lockClass: 
     code: policyClass.safeParse(lockClass).success ? lockKeyErrors.notInt4 : lockKeyErrors.notPolicyClass
   });
 };
-
-// A failure here is a programming error in a constant, so it throws at module init.
-export const lockKeyOf = ({ id, lockClass }: { id: number; lockClass: number }) => {
-  const result = createLockKey({ id, lockClass });
-
-  if (!result.ok) {
-    throw new TypeError(`Invalid lock key ${lockClass}/${id}: ${result.code}`);
-  }
-
-  return result.key;
-};
-
-const INSTANCE_GATE_KEY_ID = 0;
-
-// The instance gate is the only lock with a fixed key. Catalog and job keys carry an id of their own
-// (a tenant or job hash, or 0 where there is no tenancy), so callers build them with createLockKey.
-export const instanceGateLockKey = lockKeyOf({ id: INSTANCE_GATE_KEY_ID, lockClass: lockClasses.instanceGate });

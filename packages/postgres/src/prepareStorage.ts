@@ -5,8 +5,9 @@ import type { MaintenanceDb } from "./pools";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 import { noTenancy } from "./noTenancy";
-import { POLICY_TRACK_PREFIX, type TrackReport, type TrackState, preflight, trackStates } from "./preflight";
+import { type TrackReport, type TrackState, preflight, trackStates } from "./preflight";
 import { type TenancyPolicy, type ReconcileMode, reconcileModes } from "./tenancyPolicy";
+import { isPolicyTrack, namesInState } from "./trackNames";
 
 export const storageRefusals = {
   migrationsPending: "migrations_pending",
@@ -25,8 +26,6 @@ export type PrepareStorageResult =
   | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: readonly TrackReport[] }>
   | FailureOutput<{ cause?: unknown; code: string; tracks: readonly string[] }>;
 
-const hasPolicyPrefix = ({ name }: { name: string }) => name.startsWith(POLICY_TRACK_PREFIX);
-
 // No I/O: a policy and its components can be checked before any connection exists.
 export const checkTenancyComposition = <TenantRef>({
   components,
@@ -37,13 +36,13 @@ export const checkTenancyComposition = <TenantRef>({
 }): { ok: true } | CompositionRefusal => {
   const { track } = policy;
 
-  if (track === undefined) {
-    return policy === noTenancy ? ok() : nook({ code: storageRefusals.policyTrackRequired, tracks: [] });
+  if (track === undefined && policy !== noTenancy) {
+    return nook({ code: storageRefusals.policyTrackRequired, tracks: [] });
   }
 
   const misnamed = [
-    ...(hasPolicyPrefix(track) ? [] : [track.name]),
-    ...components.flatMap(({ name }) => (hasPolicyPrefix({ name }) ? [name] : []))
+    ...(track === undefined || isPolicyTrack(track) ? [] : [track.name]),
+    ...components.flatMap(({ name }) => (isPolicyTrack({ name }) ? [name] : []))
   ];
 
   return misnamed.length === 0 ? ok() : nook({ code: storageRefusals.policyTrackNameInvalid, tracks: misnamed });
@@ -97,7 +96,7 @@ export const prepareStorage = async <TenantRef>({
     if (mode === reconcileModes.check) {
       return nook({
         code: storageRefusals.migrationsPending,
-        tracks: reports.flatMap((entry) => (entry.state === trackStates.codeAhead ? [entry.track] : []))
+        tracks: namesInState({ reports, state: trackStates.codeAhead })
       });
     }
 

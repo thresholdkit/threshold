@@ -212,6 +212,20 @@ describe("prepareStorage", () => {
     expect(result).toStrictEqual({ code: "policy_track_name_invalid", ok: false, tracks: ["alpha"] });
   });
 
+  it("refuses a prefixed component under noTenancy", async () => {
+    const extra = describeTrack({ name: "tenancy_extra", tenancy: componentTenancies.instance });
+
+    const result = await prepareStorage({
+      components: [engine, extra],
+      db,
+      mode: reconcileModes.apply,
+      policy: noTenancy
+    });
+
+    expect(result).toStrictEqual({ code: "policy_track_name_invalid", ok: false, tracks: ["tenancy_extra"] });
+    expect(vi.mocked(preflight)).not.toHaveBeenCalled();
+  });
+
   it("refuses a component that carries the policy prefix", async () => {
     const { policy } = createFakePolicy();
     const extra = describeTrack({ name: "tenancy_extra", tenancy: componentTenancies.instance });

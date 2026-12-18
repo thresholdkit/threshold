@@ -1,3 +1,5 @@
+import type { KyselyPlugin } from "kysely";
+
 import { type EngineStorage, tenantAccessModes, tenantIsolationLevels } from "@thresholdkit/engine";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
@@ -86,6 +88,53 @@ describe("createTenantStorage", () => {
     expect(binds).toStrictEqual([{ lock: "shared", tenant: TENANT_REF }]);
     expect(events).toStrictEqual(["bind", "work"]);
     expect(sqlOf({ queries })).toContain('select $1 as "one"');
+  });
+
+  it("sets the statement timeout before bind is called", async () => {
+    const { pool, queries } = createRecordingPool();
+    const statementsAtBind: string[][] = [];
+    const policy = {
+      ...noTenancy,
+      bind: async ({ tx }) => {
+        statementsAtBind.push(sqlOf({ queries }));
+
+        return tx;
+      }
+    } as const satisfies TenancyPolicy<null>;
+    const storage = createTenantStorage({ policy, pool, schema: SCHEMA });
+
+    await storage.tenantScoped({ tenant: null, timeoutMs: 5000, work: async () => undefined });
+
+    expect(statementsAtBind).toStrictEqual([
+      ["start transaction isolation level read committed", 'select set_config($1, $2, $3) as "timeout"']
+    ]);
+  });
+
+  it("runs work on the transaction that bind returns", async () => {
+    const { pool } = createRecordingPool();
+    const seen: string[] = [];
+    const marker: KyselyPlugin = {
+      transformQuery: ({ node }) => {
+        seen.push(node.kind);
+
+        return node;
+      },
+      transformResult: async ({ result }) => result
+    };
+    const policy = {
+      ...noTenancy,
+      bind: async ({ tx }) => tx.withPlugin(marker)
+    } as const satisfies TenancyPolicy<null>;
+    const storage = createTenantStorage({ policy, pool, schema: SCHEMA });
+
+    await storage.tenantScoped({
+      tenant: null,
+      work: async (tx) => {
+        await tx.selectNoFrom((eb) => eb.val(1).as("one")).execute();
+      }
+    });
+
+    expect(seen).toStrictEqual(["SelectQueryNode"]);
   });
 
   it("tryCatalogLock uses the policy's key exclusively", async () => {

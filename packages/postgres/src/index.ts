@@ -10,3 +10,4 @@ export * from "./noTenancy";
 export * from "./prepareStorage";
 export * from "./tenancyPolicy";
 export * from "./createTenantStorage";
+export { POLICY_TRACK_PREFIX } from "./trackNames";

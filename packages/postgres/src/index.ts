@@ -6,3 +6,7 @@ export * from "./lockRegistry";
 export * from "./migrateTracks";
 export * from "./pools";
 export * from "./preflight";
+export * from "./noTenancy";
+export * from "./prepareStorage";
+export * from "./tenancyPolicy";
+export * from "./createTenantStorage";

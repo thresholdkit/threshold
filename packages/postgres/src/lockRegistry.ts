@@ -63,7 +63,7 @@ export const createPolicyLockKey = ({ id, lockClass }: { id: number; lockClass: 
 };
 
 // A failure here is a programming error in a constant, so it throws at module init.
-const lockKeyOf = ({ id, lockClass }: { id: number; lockClass: number }) => {
+export const lockKeyOf = ({ id, lockClass }: { id: number; lockClass: number }) => {
   const result = createLockKey({ id, lockClass });
 
   if (!result.ok) {

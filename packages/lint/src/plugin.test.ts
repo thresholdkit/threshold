@@ -13,7 +13,7 @@ import {
 import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
-const RULE_SOURCE_FILE_COUNT = 23;
+const RULE_SOURCE_FILE_COUNT = 24;
 
 const registeredRuleNames = [
   "migration-with-schema",
@@ -32,6 +32,7 @@ const registeredRuleNames = [
   "prefer-destructured-mock-ids",
   "prefer-flat-map",
   "prefer-immutable-array-methods",
+  "prefer-is-matching",
   "prefer-match-over-compound-ifs",
   "prefer-match-return-type",
   "prefer-p-select",

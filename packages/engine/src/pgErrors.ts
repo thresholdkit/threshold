@@ -1,5 +1,7 @@
 import type { Nullable } from "@thresholdkit/utilities";
 
+import { P, match } from "ts-pattern";
+
 export const dbErrorCodes = {
   checkViolation: "23514",
   foreignKeyViolation: "23503",
@@ -16,11 +18,17 @@ const SQLSTATE_CLASS_LENGTH = 2;
 const DATA_FAULT_CLASSES = new Set<string>([dbErrorClasses.dataException, dbErrorClasses.integrityConstraintViolation]);
 
 // Postgres reports SQLSTATE and Node reports errno names (ENOSPC) in the same `code` property.
-export const getErrorCode = (error: unknown): Nullable<string> =>
-  error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : null;
+export const getErrorCode = (error: unknown) =>
+  match(error)
+    .returnType<Nullable<string>>()
+    .with(P.intersection(P.instanceOf(Error), { code: P.select(P.string) }), (code) => code)
+    .otherwise(() => null);
 
-export const getErrorConstraint = (error: unknown): Nullable<string> =>
-  error instanceof Error && "constraint" in error && typeof error.constraint === "string" ? error.constraint : null;
+export const getErrorConstraint = (error: unknown) =>
+  match(error)
+    .returnType<Nullable<string>>()
+    .with(P.intersection(P.instanceOf(Error), { constraint: P.select(P.string) }), (constraint) => constraint)
+    .otherwise(() => null);
 
 export const isDataFault = (error: unknown): boolean =>
   DATA_FAULT_CLASSES.has(getErrorCode(error)?.slice(0, SQLSTATE_CLASS_LENGTH) ?? "");

@@ -25,6 +25,7 @@
   "dependencies": {
     "@thresholdkit/migration-protocol": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
-    "kysely": "catalog:"
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:"
   }
 }

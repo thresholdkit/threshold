@@ -14,6 +14,7 @@ import { noUselessArrayCopy } from "./rules/noUselessArrayCopy";
 import { preferDestructuredMockIds } from "./rules/preferDestructuredMockIds";
 import { preferFlatMap } from "./rules/preferFlatMap";
 import { preferImmutableArrayMethods } from "./rules/preferImmutableArrayMethods";
+import { preferIsMatching } from "./rules/preferIsMatching";
 import { preferMatchOverCompoundIfs } from "./rules/preferMatchOverCompoundIfs";
 import { preferMatchReturnType } from "./rules/preferMatchReturnType";
 import { preferPSelect } from "./rules/preferPSelect";
@@ -43,6 +44,7 @@ export default definePlugin({
     "prefer-destructured-mock-ids": preferDestructuredMockIds,
     "prefer-flat-map": preferFlatMap,
     "prefer-immutable-array-methods": preferImmutableArrayMethods,
+    "prefer-is-matching": preferIsMatching,
     "prefer-match-over-compound-ifs": preferMatchOverCompoundIfs,
     "prefer-match-return-type": preferMatchReturnType,
     "prefer-p-select": preferPSelect,

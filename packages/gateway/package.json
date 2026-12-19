@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/gateway",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Threshold gateway: tenancy definitions that pair a tenant schema with its storage binding.",
   "keywords": [
     "entitlements",

@@ -1,9 +1,9 @@
 // Only a server shows that Postgres accepts this DDL, what the catalog then holds, that down reverses it, and how a check evaluates NULL: a check that yields NULL accepts the row, and only Postgres runs that three-valued logic.
 import { type EngineDB, engineTrack } from "@thresholdkit/engine";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
-import { type Insertable, type Kysely } from "kysely";
+import { type Insertable, Kysely, PostgresDialect } from "kysely";
 import { Migrator, NO_MIGRATIONS } from "kysely/migration";
-import { DatabaseError } from "pg";
+import { DatabaseError, Pool } from "pg";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ComponentDescriptor } from "./componentDescriptor";
@@ -109,6 +109,7 @@ const POOL_LAYER_MINUTES_CHECK = "pool_layers_custom_minutes_check";
 const CUSTOM_MINUTES = 30;
 const ABOVE_MAXIMUM_MINUTES = 565_921;
 const NOT_NULL_VIOLATION = "23502";
+const LOCK_TIMEOUT_MS = 1000;
 const RELATION_KIND_TABLE = "r";
 
 const NEW_INDEX_DEFINITIONS = {
@@ -771,6 +772,35 @@ describe("engineTrack against Postgres", () => {
 
       expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
       expect(await catalogSnapshot({ db })).toStrictEqual(before);
+    });
+  });
+
+  it("refuses a down without waiting on the grant tables", async () => {
+    await withTestDatabase(async ({ connection, db }) => {
+      const migrator = createMigrator({ db });
+      expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
+      await engineOf({ db }).insertInto("grant_defs").values({ key: "grant", type: "boolean" }).execute();
+      const timedPool = new Pool({ ...connection, max: 2, options: `-c lock_timeout=${LOCK_TIMEOUT_MS}` });
+      const timedDb = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: timedPool }) });
+
+      try {
+        // The open transaction holds ACCESS SHARE on a grant table until it ends. Only the migration runs under the lock timeout.
+        await db.transaction().execute(async (transaction) => {
+          await engineOf({ db: transaction })
+            .selectFrom("grant_rule_enum_selections")
+            .select("grant_rule_id")
+            .execute();
+
+          const error = await migrationError({
+            migrator: createMigrator({ db: timedDb }),
+            name: await previousMigrationName()
+          });
+
+          expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
+        });
+      } finally {
+        await timedDb.destroy();
+      }
     });
   });
 

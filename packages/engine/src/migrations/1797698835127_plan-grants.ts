@@ -279,6 +279,23 @@ const previousScalarCheck = buildCheckExpression(({ eb, literal }) => {
 export const down = async (db: Kysely<unknown>) => {
   const { schema } = db.withSchema("engine");
 
+  for (const name of ["grant_def_type", "number_value_type"] as const) {
+    await schema
+      .createType(name)
+      .asEnum([...engineEnums[name]])
+      .execute();
+  }
+
+  // The revision foreign key uses grant_defs.type, so it must go before that column is dropped.
+  await schema.alterTable("grant_def_revisions").dropConstraint("grant_def_revisions_grant_def_fk").execute();
+
+  // Runs before any table is dropped. NOT NULL refuses while grant definitions exist, so a refusal drops nothing.
+  await schema
+    .alterTable("grant_defs")
+    .dropColumn("type")
+    .addColumn("type", engineEnum("grant_def_type"), notNull)
+    .execute();
+
   await schema.dropTable("grant_rule_enum_selections").execute();
   await schema.dropTable("grant_rule_values").execute();
   await schema.dropTable("plan_revision_grants").execute();
@@ -392,23 +409,6 @@ export const down = async (db: Kysely<unknown>) => {
     .createIndex("grant_rule_enum_selections_option_idx")
     .on("grant_rule_enum_selections")
     .columns(["grant_def_revision_id", "option_id"])
-    .execute();
-
-  for (const name of ["grant_def_type", "number_value_type"] as const) {
-    await schema
-      .createType(name)
-      .asEnum([...engineEnums[name]])
-      .execute();
-  }
-
-  // The revision foreign key uses grant_defs.type, so it must go before that column is dropped.
-  await schema.alterTable("grant_def_revisions").dropConstraint("grant_def_revisions_grant_def_fk").execute();
-
-  // Refuses to run when grant definitions exist, like up. First refusal point in down.
-  await schema
-    .alterTable("grant_defs")
-    .dropColumn("type")
-    .addColumn("type", engineEnum("grant_def_type"), notNull)
     .execute();
 
   await schema

@@ -2,17 +2,15 @@
 
 Threshold gateway: declares a tenancy, meaning the tenant schema and how tenants bind to storage. Install it in the service that defines the tenancy.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/gateway/next.svg)](https://www.npmjs.com/package/@thresholdkit/gateway) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/gateway.svg)](https://www.npmjs.com/package/@thresholdkit/gateway) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install @thresholdkit/gateway@next
+npm install @thresholdkit/gateway
 ```
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

@@ -2,17 +2,15 @@
 
 Oxlint plugin and shared configuration for Threshold projects: rules for Kysely queries, migrations, tests, `ts-pattern` matches, imports and ids. Install it as a dev dependency of the repository you lint.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/lint/next.svg)](https://www.npmjs.com/package/@thresholdkit/lint) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/lint/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/lint.svg)](https://www.npmjs.com/package/@thresholdkit/lint) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/lint/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install --save-dev @thresholdkit/lint@next
+npm install --save-dev @thresholdkit/lint
 ```
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

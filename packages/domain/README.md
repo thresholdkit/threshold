@@ -2,19 +2,17 @@
 
 Shared constants and types for Threshold: catalog path kinds, catalog op names, apply message types and error codes.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/domain/next.svg)](https://www.npmjs.com/package/@thresholdkit/domain) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/domain/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/domain.svg)](https://www.npmjs.com/package/@thresholdkit/domain) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/domain/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install @thresholdkit/domain@next
+npm install @thresholdkit/domain
 ```
 
 This package mostly serves other Threshold packages. Most projects get it as a dependency of `@thresholdkit/engine` and `@thresholdkit/migration-protocol`; install it directly only if you need these values.
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

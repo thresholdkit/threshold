@@ -21,7 +21,7 @@ const cleanInput = {
   tag: "v0.1.0"
 } as const;
 
-const codesOf = (violations: ReturnType<typeof findReleaseViolations>["violations"]): readonly string[] =>
+const codesOf = (violations: ReturnType<typeof findReleaseViolations>): readonly string[] =>
   violations.map((violation) => violation.code);
 
 describe("isSemver", () => {
@@ -99,53 +99,47 @@ describe("findReleaseViolations", () => {
       tag: "0.1.0"
     });
 
-    expect(result).toEqual({
-      distTag: "next",
-      violations: [{ code: "invalid_tag", packageName: null }]
-    });
+    expect(result).toEqual([{ code: "invalid_tag", packageName: null }]);
   });
 
   it("reports no violations for a clean input", () => {
-    const result = findReleaseViolations(cleanInput);
-
-    expect(result.violations).toEqual([]);
-    expect(result.distTag).toBe("latest");
+    expect(findReleaseViolations(cleanInput)).toEqual([]);
   });
 
   it("reports invalid_tag for a tag without a v prefix or with a partial version", () => {
-    expect(codesOf(findReleaseViolations({ ...cleanInput, tag: "0.1.0" }).violations)).toEqual(["invalid_tag"]);
-    expect(codesOf(findReleaseViolations({ ...cleanInput, tag: "v1" }).violations)).toEqual(["invalid_tag"]);
+    expect(codesOf(findReleaseViolations({ ...cleanInput, tag: "0.1.0" }))).toEqual(["invalid_tag"]);
+    expect(codesOf(findReleaseViolations({ ...cleanInput, tag: "v1" }))).toEqual(["invalid_tag"]);
   });
 
   it("reports version_mismatch naming the package", () => {
-    const result = findReleaseViolations({
+    const violations = findReleaseViolations({
       ...cleanInput,
       manifests: [{ ...publicPackage, version: "0.0.9" }]
     });
 
-    expect(result.violations).toEqual([{ code: "version_mismatch", packageName: "@thresholdkit/lint" }]);
+    expect(violations).toEqual([{ code: "version_mismatch", packageName: "@thresholdkit/lint" }]);
   });
 
   it("reports not_on_main when the tag commit is not on main", () => {
-    expect(codesOf(findReleaseViolations({ ...cleanInput, onMain: false }).violations)).toEqual(["not_on_main"]);
+    expect(codesOf(findReleaseViolations({ ...cleanInput, onMain: false }))).toEqual(["not_on_main"]);
   });
 
   it("reports first_publish_required for a name absent from the registry", () => {
-    const result = findReleaseViolations({
+    const violations = findReleaseViolations({
       ...cleanInput,
       publishedNames: new Set(["@thresholdkit/tsconfig"])
     });
 
-    expect(result.violations).toEqual([{ code: "first_publish_required", packageName: "@thresholdkit/lint" }]);
+    expect(violations).toEqual([{ code: "first_publish_required", packageName: "@thresholdkit/lint" }]);
   });
 
-  it("uses the next dist tag for a prerelease", () => {
+  it("reports no violations for a prerelease, which publishes to latest", () => {
     const prerelease = findReleaseViolations({
       ...cleanInput,
       manifests: cleanInput.manifests.map((manifest) => ({ ...manifest, version: "0.1.0-dev.1" })),
       tag: "v0.1.0-dev.1"
     });
 
-    expect(prerelease.distTag).toBe("next");
+    expect(prerelease).toEqual([]);
   });
 });

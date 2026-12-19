@@ -2,17 +2,15 @@
 
 Zod schemas and TypeScript types for the Threshold migration apply protocol: apply requests, the messages a stream sends back, and catalog and ledger responses.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/migration-protocol/next.svg)](https://www.npmjs.com/package/@thresholdkit/migration-protocol) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/migration-protocol/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/migration-protocol.svg)](https://www.npmjs.com/package/@thresholdkit/migration-protocol) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/migration-protocol/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install @thresholdkit/migration-protocol@next
+npm install @thresholdkit/migration-protocol
 ```
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

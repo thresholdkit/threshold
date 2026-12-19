@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/utilities",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Small shared helpers for Threshold: result outputs, nullable and union types, and time constants.",
   "keywords": [
     "output",

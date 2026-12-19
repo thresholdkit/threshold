@@ -30,10 +30,23 @@ describe("isSemver", () => {
     expect(isSemver("0.1.0-dev.1")).toBe(true);
   });
 
+  it("accepts the prerelease shapes this repo uses", () => {
+    expect(isSemver("1.2.3-alpha.1")).toBe(true);
+    expect(isSemver("0.1.0-alpha.3")).toBe(true);
+    expect(isSemver("1.2.3")).toBe(true);
+    expect(isSemver("1.2.3-rc-1")).toBe(true);
+  });
+
   it("rejects partial or prefixed versions", () => {
     expect(isSemver("v1")).toBe(false);
     expect(isSemver("01.0.0")).toBe(false);
     expect(isSemver("0.1")).toBe(false);
+  });
+
+  it("rejects empty prerelease identifiers", () => {
+    expect(isSemver("1.2.3-alpha..1")).toBe(false);
+    expect(isSemver("1.2.3-alpha.")).toBe(false);
+    expect(isSemver("1.2.3-.a")).toBe(false);
   });
 });
 

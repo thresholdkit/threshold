@@ -7,8 +7,8 @@ import { engineTrack } from "./engineTrack";
 
 const MIGRATIONS_FOLDER = new URL("migrations/", import.meta.url);
 const MAXIMUM_IDENTIFIER_BYTES = 63;
-const MIGRATION_COUNT = 4;
-const TABLE_COUNT = 37;
+const MIGRATION_COUNT = 5;
+const TABLE_COUNT = 38;
 const TYPESCRIPT_SUFFIX = /\.ts$/;
 const CREATED_TABLE = /^create table "engine"\."(?<table>[^"]+)"/;
 const QUOTED_IDENTIFIER = /"(?<identifier>[^"]+)"/g;
@@ -47,6 +47,7 @@ const expectedTables = [
   "namespaces",
   "plan_def_revisions",
   "plan_defs",
+  "plan_revision_grants",
   "plan_revision_limit_removals",
   "pool_conditions",
   "pool_layers",
@@ -81,12 +82,13 @@ describe("engineTrack", () => {
     expect(engineTrack).toMatchObject({ name: "engine", schema: "engine", tenancy: "scoped" });
   });
 
-  it("creates 37 tables, all in the engine schema", async () => {
+  it("creates 38 tables, all in the engine schema", async () => {
     const { queries } = await runEveryUp();
 
-    const tables = queries.flatMap(({ sql }) => CREATED_TABLE.exec(sql)?.groups?.table ?? []);
+    // The last migration drops and recreates two tables from the second, so a table can be created twice.
+    const tables = new Set(queries.flatMap(({ sql }) => CREATED_TABLE.exec(sql)?.groups?.table ?? []));
 
-    expect(tables.toSorted()).toStrictEqual(expectedTables);
+    expect([...tables].toSorted()).toStrictEqual(expectedTables);
     expect(expectedTables).toHaveLength(TABLE_COUNT);
   });
 

@@ -11,8 +11,14 @@ type EntityType = (typeof entityType)[keyof typeof entityType];
 type Generated<T> =
   T extends ColumnType<infer S, infer I, infer U> ? ColumnType<S, I | undefined, U> : ColumnType<T, T | undefined, T>;
 
-const grantDefType = { boolean: "boolean", enum: "enum", enumSet: "enumSet", number: "number" } as const;
-type GrantDefType = (typeof grantDefType)[keyof typeof grantDefType];
+const grantType = {
+  boolean: "boolean",
+  decimal: "decimal",
+  enum: "enum",
+  enumSet: "enumSet",
+  integer: "integer"
+} as const;
+type GrantType = (typeof grantType)[keyof typeof grantType];
 
 const layerPeriod = {
   custom: "custom",
@@ -28,9 +34,6 @@ type LayerWindowKind = (typeof layerWindowKind)[keyof typeof layerWindowKind];
 
 const limitDefType = { capacity: "capacity", usage: "usage" } as const;
 type LimitDefType = (typeof limitDefType)[keyof typeof limitDefType];
-
-const numberValueType = { decimal: "decimal", integer: "integer" } as const;
-type NumberValueType = (typeof numberValueType)[keyof typeof numberValueType];
 
 type Numeric = ColumnType<number, number | string, number | string>;
 
@@ -152,12 +155,12 @@ type GrantDefRevisions = {
   created_at: Generated<Timestamp>;
   description: Generated<string>;
   grant_def_id: string;
+  grant_type: GrantType;
   id: Generated<string>;
   number_decimal_max: Numeric | null;
   number_decimal_min: Numeric | null;
   number_integer_max: ColumnType<number, bigint | number | string, bigint | number | string> | null;
   number_integer_min: ColumnType<number, bigint | number | string, bigint | number | string> | null;
-  number_value_type: NumberValueType | null;
   revision: number;
 };
 
@@ -165,7 +168,7 @@ type GrantDefs = {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   key: string;
-  type: GrantDefType;
+  type: GrantType;
 };
 
 type GrantRuleConditions = {
@@ -175,9 +178,10 @@ type GrantRuleConditions = {
 };
 
 type GrantRuleEnumSelections = {
-  entitlement_id: string;
+  grant_def_id: string;
   grant_def_revision_id: string;
   grant_rule_id: string;
+  grant_type: GrantType;
   option_id: string;
 };
 
@@ -190,9 +194,11 @@ type GrantRules = {
 
 type GrantRuleValues = {
   boolean_value: boolean | null;
-  entitlement_id: string;
+  enum_option_id: string | null;
+  grant_def_id: string;
   grant_def_revision_id: string;
   grant_rule_id: string;
+  grant_type: GrantType;
   number_decimal_value: Numeric | null;
   number_integer_value: ColumnType<number, bigint | number | string, bigint | number | string> | null;
   plan_def_revision_id: string;
@@ -273,6 +279,13 @@ type PlanDefs = {
   key: string;
 };
 
+type PlanRevisionGrants = {
+  grant_def_id: string;
+  grant_def_revision_id: string;
+  grant_type: GrantType;
+  plan_def_revision_id: string;
+};
+
 type PlanRevisionLimitRemovals = {
   limit_def_id: string;
   plan_def_revision_id: string;
@@ -310,11 +323,9 @@ type Pools = {
 
 type RevisionEntitlements = {
   created_at: Generated<Timestamp>;
-  grant_def_id: string | null;
-  grant_def_revision_id: string | null;
   id: Generated<string>;
-  limit_def_id: string | null;
-  limit_def_revision_id: string | null;
+  limit_def_id: string;
+  limit_def_revision_id: string;
   plan_def_revision_id: string;
 };
 
@@ -351,6 +362,7 @@ export type EngineDB = {
   namespaces: Namespaces;
   plan_def_revisions: PlanDefRevisions;
   plan_defs: PlanDefs;
+  plan_revision_grants: PlanRevisionGrants;
   plan_revision_limit_removals: PlanRevisionLimitRemovals;
   pool_conditions: PoolConditions;
   pool_layers: PoolLayers;

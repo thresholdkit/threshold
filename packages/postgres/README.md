@@ -2,17 +2,15 @@
 
 PostgreSQL storage for Threshold: connection pools, migration tracks, storage preparation and the tenant transactions that the engine uses. Install it in the service that connects to PostgreSQL.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/postgres/next.svg)](https://www.npmjs.com/package/@thresholdkit/postgres) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/postgres.svg)](https://www.npmjs.com/package/@thresholdkit/postgres) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install @thresholdkit/postgres@next
+npm install @thresholdkit/postgres
 ```
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

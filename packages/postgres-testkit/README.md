@@ -2,17 +2,15 @@
 
 Test helpers that run code against a new, empty PostgreSQL database and drop it afterwards. Install it as a dev dependency of packages that test against PostgreSQL.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/postgres-testkit/next.svg)](https://www.npmjs.com/package/@thresholdkit/postgres-testkit) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/postgres-testkit/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/postgres-testkit.svg)](https://www.npmjs.com/package/@thresholdkit/postgres-testkit) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/postgres-testkit/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install --save-dev @thresholdkit/postgres-testkit@next
+npm install --save-dev @thresholdkit/postgres-testkit
 ```
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

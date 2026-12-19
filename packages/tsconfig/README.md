@@ -2,17 +2,15 @@
 
 Shared TypeScript compiler options for Threshold packages: a strict base preset and a library preset that emits declarations.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/tsconfig/next.svg)](https://www.npmjs.com/package/@thresholdkit/tsconfig) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/tsconfig/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/tsconfig.svg)](https://www.npmjs.com/package/@thresholdkit/tsconfig) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/tsconfig/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install --save-dev @thresholdkit/tsconfig@next
+npm install --save-dev @thresholdkit/tsconfig
 ```
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

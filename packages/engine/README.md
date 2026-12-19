@@ -2,19 +2,17 @@
 
 Threshold engine: runs catalog reads, ledger reads and migration applies for an authorized caller. Install it in the service that handles those calls.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/engine/next.svg)](https://www.npmjs.com/package/@thresholdkit/engine) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/engine/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/engine.svg)](https://www.npmjs.com/package/@thresholdkit/engine) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/engine/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install @thresholdkit/engine@next
+npm install @thresholdkit/engine
 ```
 
 The engine reaches the database through a storage port. `@thresholdkit/postgres` provides the PostgreSQL implementation.
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

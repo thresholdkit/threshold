@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
 
 import { packageManifestPaths, readManifest, rootManifestPath, toManifest } from "./manifests";
 import { findReleaseViolations, resolveReleaseTag } from "./versions";
@@ -9,7 +8,6 @@ const mainRef = "origin/main";
 const npmNotFoundCode = "E404";
 const successStatus = 0;
 const noViolations = 0;
-const outputKey = "dist_tag";
 
 const isOnMain = (): boolean =>
   spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", mainRef], { stdio: "ignore" }).status === successStatus;
@@ -39,7 +37,7 @@ const main = () => {
     manifests.flatMap((manifest) => (!manifest.private && isPublished(manifest.name) ? [manifest.name] : []))
   );
 
-  const { violations, distTag } = findReleaseViolations({
+  const violations = findReleaseViolations({
     manifests,
     onMain: isOnMain(),
     publishedNames,
@@ -48,11 +46,6 @@ const main = () => {
 
   for (const violation of violations) {
     console.error(`${violation.code} ${violation.packageName ?? tag}`);
-  }
-
-  const githubOutput = process.env.GITHUB_OUTPUT;
-  if (githubOutput !== undefined) {
-    appendFileSync(githubOutput, `${outputKey}=${distTag}\n`);
   }
 
   if (violations.length > noViolations) {

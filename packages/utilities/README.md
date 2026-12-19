@@ -2,19 +2,17 @@
 
 Small shared helpers for Threshold packages: result outputs, nullable and union types, and time constants.
 
-[![npm version](https://img.shields.io/npm/v/@thresholdkit/utilities/next.svg)](https://www.npmjs.com/package/@thresholdkit/utilities) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/utilities/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thresholdkit/utilities.svg)](https://www.npmjs.com/package/@thresholdkit/utilities) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/utilities/LICENSE)
 
 **Status:** pre-1.0 prerelease. APIs can change before 1.0.
 
 ## Install
 
 ```sh
-npm install @thresholdkit/utilities@next
+npm install @thresholdkit/utilities
 ```
 
 Most projects get this package as a dependency of other Threshold packages. Install it directly only if you need these helpers.
-
-Prereleases are published on the `next` npm tag, so the `@next` suffix is required.
 
 ## Usage
 

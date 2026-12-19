@@ -2,12 +2,6 @@ import type { Nullable } from "@thresholdkit/utilities";
 
 export type Manifest = { name: string; private: boolean; version: string };
 
-export const releaseDistTag = {
-  latest: "latest",
-  next: "next"
-} as const;
-export type ReleaseDistTag = (typeof releaseDistTag)[keyof typeof releaseDistTag];
-
 export const releaseViolationCode = {
   first_publish_required: "first_publish_required",
   invalid_tag: "invalid_tag",
@@ -97,22 +91,16 @@ export const findReleaseViolations = ({
   manifests: readonly Manifest[];
   onMain: boolean;
   publishedNames: ReadonlySet<string>;
-}): { violations: readonly ReleaseViolation[]; distTag: ReleaseDistTag } => {
+}): readonly ReleaseViolation[] => {
   const version = tag.startsWith(releaseTagPrefix) ? tag.slice(releaseTagPrefix.length) : "";
 
   if (!isSemver(version)) {
-    return { distTag: releaseDistTag.next, violations: tagViolation() };
+    return tagViolation();
   }
 
-  const prerelease = isPrerelease(version);
-  const violations: readonly ReleaseViolation[] = [
+  return [
     ...versionMismatchViolations({ manifests, version }),
     ...(onMain ? [] : [{ code: releaseViolationCode.not_on_main, packageName: null }]),
     ...publishedViolations({ manifests, publishedNames })
   ];
-
-  return {
-    distTag: prerelease ? releaseDistTag.next : releaseDistTag.latest,
-    violations
-  };
 };

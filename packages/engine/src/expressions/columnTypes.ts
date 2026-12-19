@@ -15,7 +15,10 @@ export const engineEnums = {
   pool_kind: ["shared", "individual"]
 } as const;
 
-type EngineEnumName = keyof typeof engineEnums;
+// Stored kinds, five in all. Kept here, not imported from the domain, so the migration that creates the type cannot change when the domain list does.
+export const grantTypeValues = ["boolean", "integer", "decimal", "enum", "enumSet"] as const;
+
+type EngineEnumName = keyof typeof engineEnums | "grant_type";
 
 export const now = builder.fn<Date>("now", []);
 

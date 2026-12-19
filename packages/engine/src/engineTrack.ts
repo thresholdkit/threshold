@@ -9,7 +9,8 @@ export const engineTrack = {
       "1797592888160_definitions-and-revisions": await import("./migrations/1797592888160_definitions-and-revisions"),
       "1797592889503_catalog-manifests": await import("./migrations/1797592889503_catalog-manifests"),
       "1797592890874_contexts": await import("./migrations/1797592890874_contexts"),
-      "1797592892222_configuration": await import("./migrations/1797592892222_configuration")
+      "1797592892222_configuration": await import("./migrations/1797592892222_configuration"),
+      "1797698835127_plan-grants": await import("./migrations/1797698835127_plan-grants")
     })
   } satisfies MigrationProvider,
   schema: "engine",

@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Validate the version
         run: |
-          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
           if [[ ! "$VERSION" =~ $semver ]]; then
             echo "not a MAJOR.MINOR.PATCH[-prerelease] version: $VERSION" >&2
             exit 1
@@ -48,7 +48,8 @@ jobs:
         run: |
           status=0
           while read -r name; do
-            if [ -n "$(vp pm view "$name@$VERSION" version)" ]; then
+            versions=$(vp pm view "$name" versions --json)
+            if jq -e --arg v "$VERSION" '[.] | flatten | index($v)' <<< "$versions" > /dev/null; then
               echo "$name@$VERSION is already published" >&2
               status=1
             fi
@@ -86,6 +87,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh pr create --draft --base main --title "chore: release $VERSION" --body-file "$RUNNER_TEMP/notes.md"; then
-            git push origin --delete "release/$VERSION"
+            git push --force-with-lease="refs/heads/release/$VERSION:$(git rev-parse HEAD)" origin ":release/$VERSION"
             exit 1
           fi

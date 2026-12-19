@@ -21,7 +21,10 @@ export type ReleaseViolation = { code: ReleaseViolationCode; packageName: Nullab
 const releaseTagPrefix = "v";
 const prereleaseSeparator = "-";
 const numericPart = String.raw`(?:0|[1-9]\d*)`;
-const semverPattern = new RegExp(`^${numericPart}\\.${numericPart}\\.${numericPart}(?:-[0-9A-Za-z.-]+)?$`);
+const prereleaseIdentifier = String.raw`[0-9A-Za-z-]+`;
+const semverPattern = new RegExp(
+  `^${numericPart}\\.${numericPart}\\.${numericPart}(?:-${prereleaseIdentifier}(?:\\.${prereleaseIdentifier})*)?$`
+);
 const patchIncrement = 1;
 
 export const isSemver = (version: string): boolean => semverPattern.test(version);

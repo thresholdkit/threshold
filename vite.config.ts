@@ -71,10 +71,12 @@ export default defineConfig({
       },
       "db:down": {
         cache: false,
-        command:
-          "vp exec -c '(podman compose down -v --remove-orphans >/dev/null 2>&1 || true); podman rm -f threshold-postgres-1 threshold_postgres_1 >/dev/null 2>&1 || true'"
+        command: "podman compose down --remove-orphans"
       },
-      "db:up": { cache: false, command: "podman compose up -d --wait" },
+      "db:up": {
+        cache: false,
+        command: "podman compose up -d --wait"
+      },
       knip: { cache: false, command: "vp exec knip" },
       "test:all": {
         cache: false,
@@ -82,7 +84,7 @@ export default defineConfig({
       },
       "test:integration:local": {
         cache: false,
-        command: "vp exec -c 'vp run db:up && vp run test:integration; status=$?; vp run db:down; exit $status'"
+        command: "bash tools/tests/test-integration-local.sh"
       }
     }
   },

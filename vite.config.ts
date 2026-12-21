@@ -63,8 +63,42 @@ export default defineConfig({
       "boundaries/elements": createBoundariesElements({ packagesDir })
     }
   },
+  run: {
+    tasks: {
+      "check:all": {
+        cache: false,
+        command: ["vp check", "vp test", "vp exec knip"]
+      },
+      "db:down": {
+        cache: false,
+        command:
+          "vp exec -c '(podman compose down -v --remove-orphans >/dev/null 2>&1 || true); podman rm -f threshold-postgres-1 threshold_postgres_1 >/dev/null 2>&1 || true'"
+      },
+      "db:up": { cache: false, command: "podman compose up -d --wait" },
+      knip: { cache: false, command: "vp exec knip" },
+      "test:all": {
+        cache: false,
+        command: ["vp test", "vp run test:integration:local"]
+      },
+      "test:integration:local": {
+        cache: false,
+        command: "vp exec -c 'vp run db:up && vp run test:integration; status=$?; vp run db:down; exit $status'"
+      }
+    }
+  },
   staged: {
     "*": "vp check --fix"
   },
-  test: { exclude: ["**/node_modules/**", "**/dist/**", "**/*.integration.test.ts"] }
+  test: {
+    projects: [
+      "packages/*/vite.config.ts",
+      {
+        test: {
+          exclude: ["**/node_modules/**", "**/dist/**", "**/*.integration.test.ts"],
+          include: ["tools/**/*.test.ts"],
+          name: "root"
+        }
+      }
+    ]
+  }
 });

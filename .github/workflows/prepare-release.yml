@@ -69,9 +69,7 @@ jobs:
           fi
       - name: Run the checks
         run: |
-          vp check
-          vp test run
-          vp dlx knip
+          vp run check:all
           vp run -r build
           vp run release:verify
       - name: Create the release branch and push it

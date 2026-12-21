@@ -10,7 +10,7 @@ catalog:
   "@types/pg": ^8.23.1
   "@typescript/native-preview": 7.0.0-dev.20260707.2
   eslint-plugin-boundaries: ^7.4.5
-  knip: ^6.56.2
+  knip: ^6.57.0
   kysely: ^0.29.10
   kysely-codegen: ^0.20.0
   pg: ^8.23.1

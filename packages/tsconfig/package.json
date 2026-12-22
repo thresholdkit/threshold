@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/tsconfig",
-  "version": "0.1.0-alpha.4",
+  "version": "0.1.0-alpha.5",
   "description": "Shared TypeScript compiler configurations for Threshold packages: a base and a library preset.",
   "keywords": [
     "config",

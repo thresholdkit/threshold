@@ -11,6 +11,7 @@ readonly INTERRUPT_STATUS=130
 readonly TERMINATE_STATUS=143
 
 lock_held=0
+pending_status=0
 snapshot_taken=0
 before=""
 test_pid=""
@@ -18,6 +19,21 @@ test_pid=""
 list_containers() {
   # The `-a` flag is rejected by podman-compose 1.6.0, which lists stopped containers anyway.
   podman compose ps -a -q 2>/dev/null || podman compose ps -q
+}
+
+# Hold signals until the lock or test pid is recorded, so cleanup sees complete state.
+defer_signals() {
+  trap 'pending_status=$INTERRUPT_STATUS' INT
+  trap 'pending_status=$TERMINATE_STATUS' TERM
+}
+
+handle_signals() {
+  trap 'exit "$INTERRUPT_STATUS"' INT
+  trap 'exit "$TERMINATE_STATUS"' TERM
+
+  if ((pending_status != 0)); then
+    exit "$pending_status"
+  fi
 }
 
 acquire_lock() {
@@ -118,10 +134,10 @@ cleanup() {
 
 # Convert interruptions into normal exits so EXIT cleanup runs.
 trap cleanup EXIT
-trap 'exit "$INTERRUPT_STATUS"' INT
-trap 'exit "$TERMINATE_STATUS"' TERM
+defer_signals
 
 acquire_lock
+handle_signals
 
 # Snapshot existing containers before starting anything.
 before=$(list_containers)
@@ -143,10 +159,12 @@ fi
 
 # Run integration tests in their own process group so cleanup can stop the whole tree.
 # Bash runs traps only after a foreground command ends, so wait on the background job.
+defer_signals
 set -m
 vp run test:integration </dev/null &
 test_pid=$!
 set +m
+handle_signals
 
 wait "$test_pid"
 exit $?

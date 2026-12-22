@@ -1,5 +1,7 @@
 # Threshold
 
+[![Checks and unit tests](https://github.com/thresholdkit/threshold/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thresholdkit/threshold/actions/workflows/ci.yml?query=branch%3Amain) [![Integration tests](https://github.com/thresholdkit/threshold/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/thresholdkit/threshold/actions/workflows/integration.yml?query=branch%3Amain)
+
 **Plans and entitlements as code.**
 
 Threshold decides what each of your customers can use: which features they get and how much of each they can consume. You define plans and limits in code, ship them from CI like any other change, and your app asks Threshold instead of hard-coding the rules.

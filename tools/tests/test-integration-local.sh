@@ -1,53 +1,111 @@
-
 #!/usr/bin/env bash
 
 set -u
 
-# Snapshot existing containers before starting anything.
-before=$(podman compose ps -a -q)
-status=$?
+# Compose project names are shared by checkouts with the same directory name,
+# so runs are serialized with a lock directory (mkdir is atomic; flock is not on macOS).
+readonly LOCK_DIR="/tmp/threshold-test-integration.lock"
+readonly STOP_POLL_ATTEMPTS=10
+readonly STOP_POLL_INTERVAL_SECONDS=1
+readonly INTERRUPT_STATUS=130
+readonly TERMINATE_STATUS=143
 
-if ((status != 0)); then
-  exit "$status"
-fi
+lock_held=0
+snapshot_taken=0
+before=""
+test_pid=""
+
+list_containers() {
+  # The `-a` flag is rejected by podman-compose 1.6.0, which lists stopped containers anyway.
+  podman compose ps -a -q 2>/dev/null || podman compose ps -q
+}
+
+acquire_lock() {
+  if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    printf '%s\n' \
+      "Another integration run holds $LOCK_DIR." \
+      "If no integration run is active, remove it with: rmdir $LOCK_DIR" >&2
+    exit 1
+  fi
+
+  lock_held=1
+}
+
+group_alive() {
+  [[ -n "$test_pid" ]] && kill -0 -- "-$test_pid" 2>/dev/null
+}
+
+stop_test_group() {
+  if ! group_alive; then
+    return 0
+  fi
+
+  kill -TERM -- "-$test_pid" 2>/dev/null
+
+  for ((attempt = 0; attempt < STOP_POLL_ATTEMPTS; attempt++)); do
+    if ! group_alive; then
+      break
+    fi
+
+    sleep "$STOP_POLL_INTERVAL_SECONDS"
+  done
+
+  if group_alive; then
+    kill -KILL -- "-$test_pid" 2>/dev/null
+  fi
+
+  wait "$test_pid" 2>/dev/null
+}
 
 cleanup() {
   original_status=$?
 
-  # Prevent recursive cleanup.
-  trap - EXIT INT TERM
+  # Prevent recursive cleanup, and keep a second signal from aborting it.
+  trap - EXIT
+  trap '' INT TERM
+
+  # Stop the test tree first so it cannot create containers while we remove them.
+  stop_test_group
 
   cleanup_status=0
 
-  # Find containers currently belonging to this Compose project.
-  current=$(podman compose ps -a -q)
-  query_status=$?
+  # Without a snapshot, every container would look new, so remove nothing.
+  if ((snapshot_taken)); then
+    # Find containers currently belonging to this Compose project.
+    current=$(list_containers)
+    query_status=$?
 
-  if ((query_status != 0)); then
-    cleanup_status=$query_status
-  else
-    while IFS= read -r id; do
-      [[ -z "$id" ]] && continue
+    if ((query_status != 0)); then
+      cleanup_status=$query_status
+    else
+      while IFS= read -r id; do
+        [[ -z "$id" ]] && continue
 
-      # Never touch containers that existed before this invocation.
-      if grep -Fqx -- "$id" <<< "$before"; then
-        continue
-      fi
-
-      # Missing containers are already cleaned up.
-      if podman container exists "$id"; then
-        if ! podman rm -f "$id"; then
-          cleanup_status=1
+        # Never touch containers that existed before this invocation.
+        if grep -Fqx -- "$id" <<< "$before"; then
+          continue
         fi
-      else
-        exists_status=$?
 
-        # Podman returns 1 when the container does not exist.
-        if ((exists_status != 1)); then
-          cleanup_status=$exists_status
+        # Missing containers are already cleaned up.
+        if podman container exists "$id"; then
+          if ! podman rm -f "$id"; then
+            cleanup_status=1
+          fi
+        else
+          exists_status=$?
+
+          # Podman returns 1 when the container does not exist.
+          if ((exists_status != 1)); then
+            cleanup_status=$exists_status
+          fi
         fi
-      fi
-    done <<< "$current"
+      done <<< "$current"
+    fi
+  fi
+
+  if ((lock_held)) && ! rmdir "$LOCK_DIR"; then
+    echo "Could not release $LOCK_DIR" >&2
+    cleanup_status=1
   fi
 
   # Preserve startup/test failures over cleanup failures.
@@ -60,8 +118,20 @@ cleanup() {
 
 # Convert interruptions into normal exits so EXIT cleanup runs.
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'exit "$INTERRUPT_STATUS"' INT
+trap 'exit "$TERMINATE_STATUS"' TERM
+
+acquire_lock
+
+# Snapshot existing containers before starting anything.
+before=$(list_containers)
+status=$?
+
+if ((status != 0)); then
+  exit "$status"
+fi
+
+snapshot_taken=1
 
 # Start PostgreSQL.
 podman compose up -d --wait
@@ -71,6 +141,12 @@ if ((status != 0)); then
   exit "$status"
 fi
 
-# Run integration tests.
-vp run test:integration
+# Run integration tests in their own process group so cleanup can stop the whole tree.
+# Bash runs traps only after a foreground command ends, so wait on the background job.
+set -m
+vp run test:integration </dev/null &
+test_pid=$!
+set +m
+
+wait "$test_pid"
 exit $?

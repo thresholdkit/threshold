@@ -280,6 +280,25 @@ importers:
         specifier: 'catalog:'
         version: 1.11.1(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)
 
+  apps/backend:
+    dependencies:
+      '@thresholdkit/gateway':
+        specifier: workspace:*
+        version: link:../../packages/gateway
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@thresholdkit/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@thresholdkit/postgres':
+        specifier: workspace:*
+        version: link:../../packages/postgres
+      '@thresholdkit/postgres-testkit':
+        specifier: workspace:*
+        version: link:../../packages/postgres-testkit
+
   packages/domain:
     dependencies:
       '@thresholdkit/utilities':

@@ -2,9 +2,11 @@
 
 set -u
 
-# Compose project names are shared by checkouts with the same directory name,
-# so runs are serialized with a lock directory (mkdir is atomic; flock is not on macOS).
+# The Compose project is fixed (see compose.yaml), so every checkout shares it.
+# Runs are serialized with a lock directory (mkdir is atomic; flock is not on macOS).
 readonly LOCK_DIR="/tmp/threshold-test-integration.lock"
+# Must match `name:` in compose.yaml.
+readonly PROJECT_NAME="${COMPOSE_PROJECT_NAME:-threshold}"
 readonly STOP_POLL_ATTEMPTS=10
 readonly STOP_POLL_INTERVAL_SECONDS=1
 readonly INTERRUPT_STATUS=130
@@ -14,14 +16,15 @@ lock_held=0
 pending_status=0
 snapshot_taken=0
 before=""
-test_pid=""
+child_pid=""
 
+# Labels, not `compose ps`: podman-compose 1.6.0 ignores podman's exit code, so a failed
+# listing would look like an empty project.
 list_containers() {
-  # The `-a` flag is rejected by podman-compose 1.6.0, which lists stopped containers anyway.
-  podman compose ps -a -q 2>/dev/null || podman compose ps -q
+  podman ps -a -q --filter "label=com.docker.compose.project=$PROJECT_NAME"
 }
 
-# Hold signals until the lock or test pid is recorded, so cleanup sees complete state.
+# Hold signals until the lock or child pid is recorded, so cleanup sees complete state.
 defer_signals() {
   trap 'pending_status=$INTERRUPT_STATUS' INT
   trap 'pending_status=$TERMINATE_STATUS' TERM
@@ -47,16 +50,32 @@ acquire_lock() {
   lock_held=1
 }
 
-group_alive() {
-  [[ -n "$test_pid" ]] && kill -0 -- "-$test_pid" 2>/dev/null
+# Runs the command in its own process group so cleanup can stop everything it spawned.
+# Bash runs traps only after a foreground command ends, so wait on the background job.
+run_in_group() {
+  defer_signals
+  set -m
+  "$@" </dev/null &
+  child_pid=$!
+  set +m
+  handle_signals
+
+  wait "$child_pid"
+  group_status=$?
+
+  return "$group_status"
 }
 
-stop_test_group() {
+group_alive() {
+  [[ -n "$child_pid" ]] && kill -0 -- "-$child_pid" 2>/dev/null
+}
+
+stop_child_group() {
   if ! group_alive; then
     return 0
   fi
 
-  kill -TERM -- "-$test_pid" 2>/dev/null
+  kill -TERM -- "-$child_pid" 2>/dev/null
 
   for ((attempt = 0; attempt < STOP_POLL_ATTEMPTS; attempt++)); do
     if ! group_alive; then
@@ -67,10 +86,10 @@ stop_test_group() {
   done
 
   if group_alive; then
-    kill -KILL -- "-$test_pid" 2>/dev/null
+    kill -KILL -- "-$child_pid" 2>/dev/null
   fi
 
-  wait "$test_pid" 2>/dev/null
+  wait "$child_pid" 2>/dev/null
 }
 
 cleanup() {
@@ -80,8 +99,8 @@ cleanup() {
   trap - EXIT
   trap '' INT TERM
 
-  # Stop the test tree first so it cannot create containers while we remove them.
-  stop_test_group
+  # Stop the child tree first so it cannot create containers while we remove them.
+  stop_child_group
 
   cleanup_status=0
 
@@ -150,21 +169,13 @@ fi
 snapshot_taken=1
 
 # Start PostgreSQL.
-podman compose up -d --wait
+run_in_group podman compose up -d --wait
 status=$?
 
 if ((status != 0)); then
   exit "$status"
 fi
 
-# Run integration tests in their own process group so cleanup can stop the whole tree.
-# Bash runs traps only after a foreground command ends, so wait on the background job.
-defer_signals
-set -m
-vp run test:integration </dev/null &
-test_pid=$!
-set +m
-handle_signals
-
-wait "$test_pid"
+# Run integration tests.
+run_in_group vp run test:integration
 exit $?

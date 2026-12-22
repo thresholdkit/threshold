@@ -1,0 +1,118 @@
+import { type TenantBinding, type TrackScoping, catalogLockKey } from "@thresholdkit/postgres";
+import { nook, ok } from "@thresholdkit/utilities";
+import { z } from "zod";
+
+import { defineOwnerStore } from "../access/ownerStore";
+import { defineStructure } from "../structure/structure";
+import { defineTenancy } from "../tenancy/defineTenancy";
+import { defineAction } from "./action";
+import { defineThresholdModule } from "./module";
+
+const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
+const lookalikeSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Lookalike">();
+const regionSchema = z.strictObject({ regionId: z.uuid(), workspaceId: z.uuid() }).readonly().brand<"Region">();
+
+const scoping = {
+  track: {
+    name: "tenancy_fixture",
+    provider: { getMigrations: async () => ({}) },
+    schema: "tenancy_fixture",
+    tenancy: "instance"
+  },
+  wrapMigrations: (provider) => provider
+} as const satisfies TrackScoping;
+
+const bindingOf = <TenantRef>(): TenantBinding<TenantRef> => ({
+  bind: async ({ tx }) => tx,
+  catalogLock: () => catalogLockKey
+});
+
+export const noTenancy = defineTenancy({ schema: z.null() });
+export const workspaceTenancy = defineTenancy({ binding: bindingOf(), schema: workspaceSchema, scoping });
+export const lookalikeTenancy = defineTenancy({ binding: bindingOf(), schema: lookalikeSchema, scoping });
+export const regionTenancy = defineTenancy({ binding: bindingOf(), schema: regionSchema, scoping });
+
+export const workspaces = defineStructure({
+  membershipKind: "instance",
+  resolve: async ({ scope }) => {
+    if (scope.kind === "instance") {
+      return ok({ resolution: { chain: [scope], target: { kind: "instance" } } });
+    }
+
+    const tenant = workspaceSchema.safeParse({ workspaceId: scope.id });
+
+    return tenant.success
+      ? ok({
+          resolution: { chain: [scope, { kind: "instance" }], target: { kind: "tenant", tenant: tenant.data } }
+        })
+      : nook({ code: "scope_unavailable" });
+  },
+  scopeKinds: ["instance", "workspace"]
+});
+
+// A region id is `<workspace id>/<region id>`: the region's tenant needs both ids.
+export const regions = defineStructure({
+  membershipKind: "region",
+  resolve: async ({ scope }) => {
+    if (scope.kind === "instance") {
+      return ok({ resolution: { chain: [scope], target: { kind: "instance" } } });
+    }
+
+    const [workspaceId, regionId] = scope.id.split("/");
+    const tenant = regionSchema.safeParse({ regionId, workspaceId });
+
+    return tenant.success
+      ? ok({
+          resolution: { chain: [scope, { kind: "instance" }], target: { kind: "tenant", tenant: tenant.data } }
+        })
+      : nook({ code: "scope_unavailable" });
+  },
+  scopeKinds: ["instance", "region", "workspace"]
+});
+
+export const ownerStore = defineOwnerStore({
+  ownedBy: async () => [],
+  ownerOf: async () => null,
+  transfer: async () => ok()
+});
+
+export const createWorkspace = defineAction({
+  class: "management",
+  input: z.object({ name: z.string() }),
+  output: z.object({ id: z.string() }),
+  policy: { permission: "workspaces:create" },
+  run: async ({ context, input }) => ok({ output: { id: `${input.name}-${context.principal}` } })
+});
+
+export const listPages = defineAction({
+  class: "read",
+  input: z.object({ page: z.number() }),
+  output: z.array(z.string()),
+  policy: { list: true },
+  run: async ({ input }) => ok({ output: [String(input.page)] })
+});
+
+export const workspaceModule = defineThresholdModule({
+  actions: { "workspaces.create": createWorkspace, "workspaces.list": listPages },
+  name: "workspaces",
+  owners: { workspace: ownerStore },
+  permissions: { "workspaces:create": ["instance"] },
+  routes: [
+    { action: "workspaces.create", method: "POST", path: "/v1/workspaces" },
+    { action: "workspaces.list", method: "GET", path: "/v1/workspaces/all" }
+  ],
+  scopeKinds: ["instance", "workspace"]
+});
+
+export const regionModule = defineThresholdModule({
+  name: "regions",
+  owners: { region: ownerStore, workspace: ownerStore },
+  scopeKinds: ["instance", "region", "workspace"]
+});
+
+export const quotaModule = defineThresholdModule({
+  admission: async () => ok({ notices: [] }),
+  bootCheck: async () => ok({ warnings: [] }),
+  name: "quota",
+  scopeKinds: ["instance"]
+});

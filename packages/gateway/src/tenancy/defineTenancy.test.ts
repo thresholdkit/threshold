@@ -6,11 +6,11 @@ import {
   componentTenancies,
   lockClasses
 } from "@thresholdkit/postgres";
-import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from "kysely";
 import { type MigrationProvider } from "kysely/migration";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { createTestDb } from "../testDb.testUtils";
 import { type Tenancy, type TenantRefOf, defineTenancy } from "./defineTenancy";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
@@ -48,14 +48,7 @@ const CATALOG_KEY_ID = 0;
 
 const forced = defineTenancy as (definition: object) => unknown;
 
-const db = new Kysely<unknown>({
-  dialect: {
-    createAdapter: () => new PostgresAdapter(),
-    createDriver: () => new DummyDriver(),
-    createIntrospector: (kysely) => new PostgresIntrospector(kysely),
-    createQueryCompiler: () => new PostgresQueryCompiler()
-  }
-});
+const { db } = createTestDb();
 
 describe("defineTenancy with a null tenant", () => {
   const tenancy = defineTenancy({ schema: z.null() });

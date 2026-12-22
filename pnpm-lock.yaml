@@ -331,13 +331,12 @@ importers:
       '@thresholdkit/utilities':
         specifier: workspace:*
         version: link:../utilities
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
-    devDependencies:
       kysely:
         specifier: 'catalog:'
         version: 0.29.10
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/lint:
     devDependencies:

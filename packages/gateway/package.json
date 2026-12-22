@@ -1,7 +1,7 @@
 {
   "name": "@thresholdkit/gateway",
   "version": "0.1.0-alpha.3",
-  "description": "Threshold gateway: tenancy definitions that pair a tenant schema with its storage binding.",
+  "description": "Threshold gateway: tenancy, scope structure, modules and access rules.",
   "keywords": [
     "entitlements",
     "multi-tenant",
@@ -38,9 +38,7 @@
   "dependencies": {
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
+    "kysely": "catalog:",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "kysely": "catalog:"
   }
 }

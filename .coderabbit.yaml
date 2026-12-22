@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+tone_instructions: "Be direct and brief. Name the file and line. Say the risk in one sentence."
+reviews:
+  profile: chill
+  auto_review:
+    ignore_title_keywords:
+      - "chore: release"
+    ignore_usernames:
+      - "renovate[bot]"
+  path_filters:
+    - "!**/pnpm-lock.yaml"
+    - "!**/engineDb.ts"
+    - "!**/gatewayDb.ts"
+    - "!**/migration-protocol/src/catalog.ts"

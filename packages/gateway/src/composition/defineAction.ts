@@ -3,8 +3,8 @@ import type { Kysely } from "kysely";
 import { type FailureOutput, type SuccessOutput, type UnionOf, nook } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-import type { Subject } from "../access/subject";
-import type { Resolution } from "../structure/structure";
+import type { Subject } from "../identity/subject";
+import type { Resolution } from "../structure/defineStructure";
 
 export const actionClasses = {
   management: "management",

@@ -1,7 +1,7 @@
 import type { PermissionCatalog } from "./permissionCatalog";
 
+import { INSTANCE_KIND, type ScopeChain, type ScopeRef } from "../structure/defineStructure";
 import { scopeIdOf } from "../structure/scopeId";
-import { INSTANCE_KIND, type ScopeChain, type ScopeRef } from "../structure/structure";
 
 export type BoundRole = { permissions: readonly string[]; scope: ScopeRef };
 

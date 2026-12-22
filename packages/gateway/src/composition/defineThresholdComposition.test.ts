@@ -3,8 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { instanceOnly } from "../structure/instanceOnly";
-import { defineAction } from "./action";
-import { type Composition, defineThresholdComposition } from "./composition";
 import {
   noTenancy,
   ownerStore,
@@ -16,7 +14,9 @@ import {
   workspaceTenancy,
   workspaces
 } from "./composition.testUtils";
-import { defineThresholdModule } from "./module";
+import { defineAction } from "./defineAction";
+import { type Composition, defineThresholdComposition } from "./defineThresholdComposition";
+import { defineThresholdModule } from "./defineThresholdModule";
 
 // The type a server takes, whatever the tenant type and the scope kinds.
 const moduleNamesOf = <TenantRef, Kind extends string>({ modules }: Composition<TenantRef, Kind>) =>

@@ -3,9 +3,9 @@ import type { Transaction } from "kysely";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
-import type { Subject } from "./subject";
+import type { Subject } from "../identity/subject";
 
-import { defineOwnerStore } from "./ownerStore";
+import { defineOwnerStore } from "./defineOwnerStore";
 
 describe("defineOwnerStore", () => {
   it("gives the store's methods their parameter types without annotations", () => {

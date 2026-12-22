@@ -3,8 +3,8 @@ import type { Kysely } from "kysely";
 
 import type { Subject } from "./subject";
 
-import { now } from "../expressions/columnTypes";
-import { gatewayTables } from "./gatewayTables";
+import { now } from "../database/expressions/columnTypes";
+import { gatewayTables } from "../database/gatewayTables";
 
 // The database clock decides expiry, so replicas with drifting clocks agree.
 export const findActiveKey = async ({

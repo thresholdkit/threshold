@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ScopeChain, ScopeRef } from "../structure/structure";
+import type { ScopeChain, ScopeRef } from "../structure/defineStructure";
 
 import { type BoundRole, effectivePermissions } from "./effectivePermissions";
 import { checkNewRole } from "./rules";

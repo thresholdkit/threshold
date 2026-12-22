@@ -1,7 +1,7 @@
-import type { ThresholdModule } from "../composition/module";
+import type { ThresholdModule } from "../composition/defineThresholdModule";
 
-import { accessPermissions } from "../access/permissions";
-import { INSTANCE_KIND } from "../structure/structure";
+import { INSTANCE_KIND } from "../structure/defineStructure";
+import { accessPermissions } from "./permissions";
 
 // Permission name to the scope kinds it applies at.
 export type PermissionCatalog = ReadonlyMap<string, readonly string[]>;

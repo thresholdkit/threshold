@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
-import { type ScopeRef, membershipScopeOf } from "./structure";
+import { type ScopeRef, membershipScopeOf } from "./defineStructure";
 
 const workspace = { id: "w", kind: "workspace" };
 const region = { id: "r", kind: "region" };

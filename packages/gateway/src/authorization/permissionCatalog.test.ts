@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { defineThresholdModule } from "../composition/module";
+import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { toPermissionCatalog } from "./permissionCatalog";
 
 it("applies built-in permissions at every kind, roles:manage at the instance, module permissions at their own", () => {

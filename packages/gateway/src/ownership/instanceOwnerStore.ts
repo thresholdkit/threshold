@@ -1,9 +1,9 @@
 import { nook, ok } from "@thresholdkit/utilities";
 
-import { INSTANCE_KIND } from "../structure/structure";
-import { gatewayTables } from "./gatewayTables";
-import { defineOwnerStore, ownershipErrorCodes } from "./ownerStore";
-import { subjectSchema } from "./subject";
+import { gatewayTables } from "../database/gatewayTables";
+import { subjectSchema } from "../identity/subject";
+import { INSTANCE_KIND } from "../structure/defineStructure";
+import { defineOwnerStore, ownershipErrorCodes } from "./defineOwnerStore";
 
 // The table holds one row, so the scope id is not needed.
 export const instanceOwnerStore = defineOwnerStore({

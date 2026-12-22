@@ -2,11 +2,11 @@ import { bindLocks, lockClasses } from "@thresholdkit/postgres";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { z } from "zod";
 
-import type { Refused } from "../refused";
+import type { Refused } from "../shared/refused";
 
-import { createTestDb } from "../testDb.testUtils";
+import { separationOf } from "../testing/separation.testUtils";
+import { createTestDb } from "../testing/testDb.testUtils";
 import { type Tenancy, type TenantRefOf, type TenantSeparation, defineTenancy } from "./defineTenancy";
-import { separationOf } from "./separation.testUtils";
 import { type SeparationFits } from "./separationFit";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();

@@ -2,8 +2,8 @@ import { ok } from "@thresholdkit/utilities";
 import { expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { createTestDb } from "../testDb.testUtils";
-import { type ActionContext, defineAction } from "./action";
+import { createTestDb } from "../testing/testDb.testUtils";
+import { type ActionContext, defineAction } from "./defineAction";
 
 const { db } = createTestDb();
 const context = {

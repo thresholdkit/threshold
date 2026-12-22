@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
+import { acceptedSubjects, refusedSubjects } from "../testing/subject.testUtils";
 import { type Subject, subjectSchema } from "./subject";
-import { acceptedSubjects, refusedSubjects } from "./subject.testUtils";
 
 describe("subjectSchema", () => {
   it.each(acceptedSubjects)("accepts %j", (subject) => {

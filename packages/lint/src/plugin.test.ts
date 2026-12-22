@@ -122,19 +122,7 @@ describe("@thresholdkit/lint plugin", () => {
     ]);
   });
 
-  it("allows file names with a timestamp for the migrations of both packages", () => {
-    const allowedFor = (file: string) =>
-      thresholdLintOverrides.filter(
-        ({ files, rules }) =>
-          rules?.["unicorn/filename-case"] === "off" && files.some((pattern) => matchesGlob(file, pattern))
-      );
-
-    expect(allowedFor("packages/engine/src/migrations/1_a-b.ts")).toHaveLength(1);
-    expect(allowedFor("packages/gateway/src/migrations/1_a-b.ts")).toHaveLength(1);
-    expect(allowedFor("packages/postgres/src/migrations/1_a-b.ts")).toStrictEqual([]);
-  });
-
-  it("allows file names with a timestamp for migrations under src/database/migrations", () => {
+  it("allows file names with a timestamp for the migrations of both packages under src/database/migrations", () => {
     const allowedFor = (file: string) =>
       thresholdLintOverrides.filter(
         ({ files, rules }) =>

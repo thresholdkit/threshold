@@ -1,7 +1,7 @@
 import type { FailureOutput, Nullable, SuccessOutput } from "@thresholdkit/utilities";
 import type { Kysely, Transaction } from "kysely";
 
-import type { Subject } from "./subject";
+import type { Subject } from "../identity/subject";
 
 export const ownershipErrorCodes = { ownerChanged: "owner_changed" } as const;
 

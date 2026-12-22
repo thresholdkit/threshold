@@ -1,6 +1,6 @@
 import { ok } from "@thresholdkit/utilities";
 
-import { defineStructure, INSTANCE_KIND, targetKinds } from "./structure";
+import { defineStructure, INSTANCE_KIND, targetKinds } from "./defineStructure";
 
 const instanceScope = { kind: INSTANCE_KIND } as const;
 

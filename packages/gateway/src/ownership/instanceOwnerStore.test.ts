@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createTestDb } from "../testDb.testUtils";
+import { createTestDb } from "../testing/testDb.testUtils";
 import { instanceOwnerStore } from "./instanceOwnerStore";
 
 const transferWith = async ({ numAffectedRows }: { numAffectedRows: bigint }) => {

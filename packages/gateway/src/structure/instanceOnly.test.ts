@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { createTestDb } from "../testDb.testUtils";
+import { createTestDb } from "../testing/testDb.testUtils";
 import { instanceOnly } from "./instanceOnly";
 
 const { db } = createTestDb();

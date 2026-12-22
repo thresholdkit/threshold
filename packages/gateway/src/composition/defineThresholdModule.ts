@@ -1,11 +1,11 @@
 import type { ComponentDescriptor } from "@thresholdkit/postgres";
 import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
 
-import type { OwnerStore } from "../access/ownerStore";
-import type { AccessPermission } from "../access/permissions";
-import type { Refused } from "../refused";
-import type { InstanceKind, ScopeChain } from "../structure/structure";
-import type { ActionClass, ActionDef } from "./action";
+import type { AccessPermission } from "../authorization/permissions";
+import type { OwnerStore } from "../ownership/defineOwnerStore";
+import type { Refused } from "../shared/refused";
+import type { InstanceKind, ScopeChain } from "../structure/defineStructure";
+import type { ActionClass, ActionDef } from "./defineAction";
 import type { ReservedName } from "./reservedNames";
 
 import { brandModule, type DefinedModule } from "./definedModule";

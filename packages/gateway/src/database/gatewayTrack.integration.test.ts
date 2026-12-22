@@ -7,11 +7,11 @@ import { Migrator, NO_MIGRATIONS } from "kysely/migration";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { gatewayTables } from "./access/gatewayTables";
-import { accessPermissions } from "./access/permissions";
-import { acceptedSubjects, refusedSubjects } from "./access/subject.testUtils";
+import { accessPermissions } from "../authorization/permissions";
+import { INSTANCE_KIND } from "../structure/defineStructure";
+import { acceptedSubjects, refusedSubjects } from "../testing/subject.testUtils";
+import { gatewayTables } from "./gatewayTables";
 import { gatewayTrack } from "./gatewayTrack";
-import { INSTANCE_KIND } from "./structure/structure";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const KEY_HASH_BYTES = 32;

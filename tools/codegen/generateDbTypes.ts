@@ -9,7 +9,7 @@ import startIntegrationPostgres from "../postgresContainer.testUtils";
 
 const targets = [
   { file: "packages/engine/src/database/engineDb.ts", rootName: "EngineDB", track: engineTrack },
-  { file: "packages/gateway/src/access/gatewayDb.ts", rootName: "GatewayDB", track: gatewayTrack }
+  { file: "packages/gateway/src/database/gatewayDb.ts", rootName: "GatewayDB", track: gatewayTrack }
 ];
 const REPOSITORY_ROOT = new URL("../../", import.meta.url);
 const GENERATED_ROOT_NAME = "DB";

@@ -1,8 +1,8 @@
 import type { Kysely } from "kysely";
 
-import type { OwnerReader } from "../access/ownerStore";
-import type { Subject } from "../access/subject";
-import type { ScopeChain } from "../structure/structure";
+import type { Subject } from "../identity/subject";
+import type { OwnerReader } from "../ownership/defineOwnerStore";
+import type { ScopeChain } from "../structure/defineStructure";
 import type { PermissionCatalog } from "./permissionCatalog";
 import type { ScopeAccess } from "./rules";
 

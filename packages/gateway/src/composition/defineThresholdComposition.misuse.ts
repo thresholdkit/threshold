@@ -4,10 +4,8 @@ import type { Kysely, Transaction } from "kysely";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { defineStructure } from "../structure/defineStructure";
 import { instanceOnly } from "../structure/instanceOnly";
-import { defineStructure } from "../structure/structure";
-import { defineAction } from "./action";
-import { defineThresholdComposition } from "./composition";
 import {
   createWorkspace,
   listPages,
@@ -22,7 +20,9 @@ import {
   workspaceTenancy,
   workspaces
 } from "./composition.testUtils";
-import { defineThresholdModule } from "./module";
+import { defineAction } from "./defineAction";
+import { defineThresholdComposition } from "./defineThresholdComposition";
+import { defineThresholdModule } from "./defineThresholdModule";
 
 declare const db: Kysely<unknown>;
 declare const typedTx: Transaction<{ workspaces: { id: string } }>;

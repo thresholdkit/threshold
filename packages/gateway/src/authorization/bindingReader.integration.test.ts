@@ -6,9 +6,9 @@ import { prepareStorage } from "@thresholdkit/postgres";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
-import { gatewayTrack } from "../gatewayTrack";
+import { gatewayTables } from "../database/gatewayTables";
+import { gatewayTrack } from "../database/gatewayTrack";
 import { bindingReader } from "./bindingReader";
-import { gatewayTables } from "./gatewayTables";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const SUBJECT = "user:1";

@@ -5,8 +5,8 @@ import { prepareStorage } from "@thresholdkit/postgres";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
-import { gatewayTrack } from "../gatewayTrack";
-import { gatewayTables } from "./gatewayTables";
+import { gatewayTables } from "../database/gatewayTables";
+import { gatewayTrack } from "../database/gatewayTrack";
 import { findActiveKey } from "./keyReader";
 import { subjectSchema } from "./subject";
 

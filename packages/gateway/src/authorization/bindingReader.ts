@@ -1,11 +1,11 @@
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
-import type { BindingReader } from "../authorization/authorizer";
+import type { BindingReader } from "./authorizer";
 
-import { array } from "../expressions/array";
-import { jsonStripNulls } from "../expressions/jsonStripNulls";
-import { type ScopeRef } from "../structure/structure";
-import { gatewayTables } from "./gatewayTables";
+import { gatewayTables } from "../database/gatewayTables";
+import { type ScopeRef } from "../structure/defineStructure";
+import { array } from "./expressions/array";
+import { jsonStripNulls } from "./expressions/jsonStripNulls";
 
 export const bindingReader: BindingReader = {
   boundRolesOf: async ({ db, subject }) =>

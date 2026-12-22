@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { createTestDb } from "../testDb.testUtils";
+import { createTestDb } from "../testing/testDb.testUtils";
 import { bindingReader } from "./bindingReader";
 
 it("reads every binding of the subject with its scope and its role's permissions in one query", async () => {

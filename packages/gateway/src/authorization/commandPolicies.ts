@@ -1,7 +1,7 @@
 import { type EngineCommand, catalogCommands } from "@thresholdkit/engine";
 
-import { type AccessPermission, accessPermissions } from "../access/permissions";
-import { type ActionClass, type Policy, actionClasses } from "../composition/action";
+import { type ActionClass, type Policy, actionClasses } from "../composition/defineAction";
+import { type AccessPermission, accessPermissions } from "./permissions";
 
 export const commandPolicies = {
   [catalogCommands.apply]: { class: actionClasses.operation, policy: { permission: accessPermissions.catalogMigrate } },

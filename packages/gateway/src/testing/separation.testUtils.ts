@@ -1,6 +1,6 @@
 import { type TrackScoping, catalogLockKey } from "@thresholdkit/postgres";
 
-import type { TenantSeparation } from "./defineTenancy";
+import type { TenantSeparation } from "../tenancy/defineTenancy";
 
 const scoping = {
   track: {

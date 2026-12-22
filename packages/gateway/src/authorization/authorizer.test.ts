@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { OwnerReader } from "../access/ownerStore";
+import type { OwnerReader } from "../ownership/defineOwnerStore";
 
-import { createTestDb } from "../testDb.testUtils";
+import { createTestDb } from "../testing/testDb.testUtils";
 import { type BindingReader, createAuthorizer } from "./authorizer";
 
 const chain = [{ id: "w1", kind: "workspace" }, { id: "r1", kind: "region" }, { kind: "instance" }] as const;

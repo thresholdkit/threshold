@@ -57,7 +57,7 @@ vp test             # run tests
 vp run test:integration  # run integration tests against PostgreSQL
 ```
 
-Integration tests and `vp run gen:db` start a throwaway PostgreSQL 15 container with [Testcontainers](https://node.testcontainers.org), so they need Docker running.
+Unless `INTEGRATION_POSTGRES_HOST` is set (see below), integration tests and `vp run gen:db` start a throwaway PostgreSQL 15 container with [Testcontainers](https://node.testcontainers.org), so they need Docker running.
 
 With rootless Podman, point Testcontainers at the Podman socket before running them:
 

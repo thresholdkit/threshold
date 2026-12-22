@@ -1,0 +1,74 @@
+import { nook, ok } from "@thresholdkit/utilities";
+import { P, match } from "ts-pattern";
+
+import type { Policy } from "../composition/action";
+import type { PermissionCatalog } from "./permissionCatalog";
+
+import { accessPermissions } from "../access/permissions";
+
+export type ScopeAccess = { isOwner: boolean; permissions: ReadonlySet<string> };
+
+type Role = { permissions: readonly string[]; scopeKind: string };
+
+const grantErrorCodes = {
+  escalation: "escalation",
+  forbidden: "forbidden",
+  kindMismatch: "kind_mismatch"
+} as const;
+
+const roleErrorCodes = {
+  escalation: "escalation",
+  forbidden: "forbidden",
+  permissionNotApplicable: "permission_not_applicable",
+  unknownPermission: "unknown_permission"
+} as const;
+
+const holdsAll = ({ access, permissions }: { access: ScopeAccess; permissions: readonly string[] }) =>
+  permissions.every((name) => access.permissions.has(name));
+
+export const isAllowed = ({ access, policy }: { access: ScopeAccess; policy: Policy }) =>
+  match(policy)
+    .returnType<boolean>()
+    .with({ permission: P.select(P.string) }, (permission) => access.permissions.has(permission))
+    .with({ owner: true }, () => access.isOwner)
+    .with({ list: true }, () => true)
+    .exhaustive();
+
+// For granting a role at the scope `access` was computed for.
+export const checkGrant = ({ access, role, targetKind }: { access: ScopeAccess; role: Role; targetKind: string }) => {
+  if (!access.permissions.has(accessPermissions.bindingsManage)) {
+    return nook({ code: grantErrorCodes.forbidden });
+  }
+
+  if (role.scopeKind !== targetKind) {
+    return nook({ code: grantErrorCodes.kindMismatch });
+  }
+
+  return holdsAll({ access, permissions: role.permissions }) ? ok() : nook({ code: grantErrorCodes.escalation });
+};
+
+// `access` is the creator's at the instance. The catalog decides which names exist: only it knows the kinds they apply
+// at, and the database may still hold a name the code has dropped.
+export const checkNewRole = ({
+  access,
+  catalog,
+  role
+}: {
+  access: ScopeAccess;
+  catalog: PermissionCatalog;
+  role: Role;
+}) => {
+  if (!access.permissions.has(accessPermissions.rolesManage)) {
+    return nook({ code: roleErrorCodes.forbidden });
+  }
+
+  if (!role.permissions.every((name) => catalog.has(name))) {
+    return nook({ code: roleErrorCodes.unknownPermission });
+  }
+
+  if (!role.permissions.every((name) => catalog.get(name)?.includes(role.scopeKind))) {
+    return nook({ code: roleErrorCodes.permissionNotApplicable });
+  }
+
+  return holdsAll({ access, permissions: role.permissions }) ? ok() : nook({ code: roleErrorCodes.escalation });
+};

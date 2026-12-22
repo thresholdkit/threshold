@@ -36,9 +36,11 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "kysely": "catalog:",
+    "ts-pattern": "catalog:",
     "zod": "catalog:"
   }
 }

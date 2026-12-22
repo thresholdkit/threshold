@@ -2,7 +2,6 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   "timezone": "Europe/Berlin",
-  "schedule": ["* * * * 1"],
   "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
   "packageRules": [

@@ -3,6 +3,8 @@ tone_instructions: "Be direct and brief. Name the file and line. Say the risk in
 reviews:
   profile: chill
   auto_review:
+    base_branches:
+      - ".*"
     ignore_title_keywords:
       - "chore: release"
     ignore_usernames:
@@ -12,3 +14,25 @@ reviews:
     - "!**/engineDb.ts"
     - "!**/gatewayDb.ts"
     - "!**/migration-protocol/src/catalog.ts"
+  poem: false
+  in_progress_fortune: false
+  merge_risk_instructions: |
+    This is an open-source repository of libraries and tooling that other applications embed. Changes to published
+    package exports, the migration protocol, authorization in the gateway, and workflow permissions carry more merge
+    risk than documentation or tests.
+  security_risk_instructions: |
+    Published packages run inside the applications that embed them. Request authorization and input validation happen
+    in the gateway. Raw SQL that interpolates runtime values, secret handling, and workflow permissions are high risk.
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: "Conventional commit format: type(scope): short imperative summary. Type is one of feat, fix, refactor, chore, docs, test, build or perf. Scope is optional."
+  slop_detection:
+    enabled: true
+  tools:
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    gitleaks:
+      enabled: true

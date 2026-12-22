@@ -29,16 +29,13 @@ Unit tests need no database:
 vp test run apps/backend
 ```
 
-Integration tests need PostgreSQL. The one in `compose.yaml` is version 17. Choose one way to run them:
+Integration tests need PostgreSQL. With Docker running, run them and they start their own PostgreSQL 15 container:
 
-- `vp run test:integration:local` starts PostgreSQL in a podman container, runs the integration tests, and removes the container. It needs podman.
-- `vp run test:integration` runs against a PostgreSQL that is already running. It reads these variables, with the defaults shown:
-  - `INTEGRATION_POSTGRES_HOST`: `127.0.0.1`
-  - `INTEGRATION_POSTGRES_PORT`: `54329`
-  - `INTEGRATION_POSTGRES_USER`: `threshold`
-  - `INTEGRATION_POSTGRES_PASSWORD`: `threshold`
+```sh
+vp run test:integration
+```
 
-To start the database from `compose.yaml` yourself, run `vp run db:up`, and stop it with `vp run db:down`. The integration tests create and drop a database, so the user needs the `CREATEDB` privilege.
+To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts. The user needs the `CREATEDB` privilege. The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#development) covers Podman and the details.
 
 ## Requirements
 

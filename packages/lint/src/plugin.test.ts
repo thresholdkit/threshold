@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   engineOverrides,
   postgresOverrides,
+  storageOverrides,
   thresholdLintOverrides,
   thresholdLintPlugin,
   thresholdLintPlugins,
@@ -67,7 +68,8 @@ describe("@thresholdkit/lint plugin", () => {
     const configuredKeys = [
       ...Object.keys(thresholdLintRules),
       ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
-      ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
+      ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
+      ...storageOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
     ];
     const configuredNames = configuredKeys.flatMap((key) =>
       key.startsWith("threshold/") ? [key.slice("threshold/".length)] : []
@@ -90,7 +92,8 @@ describe("@thresholdkit/lint plugin", () => {
       ...Object.keys(thresholdLintRules),
       ...thresholdLintOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
       ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
-      ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
+      ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
+      ...storageOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
     ];
     const enabledPrefixes = new Set<string>([...thresholdLintPlugins, thresholdLintPlugin.name]);
 
@@ -101,23 +104,34 @@ describe("@thresholdkit/lint plugin", () => {
     }
   });
 
-  it("enables the engine authoring rules only for the engine package", () => {
-    const engineFile = "packages/engine/src/plans/read.ts";
-    const otherFile = "packages/lint/src/plugin.ts";
-    const engineRules = engineOverrides.filter(({ files }) =>
-      files.some((pattern) => matchesGlob(engineFile, pattern))
-    );
+  it("enables the storage authoring rules only for the engine and the gateway packages", () => {
+    const enabledFor = (file: string) =>
+      storageOverrides.filter(({ files }) => files.some((pattern) => matchesGlob(file, pattern)));
 
-    expect(engineRules).toHaveLength(1);
-    expect(engineOverrides.some(({ files }) => files.some((pattern) => matchesGlob(otherFile, pattern)))).toBe(false);
-    expect(engineRules[0]?.rules).toMatchObject({
-      "eslint/no-restricted-imports": ["error", expect.any(Object)],
-      "threshold/migration-with-schema": "error",
-      "threshold/named-table-constraints": "error",
-      "threshold/no-select-all": "error",
-      "threshold/single-table-data-statements": "error",
-      "threshold/uuid-ids": "error"
-    });
+    expect(enabledFor("packages/engine/src/plans/read.ts")).toHaveLength(1);
+    expect(enabledFor("packages/gateway/src/access/bindingReader.ts")).toHaveLength(1);
+    expect(enabledFor("packages/lint/src/plugin.ts")).toStrictEqual([]);
+    expect(storageOverrides.map(({ rules }) => rules)).toStrictEqual([
+      {
+        "threshold/migration-with-schema": "error",
+        "threshold/named-table-constraints": "error",
+        "threshold/no-select-all": "error",
+        "threshold/single-table-data-statements": "error",
+        "threshold/uuid-ids": "error"
+      }
+    ]);
+  });
+
+  it("allows file names with a timestamp for the migrations of both packages", () => {
+    const allowedFor = (file: string) =>
+      thresholdLintOverrides.filter(
+        ({ files, rules }) =>
+          rules?.["unicorn/filename-case"] === "off" && files.some((pattern) => matchesGlob(file, pattern))
+      );
+
+    expect(allowedFor("packages/engine/src/migrations/1_a-b.ts")).toHaveLength(1);
+    expect(allowedFor("packages/gateway/src/migrations/1_a-b.ts")).toHaveLength(1);
+    expect(allowedFor("packages/postgres/src/migrations/1_a-b.ts")).toStrictEqual([]);
   });
 
   it("bans the gateway import for the engine and the postgres package only", () => {

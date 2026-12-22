@@ -217,7 +217,16 @@ export const engineOverrides: OxlintOverride[] = [
             }
           ]
         }
-      ],
+      ]
+    }
+  }
+];
+
+// The packages that own migrations and query their own schema.
+export const storageOverrides: OxlintOverride[] = [
+  {
+    files: ["packages/engine/**", "packages/gateway/**"],
+    rules: {
       "threshold/migration-with-schema": "error",
       "threshold/named-table-constraints": "error",
       "threshold/no-select-all": "error",
@@ -254,7 +263,7 @@ export const thresholdLintOverrides: Overrides = [
       "**/*.testUtils.ts",
       "**/*.typetest.ts",
       "**/*.misuse.ts",
-      "packages/engine/src/migrations/**/*.ts"
+      "packages/{engine,gateway}/src/migrations/**/*.ts"
     ],
     rules: {
       "threshold/no-literal-union-type": "off",
@@ -262,7 +271,7 @@ export const thresholdLintOverrides: Overrides = [
     }
   },
   {
-    files: ["packages/engine/src/migrations/**/*.ts"],
+    files: ["packages/{engine,gateway}/src/migrations/**/*.ts"],
     rules: { "unicorn/filename-case": "off" }
   }
 ];

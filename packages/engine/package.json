@@ -42,5 +42,8 @@
     "@thresholdkit/utilities": "workspace:*",
     "kysely": "catalog:",
     "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "kysely-ctl": "catalog:"
   }
 }

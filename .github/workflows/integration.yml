@@ -43,4 +43,4 @@ jobs:
       - run: vp install --frozen-lockfile
       - run: vp run test:integration
       - run: vp run gen:db
-      - run: git diff --exit-code -- packages/engine/src/engineDb.ts
+      - run: git diff --exit-code -- packages/engine/src/engineDb.ts packages/gateway/src/access/gatewayDb.ts

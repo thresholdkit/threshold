@@ -6,6 +6,7 @@ import {
   createBoundariesRule,
   engineOverrides,
   postgresOverrides,
+  storageOverrides,
   thresholdLintOverrides,
   thresholdLintPlugin,
   thresholdLintPlugins,
@@ -52,7 +53,7 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true
     },
-    overrides: [...thresholdLintOverrides, ...engineOverrides, ...postgresOverrides],
+    overrides: [...thresholdLintOverrides, ...engineOverrides, ...postgresOverrides, ...storageOverrides],
     plugins: thresholdLintPlugins,
     rules: {
       ...thresholdLintRules,
@@ -68,6 +69,14 @@ export default defineConfig({
       "check:all": {
         cache: false,
         command: ["vp check", "vp test", "vp exec knip"]
+      },
+      "gen:db": {
+        cache: false,
+        command: [
+          "vp run -r build",
+          "vpx tools/codegen/generateDbTypes.ts",
+          "vp check --fix packages/engine/src/engineDb.ts packages/gateway/src/access/gatewayDb.ts"
+        ]
       },
       knip: { cache: false, command: "vp exec knip" },
       "test:all": {

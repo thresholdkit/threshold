@@ -42,5 +42,9 @@
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@thresholdkit/postgres-testkit": "workspace:*",
+    "kysely-ctl": "catalog:"
   }
 }

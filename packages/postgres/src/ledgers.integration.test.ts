@@ -38,6 +38,19 @@ describe("readLedgers against Postgres", () => {
     });
   });
 
+  it("matches the suffix literally, so a LIKE wildcard in the name does not count", async () => {
+    await withTestDatabase(async ({ db }) => {
+      await db.schema.createSchema(LEDGER_SCHEMA).execute();
+      await createLedgerTable({ db, table: "engine_migrations" });
+      await createLedgerTable({ db, table: "xmigrations" });
+      await createLedgerTable({ db, table: "x_migrations_lock" });
+
+      const ledgers = await readLedgers({ db });
+
+      expect([...ledgers.keys()]).toStrictEqual(["engine"]);
+    });
+  });
+
   it("counts an empty ledger table as present", async () => {
     await withTestDatabase(async ({ db }) => {
       await db.schema.createSchema(LEDGER_SCHEMA).execute();

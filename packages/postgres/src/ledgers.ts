@@ -18,25 +18,25 @@ type CatalogTables = {
 
 type LedgerTables = Record<string, { name: string }>;
 
-const trackNameOf = ({ table }: { table: string }) => table.slice(0, -LEDGER_TABLE_SUFFIX.length);
+const SUFFIX_LENGTH = LEDGER_TABLE_SUFFIX.length;
 
 // pg_catalog lists every table regardless of privileges, unlike information_schema, so an unreadable ledger fails its read instead of looking absent.
 export const readLedgers = async ({ db }: { db: MaintenanceDb }): Promise<TrackLedgers> => {
-  const tables = await db
+  const ledgerTables = await db
     .withTables<CatalogTables>()
     .selectFrom("pg_catalog.pg_tables")
-    .select("tablename")
+    .select((eb) => ["tablename", eb.fn<string>("left", ["tablename", eb.val(-SUFFIX_LENGTH)]).as("track")])
     .where("schemaname", "=", LEDGER_SCHEMA)
+    .where((eb) => eb(eb.fn<string>("right", ["tablename", eb.val(SUFFIX_LENGTH)]), "=", LEDGER_TABLE_SUFFIX))
     .orderBy("tablename")
     .execute();
-  const ledgerTables = tables.map(({ tablename }) => tablename).filter((table) => table.endsWith(LEDGER_TABLE_SUFFIX));
   const ledgers = db.withTables<LedgerTables>().withSchema(LEDGER_SCHEMA);
   const entries: [string, readonly string[]][] = [];
 
-  for (const table of ledgerTables) {
-    const rows = await ledgers.selectFrom(table).select("name").execute();
+  for (const { tablename, track } of ledgerTables) {
+    const rows = await ledgers.selectFrom(tablename).select("name").execute();
 
-    entries.push([trackNameOf({ table }), rows.map(({ name }) => name)]);
+    entries.push([track, rows.map(({ name }) => name)]);
   }
 
   return new Map(entries);

@@ -150,9 +150,15 @@ export const app = defineThresholdComposition({
 
 ### Add tenants
 
-A tenant is the value that keeps one customer's data apart. The tenancy gives its schema, and how tenants are bound to storage: a `binding` sends a transaction to one tenant's storage, and `scoping` names the tracks that run once per tenant. Both come from `@thresholdkit/postgres`. The structure's target carries a tenant that the same schema parses. The structure and the tenancy must use the same schema output, or the composition does not compile.
+A tenant is the value that keeps one customer's data apart. The tenancy gives its schema and `separatedBy`, which says how tenants are kept apart:
 
-The app provides `binding` and `scoping`. They are declared here, not implemented.
+- `binding` routes a transaction to one tenant's storage.
+- `fields` lists the tenant fields that the binding reads, with one `true` for each. The compiler refuses a missing, unknown, repeated, optional or non-string field, and names it.
+- `scoping` names the tracks that run once per tenant.
+
+The binding and the scoping come from `@thresholdkit/postgres`. This example declares them, and the app implements them. Build `fields` and `binding` from the same source: the compiler cannot see a binding that ignores a listed field.
+
+The structure's target carries a tenant that the same schema parses. The structure and the tenancy must use the same schema output, or the composition does not compile.
 
 ```ts
 import type { TenantBinding, TrackScoping } from "@thresholdkit/postgres";
@@ -162,16 +168,21 @@ import {
   defineStructure,
   defineTenancy,
   defineThresholdComposition,
-  defineThresholdModule
+  defineThresholdModule,
+  type TenantSeparation
 } from "@thresholdkit/gateway";
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
 
-// Implemented by the app: the binding routes a transaction to one workspace's storage.
-declare const binding: TenantBinding<z.output<typeof workspaceSchema>>;
+// Declared, not implemented here. The binding routes a transaction to one workspace, and the scoping names the tracks that run per tenant.
+declare const binding: TenantBinding<Readonly<{ workspaceId: string }>>;
 declare const scoping: TrackScoping;
+
+const separatedBy: TenantSeparation<"workspaceId"> = { binding, fields: { workspaceId: true }, scoping };
+
+export const tenancy = defineTenancy({ schema: workspaceSchema, separatedBy });
 
 const ownerStore = defineOwnerStore({
   ownedBy: async () => [],
@@ -200,8 +211,6 @@ const workspaceOwners = defineThresholdModule({
   owners: { workspace: ownerStore },
   scopeKinds: ["instance", "workspace"]
 });
-
-export const tenancy = defineTenancy({ binding, schema: workspaceSchema, scoping });
 
 export const app = defineThresholdComposition({ modules: [workspaceOwners], structure: workspaces, tenancy });
 ```

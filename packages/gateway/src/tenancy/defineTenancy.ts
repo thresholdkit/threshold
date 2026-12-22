@@ -3,6 +3,8 @@ import type { z } from "zod";
 
 import { type TenantBinding, type TrackScoping, catalogLockKey } from "@thresholdkit/postgres";
 
+import type { SeparationFits } from "./separationFit";
+
 export type Tenancy<TenantRef> = {
   binding: TenantBinding<TenantRef>;
   schema: z.core.$ZodType<TenantRef>;
@@ -11,8 +13,25 @@ export type Tenancy<TenantRef> = {
 
 export type TenantRefOf<Definition extends { schema: z.core.$ZodType }> = z.output<Definition["schema"]>;
 
+// How tenants are kept apart: the binding, the record of tenant fields (`fields`), and the track scoping.
+// The compiler checks `fields` against the schema and refuses a binding that needs a field `fields` does not list.
+// It cannot see a binding that ignores a listed field, so build `fields` and `binding` from one source.
+// NoInfer on the binding: `fields` alone sets Field, so a binding typed for other fields fails to match.
+export type TenantSeparation<Field extends string> = {
+  binding: TenantBinding<Readonly<Record<NoInfer<Field>, string>>>;
+  fields: Readonly<Record<Field, true>>;
+  scoping: TrackScoping;
+};
+
 // z.core.$ZodType, not z.ZodType: the latter rejects branded schemas because its output lacks the brand.
-type TenantDefinition<Schema extends z.core.$ZodType<z.core.$brand>> = {
+type TenantSchema = z.core.$ZodType<z.core.$brand>;
+
+type TenantDefinition<Schema extends TenantSchema, SeparatingField extends string> = {
+  schema: Schema;
+  separatedBy: TenantSeparation<SeparatingField> & SeparationFits<z.output<Schema>, NoInfer<SeparatingField>>;
+};
+
+type TenantOutput<Schema extends TenantSchema> = {
   binding: TenantBinding<z.output<Schema>>;
   schema: Schema;
   scoping: TrackScoping;
@@ -23,32 +42,31 @@ const noTenantBinding: TenantBinding<null> = { bind: async ({ tx }) => tx, catal
 // Decided from the schema's own kind: instanceof fails across zod copies, and parsing null also accepts nullable schemas.
 const isNullSchema = (schema: z.core.$ZodType): schema is z.ZodNull => schema._zod.def.type === "null";
 
-type DefinitionInput<Schema extends z.core.$ZodType<z.core.$brand>> = {
-  binding?: Nullable<TenantBinding<z.output<Schema>>>;
+type DefinitionInput<Schema extends TenantSchema> = {
   schema: Schema | z.ZodNull;
-  scoping?: Nullable<TrackScoping>;
+  separatedBy?: Nullable<TenantSeparation<string>>;
 };
 
 export function defineTenancy(definition: { schema: z.ZodNull }): Tenancy<null>;
-export function defineTenancy<Schema extends z.core.$ZodType<z.core.$brand>>(
-  definition: TenantDefinition<Schema>
-): TenantDefinition<Schema>;
-export function defineTenancy<Schema extends z.core.$ZodType<z.core.$brand>>(
+export function defineTenancy<Schema extends TenantSchema, const SeparatingField extends string>(
+  definition: TenantDefinition<Schema, SeparatingField>
+): TenantOutput<Schema>;
+export function defineTenancy<Schema extends TenantSchema>(
   definition: DefinitionInput<Schema>
-): Tenancy<null> | TenantDefinition<Schema> {
-  const { binding, schema, scoping } = definition;
+): Tenancy<null> | TenantOutput<Schema> {
+  const { schema, separatedBy } = definition;
 
   if (isNullSchema(schema)) {
-    if (binding !== undefined || scoping !== undefined) {
-      throw new TypeError("A tenancy without a tenant takes no binding and no scoping.");
+    if (separatedBy !== undefined) {
+      throw new TypeError("A tenancy without a tenant takes no separatedBy.");
     }
 
     return { binding: noTenantBinding, schema, scoping: null };
   }
 
-  if (binding === undefined || binding === null || scoping === undefined || scoping === null) {
-    throw new TypeError("A tenancy with a tenant needs a binding and a scoping.");
+  if (separatedBy === undefined || separatedBy === null) {
+    throw new TypeError("A tenancy with a tenant needs a separatedBy that says how its tenants are kept apart.");
   }
 
-  return { binding, schema, scoping };
+  return { binding: separatedBy.binding, schema, scoping: separatedBy.scoping };
 }

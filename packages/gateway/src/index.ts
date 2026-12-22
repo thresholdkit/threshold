@@ -1,1 +1,10 @@
+export * from "./access/ownerStore";
+export * from "./access/permissions";
+export * from "./access/subject";
+export * from "./composition/action";
+export * from "./composition/composition";
+export type { DefinedModule } from "./composition/definedModule";
+export * from "./composition/module";
+export * from "./structure/instanceOnly";
+export * from "./structure/structure";
 export * from "./tenancy/defineTenancy";

@@ -6,6 +6,7 @@
     ".": {
       "entry": ["tools/**/*.ts", "vite.integration.config.ts"]
     },
+    "apps/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/engine": { "entry": ["kysely.config.ts"] }
   }

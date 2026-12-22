@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     fileParallelism: true,
     hookTimeout: INTEGRATION_TIMEOUT_MS,
-    include: ["packages/*/src/**/*.integration.test.ts"],
+    include: ["apps/*/src/**/*.integration.test.ts", "packages/*/src/**/*.integration.test.ts"],
     name: "integration",
     testTimeout: INTEGRATION_TIMEOUT_MS
   }

@@ -148,6 +148,52 @@ export const app = defineThresholdComposition({
 
 `scope_unavailable` is the code for a scope that cannot be resolved. Every scope kind except the instance needs an owner. So a module must declare the owner with `defineOwnerStore` for each such kind, here `workspace`. The store reads and changes who owns one scope kind. The instance has an owner store of its own, so a module does not declare one for it.
 
+For a module that adds its own names to the database, see [Adding scope kinds and permissions](#adding-scope-kinds-and-permissions).
+
+### Adding scope kinds and permissions
+
+The gateway's own names live in `gatewayTrack`, the migration track to pass to `prepareStorage`. The database stores only scope kinds and permissions that a migration has added. A module adds its own in the migrations of its `track`, which run after the gateway's:
+
+```ts
+import type { Generated, Kysely } from "kysely";
+
+// Frozen with the migration: only the columns it writes.
+type GatewayTables = {
+  permissions: { name: string };
+  role_permissions: { permission: string; role_id: string };
+  roles: { id: Generated<string>; name: string; predefined: boolean; scope_kind: string };
+  scope_kinds: { name: string };
+};
+
+export const up = async (db: Kysely<unknown>) => {
+  const gateway = db.$extendTables<GatewayTables>().withSchema("gateway");
+
+  // No conflict clause: a name another module already took must stop the migration.
+  await gateway.insertInto("scope_kinds").values({ name: "workspace" }).execute();
+  await gateway.insertInto("permissions").values({ name: "workspaces:create" }).execute();
+
+  // A role that already exists is left alone, and nothing is returned for it.
+  const role = await gateway
+    .insertInto("roles")
+    .values({ name: "viewer", predefined: true, scope_kind: "workspace" })
+    .onConflict((conflict) => conflict.doNothing())
+    .returning("id")
+    .executeTakeFirst();
+
+  if (role !== undefined) {
+    await gateway.insertInto("role_permissions").values({ permission: "catalog:read", role_id: role.id }).execute();
+  }
+};
+```
+
+Add a test that migrates an empty database and compares the names in `gateway.scope_kinds` and `gateway.permissions` with the ones your modules declare.
+
+**Removing or renaming a name.** The database refuses to delete or update a name that is in use, and customers' own roles may use it. An empty test database does not show this.
+
+- Remove a permission: delete its `role_permissions` rows for every role, then the permission. Roles lose it.
+- Rename a permission: insert the new name, copy the `role_permissions` rows to it, delete the old rows, then the old name.
+- Treat scope kinds as permanent. Removing one means deleting its bindings and roles first.
+
 ### Add tenants
 
 A tenant is the value that keeps one customer's data apart. The tenancy gives its schema and `separatedBy`, which says how tenants are kept apart:
@@ -286,7 +332,12 @@ The load-time messages are:
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 - Zod 4 is a dependency and is installed with this package.
+- PostgreSQL 15 or later for `gatewayTrack`. Prepare it with `prepareStorage` from `@thresholdkit/postgres` before any access table is used. The track also seeds the `instance` scope kind, five permissions and three predefined roles (`admin`, `migrator`, `viewer`).
 - `ok` and `nook` come from `@thresholdkit/utilities`, and tenant types from `@thresholdkit/postgres`. Install both in the app.
+
+## Integration tests
+
+`src/gatewayTrack.integration.test.ts` runs the track against PostgreSQL. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container. To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts.
 
 ## Related packages
 

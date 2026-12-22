@@ -13,12 +13,12 @@
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "fmt": "vp fmt",
-    "fmt:check": "vp fmt --check",
-    "gen:db": "vp run -r build && vpx tools/codegen/generateEngineDb.ts && vp check --fix packages/engine/src/engineDb.ts"
+    "fmt:check": "vp fmt --check"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "catalog:",
     "@thresholdkit/engine": "workspace:*",
+    "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/lint": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/postgres-testkit": "workspace:*",

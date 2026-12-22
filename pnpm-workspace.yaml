@@ -17,6 +17,7 @@ catalog:
   knip: ^6.57.0
   kysely: ^0.29.10
   kysely-codegen: ^0.20.0
+  kysely-ctl: ^0.22.0
   pg: ^8.23.1
   ts-pattern: ^5.9.2
   typescript: ^7.1.2

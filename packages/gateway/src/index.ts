@@ -5,6 +5,7 @@ export * from "./composition/action";
 export * from "./composition/composition";
 export type { DefinedModule } from "./composition/definedModule";
 export * from "./composition/module";
+export * from "./gatewayTrack";
 export * from "./structure/instanceOnly";
 export * from "./structure/structure";
 export * from "./tenancy/defineTenancy";

@@ -43,7 +43,7 @@ export default defineConfig({
 | `@thresholdkit/lint` (default export)                                                                    | The Oxlint JS plugin with its rules; `thresholdLintPlugin` registers it as `threshold`          |
 | `thresholdLintPlugin`, `thresholdLintPlugins`                                                            | The JS plugin entry and the built-in Oxlint plugins that the rules need                         |
 | `thresholdLintRules`                                                                                     | Rule settings for the Threshold rules and the ESLint and TypeScript rules they use              |
-| `thresholdLintOverrides`, `engineOverrides`, `postgresOverrides`                                         | Per-path overrides for the engine and postgres package directories                              |
+| `thresholdLintOverrides`, `engineOverrides`, `postgresOverrides`, `storageOverrides`                     | Per-path overrides for the engine, postgres and gateway package directories                     |
 | `createBoundariesRule`, `createBoundariesPolicies`, `createBoundariesElements`, `boundariesLintSettings` | Helpers for `eslint-plugin-boundaries` settings and import policies for a `packages/*` monorepo |
 
 ## Requirements

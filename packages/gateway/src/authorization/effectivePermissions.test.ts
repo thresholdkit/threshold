@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { ScopeChain, ScopeRef } from "../structure/structure";
+
+import { type BoundRole, effectivePermissions } from "./effectivePermissions";
+import { checkNewRole } from "./rules";
+
+const instance = { kind: "instance" } as const;
+const region = { id: "r1", kind: "region" };
+const regionW1 = { id: "w1", kind: "region" };
+const workspace = { id: "w1", kind: "workspace" };
+const otherWorkspace = { id: "w2", kind: "workspace" };
+const catalog = new Map([
+  ["bindings:manage", ["instance", "region", "workspace"]],
+  ["catalog:read", ["instance", "region", "workspace"]],
+  ["roles:manage", ["instance"]],
+  ["sessions:end", ["workspace"]],
+  ["workspaces:delete", ["instance", "region"]]
+]);
+
+const permissionsWith = ({
+  boundRoles = [],
+  chain = [workspace, region, instance],
+  ownedScopes = []
+}: {
+  boundRoles?: readonly BoundRole[];
+  chain?: ScopeChain;
+  ownedScopes?: readonly ScopeRef[];
+}) => [...effectivePermissions({ boundRoles, catalog, chain, ownedScopes })].toSorted();
+
+describe("effectivePermissions", () => {
+  it("is empty for a subject that holds nothing", () => {
+    expect(permissionsWith({})).toStrictEqual([]);
+  });
+
+  it("gives the owner of the target what applies there", () => {
+    expect(permissionsWith({ ownedScopes: [workspace] })).toStrictEqual([
+      "bindings:manage",
+      "catalog:read",
+      "sessions:end"
+    ]);
+  });
+
+  it("gives the owner of a containing scope what applies at every scope below", () => {
+    expect(permissionsWith({ ownedScopes: [region] })).toStrictEqual([
+      "bindings:manage",
+      "catalog:read",
+      "sessions:end",
+      "workspaces:delete"
+    ]);
+  });
+
+  it("gives the instance owner every permission in the catalog, whatever kind it applies at", () => {
+    expect(permissionsWith({ chain: [instance], ownedScopes: [instance] })).toStrictEqual([
+      "bindings:manage",
+      "catalog:read",
+      "roles:manage",
+      "sessions:end",
+      "workspaces:delete"
+    ]);
+  });
+
+  it("gives the owner of a scope nothing above it", () => {
+    expect(permissionsWith({ chain: [region, instance], ownedScopes: [workspace] })).toStrictEqual([]);
+  });
+
+  it("lets the instance owner create a workspace role with a workspace-only permission", () => {
+    const access = {
+      isOwner: true,
+      permissions: effectivePermissions({ boundRoles: [], catalog, chain: [instance], ownedScopes: [instance] })
+    };
+
+    expect(
+      checkNewRole({ access, catalog, role: { permissions: ["sessions:end"], scopeKind: "workspace" } })
+    ).toStrictEqual({ ok: true });
+  });
+
+  it("applies a binding to every scope below it", () => {
+    expect(permissionsWith({ boundRoles: [{ permissions: ["catalog:read"], scope: instance }] })).toStrictEqual([
+      "catalog:read"
+    ]);
+  });
+
+  it("ignores a binding on another scope of the same kind", () => {
+    expect(permissionsWith({ boundRoles: [{ permissions: ["catalog:read"], scope: otherWorkspace }] })).toStrictEqual(
+      []
+    );
+  });
+
+  it("ignores a binding and an ownership on a region that is not in the chain, even with the same id", () => {
+    expect(
+      permissionsWith({
+        boundRoles: [{ permissions: ["catalog:read"], scope: regionW1 }],
+        ownedScopes: [regionW1]
+      })
+    ).toStrictEqual([]);
+  });
+
+  it("gives the owner of both a workspace and its region the permissions of the region owner", () => {
+    expect(permissionsWith({ ownedScopes: [workspace, region] })).toStrictEqual([
+      "bindings:manage",
+      "catalog:read",
+      "sessions:end",
+      "workspaces:delete"
+    ]);
+  });
+
+  it("gives nothing for a role without permissions", () => {
+    expect(permissionsWith({ boundRoles: [{ permissions: [], scope: workspace }] })).toStrictEqual([]);
+  });
+
+  it("ignores permissions that do not apply at the bound kind or are not in the catalog", () => {
+    const boundRoles = [{ permissions: ["roles:manage", "gone:do", "catalog:read"], scope: workspace }];
+
+    expect(permissionsWith({ boundRoles })).toStrictEqual(["catalog:read"]);
+  });
+
+  it("adds bindings to ownership", () => {
+    const boundRoles = [{ permissions: ["workspaces:delete"], scope: region }];
+
+    expect(permissionsWith({ boundRoles, ownedScopes: [workspace] })).toStrictEqual([
+      "bindings:manage",
+      "catalog:read",
+      "sessions:end",
+      "workspaces:delete"
+    ]);
+  });
+});

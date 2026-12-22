@@ -1,0 +1,29 @@
+# Ticking a box on the Renovate dashboard starts a Renovate run right away.
+name: Renovate trigger
+
+on:
+  issues:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  trigger:
+    # Only edits by a person to the bot's own issue; Renovate's updates to it must not start a run.
+    if: github.event.issue.user.login == 'thresholdkit-renovate[bot]' && github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the app token
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RENOVATE_TRIGGER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_TRIGGER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ secrets.RENOVATE_RUNNER_REPOSITORY }}
+          permission-actions: write
+      - name: Start a Renovate run
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          RUNNER_REPOSITORY: ${{ secrets.RENOVATE_RUNNER_REPOSITORY }}
+        run: gh api --silent -X POST "repos/$GITHUB_REPOSITORY_OWNER/$RUNNER_REPOSITORY/actions/workflows/renovate.yml/dispatches" -f ref=main

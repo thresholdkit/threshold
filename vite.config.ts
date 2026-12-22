@@ -63,8 +63,44 @@ export default defineConfig({
       "boundaries/elements": createBoundariesElements({ packagesDir })
     }
   },
+  run: {
+    tasks: {
+      "check:all": {
+        cache: false,
+        command: ["vp check", "vp test", "vp exec knip"]
+      },
+      "db:down": {
+        cache: false,
+        command: "podman compose down --remove-orphans"
+      },
+      "db:up": {
+        cache: false,
+        command: "podman compose up -d --wait"
+      },
+      knip: { cache: false, command: "vp exec knip" },
+      "test:all": {
+        cache: false,
+        command: ["vp test", "vp run test:integration:local"]
+      },
+      "test:integration:local": {
+        cache: false,
+        command: "bash tools/tests/test-integration-local.sh"
+      }
+    }
+  },
   staged: {
     "*": "vp check --fix"
   },
-  test: { exclude: ["**/node_modules/**", "**/dist/**", "**/*.integration.test.ts"] }
+  test: {
+    projects: [
+      "packages/*/vite.config.ts",
+      {
+        test: {
+          exclude: ["**/node_modules/**", "**/dist/**", "**/*.integration.test.ts"],
+          include: ["tools/**/*.test.ts"],
+          name: "root"
+        }
+      }
+    ]
+  }
 });

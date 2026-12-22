@@ -6,7 +6,7 @@
   "scripts": {
     "prepare": "vp config && vp run -r build",
     "test": "vp test run",
-    "test:integration": "vp test run --config vite.integration.config.ts",
+    "test:integration": "INTEGRATION_POSTGRES_HOST=${INTEGRATION_POSTGRES_HOST:-127.0.0.1} INTEGRATION_POSTGRES_PORT=${INTEGRATION_POSTGRES_PORT:-54329} INTEGRATION_POSTGRES_USER=${INTEGRATION_POSTGRES_USER:-threshold} INTEGRATION_POSTGRES_PASSWORD=${INTEGRATION_POSTGRES_PASSWORD:-threshold} vp test run --config vite.integration.config.ts",
     "check": "vp check",
     "release:bump": "vpx tools/release/bumpVersions.ts",
     "release:verify": "vpx tools/release/verifyRelease.ts",

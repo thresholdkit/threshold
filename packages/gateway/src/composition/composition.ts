@@ -1,8 +1,8 @@
 import type { OwnerStore } from "../access/ownerStore";
+import type { Refused } from "../refused";
 import type { InstanceKind, Structure } from "../structure/structure";
 import type { Tenancy } from "../tenancy/defineTenancy";
 import type { DefinedModule } from "./definedModule";
-import type { Refused } from "./refused";
 
 import { checkComposition } from "./checkComposition";
 

@@ -1,10 +1,10 @@
-import { type TenantBinding, type TrackScoping, catalogLockKey } from "@thresholdkit/postgres";
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import { defineOwnerStore } from "../access/ownerStore";
 import { defineStructure } from "../structure/structure";
 import { defineTenancy } from "../tenancy/defineTenancy";
+import { separationOf } from "../tenancy/separation.testUtils";
 import { defineAction } from "./action";
 import { defineThresholdModule } from "./module";
 
@@ -12,25 +12,19 @@ const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().bra
 const lookalikeSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Lookalike">();
 const regionSchema = z.strictObject({ regionId: z.uuid(), workspaceId: z.uuid() }).readonly().brand<"Region">();
 
-const scoping = {
-  track: {
-    name: "tenancy_fixture",
-    provider: { getMigrations: async () => ({}) },
-    schema: "tenancy_fixture",
-    tenancy: "instance"
-  },
-  wrapMigrations: (provider) => provider
-} as const satisfies TrackScoping;
-
-const bindingOf = <TenantRef>(): TenantBinding<TenantRef> => ({
-  bind: async ({ tx }) => tx,
-  catalogLock: () => catalogLockKey
-});
-
 export const noTenancy = defineTenancy({ schema: z.null() });
-export const workspaceTenancy = defineTenancy({ binding: bindingOf(), schema: workspaceSchema, scoping });
-export const lookalikeTenancy = defineTenancy({ binding: bindingOf(), schema: lookalikeSchema, scoping });
-export const regionTenancy = defineTenancy({ binding: bindingOf(), schema: regionSchema, scoping });
+export const workspaceTenancy = defineTenancy({
+  schema: workspaceSchema,
+  separatedBy: separationOf({ fields: { workspaceId: true } })
+});
+export const lookalikeTenancy = defineTenancy({
+  schema: lookalikeSchema,
+  separatedBy: separationOf({ fields: { workspaceId: true } })
+});
+export const regionTenancy = defineTenancy({
+  schema: regionSchema,
+  separatedBy: separationOf({ fields: { regionId: true, workspaceId: true } })
+});
 
 export const workspaces = defineStructure({
   membershipKind: "instance",

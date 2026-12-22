@@ -3,9 +3,9 @@ import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilit
 
 import type { OwnerStore } from "../access/ownerStore";
 import type { AccessPermission } from "../access/permissions";
+import type { Refused } from "../refused";
 import type { InstanceKind, ScopeChain } from "../structure/structure";
 import type { ActionClass, ActionDef } from "./action";
-import type { Refused } from "./refused";
 import type { ReservedName } from "./reservedNames";
 
 import { brandModule, type DefinedModule } from "./definedModule";

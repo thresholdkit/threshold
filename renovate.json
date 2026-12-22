@@ -1,0 +1,26 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["* * * * 1"],
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "groupName": "vite-plus",
+      "matchPackageNames": ["vite-plus", "@voidzero-dev/**"]
+    },
+    {
+      "matchPackageNames": ["kysely"],
+      "allowedVersions": "<0.30"
+    },
+    {
+      "matchPackageNames": ["@typescript/native-preview"],
+      "enabled": false
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "enabled": false
+    }
+  ]
+}

@@ -36,3 +36,26 @@ reviews:
       enabled: true
     gitleaks:
       enabled: true
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - files: "docs/public-repository.md"
+        applyTo: "**/*"
+      - files: "docs/contributing.md"
+        applyTo: "**/*"
+      - files: "docs/typescript.md"
+        applyTo: "**/*.ts,**/*.tsx"
+      - files: "docs/structure.md"
+        applyTo: "**/*.ts,**/*.tsx"
+      - files: "docs/backend.md"
+        applyTo: "apps/**/*.ts,packages/{engine,gateway,postgres}/**/*.ts"
+      - files: "docs/database.md"
+        applyTo: "apps/**/*.ts,packages/{engine,gateway,postgres,postgres-testkit}/**/*.ts"
+      - files: "docs/testing.md"
+        applyTo: "**/*.test.ts,**/*.test.tsx,**/*.typetest.ts,**/*.misuse.ts,**/*.testUtils.ts"
+      - files: "docs/readmes.md"
+        applyTo: "**/README.md"
+      - files: "docs/frontend.md"
+        applyTo: "**/*.tsx"
+      - files: "docs/vite-plus.md"
+        applyTo: "**/package.json,**/vite.config.ts,.github/workflows/**"

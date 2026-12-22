@@ -54,7 +54,7 @@ packages/gateway/src/
 
 ## Where does my file go?
 
-1. **Is it a deployable or a library?** A deployable goes in `apps/`, a library in `packages/`. A new package or app also gets its own `README.md`.
+1. **Is it a deployable or a library?** A deployable goes in `apps/`, a library in `packages/`.
 2. **Does it describe a table, its columns or a schema change?** It goes in `database/`. A new schema change goes in `database/migrations/`, named with a timestamp like the others. A migration name is a ledger id, so never rename one that has run.
 3. **Does it query the database for one topic?** Put it in that topic's folder. Raw SQL goes only in `expressions/` or `migrations/`.
 4. **Is it a test helper?** Used by one folder's tests, it sits beside them as `*.testUtils.ts`. Used by several folders, it goes to `testing/`.

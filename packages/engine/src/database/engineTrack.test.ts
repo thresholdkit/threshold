@@ -2,7 +2,7 @@ import { CreateTableNode } from "kysely";
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createRecordingDb } from "./dummyDb.testUtils";
+import { createRecordingDb } from "../testing/dummyDb.testUtils";
 import { engineTrack } from "./engineTrack";
 
 const MIGRATIONS_FOLDER = new URL("migrations/", import.meta.url);

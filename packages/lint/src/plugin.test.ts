@@ -134,6 +134,18 @@ describe("@thresholdkit/lint plugin", () => {
     expect(allowedFor("packages/postgres/src/migrations/1_a-b.ts")).toStrictEqual([]);
   });
 
+  it("allows file names with a timestamp for migrations under src/database/migrations", () => {
+    const allowedFor = (file: string) =>
+      thresholdLintOverrides.filter(
+        ({ files, rules }) =>
+          rules?.["unicorn/filename-case"] === "off" && files.some((pattern) => matchesGlob(file, pattern))
+      );
+
+    expect(allowedFor("packages/engine/src/database/migrations/1_a-b.ts")).toHaveLength(1);
+    expect(allowedFor("packages/gateway/src/database/migrations/1_a-b.ts")).toHaveLength(1);
+    expect(allowedFor("packages/postgres/src/database/migrations/1_a-b.ts")).toStrictEqual([]);
+  });
+
   it("bans the gateway import for the engine and the postgres package only", () => {
     const gatewayBan = { message: expect.any(String), name: "@thresholdkit/gateway" };
     const postgresFile = "packages/postgres/src/prepareStorage.ts";

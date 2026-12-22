@@ -1,11 +1,11 @@
 import type { Engine } from "./engine";
 import type { EngineStorage, InstanceGate } from "./storagePort";
 
-import { createApply } from "./apply/createApply";
-import { createKyselyApplyStore } from "./apply/kyselyApplyStore";
-import { catalogCommandHandlers } from "./catalog/catalogCommandHandlers";
-import { createDispatcher } from "./dispatch/createDispatcher";
-import { createIssuer } from "./dispatch/createIssuer";
+import { createApply } from "../apply/createApply";
+import { createKyselyApplyStore } from "../apply/kyselyApplyStore";
+import { catalogCommandHandlers } from "../catalog/catalogCommandHandlers";
+import { createDispatcher } from "../dispatch/createDispatcher";
+import { createIssuer } from "../dispatch/createIssuer";
 
 export const defineEngine = <TenantRef>({
   instanceGate,

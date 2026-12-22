@@ -1,4 +1,4 @@
-import { type CommandHandlers, catalogCommands } from "../engineCommand";
+import { type CommandHandlers, catalogCommands } from "../runtime/engineCommand";
 import { catalogLedger } from "./catalogLedger";
 import { emptyCatalogRead } from "./emptyCatalogRead";
 

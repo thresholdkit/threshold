@@ -3,10 +3,10 @@ import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { Engine } from "./engine";
 import type { InstanceGate } from "./storagePort";
 
+import { createRecordingTransaction } from "../testing/recordingTransaction.testUtils";
+import { createStorageDouble } from "../testing/storageDouble.testUtils";
 import { defineEngine } from "./defineEngine";
-import { createStorageDouble } from "./dispatch/storageDouble.testUtils";
 import { catalogCommands } from "./engineCommand";
-import { createRecordingTransaction } from "./recordingTransaction.testUtils";
 
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);

@@ -1,8 +1,8 @@
 import type { LedgerResponse } from "@thresholdkit/migration-protocol";
 import type { Nullable } from "@thresholdkit/utilities";
 
-import type { EngineDB } from "../engineDb";
-import type { TenantTransaction } from "../storagePort";
+import type { EngineDB } from "../database/engineDb";
+import type { TenantTransaction } from "../runtime/storagePort";
 
 type Tx = TenantTransaction<EngineDB>;
 

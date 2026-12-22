@@ -1,6 +1,6 @@
 import { ok } from "@thresholdkit/utilities";
 
-import type { CommandHandler, LedgerCommand } from "../engineCommand";
+import type { CommandHandler, LedgerCommand } from "../runtime/engineCommand";
 
 import { readLedger } from "./catalogQueries";
 

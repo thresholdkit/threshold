@@ -1,7 +1,7 @@
 import type { UnionOf } from "@thresholdkit/utilities";
 import type { AccessMode, IsolationLevel, Transaction } from "kysely";
 
-import type { EngineDB } from "./engineDb";
+import type { EngineDB } from "../database/engineDb";
 
 export const tenantIsolationLevels = {
   readCommitted: "read committed",

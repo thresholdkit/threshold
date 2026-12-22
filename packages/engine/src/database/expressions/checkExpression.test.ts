@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createDummyDb } from "../dummyDb.testUtils";
+import { createDummyDb } from "../../testing/dummyDb.testUtils";
 import { buildCheckExpression } from "./checkExpression";
 
 const db = createDummyDb();

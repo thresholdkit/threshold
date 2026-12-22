@@ -1,7 +1,7 @@
 import { Kysely, type PostgresPool, type PostgresPoolClient, type PostgresQueryResult, PostgresDialect } from "kysely";
 
-import type { EngineDB } from "./engineDb";
-import type { TenantTransaction } from "./storagePort";
+import type { EngineDB } from "../database/engineDb";
+import type { TenantTransaction } from "../runtime/storagePort";
 
 const ENGINE_SCHEMA = "engine";
 const BEGIN_STATEMENT = "begin";

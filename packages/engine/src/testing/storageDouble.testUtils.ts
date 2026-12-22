@@ -1,5 +1,5 @@
-import type { EngineDB } from "../engineDb";
-import type { EngineStorage, TenantTransaction } from "../storagePort";
+import type { EngineDB } from "../database/engineDb";
+import type { EngineStorage, TenantTransaction } from "../runtime/storagePort";
 
 type ScopeArgs<TenantRef> = Parameters<EngineStorage<TenantRef>["tenantScoped"]>[0];
 type Scope<TenantRef> = Omit<ScopeArgs<TenantRef>, "work">;

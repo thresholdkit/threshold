@@ -1,5 +1,5 @@
-import type { Authorized } from "../engine";
-import type { EngineCommand } from "../engineCommand";
+import type { Authorized } from "../runtime/engine";
+import type { EngineCommand } from "../runtime/engineCommand";
 
 import { deepFreeze } from "./deepFreeze";
 

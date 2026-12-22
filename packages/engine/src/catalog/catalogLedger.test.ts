@@ -1,7 +1,7 @@
 import { ledgerResponseSchema } from "@thresholdkit/migration-protocol";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createRecordingTransaction } from "../recordingTransaction.testUtils";
+import { createRecordingTransaction } from "../testing/recordingTransaction.testUtils";
 import { catalogLedger } from "./catalogLedger";
 
 const CHECKSUM_LENGTH = 64;

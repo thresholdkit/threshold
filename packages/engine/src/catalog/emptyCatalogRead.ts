@@ -1,6 +1,6 @@
 import { nook, ok } from "@thresholdkit/utilities";
 
-import { type CommandHandler, type ReadCommand, catalogReadErrorCodes } from "../engineCommand";
+import { type CommandHandler, type ReadCommand, catalogReadErrorCodes } from "../runtime/engineCommand";
 import { hasVersion, readHead } from "./catalogQueries";
 
 const VERSION_NOT_FOUND_MESSAGE = "The catalog version was not found";

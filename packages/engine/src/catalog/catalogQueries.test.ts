@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createRecordingTransaction } from "../recordingTransaction.testUtils";
+import { createRecordingTransaction } from "../testing/recordingTransaction.testUtils";
 import { hasVersion, readHead, readLedger } from "./catalogQueries";
 
 const HEAD = 3;

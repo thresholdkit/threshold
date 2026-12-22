@@ -4,5 +4,5 @@ import { DUMMY_DIALECT_CONFIG, defineConfig } from "kysely-ctl";
 export default defineConfig({
   dialect: "pg",
   dialectConfig: DUMMY_DIALECT_CONFIG,
-  migrations: { migrationFolder: "./src/migrations" }
+  migrations: { migrationFolder: "./src/database/migrations" }
 });

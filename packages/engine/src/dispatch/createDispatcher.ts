@@ -1,15 +1,15 @@
 import { nook } from "@thresholdkit/utilities";
 
-import type { EngineStorage } from "../storagePort";
+import type { EngineStorage } from "../runtime/storagePort";
 
-import { type Authorized, type Engine, type RunResult, engineErrorCodes } from "../engine";
+import { type Authorized, type Engine, type RunResult, engineErrorCodes } from "../runtime/engine";
 import {
   type CommandHandler,
   type CommandHandlers,
   type CommandResult,
   type RunCommand,
   commandTransactions
-} from "../engineCommand";
+} from "../runtime/engineCommand";
 
 // Not exported, so no handler or other code can forge a rollback.
 class CommandFailedError extends Error {

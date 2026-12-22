@@ -1,6 +1,6 @@
-import type { ComponentDescriptor } from "@thresholdkit/postgres";
+import { componentTenancies, defineComponentDescriptor } from "@thresholdkit/postgres";
 
-export const gatewayTrack = {
+export const gatewayTrack = defineComponentDescriptor({
   name: "gateway",
   // Names are the ledger ids of applied migrations: renaming one makes databases and backups treat it as unapplied.
   provider: {
@@ -9,5 +9,5 @@ export const gatewayTrack = {
     })
   },
   schema: "gateway",
-  tenancy: "instance"
-} as const satisfies ComponentDescriptor;
+  tenancy: componentTenancies.instance
+});

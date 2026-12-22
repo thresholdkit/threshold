@@ -1,6 +1,13 @@
 // Only a server shows that Postgres accepts this DDL, what the constraints then refuse, that the seeded names are the
 // ones the code declares, and that down reverses it.
-import { type ComponentDescriptor, LEDGER_SCHEMA, ledgerTableNames, prepareStorage } from "@thresholdkit/postgres";
+import {
+  type ComponentDescriptor,
+  componentTenancies,
+  defineComponentDescriptor,
+  LEDGER_SCHEMA,
+  ledgerTableNames,
+  prepareStorage
+} from "@thresholdkit/postgres";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { type Generated, type Kysely } from "kysely";
 import { Migrator, NO_MIGRATIONS } from "kysely/migration";
@@ -29,7 +36,7 @@ type SeededTables = {
 
 // What a module's own track does: one migration adds its scope kind, its permission and a role that holds it.
 const createModuleTrack = ({ kind, name, permission }: { kind: string; name: string; permission: string }) =>
-  ({
+  defineComponentDescriptor({
     name,
     provider: {
       getMigrations: async () => ({
@@ -51,8 +58,8 @@ const createModuleTrack = ({ kind, name, permission }: { kind: string; name: str
       })
     },
     schema: name,
-    tenancy: "instance"
-  }) as const satisfies ComponentDescriptor;
+    tenancy: componentTenancies.instance
+  });
 
 const workspacesTrack = createModuleTrack({ kind: "workspace", name: "workspaces", permission: "workspaces:create" });
 

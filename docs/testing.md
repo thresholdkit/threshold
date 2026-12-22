@@ -1,0 +1,47 @@
+# Testing
+
+Read this before adding, moving or deleting a test.
+
+## One proof per behaviour
+
+Prove each behaviour once, at the lowest layer that can. A second test at a higher layer is a duplicate: delete it, or make it check something the lower layer cannot (wiring, a real constraint, a real process).
+
+Before keeping a test that looks like another, name the lower-layer test that proves the behaviour. If one exists, delete the higher one. If only the wiring differs, assert only the wiring.
+
+## Layers
+
+| Layer          | Proves                                               | Files                                                                                     | Runs with                 |
+| -------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------- |
+| L1 Types       | What compiles and what does not                      | `*.typetest.ts` (accepted), `*.misuse.ts` (rejected, each `@ts-expect-error` stating why) | `vp check`                |
+| L2 Unit        | One module or a few, with ports faked                | `*.test.ts`, `*.test.tsx`                                                                 | `vp test`                 |
+| L3 Integration | What mocks cannot prove                              | `*.integration.test.ts`                                                                   | `vp run test:integration` |
+| L4 End to end  | A published command against a real host and database | `*.e2e.test.ts`                                                                           | no runner yet             |
+
+## Where tests live
+
+- Beside the code they check, the layer told by the file suffix. No `test/` folders.
+- Helpers shared by tests in one folder: `foo.testUtils.ts`. Helpers for several folders, files whose name the code under test fixes, or a whole helper subsystem: `testing/`. Only tests or the test runner import them.
+- A test of a package as a whole (build, packed install, exports) sits beside the module it exercises.
+- Test-only files are not part of build output. A new test suffix needs the build config, the test `exclude` in `vite.config.ts`, `knip.json` and lint rules updated in the same change.
+
+## Doubles
+
+- A fake of a port that the code under test owns is an ordinary unit test.
+- A fake of the other side of a wire (a stand-in server for a client, or the reverse) must be proven against the real side, or it only proves that two fakes agree.
+
+## Writing tests
+
+- Write literal expected values, not internal constants, so a changed constant fails the test.
+- Use fictional names and data.
+- Comment only a non-obvious why.
+- Check fixtures with `satisfies` against the library type.
+
+## Integration tests
+
+- No database integration tests for ordinary Kysely queries or service behaviour.
+- Only for what mocks cannot prove: rollback, locking and concurrency, real constraints and cascades, migration up and down on a disposable database, planner and index behaviour. State the rationale and keep the scope narrow. Otherwise use unit tests, type checking, migration review and read-only database inspection.
+- Open each file with a short comment on what mocks cannot prove there.
+- Each test creates its own database with `withTestDatabase` from [`@thresholdkit/postgres-testkit`](../packages/postgres-testkit/README.md), which drops it. No compose file.
+- Setup, Docker or Podman, and using your own server: [README](../README.md#development).
+- The test run starts PostgreSQL from `tools/postgresContainer.testUtils.ts`. CI declares a service in `.github/workflows/integration.yml` instead. Keep its image equal to the helper's.
+- Keep testcontainers out of published packages.

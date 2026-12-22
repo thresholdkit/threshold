@@ -1,0 +1,31 @@
+# AGENTS.md
+
+Where to go, and the basic commands.
+
+| Read                                                   | When                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------- |
+| [docs/public-repository.md](docs/public-repository.md) | Required before any commit, push or pull request         |
+| [docs/contributing.md](docs/contributing.md)           | Required before any change                               |
+| [docs/structure.md](docs/structure.md)                 | Before adding or moving a file                           |
+| [docs/typescript.md](docs/typescript.md)               | Required before writing TypeScript                       |
+| [docs/backend.md](docs/backend.md)                     | Before server-side work                                  |
+| [docs/database.md](docs/database.md)                   | Required before touching queries, schema or migrations   |
+| [docs/testing.md](docs/testing.md)                     | Required before adding, moving or deleting a test        |
+| [docs/readmes.md](docs/readmes.md)                     | Required when you add or change a package, app or README |
+| [docs/frontend.md](docs/frontend.md)                   | Before frontend work                                     |
+| [docs/vite-plus.md](docs/vite-plus.md)                 | When you need more of `vp`                               |
+| Each package's `README.md`                             | When you use or change that package                      |
+
+## Commands
+
+```sh
+vp install               # install dependencies
+vp check --fix           # format, lint and type check
+vp test                  # unit and type tests
+vp run test:integration  # integration tests; setup in the README
+vp run knip              # unused files, exports and dependencies
+vp run check:all         # check, tests and Knip together
+vp run gen:db            # regenerate database types
+```
+
+Setup for these is in the [README](README.md#development).

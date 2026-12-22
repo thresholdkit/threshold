@@ -4,10 +4,10 @@ paths:
   - "packages/*/package.json"
 ---
 
-Flag:
+Check each package's `license` field. Flag:
 
-- A package that `LICENSING.md` lists as MIT that depends on an AGPL package, including in devDependencies. Check each package's `license` field.
-- A new package or app without its own `README.md` in the same PR, or without a link from the list one level up.
-- An export path beyond the root entry, unless the PR describes a large, scoped feature. Published packages export everything from `src/index.ts`.
-- A new dependency that the PR does not explain. Dependencies are added only with agreement.
-- A `pnpm` command in scripts. Scripts run through `vp`.
+- An MIT package that depends on an AGPL one: see `docs/contributing.md`.
+- A new package or app with no README or list link: see `docs/readmes.md`.
+- An export path beyond the root entry without a large, scoped feature: see `docs/typescript.md`.
+- A `pnpm` command in scripts: see `docs/contributing.md`.
+- A new dependency that the PR does not explain.

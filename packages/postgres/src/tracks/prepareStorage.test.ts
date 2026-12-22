@@ -3,12 +3,12 @@ import type { MigrationProvider } from "kysely/migration";
 import { Kysely, PostgresDialect } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { type ReconcileResult, type TrackScoping, reconcileModes } from "../tenants/storageHooks";
+import { createRecordingPool } from "../testing/recordingPool.testUtils";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 import { preflight } from "./preflight";
 import { checkTrackNames, prepareStorage } from "./prepareStorage";
-import { createRecordingPool } from "./recordingPool.testUtils";
-import { type ReconcileResult, type TrackScoping, reconcileModes } from "./storageHooks";
 
 vi.mock("./preflight", async (importOriginal) => ({ ...(await importOriginal<object>()), preflight: vi.fn() }));
 vi.mock("./migrateTracks", () => ({ migrateTracks: vi.fn() }));

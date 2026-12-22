@@ -1,9 +1,9 @@
 import { Kysely, PostgresDialect } from "kysely";
 import { describe, expect, it } from "vite-plus/test";
 
+import { createRecordingPool } from "../testing/recordingPool.testUtils";
 import { advisoryLockModes, tryTransactionLock } from "./advisoryLocks";
 import { createLockKey, lockClasses } from "./lockRegistry";
-import { createRecordingPool } from "./recordingPool.testUtils";
 
 const KEY_ID = 7;
 

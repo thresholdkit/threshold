@@ -1,11 +1,11 @@
 import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 
-import type { MaintenanceDb } from "./pools";
+import type { MaintenanceDb } from "../connections/pools";
 
+import { type ReconcileMode, type TrackScoping, reconcileModes } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 import { type TrackReport, type TrackState, preflight, trackStates } from "./preflight";
-import { type ReconcileMode, type TrackScoping, reconcileModes } from "./storageHooks";
 import { isPolicyTrack, namesInState } from "./trackNames";
 
 export const storageRefusals = {

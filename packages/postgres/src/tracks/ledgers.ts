@@ -1,4 +1,4 @@
-import type { MaintenanceDb } from "./pools";
+import type { MaintenanceDb } from "../connections/pools";
 
 export const LEDGER_SCHEMA = "threshold_migrations";
 

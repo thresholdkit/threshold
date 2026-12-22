@@ -1,6 +1,6 @@
 import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 
-import type { MaintenanceDb } from "./pools";
+import type { MaintenanceDb } from "../connections/pools";
 
 import { type ComponentDescriptor, type ComponentTenancy, componentTenancies } from "./componentDescriptor";
 import { readLedgers, type TrackLedgers } from "./ledgers";

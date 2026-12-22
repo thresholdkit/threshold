@@ -5,9 +5,9 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
 import type { TenantBinding } from "./storageHooks";
 
-import { catalogLockKey } from "./constantLockKeys";
+import { catalogLockKey } from "../locks/constantLockKeys";
+import { createRecordingPool } from "../testing/recordingPool.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
-import { createRecordingPool } from "./recordingPool.testUtils";
 import { passthroughBinding } from "./storageHooks.testUtils";
 
 const SCHEMA = "engine";

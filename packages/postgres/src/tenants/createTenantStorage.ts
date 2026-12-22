@@ -1,9 +1,9 @@
 import { type EngineDB, type EngineStorage, tenantIsolationLevels } from "@thresholdkit/engine";
 import { Kysely, PostgresDialect } from "kysely";
 
-import { advisoryLockModes, tryTransactionLock } from "./advisoryLocks";
+import { type RuntimePool } from "../connections/pools";
+import { advisoryLockModes, tryTransactionLock } from "../locks/advisoryLocks";
 import { setConstraints } from "./expressions/setConstraints";
-import { type RuntimePool } from "./pools";
 import { type TenantBinding, bindLocks } from "./storageHooks";
 
 const STATEMENT_TIMEOUT_SETTING = "statement_timeout";

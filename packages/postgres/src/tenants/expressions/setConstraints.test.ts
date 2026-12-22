@@ -2,7 +2,7 @@ import { constraintModes } from "@thresholdkit/engine";
 import { Kysely, PostgresDialect } from "kysely";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createRecordingPool } from "../recordingPool.testUtils";
+import { createRecordingPool } from "../../testing/recordingPool.testUtils";
 import { setConstraints } from "./setConstraints";
 
 describe("setConstraints", () => {

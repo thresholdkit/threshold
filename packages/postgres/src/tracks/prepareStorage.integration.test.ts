@@ -15,9 +15,9 @@ import {
 import { type Migration, type MigrationProvider } from "kysely/migration";
 import { describe, expect, it } from "vite-plus/test";
 
+import { reconcileModes, type TrackScoping } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { prepareStorage } from "./prepareStorage";
-import { reconcileModes, type TrackScoping } from "./storageHooks";
 
 const ENGINE_SCHEMA = "engine";
 const ENGINE_MIGRATION = "1796855800165_widgets";

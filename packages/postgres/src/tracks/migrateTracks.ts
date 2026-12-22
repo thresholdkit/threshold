@@ -1,8 +1,8 @@
 import { nook, ok } from "@thresholdkit/utilities";
 import { Migrator } from "kysely/migration";
 
+import type { MaintenanceDb } from "../connections/pools";
 import type { ComponentDescriptor } from "./componentDescriptor";
-import type { MaintenanceDb } from "./pools";
 
 import { LEDGER_SCHEMA, ledgerTableNames } from "./ledgers";
 

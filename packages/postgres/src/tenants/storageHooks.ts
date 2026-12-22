@@ -2,9 +2,9 @@ import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilit
 import type { Transaction } from "kysely";
 import type { MigrationProvider } from "kysely/migration";
 
-import type { ComponentDescriptor } from "./componentDescriptor";
-import type { LockKey } from "./lockRegistry";
-import type { MaintenanceDb } from "./pools";
+import type { MaintenanceDb } from "../connections/pools";
+import type { LockKey } from "../locks/lockRegistry";
+import type { ComponentDescriptor } from "../tracks/componentDescriptor";
 
 export const reconcileModes = {
   apply: "apply",

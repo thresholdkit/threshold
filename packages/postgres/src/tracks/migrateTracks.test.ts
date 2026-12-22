@@ -1,9 +1,9 @@
 import { Kysely, PostgresDialect } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { createRecordingPool } from "../testing/recordingPool.testUtils";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
-import { createRecordingPool } from "./recordingPool.testUtils";
 
 type MigratorProps = {
   db: unknown;

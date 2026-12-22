@@ -3,10 +3,10 @@ import { type ApplyCommand, type EngineDB, catalogCommands, defineEngine, engine
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
+import { createPool } from "../connections/pools";
+import { instanceGate } from "../locks/instanceGate";
+import { prepareStorage } from "../tracks/prepareStorage";
 import { createTenantStorage } from "./createTenantStorage";
-import { instanceGate } from "./instanceGate";
-import { createPool } from "./pools";
-import { prepareStorage } from "./prepareStorage";
 import { reconcileModes } from "./storageHooks";
 import { passthroughBinding } from "./storageHooks.testUtils";
 

@@ -8,9 +8,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { ComponentDescriptor } from "./componentDescriptor";
 
+import { reconcileModes } from "../tenants/storageHooks";
 import { LEDGER_SCHEMA, ledgerTableNames, readLedgers } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
-import { reconcileModes } from "./storageHooks";
 
 const ENGINE_SCHEMA = "engine";
 const ID_COLUMN_COUNT = 16;

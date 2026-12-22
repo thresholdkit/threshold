@@ -2,8 +2,8 @@
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
+import { createPool } from "../connections/pools";
 import { createTenantStorage } from "./createTenantStorage";
-import { createPool } from "./pools";
 import { passthroughBinding } from "./storageHooks.testUtils";
 
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;

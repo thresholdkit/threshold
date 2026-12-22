@@ -1,8 +1,8 @@
 import { Kysely, PostgresDialect } from "kysely";
 import { describe, expect, it } from "vite-plus/test";
 
+import { createRecordingPool } from "../testing/recordingPool.testUtils";
 import { instanceGate } from "./instanceGate";
-import { createRecordingPool } from "./recordingPool.testUtils";
 
 describe("instanceGate", () => {
   it("tryShared takes the shared instance gate", async () => {

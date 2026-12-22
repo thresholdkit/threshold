@@ -1,25 +1,23 @@
 # @thresholdkit/backend
 
-The open backend app. It declares its own tenancy and runs the engine through it against PostgreSQL.
+The open backend app. It declares its composition, its tenancy and the migration tracks it runs, then migrates the gateway's and the engine's tables against PostgreSQL.
 
 This app is private: it is never published to npm, and it does not start a server yet.
 
-## What exists
+## What it does
 
-- `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants. The engine accepts only a `null` tenant.
-- An integration test runs the engine through that tenancy against PostgreSQL. It applies a migration, reads the ledger, and restarts in check mode.
+- `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineThresholdComposition` refuses a combination that does not fit.
+- `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
+- `src/tracks.ts` builds the migration tracks in the order they run: the engine's, the gateway's, then the track of each module in `modules`.
 
-## Layout
+## How to
 
-```
-apps/backend/
-├── src/
-│   ├── tenancy.ts                         # the tenancy declaration
-│   ├── tenancy.test.ts                    # unit tests: no tenant, a null tenant, a rejected tenant
-│   └── engineRuntime.integration.test.ts  # integration test: the engine against PostgreSQL
-├── package.json
-└── vite.config.ts
-```
+### Add a module to the composition
+
+1. Declare the module with `defineThresholdModule` from `@thresholdkit/gateway`.
+2. Add it to `modules` in `src/composition.ts`. Its scope kinds must all exist in the structure. The app's structure is `instanceOnly`, so a module may use only the instance scope until the structure changes.
+3. If the module has a `track`, it runs with the others: `tracksOf` in `src/tracks.ts` adds it after the built-in tracks. A migration name is a ledger id, so never rename an applied migration: databases then treat it as unapplied.
+4. Update `src/composition.test.ts`, which asserts that the app declares no modules.
 
 ## Tests
 
@@ -37,17 +35,33 @@ vp run test:integration
 
 To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts. The user needs the `CREATEDB` privilege. The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#development) covers Podman and the details.
 
+## Layout
+
+```
+apps/backend/
+├── src/
+│   ├── composition.ts                     # the composition: modules, structure and tenancy
+│   ├── composition.test.ts                # the app composition and its refusals, checked by the compiler
+│   ├── tenancy.ts                         # the tenancy declaration
+│   ├── tenancy.test.ts                    # unit tests: no tenant, a null tenant, a rejected tenant
+│   ├── tracks.ts                          # the migration tracks, in run order
+│   ├── tracks.test.ts                     # the track order and the module tracks
+│   └── engineRuntime.integration.test.ts  # integration tests: the tracks and the engine against PostgreSQL
+├── package.json
+└── vite.config.ts
+```
+
 ## Requirements
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 
 ## Related packages
 
-- [`@thresholdkit/gateway`](../../packages/gateway/README.md)
-- [`@thresholdkit/engine`](../../packages/engine/README.md)
-- [`@thresholdkit/postgres`](../../packages/postgres/README.md)
-- [`@thresholdkit/postgres-testkit`](../../packages/postgres-testkit/README.md)
+- [`@thresholdkit/gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md)
+- [`@thresholdkit/engine`](https://github.com/thresholdkit/threshold/blob/main/packages/engine/README.md)
+- [`@thresholdkit/postgres`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md)
+- [`@thresholdkit/postgres-testkit`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres-testkit/README.md)
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](../../LICENSE).
+AGPL-3.0-only. See [LICENSE](https://github.com/thresholdkit/threshold/blob/main/LICENSE).

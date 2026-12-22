@@ -2,10 +2,10 @@ import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { defineAction } from "./action";
 import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
-import { type ThresholdModule, defineThresholdModule } from "./module";
+import { defineAction } from "./defineAction";
+import { type ThresholdModule, defineThresholdModule } from "./defineThresholdModule";
 
 const scopeKinds = ["instance", "workspace"];
 const provider = { getMigrations: async () => ({}) };

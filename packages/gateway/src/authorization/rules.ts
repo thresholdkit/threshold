@@ -1,10 +1,10 @@
 import { nook, ok } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 
-import type { Policy } from "../composition/action";
+import type { Policy } from "../composition/defineAction";
 import type { PermissionCatalog } from "./permissionCatalog";
 
-import { accessPermissions } from "../access/permissions";
+import { accessPermissions } from "./permissions";
 
 export type ScopeAccess = { isOwner: boolean; permissions: ReadonlySet<string> };
 

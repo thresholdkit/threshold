@@ -3,8 +3,8 @@ import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-pr
 import { nook, ok } from "@thresholdkit/utilities";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { Authorized } from "../engine";
-import type { EngineStorage } from "../storagePort";
+import type { Authorized } from "../runtime/engine";
+import type { EngineStorage } from "../runtime/storagePort";
 
 import {
   type CommandHandler,
@@ -13,10 +13,10 @@ import {
   type ReadCommand,
   catalogCommands,
   catalogReadErrorCodes
-} from "../engineCommand";
+} from "../runtime/engineCommand";
+import { createStorageDouble } from "../testing/storageDouble.testUtils";
 import { createDispatcher } from "./createDispatcher";
 import { createIssuer } from "./createIssuer";
-import { createStorageDouble } from "./storageDouble.testUtils";
 
 type TestTenantRef = { scopeId: string };
 

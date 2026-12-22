@@ -1,4 +1,4 @@
-import type { Refused } from "../refused";
+import type { Refused } from "../shared/refused";
 
 type FieldsOf<Member> = Extract<keyof Member, string>;
 

@@ -75,7 +75,7 @@ export default defineConfig({
         command: [
           "vp run -r build",
           "vpx tools/codegen/generateDbTypes.ts",
-          "vp check --fix packages/engine/src/engineDb.ts packages/gateway/src/access/gatewayDb.ts"
+          "vp check --fix packages/engine/src/database/engineDb.ts packages/gateway/src/database/gatewayDb.ts"
         ]
       },
       knip: { cache: false, command: "vp exec knip" },

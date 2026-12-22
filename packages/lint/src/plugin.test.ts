@@ -122,16 +122,16 @@ describe("@thresholdkit/lint plugin", () => {
     ]);
   });
 
-  it("allows file names with a timestamp for the migrations of both packages", () => {
+  it("allows file names with a timestamp for the migrations of both packages under src/database/migrations", () => {
     const allowedFor = (file: string) =>
       thresholdLintOverrides.filter(
         ({ files, rules }) =>
           rules?.["unicorn/filename-case"] === "off" && files.some((pattern) => matchesGlob(file, pattern))
       );
 
-    expect(allowedFor("packages/engine/src/migrations/1_a-b.ts")).toHaveLength(1);
-    expect(allowedFor("packages/gateway/src/migrations/1_a-b.ts")).toHaveLength(1);
-    expect(allowedFor("packages/postgres/src/migrations/1_a-b.ts")).toStrictEqual([]);
+    expect(allowedFor("packages/engine/src/database/migrations/1_a-b.ts")).toHaveLength(1);
+    expect(allowedFor("packages/gateway/src/database/migrations/1_a-b.ts")).toHaveLength(1);
+    expect(allowedFor("packages/postgres/src/database/migrations/1_a-b.ts")).toStrictEqual([]);
   });
 
   it("bans the gateway import for the engine and the postgres package only", () => {

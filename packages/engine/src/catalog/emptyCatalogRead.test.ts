@@ -1,7 +1,7 @@
 import { catalogResponseSchema } from "@thresholdkit/migration-protocol";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createRecordingTransaction } from "../recordingTransaction.testUtils";
+import { createRecordingTransaction } from "../testing/recordingTransaction.testUtils";
 import { emptyCatalogRead } from "./emptyCatalogRead";
 
 const read = ({ respond, version }: { respond: () => readonly object[]; version: number | null }) =>

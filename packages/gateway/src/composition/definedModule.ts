@@ -1,4 +1,4 @@
-import type { ThresholdModule } from "./module";
+import type { ThresholdModule } from "./defineThresholdModule";
 
 declare const definedModule: unique symbol;
 

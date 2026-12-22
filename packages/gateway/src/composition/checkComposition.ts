@@ -1,7 +1,7 @@
-import type { ThresholdModule } from "./module";
+import type { ThresholdModule } from "./defineThresholdModule";
 
-import { accessPermissions } from "../access/permissions";
-import { INSTANCE_KIND } from "../structure/structure";
+import { accessPermissions } from "../authorization/permissions";
+import { INSTANCE_KIND } from "../structure/defineStructure";
 import { reservedNames } from "./reservedNames";
 
 const builtInTracks = ["engine", "gateway"];

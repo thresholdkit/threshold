@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { InstanceGate } from "../storagePort";
+import type { InstanceGate } from "../runtime/storagePort";
 
-import { createRecordingTransaction } from "../recordingTransaction.testUtils";
+import { createRecordingTransaction } from "../testing/recordingTransaction.testUtils";
 import { createKyselyApplyStore } from "./kyselyApplyStore";
 
 const CHECKSUM_LENGTH = 64;

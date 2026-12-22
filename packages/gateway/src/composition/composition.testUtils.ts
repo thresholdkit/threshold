@@ -1,12 +1,12 @@
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-import { defineOwnerStore } from "../access/ownerStore";
-import { defineStructure } from "../structure/structure";
+import { defineOwnerStore } from "../ownership/defineOwnerStore";
+import { defineStructure } from "../structure/defineStructure";
 import { defineTenancy } from "../tenancy/defineTenancy";
-import { separationOf } from "../tenancy/separation.testUtils";
-import { defineAction } from "./action";
-import { defineThresholdModule } from "./module";
+import { separationOf } from "../testing/separation.testUtils";
+import { defineAction } from "./defineAction";
+import { defineThresholdModule } from "./defineThresholdModule";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
 const lookalikeSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Lookalike">();

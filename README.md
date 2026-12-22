@@ -41,10 +41,12 @@ Still to come: the `threshold` CLI and a TypeScript SDK, where every migration i
 
 ## Repository layout
 
-| Path        | Contents                                                    |
-| ----------- | ----------------------------------------------------------- |
-| `apps/`     | Deployables built from the packages. Never published to npm |
-| `packages/` | Libraries published to npm under `@thresholdkit/*`          |
+| Path        | Contents                                                                |
+| ----------- | ----------------------------------------------------------------------- |
+| `apps/`     | Deployables built from the packages. Never published to npm             |
+| `packages/` | Libraries published to npm under `@thresholdkit/*`                      |
+| `tools/`    | Scripts for code generation, releases and test runs                     |
+| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md) |
 
 ## Development
 

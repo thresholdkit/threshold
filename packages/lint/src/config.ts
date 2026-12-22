@@ -263,7 +263,7 @@ export const thresholdLintOverrides: Overrides = [
       "**/*.testUtils.ts",
       "**/*.typetest.ts",
       "**/*.misuse.ts",
-      "packages/{engine,gateway}/src/migrations/**/*.ts"
+      "packages/{engine,gateway}/src/database/migrations/**/*.ts"
     ],
     rules: {
       "threshold/no-literal-union-type": "off",
@@ -271,7 +271,7 @@ export const thresholdLintOverrides: Overrides = [
     }
   },
   {
-    files: ["packages/{engine,gateway}/src/migrations/**/*.ts"],
+    files: ["packages/{engine,gateway}/src/database/migrations/**/*.ts"],
     rules: { "unicorn/filename-case": "off" }
   }
 ];

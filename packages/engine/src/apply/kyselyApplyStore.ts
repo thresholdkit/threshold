@@ -1,5 +1,5 @@
-import type { EngineDB } from "../engineDb";
-import type { InstanceGate, TenantTransaction } from "../storagePort";
+import type { EngineDB } from "../database/engineDb";
+import type { InstanceGate, TenantTransaction } from "../runtime/storagePort";
 import type { ApplyStore } from "./applyStore";
 
 import { readLedger } from "../catalog/catalogQueries";

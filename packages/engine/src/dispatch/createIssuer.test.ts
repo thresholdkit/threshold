@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Authorized } from "../engine";
+import type { Authorized } from "../runtime/engine";
 
-import { type ApplyCommand, type ReadCommand, catalogCommands } from "../engineCommand";
+import { type ApplyCommand, type ReadCommand, catalogCommands } from "../runtime/engineCommand";
 import { createIssuer } from "./createIssuer";
 
 type TestTenantRef = { scopeId: string };

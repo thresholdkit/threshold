@@ -337,7 +337,7 @@ The load-time messages are:
 
 ## Integration tests
 
-`src/gatewayTrack.integration.test.ts` runs the track against PostgreSQL. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container. To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts.
+`src/database/gatewayTrack.integration.test.ts` runs the track against PostgreSQL. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container. To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts.
 
 ## Related packages
 

@@ -4,8 +4,12 @@ packages:
 
 allowBuilds:
   esbuild: true
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
 
 catalog:
+  "@testcontainers/postgresql": 12.2.3
   "@types/node": ^26.6.11
   "@types/pg": ^8.23.1
   "@typescript/native-preview": 7.0.0-dev.20260707.2

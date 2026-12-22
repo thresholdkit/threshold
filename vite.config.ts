@@ -69,22 +69,10 @@ export default defineConfig({
         cache: false,
         command: ["vp check", "vp test", "vp exec knip"]
       },
-      "db:down": {
-        cache: false,
-        command: "podman compose down --remove-orphans"
-      },
-      "db:up": {
-        cache: false,
-        command: "podman compose up -d --wait"
-      },
       knip: { cache: false, command: "vp exec knip" },
       "test:all": {
         cache: false,
-        command: ["vp test", "vp run test:integration:local"]
-      },
-      "test:integration:local": {
-        cache: false,
-        command: "bash tools/tests/test-integration-local.sh"
+        command: ["vp test", "vp run test:integration"]
       }
     }
   },

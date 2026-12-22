@@ -72,7 +72,8 @@ await db.destroy();
 | `createTenantStorage({ binding, pool, schema })`    | Builds the engine's `EngineStorage` port on a pool                                                              |
 | `instanceGate`                                      | The engine's `InstanceGate` port. It never waits                                                                |
 | `TenantBinding`, `TrackScoping`                     | Types for binding a tenant to a transaction, and for scoping tracks                                             |
-| `ComponentDescriptor`, `componentTenancies`         | Describes a migration track: its name, schema, tenancy and migration provider                                   |
+| `defineComponentDescriptor(descriptor)`             | Declares a migration track: its name, schema, tenancy and migration provider                                    |
+| `ComponentDescriptor`, `componentTenancies`         | The type of a migration track, and the tenancies it can have                                                    |
 | `catalogLockKey`, `createLockKey`, `lockClasses`    | Advisory lock keys and lock classes                                                                             |
 
 ## Requirements

@@ -16,3 +16,5 @@ export type ComponentDescriptor = {
   tenancy: ComponentTenancy;
   provider: MigrationProvider;
 };
+
+export const defineComponentDescriptor = (descriptor: ComponentDescriptor): ComponentDescriptor => descriptor;

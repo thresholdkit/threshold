@@ -1,5 +1,7 @@
 # Threshold
 
+[![Checks and unit tests](https://github.com/thresholdkit/threshold/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thresholdkit/threshold/actions/workflows/ci.yml?query=branch%3Amain) [![Integration tests](https://github.com/thresholdkit/threshold/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/thresholdkit/threshold/actions/workflows/integration.yml?query=branch%3Amain)
+
 **Plans and entitlements as code.**
 
 Threshold decides what each of your customers can use: which features they get and how much of each they can consume. You define plans and limits in code, ship them from CI like any other change, and your app asks Threshold instead of hard-coding the rules.
@@ -52,7 +54,18 @@ Threshold uses [Vite+](https://viteplus.dev) (`vp`) for every command. Vite+ dri
 vp install          # install dependencies
 vp check --fix      # format, lint and type check
 vp test             # run tests
+vp run test:integration  # run integration tests against PostgreSQL
 ```
+
+Unless `INTEGRATION_POSTGRES_HOST` is set (see below), integration tests and `vp run gen:db` start a throwaway PostgreSQL 15 container with [Testcontainers](https://node.testcontainers.org), so they need Docker running.
+
+With rootless Podman, point Testcontainers at the Podman socket before running them:
+
+```sh
+export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
+```
+
+To use your own PostgreSQL server instead, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts. The user needs the `CREATEDB` privilege.
 
 ## License
 

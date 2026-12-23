@@ -23,6 +23,7 @@ import { gatewayTrack } from "./gatewayTrack";
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const OTHER_SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
 const BASELINE_MIGRATION = "1797937704080_access-baseline";
+const OWNER_SCOPE_MIGRATION = "1798019777379_role-owner-scope";
 const KEY_HASH_BYTES = 32;
 
 const refusalSchema = z.object({ constraint: z.string().optional(), message: z.string() });
@@ -68,9 +69,14 @@ const workspacesTrack = createModuleTrack({ kind: "workspace", name: "workspaces
 const prepare = ({ components, db }: Database & { components: readonly ComponentDescriptor[] }) =>
   prepareStorage({ components, db, mode: "apply", scoping: null });
 
-const itWithGateway = createItWithDatabase(({ db }) => prepare({ components: [gatewayTrack, workspacesTrack], db }));
+const createItPrepared = (components: readonly ComponentDescriptor[]) =>
+  createItWithDatabase(async ({ db }) => {
+    expect(await prepare({ components, db })).toMatchObject({ ok: true });
+  });
 
-const itWithGatewayTrack = createItWithDatabase(({ db }) => prepare({ components: [gatewayTrack], db }));
+const itWithGateway = createItPrepared([gatewayTrack, workspacesTrack]);
+
+const itWithGatewayTrack = createItPrepared([gatewayTrack]);
 
 const createMigrator = ({ db }: Database) => {
   const { lockTable, table } = ledgerTableNames(gatewayTrack.name);
@@ -96,6 +102,33 @@ const readRolesAndBindings = async ({ db }: Database) => ({
     .orderBy("name")
     .execute()
 });
+
+// The columns and constraints of the roles table, as Postgres states them.
+const readRoleSchema = async ({ db }: Database) => {
+  const catalogue = db.withSchema("pg_catalog").$extendTables<{
+    pg_attribute: { attisdropped: boolean; attname: string; attnum: number; attrelid: number };
+    pg_class: { oid: number; relname: string };
+    pg_constraint: { conname: string; conrelid: number; oid: number };
+  }>();
+  const columns = await catalogue
+    .selectFrom("pg_attribute")
+    .innerJoin("pg_class", "pg_class.oid", "pg_attribute.attrelid")
+    .select("attname")
+    .where("relname", "=", "roles")
+    .where("attisdropped", "=", false)
+    .where("attnum", ">", 0)
+    .orderBy("attnum")
+    .execute();
+  const constraints = await catalogue
+    .selectFrom("pg_constraint")
+    .innerJoin("pg_class", "pg_class.oid", "pg_constraint.conrelid")
+    .select((eb) => ["conname", eb.fn<string>("pg_get_constraintdef", ["pg_constraint.oid"]).as("definition")])
+    .where("relname", "=", "roles")
+    .orderBy("conname")
+    .execute();
+
+  return { columns, constraints };
+};
 
 const readNames = async ({ db, table }: Database & { table: "permissions" | "scope_kinds" }) => {
   const rows = await gatewayTables(db).selectFrom(table).select("name").execute();
@@ -360,54 +393,112 @@ describe("gatewayTrack against Postgres", () => {
 
   itWithGateway("refuses down while a role has an owner, and changes nothing", async ({ database: { db } }) => {
     const tables = gatewayTables(db);
+    await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
+    // Two scopes of different kinds that share an id: without the kind their roles would merge.
     await tables
+      .insertInto("roles")
+      .values([
+        { name: "auditor", owner_scope_id: SCOPE_ID, owner_scope_kind: "board", scope_kind: "workspace" },
+        { name: "clerk", owner_scope_id: SCOPE_ID, owner_scope_kind: "workspace", scope_kind: "workspace" }
+      ])
+      .execute();
+    const before = await readRoleSchema({ db });
+
+    const reversed = await createMigrator({ db }).migrateTo(BASELINE_MIGRATION);
+
+    expect(reversed.error).toMatchObject({ constraint: "roles_owner_kind_unused_check" });
+    expect(await readRoleSchema({ db })).toStrictEqual(before);
+    expect(
+      await tables.selectFrom("roles").select("owner_scope_kind").where("owner_scope_id", "=", SCOPE_ID).execute()
+    ).toHaveLength(2);
+  });
+
+  itWithDatabase("restores the columns and constraints of roles on the way down", async ({ database: { db } }) => {
+    const migrator = createMigrator({ db });
+    await migrator.migrateTo(OWNER_SCOPE_MIGRATION);
+    const before = await readRoleSchema({ db });
+
+    const applied = await migrator.migrateToLatest();
+    const reversed = await migrator.migrateTo(OWNER_SCOPE_MIGRATION);
+
+    expect([applied.error, reversed.error]).toStrictEqual([undefined, undefined]);
+    expect(await readRoleSchema({ db })).toStrictEqual(before);
+  });
+
+  itWithDatabase("refuses to guess the kind of an owner stored without one", async ({ database: { db } }) => {
+    const migrator = createMigrator({ db });
+    await migrator.migrateTo(OWNER_SCOPE_MIGRATION);
+    await gatewayTables(db).insertInto("scope_kinds").values({ name: "workspace" }).execute();
+    await gatewayTables(db)
       .insertInto("roles")
       .values({ name: "auditor", owner_scope_id: SCOPE_ID, scope_kind: "workspace" })
       .execute();
+    const before = await readRoleSchema({ db });
 
-    const reversed = await createMigrator({ db }).migrateTo(BASELINE_MIGRATION);
-    const { indexname } = await db
-      .withSchema("pg_catalog")
-      .$extendTables<{ pg_indexes: { indexname: string } }>()
-      .selectFrom("pg_indexes")
-      .select("indexname")
-      .where("indexname", "=", "role_bindings_scope_id_idx")
-      .executeTakeFirstOrThrow();
+    const applied = await migrator.migrateToLatest();
 
-    expect(reversed.error).toMatchObject({ constraint: "roles_unowned_check" });
-    expect(indexname).toBe("role_bindings_scope_id_idx");
-    expect(
-      await tables.selectFrom("roles").select("owner_scope_id").where("name", "=", "auditor").execute()
-    ).toStrictEqual([{ owner_scope_id: SCOPE_ID }]);
+    expect(applied.error).toMatchObject({ constraint: "roles_owner_scope_kind_owner_scope_id_check" });
+    expect(await readRoleSchema({ db })).toStrictEqual(before);
   });
 
   itWithGateway(
     "holds a role name once in each scope, and once among the roles without an owner",
     async ({ database: { db } }) => {
-      const add = (owner_scope_id: string | null) =>
+      await gatewayTables(db).insertInto("scope_kinds").values({ name: "board" }).execute();
+      const add = (owner: { owner_scope_id: string; owner_scope_kind: string } | null) =>
         refusedBy(
-          gatewayTables(db).insertInto("roles").values({ name: "auditor", owner_scope_id, scope_kind: "workspace" })
+          gatewayTables(db)
+            .insertInto("roles")
+            .values({ ...owner, name: "auditor", scope_kind: "workspace" })
         );
+      const workspace = { owner_scope_id: SCOPE_ID, owner_scope_kind: "workspace" };
+      const taken = "roles_owner_scope_kind_owner_scope_id_scope_kind_name_unique";
 
       expect([
-        await add(SCOPE_ID),
-        await add(OTHER_SCOPE_ID),
+        await add(workspace),
+        await add({ ...workspace, owner_scope_id: OTHER_SCOPE_ID }),
+        await add({ ...workspace, owner_scope_kind: "board" }),
         await add(null),
-        await add(SCOPE_ID),
+        await add(workspace),
         await add(null)
-      ]).toStrictEqual([
-        null,
-        null,
-        null,
-        "roles_owner_scope_id_scope_kind_name_unique",
-        "roles_owner_scope_id_scope_kind_name_unique"
-      ]);
+      ]).toStrictEqual([null, null, null, null, taken, taken]);
     }
   );
 
-  itWithGateway("refuses an owner for an instance role", async ({ database: { db } }) => {
-    const role = { name: "auditor", owner_scope_id: SCOPE_ID, scope_kind: "instance" };
+  itWithGateway.for([
+    {
+      constraint: "roles_owner_scope_id_check",
+      owner: { owner_scope_id: SCOPE_ID, owner_scope_kind: "workspace" },
+      scope_kind: "instance",
+      what: "an owner for an instance role"
+    },
+    {
+      constraint: "roles_owner_scope_kind_owner_scope_id_check",
+      owner: { owner_scope_id: SCOPE_ID },
+      scope_kind: "workspace",
+      what: "an owner without its kind"
+    },
+    {
+      constraint: "roles_owner_scope_kind_owner_scope_id_check",
+      owner: { owner_scope_kind: "workspace" },
+      scope_kind: "workspace",
+      what: "a kind without an owner"
+    },
+    {
+      constraint: "roles_owner_scope_kind_check",
+      owner: { owner_scope_id: SCOPE_ID, owner_scope_kind: "instance" },
+      scope_kind: "workspace",
+      what: "the instance as an owner"
+    },
+    {
+      constraint: "roles_owner_scope_kind_fk",
+      owner: { owner_scope_id: SCOPE_ID, owner_scope_kind: "folder" },
+      scope_kind: "workspace",
+      what: "an owner of a kind nobody has added"
+    }
+  ])("refuses $what", async ({ constraint, owner, scope_kind }, { database: { db } }) => {
+    const role = { ...owner, name: "auditor", scope_kind };
 
-    expect(await refusedBy(gatewayTables(db).insertInto("roles").values(role))).toBe("roles_owner_scope_id_check");
+    expect(await refusedBy(gatewayTables(db).insertInto("roles").values(role))).toBe(constraint);
   });
 });

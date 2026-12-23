@@ -6,7 +6,8 @@ export const gatewayTrack = defineComponentDescriptor({
   provider: {
     getMigrations: async () => ({
       "1797937704080_access-baseline": await import("./migrations/1797937704080_access-baseline"),
-      "1798019777379_role-owner-scope": await import("./migrations/1798019777379_role-owner-scope")
+      "1798019777379_role-owner-scope": await import("./migrations/1798019777379_role-owner-scope"),
+      "1798042318656_role-owner-kind": await import("./migrations/1798042318656_role-owner-kind")
     })
   },
   schema: "gateway",

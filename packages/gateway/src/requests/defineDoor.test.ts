@@ -23,10 +23,11 @@ type TenantRef = z.output<typeof workspaceTenancy.schema>;
 const CHECKSUM_LENGTH = 64;
 const { plaintext: key } = createKey();
 const workspaceId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
+const otherWorkspaceId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
 const workspace = { id: workspaceId, kind: "workspace" } as const;
 const notice = { code: "trial", severity: "info" } satisfies Notice;
 const member = {
-  ownerScopeId: null,
+  ownerScope: null,
   permissions: ["pages:read", "catalog:read", "catalog:migrate"],
   scope: workspace
 } satisfies BoundRole;
@@ -132,6 +133,18 @@ describe("defineDoor", () => {
 
     expect(await door.act(act)).toStrictEqual({ notices: [notice], ok: true, result: { ok: true, output: "home" } });
     expect(queries).toHaveLength(1);
+  });
+
+  it("runs the gateway's own role actions under their policies", async () => {
+    const manager = { ...atInstance, permissions: ["roles:manage"] };
+    const remove = { ...call, action: "roles.delete", input: {}, target: "instance" };
+
+    expect(await createFixture().door.act(remove)).toStrictEqual({ code: "forbidden", ok: false });
+    expect(await createFixture({ boundRoles: [manager] }).door.act(remove)).toStrictEqual({
+      notices: [notice],
+      ok: true,
+      result: { code: "invalid_input", ok: false }
+    });
   });
 
   it("parses input only after admission", async () => {
@@ -294,7 +307,7 @@ describe("defineDoor", () => {
   it("fails the recheck once the scope has moved to another tenant", async () => {
     const fixture = createFixture({ boundRoles: [atInstance] });
     const guard = await applied(fixture);
-    const moved = workspaceTenancy.schema.parse({ workspaceId: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01" });
+    const moved = workspaceTenancy.schema.parse({ workspaceId: otherWorkspaceId });
 
     fixture.resolve.mockResolvedValue(
       ok({ resolution: { chain: [workspace, { kind: "instance" }], target: { kind: "tenant", tenant: moved } } })
@@ -303,19 +316,55 @@ describe("defineDoor", () => {
     expect(await guard.recheck()).toBe(false);
   });
 
-  it("asks the owner stores for visibility only when an action asks, and once per request", async () => {
+  it("asks the owner stores only when an action reads the owned scopes, and once per request", async () => {
     const { contexts, door, ownedBy } = createFixture();
 
     await door.act(act);
     const [context] = contexts;
+    const visibility = await context?.visibility();
 
+    if (visibility === undefined || visibility.everything) {
+      throw new Error("The caller does not own the instance.");
+    }
+
+    expect(visibility.bound).toStrictEqual([workspace]);
     expect(ownedBy).not.toHaveBeenCalled();
 
-    const visibility = { bound: [workspace], everything: false, owned: [workspace] };
+    expect(await visibility.owned()).toStrictEqual([workspace]);
+    const again = await context?.visibility();
 
-    expect(await context?.visibility()).toStrictEqual(visibility);
-    expect(await context?.visibility()).toStrictEqual(visibility);
+    expect(again === visibility).toBe(true);
+    expect(await visibility.owned()).toStrictEqual([workspace]);
     expect(ownedBy).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists roles without asking an owner store", async () => {
+    const { admission, door, ownedBy, ownerOf, rows } = createFixture();
+    // The gate has read the caller by now, so the list's own query finds no role.
+    admission.mockImplementation(async () => {
+      rows.splice(0);
+
+      return ok({ notices: [] });
+    });
+
+    expect(await door.act({ ...call, action: "roles.list", input: {} })).toStrictEqual({
+      notices: [],
+      ok: true,
+      result: { ok: true, output: { roles: [] } }
+    });
+    expect(ownedBy).not.toHaveBeenCalled();
+    expect(ownerOf).not.toHaveBeenCalled();
+  });
+
+  it("refuses a list to a caller whose only binding names another scope's role", async () => {
+    const foreign = { ...member, ownerScope: { id: otherWorkspaceId, kind: "workspace" } };
+    const { door, queries } = createFixture({ boundRoles: [foreign] });
+
+    expect(await door.act({ ...call, action: "roles.list", input: {} })).toStrictEqual({
+      code: "forbidden",
+      ok: false
+    });
+    expect(queries).toHaveLength(1);
   });
 
   it("computes the full access only when an action asks, and once per request", async () => {

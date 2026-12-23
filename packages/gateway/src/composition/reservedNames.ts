@@ -1,7 +1,7 @@
 import type { UnionOf } from "@thresholdkit/utilities";
 
 // Names of the built-in routes and actions, which no module may take. Internal to the package: the root entry does not re-export this file.
-const reservedName = {
+export const reservedName = {
   access: "access",
   bindings: "bindings",
   catalog: "catalog",

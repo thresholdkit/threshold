@@ -8,13 +8,14 @@ export type PermissionCatalog = ReadonlyMap<string, readonly string[]>;
 
 export const toPermissionCatalog = ({
   modules,
-  scopeKinds
+  structure: { membershipKind, scopeKinds }
 }: {
   modules: readonly ThresholdModule[];
-  scopeKinds: readonly string[];
+  structure: { membershipKind: string; scopeKinds: readonly string[] };
 }): PermissionCatalog =>
   new Map([
     ...Object.values(accessPermissions).map((name) => [name, scopeKinds] as const),
-    [accessPermissions.rolesManage, [INSTANCE_KIND]],
+    // Roles are made at the instance and at the membership scope, which may be the instance.
+    [accessPermissions.rolesManage, [...new Set([INSTANCE_KIND, membershipKind])]],
     ...modules.flatMap(({ permissions = {} }) => Object.entries(permissions))
   ]);

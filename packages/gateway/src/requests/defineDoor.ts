@@ -8,10 +8,13 @@ import { match } from "ts-pattern";
 import type { Composition } from "../composition/defineThresholdComposition";
 import type { Notice } from "../composition/defineThresholdModule";
 
+import { defineAccessActions } from "../access/accessActions";
 import { defineComposedAuthorizer, toOwnerStores } from "../authorization/authorizer";
 import { commandPolicies } from "../authorization/commandPolicies";
+import { toPermissionCatalog } from "../authorization/permissionCatalog";
 import { readVisibility } from "../authorization/visibility";
 import { type ActionContext, type ActionDef, type ActionOutput, actionErrorCodes } from "../composition/defineAction";
+import { once } from "../shared/once";
 import { type ResolvedTarget, targetKinds } from "../structure/defineStructure";
 import { type GateOperation, type GateRefusal, defineGate } from "./gate";
 
@@ -55,13 +58,6 @@ const toCommandOperation = <TenantRef>({
   policy
 });
 
-// Loads on the first call only, and every later call gets the same answer.
-const once = <Value>(load: () => Promise<Value>) => {
-  let loaded: Nullable<Promise<Value>> = null;
-
-  return () => (loaded ??= load());
-};
-
 export const defineDoor = <TenantRef, Kind extends string>({
   composition,
   db,
@@ -71,12 +67,20 @@ export const defineDoor = <TenantRef, Kind extends string>({
   composition: Composition<TenantRef, Kind>;
   db: Kysely<unknown>;
 } & Pick<ReturnType<typeof defineEngine<TenantRef>>, "engine" | "issue">): Door => {
-  const authorizer = defineComposedAuthorizer({ composition, db });
+  const catalog = toPermissionCatalog(composition);
+  const authorizer = defineComposedAuthorizer({ catalog, composition, db });
   const gate = defineGate({ authorizer, composition, db });
   const owners = toOwnerStores(composition.modules);
-  const actions = new Map<string, ActionDef>(
-    composition.modules.flatMap(({ actions: declared = {} }) => Object.entries(declared))
-  );
+  const actions = new Map<string, ActionDef>([
+    ...composition.modules.flatMap(({ actions: declared = {} }) => Object.entries(declared)),
+    ...Object.entries(
+      defineAccessActions({
+        catalog,
+        membershipKind: composition.structure.membershipKind,
+        scopeKinds: composition.structure.scopeKinds
+      })
+    )
+  ]);
 
   const toActionOperation = (definition: ActionDef): GateOperation<TenantRef, ActionDef> => ({
     actionClass: definition.class,
@@ -108,7 +112,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
         principal,
         // Member by member: the compiler cannot widen Resolution as a whole for a generic Kind.
         resolution: { chain: resolution.chain, target: resolution.target },
-        visibility: once(() => readVisibility({ caller, db, owners }))
+        visibility: once(async () => readVisibility({ caller, db, owners }))
       };
 
       return ok({ notices, result: await bound.run({ context, input }) });

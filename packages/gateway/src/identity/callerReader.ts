@@ -8,6 +8,7 @@ import type { ScopeRef } from "../structure/defineStructure";
 import type { Subject } from "./subject";
 
 import { now } from "../database/expressions/columnTypes";
+import { ownerScope } from "../database/expressions/ownerScope";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "./expressions/array";
 import { jsonStripNulls } from "./expressions/jsonStripNulls";
@@ -65,7 +66,7 @@ export const findCaller = async ({
                 .select("role_permissions.permission")
                 .whereRef("role_permissions.role_id", "=", "role_bindings.role_id")
             ).as("permissions"),
-            "roles.owner_scope_id as ownerScopeId"
+            ownerScope(binding).as("ownerScope")
           ])
           .whereRef("role_bindings.subject", "=", "caller.subject")
       ).as("boundRoles"),

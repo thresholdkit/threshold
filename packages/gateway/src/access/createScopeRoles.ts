@@ -2,6 +2,8 @@ import type { Transaction } from "kysely";
 
 import { randomUUID } from "node:crypto";
 
+import type { ScopeWithId } from "../structure/scopeId";
+
 import { gatewayTables } from "../database/gatewayTables";
 
 type NewScopeRole = { name: string; permissions: readonly string[]; scopeKind: string };
@@ -10,11 +12,11 @@ type NewScopeRole = { name: string; permissions: readonly string[]; scopeKind: s
 // permission applies at the role's kind.
 export const createScopeRoles = async ({
   roles,
-  scopeId,
+  scope,
   tx
 }: {
   roles: readonly NewScopeRole[];
-  scopeId: string;
+  scope: ScopeWithId;
   tx: Transaction<unknown>;
 }) => {
   if (roles.length === 0) {
@@ -31,7 +33,8 @@ export const createScopeRoles = async ({
       identified.map(({ id, name, scopeKind }) => ({
         id,
         name,
-        owner_scope_id: scopeId,
+        owner_scope_id: scope.id,
+        owner_scope_kind: scope.kind,
         predefined: true,
         scope_kind: scopeKind
       }))

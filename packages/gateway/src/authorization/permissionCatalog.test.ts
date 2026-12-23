@@ -3,21 +3,35 @@ import { expect, it } from "vite-plus/test";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { toPermissionCatalog } from "./permissionCatalog";
 
-it("applies built-in permissions at every kind, roles:manage at the instance, module permissions at their own", () => {
-  const module = defineThresholdModule({
-    name: "workspaces",
-    permissions: { "workspaces:delete": ["instance"] },
-    scopeKinds: ["instance", "workspace"]
-  });
+const module = defineThresholdModule({
+  name: "workspaces",
+  permissions: { "workspaces:delete": ["instance"] },
+  scopeKinds: ["instance", "workspace"]
+});
 
-  const catalog = toPermissionCatalog({ modules: [module], scopeKinds: ["instance", "workspace"] });
+const catalogWith = (membershipKind: string) =>
+  Object.fromEntries(
+    toPermissionCatalog({
+      modules: [module],
+      structure: { membershipKind, scopeKinds: ["instance", "workspace", "board"] }
+    })
+  );
 
-  expect(Object.fromEntries(catalog)).toStrictEqual({
-    "bindings:manage": ["instance", "workspace"],
-    "catalog:migrate": ["instance", "workspace"],
-    "catalog:read": ["instance", "workspace"],
-    "keys:manage": ["instance", "workspace"],
+it("applies built-in permissions at every kind, module permissions at their own", () => {
+  expect(catalogWith("instance")).toStrictEqual({
+    "bindings:manage": ["instance", "workspace", "board"],
+    "catalog:migrate": ["instance", "workspace", "board"],
+    "catalog:read": ["instance", "workspace", "board"],
+    "keys:manage": ["instance", "workspace", "board"],
     "roles:manage": ["instance"],
     "workspaces:delete": ["instance"]
   });
+});
+
+it("applies roles:manage at the instance only, where that is the membership kind", () => {
+  expect(catalogWith("instance")["roles:manage"]).toStrictEqual(["instance"]);
+});
+
+it("applies roles:manage at the membership kind too", () => {
+  expect(catalogWith("workspace")["roles:manage"]).toStrictEqual(["instance", "workspace"]);
 });

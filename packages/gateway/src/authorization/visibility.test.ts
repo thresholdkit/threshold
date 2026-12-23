@@ -9,7 +9,7 @@ import { readVisibility } from "./visibility";
 const { db } = createTestDb();
 const boundWorkspace = { id: "w1", kind: "workspace" };
 const caller = {
-  boundRoles: [{ ownerScopeId: null, permissions: [], scope: boundWorkspace }],
+  boundRoles: [{ ownerScope: null, permissions: [], scope: boundWorkspace }],
   ownsInstance: false,
   subject: "user:1"
 } as const;
@@ -21,25 +21,40 @@ const storeOwning = (ids: readonly string[]) => ({
 });
 
 describe("readVisibility", () => {
-  it("lists the scopes the caller is bound on and owns", async () => {
-    const owners = { region: storeOwning(["r1"]), workspace: storeOwning(["w2", "w3"]) };
+  it("lists the scopes the caller is bound on without asking a store", () => {
+    const owners = { workspace: storeOwning(["w2"]) };
 
-    expect(await readVisibility({ caller, db, owners })).toStrictEqual({
+    expect(readVisibility({ caller, db, owners })).toStrictEqual({
       bound: [boundWorkspace],
       everything: false,
-      owned: [
-        { id: "r1", kind: "region" },
-        { id: "w2", kind: "workspace" },
-        { id: "w3", kind: "workspace" }
-      ]
+      owned: expect.any(Function)
     });
+    expect(owners.workspace.ownedBy).not.toHaveBeenCalled();
+  });
+
+  it("asks each store for the owned scopes when they are first read, and once", async () => {
+    const owners = { region: storeOwning(["r1"]), workspace: storeOwning(["w2", "w3"]) };
+    const visibility = readVisibility({ caller, db, owners });
+
+    if (visibility.everything) {
+      throw new Error("The caller does not own the instance.");
+    }
+
+    const owned = [
+      { id: "r1", kind: "region" },
+      { id: "w2", kind: "workspace" },
+      { id: "w3", kind: "workspace" }
+    ];
+
+    expect(await visibility.owned()).toStrictEqual(owned);
+    expect(await visibility.owned()).toStrictEqual(owned);
     expect(owners.region.ownedBy).toHaveBeenCalledExactlyOnceWith({ db, subject: "user:1" });
   });
 
-  it("shows the instance owner everything and asks no store", async () => {
+  it("shows the instance owner everything and asks no store", () => {
     const owners = { workspace: storeOwning(["w2"]) };
 
-    expect(await readVisibility({ caller: { ...caller, ownsInstance: true }, db, owners })).toStrictEqual({
+    expect(readVisibility({ caller: { ...caller, ownsInstance: true }, db, owners })).toStrictEqual({
       everything: true
     });
     expect(owners.workspace.ownedBy).not.toHaveBeenCalled();

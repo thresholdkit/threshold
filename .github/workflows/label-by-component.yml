@@ -1,0 +1,81 @@
+# Labels a pull request with the components its changed files belong to.
+# apps/<name>, packages/<name> and editions/<name> give component:<name>; docs, CI and dependency files have their own labels.
+# Labels are created when first needed and component labels that no longer apply are removed.
+name: Label by component
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: label-by-component-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Apply component labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          wanted=()
+          add_label() {
+            local label="$1"
+            for existing in "${wanted[@]}"; do
+              if [[ "$existing" == "$label" ]]; then
+                return 0
+              fi
+            done
+            wanted+=("$label")
+          }
+
+          while IFS= read -r path; do
+            root="${path%%/*}"
+            rest="${path#*/}"
+            name="${rest%%/*}"
+            if [[ "$path" == */* && "$rest" == */* ]]; then
+              case "$root" in
+                apps | packages | editions) add_label "component:$name" ;;
+              esac
+            fi
+            case "$path" in
+              docs/* | README.md | */README.md) add_label "component:docs" ;;
+              .github/* | tools/*) add_label "component:ci" ;;
+              package.json | */package.json | pnpm-lock.yaml | pnpm-workspace.yaml | renovate.json) add_label "component:deps" ;;
+            esac
+          done < <(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+
+          while IFS= read -r current; do
+            case "$current" in
+              component:*)
+                keep=false
+                for label in "${wanted[@]}"; do
+                  if [[ "$label" == "$current" ]]; then
+                    keep=true
+                  fi
+                done
+                if [[ "$keep" == false ]]; then
+                  gh pr edit "$PR_NUMBER" --remove-label "$current"
+                fi
+                ;;
+            esac
+          done < <(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name')
+
+          for label in "${wanted[@]}"; do
+            gh label create "$label" --color 1d76db --description "Set by the label-by-component workflow" --force
+          done
+
+          if (( ${#wanted[@]} > 0 )); then
+            gh pr edit "$PR_NUMBER" --add-label "$(IFS=,; printf '%s' "${wanted[*]}")"
+          fi

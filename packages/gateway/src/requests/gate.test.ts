@@ -68,7 +68,9 @@ const createFixture = ({
   const pages = defineThresholdModule({
     admission,
     name: "pages",
-    owners: { workspace: { ownedBy: async () => [], ownerOf, transfer: async () => ok() } },
+    owners: {
+      workspace: { ownedBy: async () => [], ownerOf, transfer: async () => ok(), transferAll: async () => [] }
+    },
     permissions: { "pages:read": ["instance", "workspace"] },
     scopeKinds: ["instance", "workspace"]
   });

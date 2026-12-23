@@ -15,6 +15,8 @@ import { type PermissionCatalog, toPermissionCatalog } from "./permissionCatalog
 import { type ScopeAccess, isAllowed } from "./rules";
 
 export type Authorizer = {
+  // What the caller holds through its bindings and by owning `ownedScopes`. It asks no owner store.
+  accessOwning: (a: { caller: Caller; chain: ScopeChain; ownedScopes: readonly ScopeRef[] }) => ScopeAccess;
   // Everything the caller holds at the target, for rules that compare sets of permissions.
   accessAt: (a: { caller: Caller; chain: ScopeChain }) => Promise<ScopeAccess>;
   // Looks up owners only when the bindings alone do not answer yes. An open policy passes any caller at the instance,
@@ -38,15 +40,7 @@ export const defineAuthorizer = ({
   // Never the instance: the caller already says whether it owns it.
   owners: Readonly<Record<string, OwnerReader> & Partial<Record<InstanceKind, never>>>;
 }): Authorizer => {
-  const accessOwning = ({
-    caller,
-    chain,
-    ownedScopes
-  }: {
-    caller: Caller;
-    chain: ScopeChain;
-    ownedScopes: readonly ScopeRef[];
-  }): ScopeAccess => ({
+  const accessOwning: Authorizer["accessOwning"] = ({ caller, chain, ownedScopes }) => ({
     isOwner: ownedScopes.length > 0,
     permissions: effectivePermissions({ boundRoles: caller.boundRoles, catalog, chain, ownedScopes })
   });
@@ -90,6 +84,7 @@ export const defineAuthorizer = ({
 
   return {
     accessAt,
+    accessOwning,
     allows: async ({ access = () => accessAt({ caller, chain }), caller, chain, policy }) =>
       match(policy)
         .with({ list: true }, () => isRelated({ access, caller, chain }))

@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from "kysely";
 import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import type { NewOwnerErrorCode } from "../access/checkNewOwner";
 import type { ScopeAccess } from "../authorization/rules";
 import type { Visibility } from "../authorization/visibility";
 import type { Subject } from "../identity/subject";
@@ -27,6 +28,15 @@ export type ActionContext = {
   // What the caller holds at another scope, or null when that scope no longer resolves. It asks the owner stores, so it
   // is not for use inside a transaction.
   accessAt: (scope: ScopeRef) => Promise<Nullable<ScopeAccess>>;
+  // For an action that creates a scope: call it inside `tx`, before the inserts. The action's target must be the new
+  // scope's parent. It locks what a new owner needs and checks that `owner` may be one: a member of every scope in
+  // `memberOf`, which name existing scopes only, and a live key without an expiry. A user cannot own a scope yet.
+  // It also asks the action's policy again, and answers `forbidden` to a caller that the policy no longer allows.
+  checkNewOwner: (a: {
+    memberOf: readonly ScopeRef[];
+    owner: Subject;
+    tx: Transaction<unknown>;
+  }) => Promise<SuccessOutput | FailureOutput<{ code: NewOwnerErrorCode }>>;
   db: Kysely<unknown>;
   // What the caller holds at the instance, read again inside `tx`, from the key on. For a write at the instance that has
   // locked rows: by then the key may be revoked, or a binding removed.

@@ -67,6 +67,16 @@ describe("instanceOwnerStore", () => {
     ]);
   });
 
+  it("moves nothing within a scope, and asks the database nothing", async () => {
+    const { db, queries } = createTestDb();
+    const within = { id: "a", kind: "workspace" };
+
+    expect(
+      await db.transaction().execute((tx) => instanceOwnerStore.transferAll({ from: "key:1", to: "key:2", tx, within }))
+    ).toStrictEqual([]);
+    expect(queries).toStrictEqual([]);
+  });
+
   it("answers owner_changed when somebody else owns the instance by now", async () => {
     const { result } = await transferWith({ numAffectedRows: 0n });
 

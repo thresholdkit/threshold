@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import { type RunCommand, type RunResult, type defineEngine, catalogCommands } from "@thresholdkit/engine";
 import { type ApplyMessage, applyRequestSchema } from "@thresholdkit/migration-protocol";
@@ -9,6 +9,7 @@ import type { Composition } from "../composition/defineThresholdComposition";
 import type { Notice } from "../composition/defineThresholdModule";
 
 import { defineAccessActions } from "../access/accessActions";
+import { checkNewOwner } from "../access/checkNewOwner";
 import { defineComposedAuthorizer, toOwnerStores } from "../authorization/authorizer";
 import { commandPolicies } from "../authorization/commandPolicies";
 import { toPermissionCatalog } from "../authorization/permissionCatalog";
@@ -125,11 +126,43 @@ export const defineDoor = <TenantRef, Kind extends string>({
       }
 
       const { access, bound, caller, notices, principal, resolution } = passed;
+      const stillAllowed = async ({
+        countsInstance,
+        ownedScopes,
+        tx
+      }: {
+        countsInstance: boolean;
+        ownedScopes: readonly ScopeRef[];
+        tx: Transaction<unknown>;
+      }) => {
+        const again = await findCaller({ db: tx, key: credential });
+
+        if (again === null) {
+          return false;
+        }
+
+        const { chain } = resolution;
+        const instance = countsInstance && again.ownsInstance ? chain.filter(({ kind }) => kind === INSTANCE_KIND) : [];
+        const held = authorizer.accessOwning({ caller: again, chain, ownedScopes: [...instance, ...ownedScopes] });
+
+        return authorizer.allows({ access: async () => held, caller: again, chain, policy: bound.policy });
+      };
       const context: ActionContext = {
         access,
         // The target's answer is the one the gate may already hold.
         accessAt: async (scope) =>
           isSameScope(scope, resolution.chain[0]) ? access() : accessAtScope({ caller, scope }),
+        checkNewOwner: async ({ memberOf, owner, tx }) =>
+          checkNewOwner({
+            chain: resolution.chain,
+            memberOf,
+            owner,
+            owners,
+            principal,
+            scopeKinds: composition.structure.scopeKinds,
+            stillAllowed: async (held) => stillAllowed({ ...held, tx }),
+            tx
+          }),
         db,
         instanceAccess: async ({ tx }) => {
           const again = await findCaller({ db: tx, key: credential });

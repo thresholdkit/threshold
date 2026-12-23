@@ -25,7 +25,12 @@ const MISSING_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f02";
 const DAY_MS = 86_400_000;
 const atWorkspace = `workspace:${WORKSPACE_ID}`;
 
-const owners = defineOwnerStore({ ownedBy: async () => [], ownerOf: async () => null, transfer: async () => ok() });
+const owners = defineOwnerStore({
+  ownedBy: async () => [],
+  ownerOf: async () => null,
+  transfer: async () => ok(),
+  transferAll: async () => []
+});
 const pages = defineThresholdModule({
   name: "pages",
   owners: { workspace: owners },

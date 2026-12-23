@@ -71,7 +71,8 @@ export const regions = defineStructure({
 export const ownerStore = defineOwnerStore({
   ownedBy: async () => [],
   ownerOf: async () => null,
-  transfer: async () => ok()
+  transfer: async () => ok(),
+  transferAll: async () => []
 });
 
 export const createWorkspace = defineAction({

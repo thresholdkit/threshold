@@ -1,3 +1,4 @@
+import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Visibility } from "../authorization/visibility";
@@ -43,6 +44,7 @@ const contextWith = ({
   const context: ActionContext = {
     access: async () => ({ isOwner, permissions: new Set(["catalog:read", "roles:manage"]) }),
     accessAt: async () => null,
+    checkNewOwner: async () => ok(),
     db,
     instanceAccess: async () => ({ isOwner: false, permissions: new Set() }),
     now: new Date(),

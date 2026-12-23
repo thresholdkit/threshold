@@ -1,5 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities";
-
+import { type Nullable, ok } from "@thresholdkit/utilities";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ScopeAccess } from "../authorization/rules";
@@ -87,6 +86,7 @@ const contextWith = ({
   const context: ActionContext = {
     access: accessRead,
     accessAt: async () => null,
+    checkNewOwner: async () => ok(),
     db,
     instanceAccess,
     now: new Date(),

@@ -12,26 +12,6 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    # Keep the image and command equal to the ones in tools/postgresContainer.testUtils.ts.
-    services:
-      postgres:
-        image: postgres:15-alpine
-        command: -c fsync=off
-        env:
-          POSTGRES_USER: integration
-          POSTGRES_PASSWORD: integration
-          POSTGRES_DB: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U integration"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      INTEGRATION_POSTGRES_HOST: localhost
-      INTEGRATION_POSTGRES_PORT: "5432"
-      INTEGRATION_POSTGRES_USER: integration
-      INTEGRATION_POSTGRES_PASSWORD: integration
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

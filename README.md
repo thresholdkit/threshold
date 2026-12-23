@@ -59,15 +59,13 @@ vp test             # run tests
 vp run test:integration  # run integration tests against PostgreSQL
 ```
 
-Unless `INTEGRATION_POSTGRES_HOST` is set (see below), integration tests and `vp run gen:db` start a throwaway PostgreSQL 15 container with [Testcontainers](https://node.testcontainers.org), so they need Docker running.
+Integration tests and `vp run gen:db` start a throwaway PostgreSQL 15 container with [Testcontainers](https://node.testcontainers.org), so they need Docker running.
 
 With rootless Podman, point Testcontainers at the Podman socket before running them:
 
 ```sh
 export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 ```
-
-To use your own PostgreSQL server instead, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts. The user needs the `CREATEDB` privilege.
 
 ## License
 

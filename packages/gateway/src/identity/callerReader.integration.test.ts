@@ -91,11 +91,17 @@ describe("findCaller against Postgres", () => {
 
       expect(caller?.ownsInstance).toBe(false);
       expect(caller?.boundRoles).toHaveLength(2);
-      expect(caller?.boundRoles).toContainEqual({
+      // The query promises no order of permissions.
+      const boundRoles = caller?.boundRoles.map(({ permissions, scope }) => ({
+        permissions: permissions.toSorted(),
+        scope
+      }));
+
+      expect(boundRoles).toContainEqual({
         permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
         scope: { kind: "instance" }
       });
-      expect(caller?.boundRoles).toContainEqual({ permissions: [], scope: { id: SCOPE_ID, kind: "workspace" } });
+      expect(boundRoles).toContainEqual({ permissions: [], scope: { id: SCOPE_ID, kind: "workspace" } });
       expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
         boundRoles: [],
         ownsInstance: true,

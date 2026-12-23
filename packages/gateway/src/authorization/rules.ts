@@ -26,12 +26,12 @@ const roleErrorCodes = {
 const holdsAll = ({ access, permissions }: { access: ScopeAccess; permissions: readonly string[] }) =>
   permissions.every((name) => access.permissions.has(name));
 
-export const isAllowed = ({ access, policy }: { access: ScopeAccess; policy: Policy }) =>
+// An open policy asks for a relation to the target, not for anything `access` holds, so the authorizer answers it.
+export const isAllowed = ({ access, policy }: { access: ScopeAccess; policy: Exclude<Policy, { list: true }> }) =>
   match(policy)
     .returnType<boolean>()
     .with({ permission: P.select(P.string) }, (permission) => access.permissions.has(permission))
     .with({ owner: true }, () => access.isOwner)
-    .with({ list: true }, () => true)
     .exhaustive();
 
 // For granting a role at the scope `access` was computed for.

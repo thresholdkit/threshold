@@ -3,13 +3,13 @@ import type { Nullable } from "@thresholdkit/utilities";
 import type { PermissionCatalog } from "./permissionCatalog";
 
 import { INSTANCE_KIND, type ScopeChain, type ScopeRef } from "../structure/defineStructure";
-import { type ScopeWithId, scopeIdOf } from "../structure/scopeId";
+import { type ScopeWithId, isSameScope } from "../structure/scopeId";
 
 // `ownerScope` owns the role; it is null for a role that any scope can use.
 export type BoundRole = { ownerScope: Nullable<ScopeWithId>; permissions: readonly string[]; scope: ScopeRef };
 
 const includesScope = ({ scope, scopes }: { scope: ScopeRef; scopes: readonly ScopeRef[] }) =>
-  scopes.some((candidate) => candidate.kind === scope.kind && scopeIdOf(candidate) === scopeIdOf(scope));
+  scopes.some((candidate) => isSameScope(candidate, scope));
 
 // The database accepts a binding to another scope's role, so this is what keeps such a role from granting anything.
 export const countsInChain = ({ boundRole, chain }: { boundRole: BoundRole; chain: ScopeChain }) =>

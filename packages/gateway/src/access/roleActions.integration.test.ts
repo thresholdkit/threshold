@@ -26,6 +26,7 @@ const actions = defineRoleActions({
 
 const contextFor = (db: Kysely<unknown>): ActionContext => ({
   access: async () => ({ isOwner: false, permissions: new Set(["catalog:read", "roles:manage"]) }),
+  accessAt: async () => null,
   db,
   instanceAccess: async () => ({ isOwner: false, permissions: new Set() }),
   now: new Date(),

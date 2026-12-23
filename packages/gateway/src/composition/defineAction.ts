@@ -1,12 +1,12 @@
 import type { Kysely, Transaction } from "kysely";
 
-import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { ScopeAccess } from "../authorization/rules";
 import type { Visibility } from "../authorization/visibility";
 import type { Subject } from "../identity/subject";
-import type { Resolution } from "../structure/defineStructure";
+import type { Resolution, ScopeRef } from "../structure/defineStructure";
 
 export const actionClasses = {
   management: "management",
@@ -24,6 +24,9 @@ export type Policy<Permission extends string = string> = { permission: Permissio
 export type ActionContext = {
   // Everything the caller holds at the target.
   access: () => Promise<ScopeAccess>;
+  // What the caller holds at another scope, or null when that scope no longer resolves. It asks the owner stores, so it
+  // is not for use inside a transaction.
+  accessAt: (scope: ScopeRef) => Promise<Nullable<ScopeAccess>>;
   db: Kysely<unknown>;
   // What the caller holds at the instance, read again inside `tx`, from the key on. For a write at the instance that has
   // locked rows: by then the key may be revoked, or a binding removed.

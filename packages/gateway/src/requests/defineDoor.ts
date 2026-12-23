@@ -14,10 +14,12 @@ import { commandPolicies } from "../authorization/commandPolicies";
 import { toPermissionCatalog } from "../authorization/permissionCatalog";
 import { readVisibility } from "../authorization/visibility";
 import { type ActionContext, type ActionDef, type ActionOutput, actionErrorCodes } from "../composition/defineAction";
-import { findCaller } from "../identity/callerReader";
+import { type Caller, findCaller } from "../identity/callerReader";
 import { once } from "../shared/once";
-import { INSTANCE_KIND, type ResolvedTarget, targetKinds } from "../structure/defineStructure";
+import { INSTANCE_KIND, type ResolvedTarget, type ScopeRef, targetKinds } from "../structure/defineStructure";
+import { isSameScope } from "../structure/scopeId";
 import { type GateOperation, type GateRefusal, defineGate } from "./gate";
+import { toTargetScope } from "./targetScope";
 
 export type DoorCall = { credential: Nullable<string>; requestId: string; target: Nullable<string> };
 
@@ -78,10 +80,27 @@ export const defineDoor = <TenantRef, Kind extends string>({
       defineAccessActions({
         catalog,
         membershipKind: composition.structure.membershipKind,
+        owners,
         scopeKinds: composition.structure.scopeKinds
       })
     )
   ]);
+
+  // Null for a scope that the structure no longer has or finds.
+  const accessAtScope = async ({ caller, scope }: { caller: Caller; scope: ScopeRef }) => {
+    const parsed = toTargetScope({
+      scopeKinds: composition.structure.scopeKinds,
+      target: "id" in scope ? `${scope.kind}:${scope.id}` : scope.kind
+    });
+
+    if (!parsed.ok) {
+      return null;
+    }
+
+    const resolved = await composition.structure.resolve({ db, scope: parsed.scope });
+
+    return resolved.ok ? authorizer.accessAt({ caller, chain: resolved.resolution.chain }) : null;
+  };
 
   const toActionOperation = (definition: ActionDef): GateOperation<TenantRef, ActionDef> => ({
     actionClass: definition.class,
@@ -108,6 +127,9 @@ export const defineDoor = <TenantRef, Kind extends string>({
       const { access, bound, caller, notices, principal, resolution } = passed;
       const context: ActionContext = {
         access,
+        // The target's answer is the one the gate may already hold.
+        accessAt: async (scope) =>
+          isSameScope(scope, resolution.chain[0]) ? access() : accessAtScope({ caller, scope }),
         db,
         instanceAccess: async ({ tx }) => {
           const again = await findCaller({ db: tx, key: credential });

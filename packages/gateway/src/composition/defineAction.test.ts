@@ -8,6 +8,7 @@ import { type ActionContext, defineAction } from "./defineAction";
 const { db } = createTestDb();
 const context = {
   access: async () => ({ isOwner: false, permissions: new Set<string>() }),
+  accessAt: async () => null,
   db,
   instanceAccess: async () => ({ isOwner: false, permissions: new Set<string>() }),
   now: new Date(0),

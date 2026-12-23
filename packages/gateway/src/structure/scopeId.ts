@@ -8,6 +8,9 @@ const hasId = (scope: ScopeRef): scope is ScopeWithId => "id" in scope;
 // Owner stores are asked by id, and the instance has none, so its kind stands in.
 export const scopeIdOf = (scope: ScopeRef) => (hasId(scope) ? scope.id : INSTANCE_KIND);
 
+export const isSameScope = (scope: ScopeRef, other: ScopeRef) =>
+  scope.kind === other.kind && scopeIdOf(scope) === scopeIdOf(other);
+
 // The id as the gateway's tables hold it: the instance has none there.
 export const storedScopeIdOf = (scope: ScopeRef) => (hasId(scope) ? scope.id : null);
 

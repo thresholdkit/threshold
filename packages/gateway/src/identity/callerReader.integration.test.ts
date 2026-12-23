@@ -3,8 +3,8 @@ import type { Kysely } from "kysely";
 // Only a server shows that the database's clock decides expiry, that the subject is built in the query, and that the
 // one statement's JSON, arrays and boolean come back as the types declare.
 import { prepareStorage } from "@thresholdkit/postgres";
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
-import { describe, expect, it } from "vite-plus/test";
+import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { describe, expect } from "vite-plus/test";
 
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
@@ -59,10 +59,14 @@ const seedBindings = async ({ db, subject }: { db: Kysely<unknown>; subject: str
     .execute();
 };
 
+const itWithGatewayTrack = createItWithDatabase(({ db }) =>
+  prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })
+);
+
 describe("findCaller against Postgres", () => {
-  it("finds a key that has not expired, and no revoked, expired or unknown key", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
+  itWithGatewayTrack(
+    "finds a key that has not expired, and no revoked, expired or unknown key",
+    async ({ database: { db } }) => {
       const unbound = await insertKey({ db });
       const expiring = await insertKey({ db, expiresAt: new Date(Date.now() + DAY_MS) });
       const revoked = await insertKey({ db, revokedAt: new Date() });
@@ -76,43 +80,40 @@ describe("findCaller against Postgres", () => {
       expect(await findCaller({ db, key: revoked.plaintext })).toBeNull();
       expect(await findCaller({ db, key: expired.plaintext })).toBeNull();
       expect(await findCaller({ db, key: createKey().plaintext })).toBeNull();
+    }
+  );
+
+  itWithGatewayTrack("reads only the caller's bindings and instance ownership", async ({ database: { db } }) => {
+    const owner = await insertKey({ db });
+    const bound = await insertKey({ db });
+    await seedBindings({ db, subject: bound.subject });
+    await gatewayTables(db).insertInto("instance_owner").values({ subject: owner.subject }).execute();
+
+    const caller = await findCaller({ db, key: bound.plaintext });
+
+    expect(caller?.ownsInstance).toBe(false);
+    expect(caller?.boundRoles).toHaveLength(2);
+    // The query promises no order of permissions.
+    const boundRoles = caller?.boundRoles.map(({ ownerScopeId, permissions, scope }) => ({
+      ownerScopeId,
+      permissions: permissions.toSorted(),
+      scope
+    }));
+
+    expect(boundRoles).toContainEqual({
+      ownerScopeId: null,
+      permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
+      scope: { kind: "instance" }
     });
-  });
-
-  it("reads only the caller's bindings and instance ownership", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
-      const owner = await insertKey({ db });
-      const bound = await insertKey({ db });
-      await seedBindings({ db, subject: bound.subject });
-      await gatewayTables(db).insertInto("instance_owner").values({ subject: owner.subject }).execute();
-
-      const caller = await findCaller({ db, key: bound.plaintext });
-
-      expect(caller?.ownsInstance).toBe(false);
-      expect(caller?.boundRoles).toHaveLength(2);
-      // The query promises no order of permissions.
-      const boundRoles = caller?.boundRoles.map(({ ownerScopeId, permissions, scope }) => ({
-        ownerScopeId,
-        permissions: permissions.toSorted(),
-        scope
-      }));
-
-      expect(boundRoles).toContainEqual({
-        ownerScopeId: null,
-        permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
-        scope: { kind: "instance" }
-      });
-      expect(boundRoles).toContainEqual({
-        ownerScopeId: SCOPE_ID,
-        permissions: [],
-        scope: { id: SCOPE_ID, kind: "workspace" }
-      });
-      expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
-        boundRoles: [],
-        ownsInstance: true,
-        subject: owner.subject
-      });
+    expect(boundRoles).toContainEqual({
+      ownerScopeId: SCOPE_ID,
+      permissions: [],
+      scope: { id: SCOPE_ID, kind: "workspace" }
+    });
+    expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
+      boundRoles: [],
+      ownsInstance: true,
+      subject: owner.subject
     });
   });
 });

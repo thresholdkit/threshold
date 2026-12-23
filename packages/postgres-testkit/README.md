@@ -56,6 +56,29 @@ itWithAccounts("sees the accounts table", async ({ accounts, database: { db } })
 });
 ```
 
+Prepare each test's database with `createItWithDatabase`. Its `prepare` runs before every test made from it, even when the test does not read `prepared`, and the test receives what `prepare` returned:
+
+```ts
+import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { sql } from "kysely";
+import { expect } from "vitest";
+
+const itWithAccounts = createItWithDatabase(async ({ db }) => {
+  await sql`create table accounts (name text not null)`.execute(db);
+
+  return "accounts";
+});
+
+itWithAccounts("sees the prepared table", async ({ database: { db }, prepared }) => {
+  const result = await sql<{ name: string }>`select name from accounts`.execute(db);
+
+  expect(prepared).toBe("accounts");
+  expect(result.rows).toStrictEqual([]);
+});
+```
+
+Use `itWithAccounts.for` for table-driven tests, as with `itWithDatabase`. A test that needs an empty database uses `itWithDatabase` instead.
+
 ### Without the fixture
 
 Run a query in a fresh database. Set the connection variables first (see Requirements):
@@ -76,12 +99,13 @@ it("runs a query against a fresh database", async () => {
 
 ## Exports
 
-| Export                                   | What it does                                                                                                                 |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `withTestDatabase(work)`                 | Creates a database named `t_<random>`, runs `work` with `{ connection, db }`, then drops the database, even if `work` throws |
-| `TestDatabase`                           | Type of the object that `work` receives                                                                                      |
-| `itWithDatabase` (from `./vitest`)       | Vitest `it` with a `database` fixture of type `TestDatabase`, made with `withTestDatabase`                                   |
-| `readTestConnection()`, `TestConnection` | Reads the connection settings from the environment; throws if one is missing                                                 |
+| Export                                            | What it does                                                                                                                 |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `withTestDatabase(work)`                          | Creates a database named `t_<random>`, runs `work` with `{ connection, db }`, then drops the database, even if `work` throws |
+| `TestDatabase`                                    | Type of the object that `work` receives                                                                                      |
+| `itWithDatabase` (from `./vitest`)                | Vitest `it` with a `database` fixture of type `TestDatabase`, made with `withTestDatabase`                                   |
+| `createItWithDatabase(prepare)` (from `./vitest`) | Like `itWithDatabase`, plus a `prepared` fixture: `prepare(database)` runs before each test, and its result is `prepared`    |
+| `readTestConnection()`, `TestConnection`          | Reads the connection settings from the environment; throws if one is missing                                                 |
 
 `work` must return every connection it takes. If `work` resolves while a transaction or an unawaited query still holds a connection, `withTestDatabase` closes that connection, drops the database and rejects with an error that names the number of leaked connections. A query still running on a closed connection rejects with its own error. If `work` throws, its own error is the one that rejects, even when cleanup also fails.
 

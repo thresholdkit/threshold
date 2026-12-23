@@ -1,10 +1,10 @@
 // Only a server shows that Postgres accepts this DDL, what the catalog then holds, that down reverses it, and how a check evaluates NULL: a check that yields NULL accepts the row, and only Postgres runs that three-valued logic.
 import { type EngineDB, engineTrack } from "@thresholdkit/engine";
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { createItWithDatabase, itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Insertable, Kysely, PostgresDialect } from "kysely";
 import { Migrator, NO_MIGRATIONS } from "kysely/migration";
 import { DatabaseError, Pool } from "pg";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
 import type { ComponentDescriptor } from "./componentDescriptor";
 
@@ -280,6 +280,8 @@ const descriptors = [engineTrack] satisfies readonly ComponentDescriptor[];
 const prepare = ({ db }: { db: Kysely<unknown> }) =>
   prepareStorage({ components: descriptors, db, mode: reconcileModes.apply, scoping: null });
 
+const itWithEngine = createItWithDatabase(({ db }) => prepare({ db }));
+
 const listTables = async ({ db }: { db: Kysely<unknown> }) => {
   const rows = await db
     .withTables<CatalogTables>()
@@ -524,177 +526,152 @@ const createMigrator = ({ db }: { db: Kysely<unknown> }) => {
 };
 
 describe("engineTrack against Postgres", () => {
-  it("migrates an empty database and then reports current", async () => {
-    await withTestDatabase(async ({ db }) => {
-      const names = Object.keys(await engineTrack.provider.getMigrations());
+  itWithDatabase("migrates an empty database and then reports current", async ({ database: { db } }) => {
+    const names = Object.keys(await engineTrack.provider.getMigrations());
 
-      const first = await prepare({ db });
-      const second = await prepare({ db });
-      const ledgers = await readLedgers({ db });
+    const first = await prepare({ db });
+    const second = await prepare({ db });
+    const ledgers = await readLedgers({ db });
 
-      expect(first).toStrictEqual(expect.objectContaining({ ok: true, state: "codeAhead" }));
-      expect(second).toStrictEqual(expect.objectContaining({ ok: true, state: "current" }));
-      expect(ledgers.get(engineTrack.name)).toStrictEqual(names);
-      expect(names).toHaveLength(MIGRATION_COUNT);
-    });
+    expect(first).toStrictEqual(expect.objectContaining({ ok: true, state: "codeAhead" }));
+    expect(second).toStrictEqual(expect.objectContaining({ ok: true, state: "current" }));
+    expect(ledgers.get(engineTrack.name)).toStrictEqual(names);
+    expect(names).toHaveLength(MIGRATION_COUNT);
   });
 
-  it("has no tenant column", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
+  itWithEngine("has no tenant column", async ({ database: { db } }) => {
+    const columns = await db
+      .withTables<CatalogTables>()
+      .selectFrom("pg_catalog.pg_attribute as a")
+      .innerJoin("pg_catalog.pg_class as c", "c.oid", "a.attrelid")
+      .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "c.relnamespace")
+      .select(["a.attname", "c.relname"])
+      .where("n.nspname", "=", ENGINE_SCHEMA)
+      .where("a.attnum", ">", 0)
+      .where("a.attisdropped", "=", false)
+      .where("a.attname", "like", "%tenant%")
+      .execute();
 
-      const columns = await db
-        .withTables<CatalogTables>()
-        .selectFrom("pg_catalog.pg_attribute as a")
-        .innerJoin("pg_catalog.pg_class as c", "c.oid", "a.attrelid")
-        .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "c.relnamespace")
-        .select(["a.attname", "c.relname"])
-        .where("n.nspname", "=", ENGINE_SCHEMA)
-        .where("a.attnum", ">", 0)
-        .where("a.attisdropped", "=", false)
-        .where("a.attname", "like", "%tenant%")
-        .execute();
-
-      expect(columns).toStrictEqual([]);
-    });
+    expect(columns).toStrictEqual([]);
   });
 
-  it("gives every id column a uuid type and a gen_random_uuid() default", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
+  itWithEngine("gives every id column a uuid type and a gen_random_uuid() default", async ({ database: { db } }) => {
+    const idColumns = await engineColumns({ db }).where("column_name", "=", "id").execute();
+    const wrong = idColumns.filter(
+      ({ column_default, data_type }) => data_type !== UUID_TYPE || column_default !== UUID_DEFAULT
+    );
 
-      const idColumns = await engineColumns({ db }).where("column_name", "=", "id").execute();
-      const wrong = idColumns.filter(
-        ({ column_default, data_type }) => data_type !== UUID_TYPE || column_default !== UUID_DEFAULT
-      );
-
-      expect(wrong).toStrictEqual([]);
-      expect(idColumns).toHaveLength(ID_COLUMN_COUNT);
-      expect(idColumns.map(({ table_name }) => table_name).toSorted()).toStrictEqual(idTables);
-    });
+    expect(wrong).toStrictEqual([]);
+    expect(idColumns).toHaveLength(ID_COLUMN_COUNT);
+    expect(idColumns.map(({ table_name }) => table_name).toSorted()).toStrictEqual(idTables);
   });
 
-  it("keeps the ledger in one table", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
+  itWithEngine("keeps the ledger in one table", async ({ database: { db } }) => {
+    const ledgerColumns = await engineColumns({ db }).where("table_name", "=", "catalog_versions").execute();
+    const staleTables = await db
+      .withTables<CatalogTables>()
+      .selectFrom("pg_catalog.pg_tables")
+      .select("tablename")
+      .where("schemaname", "=", ENGINE_SCHEMA)
+      .where((eb) => eb.or([eb("tablename", "=", "catalog_applied_migrations"), eb("tablename", "like", "%balance%")]))
+      .execute();
+    const staleEnums = await db
+      .withTables<CatalogTables>()
+      .selectFrom("pg_catalog.pg_type as t")
+      .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "t.typnamespace")
+      .select("t.typname")
+      .where("n.nspname", "=", ENGINE_SCHEMA)
+      .where("t.typtype", "=", ENUM_TYPE)
+      .where((eb) => eb.or([eb("t.typname", "like", "%direction%"), eb("t.typname", "like", "%spending%")]))
+      .execute();
 
-      const ledgerColumns = await engineColumns({ db }).where("table_name", "=", "catalog_versions").execute();
-      const staleTables = await db
-        .withTables<CatalogTables>()
-        .selectFrom("pg_catalog.pg_tables")
-        .select("tablename")
-        .where("schemaname", "=", ENGINE_SCHEMA)
-        .where((eb) =>
-          eb.or([eb("tablename", "=", "catalog_applied_migrations"), eb("tablename", "like", "%balance%")])
-        )
-        .execute();
-      const staleEnums = await db
-        .withTables<CatalogTables>()
-        .selectFrom("pg_catalog.pg_type as t")
-        .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "t.typnamespace")
-        .select("t.typname")
-        .where("n.nspname", "=", ENGINE_SCHEMA)
-        .where("t.typtype", "=", ENUM_TYPE)
-        .where((eb) => eb.or([eb("t.typname", "like", "%direction%"), eb("t.typname", "like", "%spending%")]))
-        .execute();
-
-      expect(ledgerColumns.map(({ column_name }) => column_name).toSorted()).toStrictEqual([
-        "checksum",
-        "migration_name",
-        "version"
-      ]);
-      expect(staleTables).toStrictEqual([]);
-      expect(staleEnums).toStrictEqual([]);
-    });
+    expect(ledgerColumns.map(({ column_name }) => column_name).toSorted()).toStrictEqual([
+      "checksum",
+      "migration_name",
+      "version"
+    ]);
+    expect(staleTables).toStrictEqual([]);
+    expect(staleEnums).toStrictEqual([]);
   });
 
-  it("has only valid btree indexes and no nulling foreign key", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
+  itWithEngine("has only valid btree indexes and no nulling foreign key", async ({ database: { db } }) => {
+    const unusableIndexes = await db
+      .withTables<CatalogTables>()
+      .selectFrom("pg_catalog.pg_index as i")
+      .innerJoin("pg_catalog.pg_class as c", "c.oid", "i.indexrelid")
+      .innerJoin("pg_catalog.pg_am as am", "am.oid", "c.relam")
+      .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "c.relnamespace")
+      .select("c.relname")
+      .where("n.nspname", "=", ENGINE_SCHEMA)
+      .where((eb) => eb.or([eb("i.indisvalid", "=", false), eb("am.amname", "<>", BTREE)]))
+      .execute();
+    const nullingKeys = await db
+      .withTables<CatalogTables>()
+      .selectFrom("pg_catalog.pg_constraint as k")
+      .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "k.connamespace")
+      .select("k.conname")
+      .where("n.nspname", "=", ENGINE_SCHEMA)
+      .where("k.contype", "=", FOREIGN_KEY)
+      .where("k.confdeltype", "in", NULLING_DELETE_ACTIONS)
+      .execute();
 
-      const unusableIndexes = await db
-        .withTables<CatalogTables>()
-        .selectFrom("pg_catalog.pg_index as i")
-        .innerJoin("pg_catalog.pg_class as c", "c.oid", "i.indexrelid")
-        .innerJoin("pg_catalog.pg_am as am", "am.oid", "c.relam")
-        .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "c.relnamespace")
-        .select("c.relname")
-        .where("n.nspname", "=", ENGINE_SCHEMA)
-        .where((eb) => eb.or([eb("i.indisvalid", "=", false), eb("am.amname", "<>", BTREE)]))
-        .execute();
-      const nullingKeys = await db
-        .withTables<CatalogTables>()
-        .selectFrom("pg_catalog.pg_constraint as k")
-        .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "k.connamespace")
-        .select("k.conname")
-        .where("n.nspname", "=", ENGINE_SCHEMA)
-        .where("k.contype", "=", FOREIGN_KEY)
-        .where("k.confdeltype", "in", NULLING_DELETE_ACTIONS)
-        .execute();
-
-      expect(unusableIndexes).toStrictEqual([]);
-      expect(nullingKeys).toStrictEqual([]);
-    });
+    expect(unusableIndexes).toStrictEqual([]);
+    expect(nullingKeys).toStrictEqual([]);
   });
 
-  it("down reverses each migration", async () => {
-    await withTestDatabase(async ({ db }) => {
-      const [firstName] = Object.keys(await engineTrack.provider.getMigrations());
-      const migrator = createMigrator({ db });
+  itWithDatabase("down reverses each migration", async ({ database: { db } }) => {
+    const [firstName] = Object.keys(await engineTrack.provider.getMigrations());
+    const migrator = createMigrator({ db });
 
-      const applied = await migrator.migrateToLatest();
-      const rolledBackToFirst = await migrator.migrateTo(firstName ?? NO_MIGRATIONS);
-      const tablesAfterFirst = await listTables({ db });
-      const rolledBackToNone = await migrator.migrateTo(NO_MIGRATIONS);
-      const schemas = await db
-        .withTables<CatalogTables>()
-        .selectFrom("pg_catalog.pg_namespace")
-        .select("nspname")
-        .where("nspname", "=", ENGINE_SCHEMA)
-        .execute();
-      const reapplied = await migrator.migrateToLatest();
-      const tablesAfterReapply = await listTables({ db });
+    const applied = await migrator.migrateToLatest();
+    const rolledBackToFirst = await migrator.migrateTo(firstName ?? NO_MIGRATIONS);
+    const tablesAfterFirst = await listTables({ db });
+    const rolledBackToNone = await migrator.migrateTo(NO_MIGRATIONS);
+    const schemas = await db
+      .withTables<CatalogTables>()
+      .selectFrom("pg_catalog.pg_namespace")
+      .select("nspname")
+      .where("nspname", "=", ENGINE_SCHEMA)
+      .execute();
+    const reapplied = await migrator.migrateToLatest();
+    const tablesAfterReapply = await listTables({ db });
 
-      expect([applied.error, rolledBackToFirst.error, rolledBackToNone.error, reapplied.error]).toStrictEqual([
-        undefined,
-        undefined,
-        undefined,
-        undefined
-      ]);
-      expect(tablesAfterFirst).toStrictEqual(migrationOneTables);
-      expect(schemas).toStrictEqual([]);
-      expect(tablesAfterReapply).toHaveLength(TABLE_COUNT);
-    });
+    expect([applied.error, rolledBackToFirst.error, rolledBackToNone.error, reapplied.error]).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    ]);
+    expect(tablesAfterFirst).toStrictEqual(migrationOneTables);
+    expect(schemas).toStrictEqual([]);
+    expect(tablesAfterReapply).toHaveLength(TABLE_COUNT);
   });
 
-  it("accepts a grant revision whose bounds and kind match its definition", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
-      const engine = engineOf({ db });
+  itWithEngine("accepts a grant revision whose bounds and kind match its definition", async ({ database: { db } }) => {
+    const engine = engineOf({ db });
 
-      const accepted = await insertEach({
-        insert: async ({ index, row }) => {
-          const grantDef = await engine
-            .insertInto("grant_defs")
-            .values({ key: `revision-${index}`, type: row.definitionType })
-            .returning("id")
-            .executeTakeFirstOrThrow();
+    const accepted = await insertEach({
+      insert: async ({ index, row }) => {
+        const grantDef = await engine
+          .insertInto("grant_defs")
+          .values({ key: `revision-${index}`, type: row.definitionType })
+          .returning("id")
+          .executeTakeFirstOrThrow();
 
-          return engine
-            .insertInto("grant_def_revisions")
-            .values({ ...row.values, grant_def_id: grantDef.id, revision: 1 })
-            .execute();
-        },
-        rows: revisionAccepted
-      });
-
-      expect(accepted).toStrictEqual(revisionAccepted.map(() => null));
+        return engine
+          .insertInto("grant_def_revisions")
+          .values({ ...row.values, grant_def_id: grantDef.id, revision: 1 })
+          .execute();
+      },
+      rows: revisionAccepted
     });
+
+    expect(accepted).toStrictEqual(revisionAccepted.map(() => null));
   });
 
-  it("refuses a grant revision whose bounds or kind do not match its definition", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
+  itWithEngine(
+    "refuses a grant revision whose bounds or kind do not match its definition",
+    async ({ database: { db } }) => {
       const engine = engineOf({ db });
 
       const refused = await insertEach({
@@ -714,27 +691,24 @@ describe("engineTrack against Postgres", () => {
       });
 
       expect(refused).toStrictEqual(revisionRefused.map(({ constraint }) => constraint));
+    }
+  );
+
+  itWithEngine("accepts a grant rule value that matches the kind of its plan grant", async ({ database: { db } }) => {
+    const engine = engineOf({ db });
+    const planRevisionId = await createPlanRevision({ engine });
+
+    const accepted = await insertEach({
+      insert: ({ index, row }) => insertValue({ engine, index, planRevisionId, value: row }),
+      rows: valueAccepted
     });
+
+    expect(accepted).toStrictEqual(valueAccepted.map(() => null));
   });
 
-  it("accepts a grant rule value that matches the kind of its plan grant", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
-      const engine = engineOf({ db });
-      const planRevisionId = await createPlanRevision({ engine });
-
-      const accepted = await insertEach({
-        insert: ({ index, row }) => insertValue({ engine, index, planRevisionId, value: row }),
-        rows: valueAccepted
-      });
-
-      expect(accepted).toStrictEqual(valueAccepted.map(() => null));
-    });
-  });
-
-  it("refuses a grant rule value whose kind does not match its grant, one refusal per kind", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
+  itWithEngine(
+    "refuses a grant rule value whose kind does not match its grant, one refusal per kind",
+    async ({ database: { db } }) => {
       const engine = engineOf({ db });
       const planRevisionId = await createPlanRevision({ engine });
 
@@ -744,11 +718,12 @@ describe("engineTrack against Postgres", () => {
       });
 
       expect(refused).toStrictEqual(valueRefused.map(({ constraint }) => constraint));
-    });
-  });
+    }
+  );
 
-  it("refuses an up while a grant definition exists, and leaves the catalog unchanged", async () => {
-    await withTestDatabase(async ({ db }) => {
+  itWithDatabase(
+    "refuses an up while a grant definition exists, and leaves the catalog unchanged",
+    async ({ database: { db } }) => {
       const migrator = createMigrator({ db });
       expect(await migrationError({ migrator, name: await previousMigrationName() })).toBeUndefined();
       await engineOf({ db }).insertInto("grant_defs").values({ key: "grant", type: "boolean" }).execute();
@@ -758,11 +733,12 @@ describe("engineTrack against Postgres", () => {
 
       expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
       expect(await catalogSnapshot({ db })).toStrictEqual(before);
-    });
-  });
+    }
+  );
 
-  it("refuses a down while a grant definition exists, and leaves the catalog unchanged", async () => {
-    await withTestDatabase(async ({ db }) => {
+  itWithDatabase(
+    "refuses a down while a grant definition exists, and leaves the catalog unchanged",
+    async ({ database: { db } }) => {
       const migrator = createMigrator({ db });
       expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
       await engineOf({ db }).insertInto("grant_defs").values({ key: "grant", type: "boolean" }).execute();
@@ -772,40 +748,36 @@ describe("engineTrack against Postgres", () => {
 
       expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
       expect(await catalogSnapshot({ db })).toStrictEqual(before);
-    });
-  });
+    }
+  );
 
-  it("refuses a down without waiting on the grant tables", async () => {
-    await withTestDatabase(async ({ connection, db }) => {
-      const migrator = createMigrator({ db });
-      expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
-      await engineOf({ db }).insertInto("grant_defs").values({ key: "grant", type: "boolean" }).execute();
-      const timedPool = new Pool({ ...connection, max: 2, options: `-c lock_timeout=${LOCK_TIMEOUT_MS}` });
-      const timedDb = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: timedPool }) });
+  itWithDatabase("refuses a down without waiting on the grant tables", async ({ database: { connection, db } }) => {
+    const migrator = createMigrator({ db });
+    expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
+    await engineOf({ db }).insertInto("grant_defs").values({ key: "grant", type: "boolean" }).execute();
+    const timedPool = new Pool({ ...connection, max: 2, options: `-c lock_timeout=${LOCK_TIMEOUT_MS}` });
+    const timedDb = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: timedPool }) });
 
-      try {
-        // The open transaction holds ACCESS SHARE on a grant table until it ends. Only the migration runs under the lock timeout.
-        await db.transaction().execute(async (transaction) => {
-          await engineOf({ db: transaction })
-            .selectFrom("grant_rule_enum_selections")
-            .select("grant_rule_id")
-            .execute();
+    try {
+      // The open transaction holds ACCESS SHARE on a grant table until it ends. Only the migration runs under the lock timeout.
+      await db.transaction().execute(async (transaction) => {
+        await engineOf({ db: transaction }).selectFrom("grant_rule_enum_selections").select("grant_rule_id").execute();
 
-          const error = await migrationError({
-            migrator: createMigrator({ db: timedDb }),
-            name: await previousMigrationName()
-          });
-
-          expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
+        const error = await migrationError({
+          migrator: createMigrator({ db: timedDb }),
+          name: await previousMigrationName()
         });
-      } finally {
-        await timedDb.destroy();
-      }
-    });
+
+        expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
+      });
+    } finally {
+      await timedDb.destroy();
+    }
   });
 
-  it("restores columns, constraints, indexes and enum types after down, and reproduces them on up", async () => {
-    await withTestDatabase(async ({ db }) => {
+  itWithDatabase(
+    "restores columns, constraints, indexes and enum types after down, and reproduces them on up",
+    async ({ database: { db } }) => {
       const migrator = createMigrator({ db });
       const previous = await previousMigrationName();
       const latest = await latestMigrationName();
@@ -821,11 +793,12 @@ describe("engineTrack against Postgres", () => {
       expect(restored).toStrictEqual(before);
       expect(await catalogSnapshot({ db })).toStrictEqual(after);
       expect(after).not.toStrictEqual(before);
-    });
-  });
+    }
+  );
 
-  it("adds the new indexes, NOT NULL columns and foreign key delete actions on up", async () => {
-    await withTestDatabase(async ({ db }) => {
+  itWithDatabase(
+    "adds the new indexes, NOT NULL columns and foreign key delete actions on up",
+    async ({ database: { db } }) => {
       const migrator = createMigrator({ db });
       expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
       const snapshot = await catalogSnapshot({ db });
@@ -853,47 +826,44 @@ describe("engineTrack against Postgres", () => {
         nullableColumns: []
       });
       expect(await listTables({ db })).toHaveLength(TABLE_COUNT);
-    });
-  });
+    }
+  );
 
-  it("refuses an option selection on a grant that is not an enum set", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
-      const engine = engineOf({ db });
-      const planRevisionId = await createPlanRevision({ engine });
-      const setup = await createValueSetup({ definitionType: "enum", engine, index: 0, planRevisionId });
-      await engine
-        .insertInto("grant_rule_values")
+  itWithEngine("refuses an option selection on a grant that is not an enum set", async ({ database: { db } }) => {
+    const engine = engineOf({ db });
+    const planRevisionId = await createPlanRevision({ engine });
+    const setup = await createValueSetup({ definitionType: "enum", engine, index: 0, planRevisionId });
+    await engine
+      .insertInto("grant_rule_values")
+      .values({
+        enum_option_id: setup.optionId,
+        grant_def_id: setup.grantDefId,
+        grant_def_revision_id: setup.grantRevisionId,
+        grant_rule_id: setup.ruleId,
+        grant_type: "enum",
+        plan_def_revision_id: planRevisionId
+      })
+      .execute();
+
+    const refused = await refusedBy({
+      statement: engine
+        .insertInto("grant_rule_enum_selections")
         .values({
-          enum_option_id: setup.optionId,
           grant_def_id: setup.grantDefId,
           grant_def_revision_id: setup.grantRevisionId,
           grant_rule_id: setup.ruleId,
           grant_type: "enum",
-          plan_def_revision_id: planRevisionId
+          option_id: setup.optionId
         })
-        .execute();
-
-      const refused = await refusedBy({
-        statement: engine
-          .insertInto("grant_rule_enum_selections")
-          .values({
-            grant_def_id: setup.grantDefId,
-            grant_def_revision_id: setup.grantRevisionId,
-            grant_rule_id: setup.ruleId,
-            grant_type: "enum",
-            option_id: setup.optionId
-          })
-          .execute()
-      });
-
-      expect(refused).toBe(GRANT_ENUM_SELECTION_TYPE_CHECK);
+        .execute()
     });
+
+    expect(refused).toBe(GRANT_ENUM_SELECTION_TYPE_CHECK);
   });
 
-  it("refuses an individual layer whose custom minutes do not match its period", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
+  itWithEngine(
+    "refuses an individual layer whose custom minutes do not match its period",
+    async ({ database: { db } }) => {
       const engine = engineOf({ db });
       const { entitlementId, limitRevisionId } = await createEntitlement({ engine });
       const insert = ({ index, row }: { index: number; row: LayerValues }) =>
@@ -913,41 +883,38 @@ describe("engineTrack against Postgres", () => {
 
       expect(refused).toStrictEqual(layerRefused.map(() => LIMIT_LAYER_MINUTES_CHECK));
       expect(accepted).toStrictEqual(layerAccepted.map(() => null));
-    });
-  });
+    }
+  );
 
-  it("refuses a pool layer whose custom minutes do not match its period", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await prepare({ db });
-      const engine = engineOf({ db });
-      const { entitlementId, limitDefId } = await createEntitlement({ engine });
-      const pool = await engine
-        .insertInto("pools")
+  itWithEngine("refuses a pool layer whose custom minutes do not match its period", async ({ database: { db } }) => {
+    const engine = engineOf({ db });
+    const { entitlementId, limitDefId } = await createEntitlement({ engine });
+    const pool = await engine
+      .insertInto("pools")
+      .values({
+        entitlement_id: entitlementId,
+        key: "pool",
+        kind: "shared",
+        limit_def_id: limitDefId,
+        sibling_priority: 0
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const insert = ({ index, row }: { index: number; row: LayerValues }) =>
+      engine
+        .insertInto("pool_layers")
         .values({
-          entitlement_id: entitlementId,
-          key: "pool",
-          kind: "shared",
-          limit_def_id: limitDefId,
-          sibling_priority: 0
+          ...row,
+          layer_key: `layer-${index}`,
+          ordinal: row.window_kind === "cycle" ? 1 : index + 2,
+          pool_id: pool.id
         })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      const insert = ({ index, row }: { index: number; row: LayerValues }) =>
-        engine
-          .insertInto("pool_layers")
-          .values({
-            ...row,
-            layer_key: `layer-${index}`,
-            ordinal: row.window_kind === "cycle" ? 1 : index + 2,
-            pool_id: pool.id
-          })
-          .execute();
+        .execute();
 
-      const refused = await insertEach({ insert, rows: layerRefused });
-      const accepted = await insertEach({ insert, rows: layerAccepted });
+    const refused = await insertEach({ insert, rows: layerRefused });
+    const accepted = await insertEach({ insert, rows: layerAccepted });
 
-      expect(refused).toStrictEqual(layerRefused.map(() => POOL_LAYER_MINUTES_CHECK));
-      expect(accepted).toStrictEqual(layerAccepted.map(() => null));
-    });
+    expect(refused).toStrictEqual(layerRefused.map(() => POOL_LAYER_MINUTES_CHECK));
+    expect(accepted).toStrictEqual(layerAccepted.map(() => null));
   });
 });

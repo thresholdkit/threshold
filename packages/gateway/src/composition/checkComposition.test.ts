@@ -22,6 +22,12 @@ describe("checkComposition", () => {
     expect(checkComposition({ modules: [workspaceModule], scopeKinds })).toStrictEqual([]);
   });
 
+  it("reports a structure that does not list the instance first", () => {
+    expect(checkComposition({ modules: [workspaceModule], scopeKinds: ["workspace", "instance"] })).toStrictEqual([
+      'the structure must list scope kind "instance" first'
+    ]);
+  });
+
   it("reports names two modules share", () => {
     const modules = [defineThresholdModule({ ...shared, name: "a" }), defineThresholdModule({ ...shared, name: "b" })];
 

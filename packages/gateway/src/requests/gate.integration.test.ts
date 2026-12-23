@@ -4,16 +4,19 @@ import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createComposedAuthorizer } from "../authorization/authorizer";
+import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaces } from "../composition/composition.testUtils";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { createKey } from "../identity/keyFormat";
-import { createGate } from "./gate";
+import { defineGate } from "./gate";
 
 const BOUND_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const SIBLING_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
+
+const operation = { actionClass: "read", bind: () => "bound", policy: { permission: "catalog:read" } } as const;
+const openOperation = { ...operation, policy: { list: true } } as const;
 
 const pages = defineThresholdModule({
   name: "pages",
@@ -21,7 +24,7 @@ const pages = defineThresholdModule({
   scopeKinds: ["instance", "workspace"]
 });
 
-describe("createGate against Postgres", () => {
+describe("defineGate against Postgres", () => {
   it("passes a key in the workspace it is bound at, and nowhere it has no relation to", async () => {
     await withTestDatabase(async ({ db }) => {
       await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
@@ -46,21 +49,22 @@ describe("createGate against Postgres", () => {
         .values({ role_id: role.id, scope_id: BOUND_ID, scope_kind: "workspace", subject: `key:${id}` })
         .execute();
       const composition = { modules: [pages], structure: workspaces };
-      const gate = createGate({ authorizer: createComposedAuthorizer({ composition, db }), composition, db });
+      const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
       const call = {
         action: "pages.read",
-        actionClass: "read",
         credential: bound.plaintext,
         now: new Date(),
-        policy: { permission: "catalog:read" },
+        operation,
         target: `workspace:${BOUND_ID}`
       } as const;
       const forbidden = { code: "forbidden", ok: false };
 
       expect(await gate(call)).toMatchObject({ ok: true, principal: `key:${id}` });
       expect(await gate({ ...call, target: `workspace:${SIBLING_ID}` })).toStrictEqual(forbidden);
-      expect(await gate({ ...call, policy: { list: true } })).toMatchObject({ ok: true });
-      expect(await gate({ ...call, credential: stranger.plaintext, policy: { list: true } })).toStrictEqual(forbidden);
+      expect(await gate({ ...call, operation: openOperation })).toMatchObject({ ok: true });
+      expect(await gate({ ...call, credential: stranger.plaintext, operation: openOperation })).toStrictEqual(
+        forbidden
+      );
     });
   });
 });

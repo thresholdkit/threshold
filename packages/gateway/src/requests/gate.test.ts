@@ -5,24 +5,29 @@ import type { BoundRole } from "../authorization/effectivePermissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { Structure } from "../structure/defineStructure";
 
-import { createComposedAuthorizer } from "../authorization/authorizer";
+import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaces } from "../composition/composition.testUtils";
 import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createKey } from "../identity/keyFormat";
 import { createTestDb } from "../testing/testDb.testUtils";
-import { createGate } from "./gate";
+import { defineGate } from "./gate";
 
 const { plaintext: key } = createKey();
 const workspaceId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const workspace = { id: workspaceId, kind: "workspace" } as const;
 const notice = { code: "trial", severity: "info" } satisfies Notice;
+const operation = {
+  actionClass: "read",
+  bind: () => "bound",
+  policy: { permission: "pages:read" }
+} as const;
+const openOperation = { ...operation, policy: { list: true } } as const;
 const call = {
   action: "pages.read",
-  actionClass: "read",
   credential: key,
   now: new Date("2026-01-01T00:00:00Z"),
-  policy: { permission: "pages:read" },
+  operation,
   target: `workspace:${workspaceId}`
 } as const;
 const reader = { permissions: ["pages:read"], scope: workspace } satisfies BoundRole;
@@ -73,20 +78,22 @@ const createFixture = ({
     resolve
   } satisfies Structure<unknown, "instance" | "workspace">;
   const composition = { modules: [pages], structure };
-  const gate = createGate({ authorizer: createComposedAuthorizer({ composition, db }), composition, db });
+  const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
 
   return { admission, gate, ownerOf, queries, resolve, steps };
 };
 
-describe("createGate", () => {
+describe("defineGate", () => {
   it("passes a key whose role allows it with the caller statement and resolve", async () => {
     const { gate, queries, steps } = createFixture({ boundRoles: [reader] });
 
     expect(await gate(call)).toStrictEqual({
+      bound: "bound",
       caller: { boundRoles: [reader], ownsInstance: false, subject: "user:1" },
       notices: [notice],
       ok: true,
       principal: "user:1",
+      recheck: expect.any(Function),
       resolution: {
         chain: [workspace, { kind: "instance" }],
         target: { kind: "tenant", tenant: { workspaceId } }
@@ -94,6 +101,16 @@ describe("createGate", () => {
     });
     expect(queries).toHaveLength(2);
     expect(steps).toStrictEqual(["resolve", "admission"]);
+  });
+
+  it("passes the recheck while the work still binds the same thing", async () => {
+    const { gate } = createFixture({ boundRoles: [reader] });
+    // An action binds its own definition, which holds functions.
+    const definition = { run: () => null };
+
+    const passed = await gate({ ...call, operation: { ...operation, bind: () => definition } });
+
+    expect(passed.ok && (await passed.recheck())).toBe(true);
   });
 
   it("authorizes after resolving the target and before admission", async () => {
@@ -144,7 +161,7 @@ describe("createGate", () => {
   it("refuses a missing target when the structure has no default scope", async () => {
     const { db } = createTestDb({ rows: [{ boundRoles: [], ownsInstance: false, subject: "user:1" }] });
     const composition = { modules: [], structure: workspaces };
-    const gate = createGate({ authorizer: createComposedAuthorizer({ composition, db }), composition, db });
+    const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
 
     expect(await gate({ ...call, target: null })).toStrictEqual({ code: "target_missing", ok: false });
   });
@@ -159,12 +176,12 @@ describe("createGate", () => {
     expect(steps).toStrictEqual(["resolve"]);
   });
 
-  it.each([{ policy: call.policy }, { policy: { list: true } as const }])(
-    "forbids a stranger below the instance and runs no admission check: %o",
-    async ({ policy }) => {
+  it.each([{ asked: operation }, { asked: openOperation }])(
+    "forbids a stranger below the instance and runs no admission check: $asked.policy",
+    async ({ asked }) => {
       const { admission, gate } = createFixture({ admits: false });
 
-      expect(await gate({ ...call, policy })).toStrictEqual({ code: "forbidden", ok: false });
+      expect(await gate({ ...call, operation: asked })).toStrictEqual({ code: "forbidden", ok: false });
       expect(admission).not.toHaveBeenCalled();
     }
   );
@@ -172,8 +189,31 @@ describe("createGate", () => {
   it("passes an open policy on a binding in the chain without an owner lookup", async () => {
     const { gate, ownerOf } = createFixture({ boundRoles: [{ permissions: [], scope: workspace }] });
 
-    expect(await gate({ ...call, policy: { list: true } })).toMatchObject({ ok: true });
+    expect(await gate({ ...call, operation: openOperation })).toMatchObject({ ok: true });
     expect(ownerOf).not.toHaveBeenCalled();
+  });
+
+  it("names an unknown action only to a known caller, and reads no target", async () => {
+    const known = createFixture();
+    const unknown = createFixture({ known: false });
+    const nothing = { ...call, operation: null, target: "nonsense" };
+
+    expect(await known.gate(nothing)).toStrictEqual({ code: "unknown_action", ok: false });
+    expect(await unknown.gate(nothing)).toStrictEqual({ code: "unauthenticated", ok: false });
+    expect(known.steps).toStrictEqual([]);
+  });
+
+  it("asks for a tenant only of an authorized caller, and before any admission check", async () => {
+    const needsTenant = { ...operation, bind: () => null };
+    const stranger = createFixture();
+    const allowed = createFixture({ boundRoles: [reader] });
+
+    expect(await stranger.gate({ ...call, operation: needsTenant })).toStrictEqual({ code: "forbidden", ok: false });
+    expect(await allowed.gate({ ...call, operation: needsTenant })).toStrictEqual({
+      code: "tenant_required",
+      ok: false
+    });
+    expect(allowed.admission).not.toHaveBeenCalled();
   });
 
   it("refuses with the reason and notices of the admission check", async () => {

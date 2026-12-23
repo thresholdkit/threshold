@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "@thresholdkit/engine": "workspace:*",
+    "@thresholdkit/migration-protocol": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "kysely": "catalog:",

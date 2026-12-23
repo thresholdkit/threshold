@@ -1,0 +1,165 @@
+import type { Kysely } from "kysely";
+
+import { type RunCommand, type RunResult, type defineEngine, catalogCommands } from "@thresholdkit/engine";
+import { type ApplyMessage, applyRequestSchema } from "@thresholdkit/migration-protocol";
+import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import { match } from "ts-pattern";
+
+import type { Composition } from "../composition/defineThresholdComposition";
+import type { Notice } from "../composition/defineThresholdModule";
+
+import { defineComposedAuthorizer, toOwnerStores } from "../authorization/authorizer";
+import { commandPolicies } from "../authorization/commandPolicies";
+import { readVisibility } from "../authorization/visibility";
+import { type ActionContext, type ActionDef, type ActionOutput, actionErrorCodes } from "../composition/defineAction";
+import { type ResolvedTarget, targetKinds } from "../structure/defineStructure";
+import { type GateOperation, type GateRefusal, defineGate } from "./gate";
+
+export type DoorCall = { credential: Nullable<string>; requestId: string; target: Nullable<string> };
+
+export type DoorOutput<Result> = SuccessOutput<{ notices: readonly Notice[]; result: Result }> | GateRefusal;
+
+export type ApplyResult =
+  | SuccessOutput<{ messages: AsyncIterable<ApplyMessage> }>
+  | FailureOutput<{ code: typeof actionErrorCodes.invalidInput }>;
+
+// Each answer says what the gate decided and what the work returned, and nothing else about the caller.
+export type Door = {
+  act: (a: DoorCall & { action: string; input: unknown }) => Promise<DoorOutput<ActionOutput<unknown>>>;
+  apply: (a: DoorCall & { input: unknown; signal: AbortSignal }) => Promise<DoorOutput<ApplyResult>>;
+  run: <Command extends RunCommand>(a: DoorCall & { command: Command }) => Promise<DoorOutput<RunResult<Command>>>;
+};
+
+const runPolicies = {
+  [catalogCommands.ledger]: commandPolicies[catalogCommands.ledger],
+  [catalogCommands.read]: commandPolicies[catalogCommands.read]
+} satisfies Record<RunCommand["type"], unknown>;
+
+// A Map, so a name such as "constructor" is never found on Object.prototype.
+const runPoliciesByType = new Map(Object.entries(runPolicies));
+
+// The engine works for one tenant, so a target without one cannot be used. A tenant may itself be null.
+const tenantOf = <TenantRef>(target: ResolvedTarget<TenantRef>) =>
+  match(target)
+    .returnType<Nullable<{ tenant: TenantRef }>>()
+    .with({ kind: targetKinds.tenant }, (tenantTarget) => tenantTarget)
+    .with({ kind: targetKinds.instance }, () => null)
+    .exhaustive();
+
+const toCommandOperation = <TenantRef>({
+  class: actionClass,
+  policy
+}: (typeof commandPolicies)[keyof typeof commandPolicies]): GateOperation<TenantRef, { tenant: TenantRef }> => ({
+  actionClass,
+  bind: tenantOf,
+  policy
+});
+
+// Loads on the first call only, and every later call gets the same answer.
+const once = <Value>(load: () => Promise<Value>) => {
+  let loaded: Nullable<Promise<Value>> = null;
+
+  return () => (loaded ??= load());
+};
+
+export const defineDoor = <TenantRef, Kind extends string>({
+  composition,
+  db,
+  engine,
+  issue
+}: {
+  composition: Composition<TenantRef, Kind>;
+  db: Kysely<unknown>;
+} & Pick<ReturnType<typeof defineEngine<TenantRef>>, "engine" | "issue">): Door => {
+  const authorizer = defineComposedAuthorizer({ composition, db });
+  const gate = defineGate({ authorizer, composition, db });
+  const owners = toOwnerStores(composition.modules);
+  const actions = new Map<string, ActionDef>(
+    composition.modules.flatMap(({ actions: declared = {} }) => Object.entries(declared))
+  );
+
+  const toActionOperation = (definition: ActionDef): GateOperation<TenantRef, ActionDef> => ({
+    actionClass: definition.class,
+    bind: () => definition,
+    policy: definition.policy
+  });
+
+  return {
+    act: async ({ action, credential, input, target }) => {
+      const definition = actions.get(action);
+      const now = new Date();
+      const passed = await gate({
+        action,
+        credential,
+        now,
+        operation: definition === undefined ? null : toActionOperation(definition),
+        target
+      });
+
+      if (!passed.ok) {
+        return passed;
+      }
+
+      const { bound, caller, notices, principal, resolution } = passed;
+      const context: ActionContext = {
+        access: once(() => authorizer.accessAt({ caller, chain: resolution.chain })),
+        db,
+        now,
+        principal,
+        // Member by member: the compiler cannot widen Resolution as a whole for a generic Kind.
+        resolution: { chain: resolution.chain, target: resolution.target },
+        visibility: once(() => readVisibility({ caller, db, owners }))
+      };
+
+      return ok({ notices, result: await bound.run({ context, input }) });
+    },
+    apply: async ({ credential, input, requestId, signal, target }) => {
+      const passed = await gate({
+        action: catalogCommands.apply,
+        credential,
+        now: new Date(),
+        operation: toCommandOperation<TenantRef>(commandPolicies[catalogCommands.apply]),
+        target
+      });
+
+      if (!passed.ok) {
+        return passed;
+      }
+
+      const { bound, notices, principal, recheck } = passed;
+      const request = applyRequestSchema.safeParse(input);
+
+      if (!request.success) {
+        return ok({ notices, result: nook({ code: actionErrorCodes.invalidInput }) });
+      }
+
+      const call = issue({
+        actor: principal,
+        command: { request: request.data, type: catalogCommands.apply },
+        requestId,
+        tenant: bound.tenant
+      });
+
+      return ok({ notices, result: ok({ messages: engine.apply({ call, guard: { recheck }, signal }) }) });
+    },
+    run: async ({ command, credential, requestId, target }) => {
+      const policy = runPoliciesByType.get(command.type);
+      const passed = await gate({
+        action: command.type,
+        credential,
+        now: new Date(),
+        operation: policy === undefined ? null : toCommandOperation<TenantRef>(policy),
+        target
+      });
+
+      if (!passed.ok) {
+        return passed;
+      }
+
+      const { bound, notices, principal } = passed;
+      const call = issue({ actor: principal, command, requestId, tenant: bound.tenant });
+
+      return ok({ notices, result: await engine.run(call) });
+    }
+  };
+};

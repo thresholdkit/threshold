@@ -5,7 +5,7 @@ import type { OwnerReader } from "../ownership/defineOwnerStore";
 import type { BoundRole } from "./effectivePermissions";
 
 import { createTestDb } from "../testing/testDb.testUtils";
-import { createAuthorizer } from "./authorizer";
+import { defineAuthorizer } from "./authorizer";
 
 const chain = [{ id: "w1", kind: "workspace" }, { id: "r1", kind: "region" }, { kind: "instance" }] as const;
 const catalog = new Map([
@@ -31,7 +31,7 @@ const createFixture = ({ ownedRegion = "", ownedWorkspace = "" } = {}) => {
   const workspace = ownerOfScope(ownedWorkspace);
   const owners = { region, workspace };
 
-  return { authorizer: createAuthorizer({ catalog, db, owners }), region, workspace };
+  return { authorizer: defineAuthorizer({ catalog, db, owners }), region, workspace };
 };
 
 const callerWith = ({
@@ -43,7 +43,7 @@ const callerWith = ({
   subject: "user:1"
 });
 
-describe("createAuthorizer", () => {
+describe("defineAuthorizer", () => {
   it("allows the owner of a containing scope", async () => {
     const { authorizer } = createFixture({ ownedRegion: "r1" });
     const caller = callerWith();

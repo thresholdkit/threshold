@@ -1,57 +1,71 @@
 import type { Kysely } from "kysely";
 
 import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Authorizer } from "../authorization/authorizer";
 import type { ActionClass, Policy } from "../composition/defineAction";
 import type { Composition } from "../composition/defineThresholdComposition";
 import type { Notice } from "../composition/defineThresholdModule";
 import type { Subject } from "../identity/subject";
-import type { Resolution } from "../structure/defineStructure";
+import type { ResolvedTarget, Resolution } from "../structure/defineStructure";
 
 import { type Caller, findCaller } from "../identity/callerReader";
 import { checkAdmission } from "./admission";
 import { type GateErrorCode, gateErrorCodes } from "./gateErrorCodes";
 import { toTargetScope } from "./targetScope";
 
-type GateRefusal =
+export type GateRefusal =
   | FailureOutput<{ code: Exclude<GateErrorCode, typeof gateErrorCodes.admissionDenied> }>
   | FailureOutput<{ code: typeof gateErrorCodes.admissionDenied; notices: readonly Notice[]; reason: string }>;
 
-export type GateCall = {
-  action: string;
+export type GateOperation<TenantRef, Bound> = {
   actionClass: ActionClass;
+  // What the work takes from the target, or null when it needs a tenant and the target has none.
+  bind: (target: ResolvedTarget<TenantRef>) => Nullable<Bound>;
+  policy: Policy;
+};
+
+export type GateCall<TenantRef, Bound> = {
+  action: string;
   credential: Nullable<string>;
   now: Date;
-  policy: Policy;
+  // Null for a name nothing declares.
+  operation: Nullable<GateOperation<TenantRef, Bound>>;
   target: Nullable<string>;
 };
 
-export type GateOutput<TenantRef, Kind extends string> =
+export type GateOutput<TenantRef, Kind extends string, Bound> =
   | SuccessOutput<{
+      bound: Bound;
       caller: Caller;
       notices: readonly Notice[];
       principal: Subject;
+      // Asks again, from the credential on, whether the caller may still do this, on what was bound at first.
+      recheck: () => Promise<boolean>;
       resolution: Resolution<TenantRef, Kind>;
     }>
   | GateRefusal;
 
-// Steps run in this order and stop at the first refusal.
-export const createGate =
-  <TenantRef, Kind extends string>({
-    authorizer,
-    composition: { modules, structure },
-    db
-  }: {
-    authorizer: Authorizer;
-    composition: Pick<Composition<TenantRef, Kind>, "modules" | "structure">;
-    db: Kysely<unknown>;
-  }) =>
-  async ({ action, actionClass, credential, now, policy, target }: GateCall): Promise<GateOutput<TenantRef, Kind>> => {
+export const defineGate = <TenantRef, Kind extends string>({
+  authorizer,
+  composition: { modules, structure },
+  db
+}: {
+  authorizer: Authorizer;
+  composition: Pick<Composition<TenantRef, Kind>, "modules" | "structure">;
+  db: Kysely<unknown>;
+}) => {
+  const authorize = async <Bound>({ credential, operation, target }: GateCall<TenantRef, Bound>) => {
     const caller = await findCaller({ db, key: credential });
 
     if (caller === null) {
       return nook({ code: gateErrorCodes.unauthenticated });
+    }
+
+    // Only a known caller learns which names exist.
+    if (operation === null) {
+      return nook({ code: gateErrorCodes.unknownAction });
     }
 
     const parsed = toTargetScope({
@@ -72,13 +86,53 @@ export const createGate =
 
     const { resolution } = resolved;
 
-    if (!(await authorizer.allows({ caller, chain: resolution.chain, policy }))) {
+    if (!(await authorizer.allows({ caller, chain: resolution.chain, policy: operation.policy }))) {
       return nook({ code: gateErrorCodes.forbidden });
     }
 
-    const admitted = await checkAdmission({ action, actionClass, chain: resolution.chain, modules, now });
-
-    return admitted.ok
-      ? ok({ caller, notices: admitted.notices, principal: caller.subject, resolution })
-      : nook({ code: gateErrorCodes.admissionDenied, notices: admitted.notices, reason: admitted.reason });
+    return ok({ caller, operation, resolution });
   };
+
+  // Steps run in this order and stop at the first refusal.
+  return async <Bound>(call: GateCall<TenantRef, Bound>): Promise<GateOutput<TenantRef, Kind, Bound>> => {
+    const authorized = await authorize(call);
+
+    if (!authorized.ok) {
+      return authorized;
+    }
+
+    const { caller, operation, resolution } = authorized;
+    const bound = operation.bind(resolution.target);
+
+    // Before admission: a request that can never run is not put to the checks, and its refusal carries no notices.
+    if (bound === null) {
+      return nook({ code: gateErrorCodes.tenantRequired });
+    }
+
+    const admitted = await checkAdmission({
+      action: call.action,
+      actionClass: operation.actionClass,
+      chain: resolution.chain,
+      modules,
+      now: call.now
+    });
+
+    if (!admitted.ok) {
+      return nook({ code: gateErrorCodes.admissionDenied, notices: admitted.notices, reason: admitted.reason });
+    }
+
+    return ok({
+      bound,
+      caller,
+      notices: admitted.notices,
+      principal: caller.subject,
+      recheck: async () => {
+        const again = await authorize(call);
+
+        // A scope can move to another tenant while the work runs, which the policy alone would not notice.
+        return again.ok && isDeepStrictEqual(operation.bind(again.resolution.target), bound);
+      },
+      resolution
+    });
+  };
+};

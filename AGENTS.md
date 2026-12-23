@@ -8,6 +8,7 @@ Where to go, and the basic commands.
 | [docs/contributing.md](docs/contributing.md)           | Required before any change                               |
 | [docs/structure.md](docs/structure.md)                 | Before adding or moving a file                           |
 | [docs/typescript.md](docs/typescript.md)               | Required before writing TypeScript                       |
+| [docs/define-or-create.md](docs/define-or-create.md)   | Before naming a function that builds something           |
 | [docs/backend.md](docs/backend.md)                     | Before server-side work                                  |
 | [docs/database.md](docs/database.md)                   | Required before touching queries, schema or migrations   |
 | [docs/testing.md](docs/testing.md)                     | Required before adding, moving or deleting a test        |

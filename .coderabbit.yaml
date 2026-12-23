@@ -46,6 +46,8 @@ knowledge_base:
         applyTo: "**/*"
       - files: "docs/typescript.md"
         applyTo: "**/*.ts,**/*.tsx"
+      - files: "docs/define-or-create.md"
+        applyTo: "**/*.ts,**/*.tsx"
       - files: "docs/structure.md"
         applyTo: "**/*.ts,**/*.tsx"
       - files: "docs/backend.md"

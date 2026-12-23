@@ -1,16 +1,20 @@
-# Ticking a box on the Renovate dashboard starts a Renovate run right away.
+# Starts a Renovate run right away: when a person ticks a box on the Renovate dashboard, or when a Renovate PR merges.
 name: Renovate trigger
 
 on:
   issues:
     types: [edited]
+  pull_request:
+    types: [closed]
 
 permissions: {}
 
 jobs:
   trigger:
-    # Only edits by a person to the bot's own issue; Renovate's updates to it must not start a run.
-    if: github.event.issue.user.login == 'thresholdkit-renovate[bot]' && github.event.sender.type != 'Bot'
+    # Only edits by a person to the bot's own issue, or a merged Renovate PR. Renovate's own issue updates must not start a run.
+    if: >-
+      (github.event_name == 'issues' && github.event.issue.user.login == 'thresholdkit-renovate[bot]' && github.event.sender.type != 'Bot') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.merged && github.event.pull_request.user.login == 'thresholdkit-renovate[bot]')
     runs-on: ubuntu-latest
     steps:
       - name: Get the app token

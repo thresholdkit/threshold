@@ -30,7 +30,7 @@ The compiler proves coverage, not a reviewer.
 
 - SOLID, DRY, KISS, YAGNI; single responsibility; composition over inheritance; fail fast.
 - Descriptive names, small focused functions.
-- `define*` declares a composition the app owns (`defineTenancy`, `defineEngine`). `create*` builds an instance or an internal part (`createPool`).
+- A function that puts parts together is `define*`. `create*` is for making something new, such as a key or a pool. See [define-or-create.md](define-or-create.md).
 - `async`/`await`, `Promise.all` for concurrency. Prefer immutability, destructuring, template literals and arrow functions; avoid classes.
 - No nested ternaries. Early returns, easiest first.
 - No hard-coded values or magic numbers; use constants.

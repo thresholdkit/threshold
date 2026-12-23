@@ -29,6 +29,36 @@ jobs:
         run: |
           set -euo pipefail
 
+          label_color() {
+            case "$1" in
+              component:api) echo 0e8a16 ;;
+              component:backend) echo 5319e7 ;;
+              component:domain) echo d93f0b ;;
+              component:engine) echo fbca04 ;;
+              component:gateway) echo 1d76db ;;
+              component:lint) echo b60205 ;;
+              component:migration-protocol) echo 006b75 ;;
+              component:postgres) echo f9a8d4 ;;
+              component:postgres-testkit) echo 8d6e63 ;;
+              component:utilities) echo 808080 ;;
+              component:tsconfig) echo 2c3e50 ;;
+              component:docs) echo 00b4d8 ;;
+              component:ci) echo ff8c00 ;;
+              component:deps) echo 9e9d24 ;;
+              component:advanced) echo 800080 ;;
+              component:cloud) echo b5e853 ;;
+              component:core-compat) echo d4a373 ;;
+              component:tenancy-kit) echo 2e8b57 ;;
+              component:tenancy-testkit) echo 37474f ;;
+              *)
+                # Components not listed above get a colour derived from their name.
+                local sum
+                sum=$(printf '%s' "$1" | cksum | cut -d' ' -f1)
+                printf '%06x\n' $(( sum % 16777216 ))
+                ;;
+            esac
+          }
+
           wanted=()
           add_label() {
             local label="$1"
@@ -73,7 +103,7 @@ jobs:
           done < <(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name')
 
           for label in "${wanted[@]}"; do
-            gh label create "$label" --color 1d76db --description "Set by the label-by-component workflow" --force
+            gh label create "$label" --color "$(label_color "$label")" --description "Set by the label-by-component workflow" --force
           done
 
           if (( ${#wanted[@]} > 0 )); then

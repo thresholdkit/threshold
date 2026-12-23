@@ -30,7 +30,7 @@ A reader returns its rows as they are. If code after `.execute()` renames, unwra
 | `row.name ?? fallback`                                      | `eb.fn.coalesce(...)`                                                |
 | Comparing with `new Date()`                                 | `now` from the package's column helpers, so replicas share one clock |
 
-- Reuse the package's `expressions/` helpers and `eb.fn` calls first. If a function is missing, add a small typed helper there. Test its compiled SQL only when the helper has logic of its own (branching, quoting, inlining, type mapping). Do not test that Kysely prints what it was given; type tests and the integration test that runs the migration cover the rest.
+- Reuse the package's `expressions/` helpers and `eb.fn` calls first. If a function is missing, add a small typed helper there, and cover it through the business behaviour that runs the query in an integration test. Test its compiled SQL only when the helper has logic of its own (branching, quoting, inlining, type mapping). Do not test that Kysely prints what it was given; type tests and the integration test that runs the migration cover the rest.
 - `concat($1, id)` fails with `could not determine data type of parameter $1`: PostgreSQL cannot infer the type of a bare parameter there. Use `||`, or cast the parameter.
 - A `$castTo` is a claim the compiler cannot check. Keep it on one column and say in a comment what guarantees it, for example a check constraint. When the claim rests on database behaviour that a mock cannot show, cover it with one narrow integration test.
 - A missing row stays in code: `row?.subject ?? null` is fine.

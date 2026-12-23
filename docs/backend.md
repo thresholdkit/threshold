@@ -47,7 +47,7 @@ Each stage binds identity once, so later operations cannot omit or replace it. K
 3. Keep business decisions in the service; translate infrastructure outcomes to domain outcomes at its boundary.
 4. Implement the port in an adapter near its capability. Query, transaction and protocol mechanics stay there.
 5. Wire adapters and services at the composition boundary.
-6. Test the service with fake ports. When composition binds scope, call through the public stages and assert that identity reaches each operation and results come back. Adapter tests can exercise persistence details separately where useful.
+6. Test the service with fake ports. When composition binds scope, call through the public stages and assert that identity reaches each operation and results come back. Queries are proven against PostgreSQL in integration tests, not in service tests; see [testing](testing.md).
 
 Do not add ports for pure logic, or layers without distinct ownership. Do not put persistence straight into a service to save code.
 

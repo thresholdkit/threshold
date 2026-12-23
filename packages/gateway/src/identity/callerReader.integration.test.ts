@@ -1,0 +1,106 @@
+import type { Kysely } from "kysely";
+
+// Only a server shows that the database's clock decides expiry, that the subject is built in the query, and that the
+// one statement's JSON, arrays and boolean come back as the types declare.
+import { prepareStorage } from "@thresholdkit/postgres";
+import { withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { describe, expect, it } from "vite-plus/test";
+
+import { gatewayTables } from "../database/gatewayTables";
+import { gatewayTrack } from "../database/gatewayTrack";
+import { findCaller } from "./callerReader";
+import { createKey } from "./keyFormat";
+import { subjectSchema } from "./subject";
+
+const DAY_MS = 86_400_000;
+const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
+
+const insertKey = async ({
+  db,
+  expiresAt = null,
+  revokedAt = null
+}: {
+  db: Kysely<unknown>;
+  expiresAt?: Date | null;
+  revokedAt?: Date | null;
+}) => {
+  const { keyHash, plaintext } = createKey();
+  const { id } = await gatewayTables(db)
+    .insertInto("keys")
+    .values({ expires_at: expiresAt, key_hash: keyHash, name: "ci", revoked_at: revokedAt })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  return { plaintext, subject: `key:${id}` };
+};
+
+const seedBindings = async ({ db, subject }: { db: Kysely<unknown>; subject: string }) => {
+  const tables = gatewayTables(db);
+  const admin = await tables
+    .selectFrom("roles")
+    .select("id")
+    .where("name", "=", "admin")
+    .where("scope_kind", "=", "instance")
+    .executeTakeFirstOrThrow();
+
+  await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
+  const empty = await tables
+    .insertInto("roles")
+    .values({ name: "empty", predefined: false, scope_kind: "workspace" })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  await tables
+    .insertInto("role_bindings")
+    .values([
+      { role_id: admin.id, scope_id: null, scope_kind: "instance", subject },
+      { role_id: empty.id, scope_id: SCOPE_ID, scope_kind: "workspace", subject }
+    ])
+    .execute();
+};
+
+describe("findCaller against Postgres", () => {
+  it("finds a key that has not expired, and no revoked, expired or unknown key", async () => {
+    await withTestDatabase(async ({ db }) => {
+      await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
+      const unbound = await insertKey({ db });
+      const expiring = await insertKey({ db, expiresAt: new Date(Date.now() + DAY_MS) });
+      const revoked = await insertKey({ db, revokedAt: new Date() });
+      const expired = await insertKey({ db, expiresAt: new Date(Date.now() - DAY_MS) });
+
+      const caller = await findCaller({ db, key: unbound.plaintext });
+
+      expect(caller).toStrictEqual({ boundRoles: [], ownsInstance: false, subject: unbound.subject });
+      expect(subjectSchema.safeParse(caller?.subject).success).toBe(true);
+      expect(await findCaller({ db, key: expiring.plaintext })).toMatchObject({ subject: expiring.subject });
+      expect(await findCaller({ db, key: revoked.plaintext })).toBeNull();
+      expect(await findCaller({ db, key: expired.plaintext })).toBeNull();
+      expect(await findCaller({ db, key: createKey().plaintext })).toBeNull();
+    });
+  });
+
+  it("reads only the caller's bindings and instance ownership", async () => {
+    await withTestDatabase(async ({ db }) => {
+      await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
+      const owner = await insertKey({ db });
+      const bound = await insertKey({ db });
+      await seedBindings({ db, subject: bound.subject });
+      await gatewayTables(db).insertInto("instance_owner").values({ subject: owner.subject }).execute();
+
+      const caller = await findCaller({ db, key: bound.plaintext });
+
+      expect(caller?.ownsInstance).toBe(false);
+      expect(caller?.boundRoles).toHaveLength(2);
+      expect(caller?.boundRoles).toContainEqual({
+        permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
+        scope: { kind: "instance" }
+      });
+      expect(caller?.boundRoles).toContainEqual({ permissions: [], scope: { id: SCOPE_ID, kind: "workspace" } });
+      expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
+        boundRoles: [],
+        ownsInstance: true,
+        subject: owner.subject
+      });
+    });
+  });
+});

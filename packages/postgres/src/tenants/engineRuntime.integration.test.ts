@@ -1,7 +1,8 @@
 // Only a server shows that an abort removes rows already written and that a retry sees the committed ledger.
 import { type ApplyCommand, type EngineDB, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
-import { describe, expect, it } from "vite-plus/test";
+import { type TestDatabase } from "@thresholdkit/postgres-testkit";
+import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { describe, expect } from "vite-plus/test";
 
 import { createPool } from "../connections/pools";
 import { instanceGate } from "../locks/instanceGate";
@@ -37,12 +38,11 @@ const collect = async <Message>(messages: AsyncIterable<Message>) => {
   return received;
 };
 
-const setUp = async ({
-  connection: { database, host, password, port, user },
-  db
-}: Parameters<Parameters<typeof withTestDatabase>[0]>[0]) => {
-  await prepareStorage({ components: [engineTrack], db, mode: reconcileModes.apply, scoping: null });
+const itWithEngineTrack = createItWithDatabase(({ db }) =>
+  prepareStorage({ components: [engineTrack], db, mode: reconcileModes.apply, scoping: null })
+);
 
+const setUp = async ({ connection: { database, host, password, port, user }, db }: TestDatabase) => {
   const pool = createPool({
     connection: { database, host, port, ssl: false, user },
     limits,
@@ -81,59 +81,55 @@ const setUp = async ({
 };
 
 describe("the engine runtime against Postgres", () => {
-  it("an abort mid-apply rolls back and writes no ledger row", async () => {
-    await withTestDatabase(async (database) => {
-      const { applyCall, countRows, engine, pool, readLedger } = await setUp(database);
+  itWithEngineTrack("an abort mid-apply rolls back and writes no ledger row", async ({ database }) => {
+    const { applyCall, countRows, engine, pool, readLedger } = await setUp(database);
 
-      try {
-        const controller = new AbortController();
-        const aborting = {
-          recheck: async () => {
-            controller.abort();
+    try {
+      const controller = new AbortController();
+      const aborting = {
+        recheck: async () => {
+          controller.abort();
 
-            return true;
-          }
-        };
+          return true;
+        }
+      };
 
-        const aborted = await collect(engine.apply({ call: applyCall(), guard: aborting, signal: controller.signal }));
+      const aborted = await collect(engine.apply({ call: applyCall(), guard: aborting, signal: controller.signal }));
 
-        expect(aborted.map(({ type }) => type)).not.toContain("done");
-        expect(await readLedger()).toStrictEqual([]);
-        expect(await countRows()).toBe(0);
+      expect(aborted.map(({ type }) => type)).not.toContain("done");
+      expect(await readLedger()).toStrictEqual([]);
+      expect(await countRows()).toBe(0);
 
-        const retried = await collect(
-          engine.apply({
-            call: applyCall(),
-            guard: { recheck: async () => true },
-            signal: new AbortController().signal
-          })
-        );
+      const retried = await collect(
+        engine.apply({
+          call: applyCall(),
+          guard: { recheck: async () => true },
+          signal: new AbortController().signal
+        })
+      );
 
-        expect(retried.at(-1)).toMatchObject({ after: 1, before: null, type: "done" });
-      } finally {
-        await pool.end();
-      }
-    });
+      expect(retried.at(-1)).toMatchObject({ after: 1, before: null, type: "done" });
+    } finally {
+      await pool.end();
+    }
   });
 
-  it("a retry after a lost done answers alreadyApplied", async () => {
-    await withTestDatabase(async (database) => {
-      const { applyCall, engine, pool, readLedger } = await setUp(database);
+  itWithEngineTrack("a retry after a lost done answers alreadyApplied", async ({ database }) => {
+    const { applyCall, engine, pool, readLedger } = await setUp(database);
 
-      try {
-        const guard = { recheck: async () => true };
+    try {
+      const guard = { recheck: async () => true };
 
-        await collect(engine.apply({ call: applyCall(), guard, signal: new AbortController().signal }));
+      await collect(engine.apply({ call: applyCall(), guard, signal: new AbortController().signal }));
 
-        const retried = await collect(engine.apply({ call: applyCall(), guard, signal: new AbortController().signal }));
+      const retried = await collect(engine.apply({ call: applyCall(), guard, signal: new AbortController().signal }));
 
-        expect(retried).toStrictEqual([
-          { code: "alreadyApplied", detail: `Migration ${MIGRATION} is already applied`, type: "error" }
-        ]);
-        expect(await readLedger()).toStrictEqual([{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }]);
-      } finally {
-        await pool.end();
-      }
-    });
+      expect(retried).toStrictEqual([
+        { code: "alreadyApplied", detail: `Migration ${MIGRATION} is already applied`, type: "error" }
+      ]);
+      expect(await readLedger()).toStrictEqual([{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }]);
+    } finally {
+      await pool.end();
+    }
   });
 });

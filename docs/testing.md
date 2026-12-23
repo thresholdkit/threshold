@@ -42,6 +42,7 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 - Only for what mocks cannot prove: rollback, locking and concurrency, real constraints and cascades, migration up and down on a disposable database, planner and index behaviour. State the rationale and keep the scope narrow. Otherwise use unit tests, type checking, migration review and read-only database inspection.
 - Open each file with a short comment on what mocks cannot prove there.
 - Each test creates its own database and drops it, with the `itWithDatabase` fixture or `withTestDatabase` from [`@thresholdkit/postgres-testkit`](../packages/postgres-testkit/README.md). No compose file.
+- Setup that several tests repeat goes in `createItWithDatabase`, which runs it on each test's own database.
 - Setup, Docker or Podman, and using your own server: [README](../README.md#development).
 - The test run starts PostgreSQL from `tools/postgresContainer.testUtils.ts`. CI declares a service in `.github/workflows/integration.yml` instead. Keep its image and command equal to the helper's.
 - Keep testcontainers out of published packages.

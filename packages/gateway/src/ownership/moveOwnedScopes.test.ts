@@ -34,8 +34,8 @@ describe("moveOwnedScopes", () => {
       result: { ok: true },
       steps: [
         ["transfer", "workspace", "w", "key:1", "key:2"],
-        ["transferAll", "board", workspace, "key:1", "key:2"],
-        ["transferAll", "card", workspace, "key:1", "key:2"]
+        ["transferAll", "board", workspace, ["key:1"], "key:2"],
+        ["transferAll", "card", workspace, ["key:1"], "key:2"]
       ]
     });
   });
@@ -49,13 +49,21 @@ describe("moveOwnedScopes", () => {
 });
 
 describe("moveScopes", () => {
-  it("moves kind by kind for every owner, and returns what moved", async () => {
+  it("asks each kind once for all the owners, outermost first, and returns what moved", async () => {
     const steps: unknown[] = [];
     const { db } = createTestDb();
     const board = createMemoryOwnerStore({ kind: "board", owners: {}, steps });
     const workspaces = createMemoryOwnerStore({ kind: "workspace", owners: {}, steps });
-    board.transferAll.mockResolvedValueOnce(["b"]);
-    workspaces.transferAll.mockResolvedValueOnce(["w"]);
+    board.transferAll.mockImplementation(async ({ previousOwners }) => {
+      steps.push(["board", previousOwners]);
+
+      return ["b"];
+    });
+    workspaces.transferAll.mockImplementation(async ({ previousOwners }) => {
+      steps.push(["workspace", previousOwners]);
+
+      return ["w"];
+    });
     const owners = { board, workspace: workspaces };
     const moved = await db.transaction().execute((tx) =>
       moveScopes({
@@ -72,9 +80,9 @@ describe("moveScopes", () => {
       { id: "w", kind: "workspace" },
       { id: "b", kind: "board" }
     ]);
-    // The outer kind is done for every owner before the inner one starts.
-    expect(Math.max(...workspaces.transferAll.mock.invocationCallOrder)).toBeLessThan(
-      Math.min(...board.transferAll.mock.invocationCallOrder)
-    );
+    expect(steps).toStrictEqual([
+      ["workspace", ["key:1", "key:2"]],
+      ["board", ["key:1", "key:2"]]
+    ]);
   });
 });

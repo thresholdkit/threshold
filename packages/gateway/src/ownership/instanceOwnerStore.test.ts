@@ -29,12 +29,12 @@ describe("instanceOwnerStore", () => {
     const owner = createTestDb({ rows: [{ subject: "user:1" }] });
     const other = createTestDb();
 
-    expect(await instanceOwnerStore.ownedBy({ db: owner.db, subject: "user:1" })).toStrictEqual(["instance"]);
-    expect(await instanceOwnerStore.ownedBy({ db: other.db, subject: "user:2" })).toStrictEqual([]);
+    expect(await instanceOwnerStore.ownedBy({ db: owner.db, subjects: ["user:1"] })).toStrictEqual(["instance"]);
+    expect(await instanceOwnerStore.ownedBy({ db: other.db, subjects: ["user:2"] })).toStrictEqual([]);
     expect(other.queries).toStrictEqual([
       {
-        parameters: ["user:2"],
-        sql: `select "subject" from "gateway"."instance_owner" where "subject" = $1`
+        parameters: [["user:2"]],
+        sql: `select "subject" from "gateway"."instance_owner" where "subject" = any($1)`
       }
     ]);
   });
@@ -72,7 +72,9 @@ describe("instanceOwnerStore", () => {
     const within = { id: "a", kind: "workspace" };
 
     expect(
-      await db.transaction().execute((tx) => instanceOwnerStore.transferAll({ from: "key:1", to: "key:2", tx, within }))
+      await db
+        .transaction()
+        .execute((tx) => instanceOwnerStore.transferAll({ previousOwners: ["key:1"], to: "key:2", tx, within }))
     ).toStrictEqual([]);
     expect(queries).toStrictEqual([]);
   });

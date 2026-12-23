@@ -259,7 +259,7 @@ describe("keys.revoke", () => {
     expect(await revoke.run({ context, input: { keyId: CALLER_ID.toUpperCase() } })).toStrictEqual(revoked);
     expect(accessRead).not.toHaveBeenCalled();
     expect(queries[0]?.parameters).toStrictEqual([CALLER_ID]);
-    expect(queries[1]?.parameters).toStrictEqual([caller]);
+    expect(queries[1]?.parameters).toStrictEqual([[caller]]);
     expect(transactions).toStrictEqual(["begin read committed", "commit"]);
   });
 

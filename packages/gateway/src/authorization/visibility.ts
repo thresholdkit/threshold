@@ -35,7 +35,7 @@ export const readVisibility = ({
     owned: once(async () => {
       const ownedPerKind = await Promise.all(
         Object.entries(owners).map(async ([kind, store]) => {
-          const ids = await store.ownedBy({ db, subject: caller.subject });
+          const ids = await store.ownedBy({ db, subjects: [caller.subject] });
 
           return ids.map((id) => ({ id, kind }));
         })

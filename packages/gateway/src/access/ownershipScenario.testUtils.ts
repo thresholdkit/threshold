@@ -70,8 +70,12 @@ const toSubject = (row: { owner: string } | undefined) => (row === undefined ? n
 
 const defineWorkspaceOwners = () =>
   defineOwnerStore({
-    ownedBy: async ({ db, subject }) => {
-      const rows = await scopesOf(db).selectFrom("workspaces").select("id").where("owner", "=", subject).execute();
+    ownedBy: async ({ db, subjects }) => {
+      const rows = await scopesOf(db)
+        .selectFrom("workspaces")
+        .select("id")
+        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
+        .execute();
 
       return rows.map(({ id }) => id);
     },
@@ -90,7 +94,7 @@ const defineWorkspaceOwners = () =>
           .execute()
       ),
     // A workspace is inside no other scope than the instance.
-    transferAll: async ({ from, to, tx, within }) => {
+    transferAll: async ({ previousOwners, to, tx, within }) => {
       if (within !== null) {
         return [];
       }
@@ -98,7 +102,7 @@ const defineWorkspaceOwners = () =>
       const rows = await scopesOf(tx)
         .updateTable("workspaces")
         .set({ owner: to })
-        .where("owner", "=", from)
+        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))))
         .returning("id")
         .execute();
 
@@ -108,13 +112,17 @@ const defineWorkspaceOwners = () =>
 
 const defineBoardOwners = (pauses: Pauses) =>
   defineOwnerStore({
-    ownedBy: async ({ db, subject }) => {
+    ownedBy: async ({ db, subjects }) => {
       // Only `keys.revoke` asks here inside a transaction, after it has revoked the key.
       if (db.isTransaction) {
         await pauses.ownedBy?.(db as Transaction<unknown>);
       }
 
-      const rows = await scopesOf(db).selectFrom("boards").select("id").where("owner", "=", subject).execute();
+      const rows = await scopesOf(db)
+        .selectFrom("boards")
+        .select("id")
+        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
+        .execute();
 
       return rows.map(({ id }) => id);
     },
@@ -133,9 +141,12 @@ const defineBoardOwners = (pauses: Pauses) =>
           .execute()
       );
     },
-    transferAll: async ({ from, to, tx, within }) => {
+    transferAll: async ({ previousOwners, to, tx, within }) => {
       await pauses.transferAll?.(tx);
-      let move = scopesOf(tx).updateTable("boards").set({ owner: to }).where("owner", "=", from);
+      let move = scopesOf(tx)
+        .updateTable("boards")
+        .set({ owner: to })
+        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))));
 
       if (within !== null) {
         // Only a workspace contains boards, and another scope may have the same id.
@@ -156,8 +167,12 @@ type TenantRef = z.output<typeof workspaceTenancy.schema>;
 
 const defineCardOwners = () =>
   defineOwnerStore({
-    ownedBy: async ({ db, subject }) => {
-      const rows = await scopesOf(db).selectFrom("cards").select("id").where("owner", "=", subject).execute();
+    ownedBy: async ({ db, subjects }) => {
+      const rows = await scopesOf(db)
+        .selectFrom("cards")
+        .select("id")
+        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
+        .execute();
 
       return rows.map(({ id }) => id);
     },
@@ -173,8 +188,11 @@ const defineCardOwners = () =>
           .returning("id")
           .execute()
       ),
-    transferAll: async ({ from, to, tx, within }) => {
-      let move = scopesOf(tx).updateTable("cards").set({ owner: to }).where("owner", "=", from);
+    transferAll: async ({ previousOwners, to, tx, within }) => {
+      let move = scopesOf(tx)
+        .updateTable("cards")
+        .set({ owner: to })
+        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))));
 
       if (within !== null) {
         const column = CARD_SCOPE_COLUMNS.get(within.kind);

@@ -43,6 +43,6 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 - Open each file with a short comment on what mocks cannot prove there.
 - Each test creates its own database and drops it, with the `itWithDatabase` fixture or `withTestDatabase` from [`@thresholdkit/postgres-testkit`](../packages/postgres-testkit/README.md). No compose file.
 - Setup that several tests repeat goes in `createItWithDatabase`, which runs it on each test's own database.
-- Setup, Docker or Podman, and using your own server: [README](../README.md#development).
-- The test run starts PostgreSQL from `tools/postgresContainer.testUtils.ts`. CI declares a service in `.github/workflows/integration.yml` instead. Keep its image and command equal to the helper's.
+- Setup, Docker or Podman: [README](../README.md#development).
+- The test run starts PostgreSQL via Testcontainers from `tools/postgresContainer.testUtils.ts`, locally and in CI.
 - Keep testcontainers out of published packages.

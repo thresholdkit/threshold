@@ -33,7 +33,7 @@ Integration tests need PostgreSQL. With Docker running, run them and they start 
 vp run test:integration
 ```
 
-To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts. The user needs the `CREATEDB` privilege. The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#development) covers Podman and the details.
+The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#development) covers Podman and the details.
 
 ## Layout
 

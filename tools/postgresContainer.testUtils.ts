@@ -2,33 +2,17 @@ import { PostgreSqlContainer } from "@testcontainers/postgresql";
 
 // 15 is the oldest PostgreSQL major the testkit supports.
 const POSTGRES_IMAGE = "postgres:15-alpine";
-const POSTGRES_DATABASE = "postgres";
-const POSTGRES_USER = "threshold";
-const POSTGRES_PASSWORD = "threshold";
-// The server is thrown away, so durability buys nothing, and dropping each test's database is far slower with it.
-const POSTGRES_COMMAND = ["postgres", "-c", "fsync=off"];
+const HOST_KEY = "INTEGRATION_POSTGRES_HOST";
+const PORT_KEY = "INTEGRATION_POSTGRES_PORT";
+const USER_KEY = "INTEGRATION_POSTGRES_USER";
+const PASSWORD_KEY = "INTEGRATION_POSTGRES_PASSWORD";
 
-const ENV_PREFIX = "INTEGRATION_POSTGRES_";
-const HOST_KEY = `${ENV_PREFIX}HOST`;
-const PORT_KEY = `${ENV_PREFIX}PORT`;
-const USER_KEY = `${ENV_PREFIX}USER`;
-const PASSWORD_KEY = `${ENV_PREFIX}PASSWORD`;
-
-type StopPostgres = () => Promise<void>;
-
-const noop: StopPostgres = async () => {};
-
-// An existing server (HOST already set) wins, so a run never starts a container it would not use.
-const startIntegrationPostgres = async (): Promise<StopPostgres> => {
-  if (process.env[HOST_KEY]) {
-    return noop;
-  }
-
+// Runs once before the integration tests and returns the teardown that stops the container.
+export default async function startIntegrationPostgres(): Promise<() => Promise<void>> {
+  // The image's default login is a superuser, which the tests need to create databases and roles.
   const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
-    .withDatabase(POSTGRES_DATABASE)
-    .withUsername(POSTGRES_USER)
-    .withPassword(POSTGRES_PASSWORD)
-    .withCommand(POSTGRES_COMMAND)
+    // The server is thrown away, so durability buys nothing and dropping each test database is far slower with it.
+    .withCommand(["postgres", "-c", "fsync=off"])
     .start();
 
   process.env[HOST_KEY] = container.getHost();
@@ -39,7 +23,4 @@ const startIntegrationPostgres = async (): Promise<StopPostgres> => {
   return async () => {
     await container.stop();
   };
-};
-
-// Vitest globalSetup: the returned function is the teardown.
-export default startIntegrationPostgres;
+}

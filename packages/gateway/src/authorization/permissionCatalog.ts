@@ -1,3 +1,5 @@
+import { unique } from "@thresholdkit/utilities";
+
 import type { ThresholdModule } from "../composition/defineThresholdModule";
 
 import { INSTANCE_KIND } from "../structure/defineStructure";
@@ -16,6 +18,6 @@ export const toPermissionCatalog = ({
   new Map([
     ...Object.values(accessPermissions).map((name) => [name, scopeKinds] as const),
     // Roles are made at the instance and at the membership scope, which may be the instance.
-    [accessPermissions.rolesManage, [...new Set([INSTANCE_KIND, membershipKind])]],
+    [accessPermissions.rolesManage, unique([INSTANCE_KIND, membershipKind])],
     ...modules.flatMap(({ permissions = {} }) => Object.entries(permissions))
   ]);

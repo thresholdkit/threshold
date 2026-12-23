@@ -45,11 +45,6 @@ jobs:
               component:docs) echo 00b4d8 ;;
               component:ci) echo ff8c00 ;;
               component:deps) echo 9e9d24 ;;
-              component:advanced) echo 800080 ;;
-              component:cloud) echo b5e853 ;;
-              component:core-compat) echo d4a373 ;;
-              component:tenancy-kit) echo 2e8b57 ;;
-              component:tenancy-testkit) echo 37474f ;;
               *)
                 # Components not listed above get a colour derived from their name.
                 local sum

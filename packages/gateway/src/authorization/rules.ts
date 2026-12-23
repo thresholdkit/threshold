@@ -47,8 +47,8 @@ export const checkGrant = ({ access, role, targetKind }: { access: ScopeAccess; 
   return holdsAll({ access, permissions: role.permissions }) ? ok() : nook({ code: grantErrorCodes.escalation });
 };
 
-// `access` is the creator's at the instance. The catalog decides which names exist: only it knows the kinds they apply
-// at, and the database may still hold a name the code has dropped.
+// `access` is the creator's where the role is made. The catalog decides which names exist: only it knows the kinds they
+// apply at, and the database may still hold a name the code has dropped.
 export const checkNewRole = ({
   access,
   catalog,
@@ -70,5 +70,8 @@ export const checkNewRole = ({
     return nook({ code: roleErrorCodes.permissionNotApplicable });
   }
 
-  return holdsAll({ access, permissions: role.permissions }) ? ok() : nook({ code: roleErrorCodes.escalation });
+  // An owner holds every permission that applies at the role's kind, also one that applies only inside its own scope.
+  return access.isOwner || holdsAll({ access, permissions: role.permissions })
+    ? ok()
+    : nook({ code: roleErrorCodes.escalation });
 };

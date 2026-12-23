@@ -144,7 +144,7 @@ if (answer.ok) {
 
 The Door has three methods:
 
-- `act` runs a module action, named by `action`, on `input`.
+- `act` runs a module action or a [role action](#manage-roles), named by `action`, on `input`.
 - `run` runs an engine command that reads: `catalog.read` or `catalog.ledger`.
 - `apply` runs `catalog.apply`. It parses `input` as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection.
 
@@ -165,9 +165,11 @@ A request that passes returns `ok`, the `notices` of the admission checks and th
 
 ### Add a scope kind
 
-A scope kind is a level inside the instance, such as `workspace`. Add it to the structure. The structure's `resolve` turns each scope into a chain and a target. The chain starts with the scope itself and ends with the instance. The target says what a request acts on. The id that `resolve` receives may be any text a request sent: `resolve` checks it and puts the id as stored into the chain, because bindings and owners are matched against that id.
+A scope kind is a level inside the instance, such as `workspace`. Add it to the structure. The structure's `resolve` turns each scope into a chain and a target. The chain starts with the scope itself and ends with the instance. The target says what a request acts on. The id that `resolve` receives may be any text a request sent: `resolve` checks it and puts the id as stored into the chain, because bindings and owners are matched against the scope's kind and id.
 
 List the scope kinds outermost first, so `instance` comes first.
+
+Let the server make a random UUID for each scope, and never take one from a request.
 
 Here the app has no tenants, so every target has the tenant `null`, as in `instanceOnly`. A workspace that the app does not store cannot be resolved.
 
@@ -279,7 +281,7 @@ Add a test that migrates an empty database and compares the names in `gateway.sc
 
 ### Give a scope its own roles
 
-A role without an owner can be used at every scope of its kind. A role that a scope owns grants permissions only when the request targets that scope or a scope inside it, and the role is bound on the target or on a scope that contains it. A binding elsewhere to such a role grants nothing. The database does not refuse that binding. Two scopes can each have a role with the same name.
+A role without an owner can be used at every scope of its kind. A role that a scope owns grants permissions only when the request targets that scope or a scope inside it, and the role is bound on the target or on a scope that contains it. A binding elsewhere to such a role grants nothing. The database does not refuse that binding. A scope is named by its kind and its id. Two scopes can each have a role with the same name.
 
 `createScopeRoles` inserts roles with their permissions, owned by one scope. Call it in the transaction that creates the scope, so that the scope never exists without its roles:
 
@@ -299,7 +301,7 @@ await db.transaction().execute(async (tx) => {
   await insertWorkspace({ id, tx });
   await createScopeRoles({
     roles: [{ name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" }],
-    scopeId: id,
+    scope: { id, kind: "workspace" },
     tx
   });
 });
@@ -308,6 +310,42 @@ await db.transaction().execute(async (tx) => {
 The scope kind `workspace` must be in the database already, as [a module adds it](#adding-scope-kinds-and-permissions). An instance role cannot have an owner. The function is for the roles that the app gives every new scope, and marks them as predefined. It checks no caller, and it does not check that a permission applies at the role's kind. A permission that does not apply there grants nothing.
 
 Write owned roles only after every replica runs a version that knows role owners, because an older one lets such a role grant wherever it is bound. The migration that added owners refuses to be reversed while a role has one.
+
+### Manage roles
+
+The Door's `act` runs three role actions of the gateway. No module declares them.
+
+| Action         | Input                              | Who may run it           | What it does                       |
+| -------------- | ---------------------------------- | ------------------------ | ---------------------------------- |
+| `roles.create` | `{ name, scopeKind, permissions }` | holder of `roles:manage` | adds a role and returns its `id`   |
+| `roles.delete` | `{ roleId }`                       | holder of `roles:manage` | deletes a role of the target       |
+| `roles.list`   | `{}`                               | open                     | returns `roles` the caller may see |
+
+`roles:manage` applies at the instance and at the structure's `membershipKind`, the kind of scope that a new owner must already belong to. It may be the instance itself. A role of that kind which already stores `roles:manage` was ignored until now and starts to grant it, so check such roles before upgrading.
+
+`roles.create` makes an instance role at the instance, and a role of any other kind at the membership scope, which then owns it. When the membership kind is the instance, such a role has no owner. A creator gives only permissions that it holds at the target. An owner of the target, or of a scope that contains it, may give every permission that applies at the role's kind. A role cannot be changed after it is created. A name has 1 to 64 characters, with no control or format character and no space at either end.
+
+`roles.delete` deletes only a role that the target owns, or at the instance a role without an owner. A predefined role can be deleted too.
+
+`roles.list` returns roles of the structure's scope kinds, with their permissions:
+
+- every role without an owner, except instance roles;
+- instance roles, to a caller that owns the instance or has a role bound at it;
+- the roles that the scopes in the target's chain own, so another scope's roles never appear.
+
+Below the instance, the [open policy](#add-an-action) lets only a caller related to the chain run the list. Such a caller sees the roles of every scope in it, also of the scopes that contain the one it is bound on.
+
+The list has no pages. The actions fail with these codes, besides `invalid_input`:
+
+| Code                        | Why                                                         |
+| --------------------------- | ----------------------------------------------------------- |
+| `kind_mismatch`             | a role of this kind is not created at this target           |
+| `unknown_permission`        | no module declares a permission, and it is not built in     |
+| `permission_not_applicable` | a permission does not apply at the role's kind              |
+| `escalation`                | the caller may not give a permission it does not hold       |
+| `conflict`                  | the same owner, or no owner, already has this name and kind |
+| `role_not_found`            | the target has no such role, also when another scope has it |
+| `role_in_use`               | a binding names the role                                    |
 
 ### Add tenants
 

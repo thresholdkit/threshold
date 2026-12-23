@@ -1,0 +1,128 @@
+import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
+
+import { getErrorConstraint } from "@thresholdkit/engine";
+import { type Nullable, nook, ok } from "@thresholdkit/utilities";
+
+import type { GatewayDB } from "../database/gatewayDb";
+import type { ScopeWithId } from "../structure/scopeId";
+
+import { ownerScope } from "../database/expressions/ownerScope";
+import { gatewayTables } from "../database/gatewayTables";
+import { array } from "../identity/expressions/array";
+import { INSTANCE_KIND } from "../structure/defineStructure";
+import { accessErrorCodes } from "./accessErrorCodes";
+
+// The foreign key that keeps a role while a binding names it.
+const BOUND_ROLE_CONSTRAINT = "role_bindings_role_fk";
+
+// Owned by exactly this scope. A null scope matches the roles without an owner: a check constraint makes the kind
+// null exactly when the id is, and the kind leads the unique index.
+const isOwnedBy = (scope: Nullable<ScopeWithId>) => (eb: ExpressionBuilder<GatewayDB, "roles">) =>
+  scope === null
+    ? eb("roles.owner_scope_kind", "is", null)
+    : eb.and([eb("roles.owner_scope_kind", "=", scope.kind), eb("roles.owner_scope_id", "=", scope.id)]);
+
+// The roles without an owner and those that one of `scopes` owns. Any other role answers like a missing one.
+const isUnownedOrOwnedBy = (scopes: readonly ScopeWithId[]) => (eb: ExpressionBuilder<GatewayDB, "roles">) =>
+  eb.or([null, ...scopes].map((scope) => isOwnedBy(scope)(eb)));
+
+export const insertRole = async ({
+  name,
+  owner,
+  permissions,
+  scopeKind,
+  tx
+}: {
+  name: string;
+  owner: Nullable<ScopeWithId>;
+  permissions: readonly string[];
+  scopeKind: string;
+  tx: Transaction<unknown>;
+}) => {
+  const tables = gatewayTables(tx);
+  const inserted = await tables
+    .insertInto("roles")
+    .values({ name, owner_scope_id: owner?.id ?? null, owner_scope_kind: owner?.kind ?? null, scope_kind: scopeKind })
+    .onConflict((conflict) =>
+      conflict.constraint("roles_owner_scope_kind_owner_scope_id_scope_kind_name_unique").doNothing()
+    )
+    .returning("id")
+    .executeTakeFirst();
+
+  if (inserted === undefined) {
+    return nook({ code: accessErrorCodes.conflict });
+  }
+
+  if (permissions.length > 0) {
+    await tables
+      .insertInto("role_permissions")
+      .values(permissions.map((permission) => ({ permission, role_id: inserted.id })))
+      .execute();
+  }
+
+  return ok({ id: inserted.id });
+};
+
+// Deletes the role only if `owner` owns it, so another scope's role answers like a missing one.
+export const deleteRole = async ({
+  owner,
+  roleId,
+  tx
+}: {
+  owner: Nullable<ScopeWithId>;
+  roleId: string;
+  tx: Transaction<unknown>;
+}) => {
+  try {
+    const deleted = await gatewayTables(tx)
+      .deleteFrom("roles")
+      .where("id", "=", roleId)
+      .where(isOwnedBy(owner))
+      .returning("id")
+      .executeTakeFirst();
+
+    return deleted === undefined ? nook({ code: accessErrorCodes.roleNotFound }) : ok();
+  } catch (error) {
+    if (getErrorConstraint(error) === BOUND_ROLE_CONSTRAINT) {
+      return nook({ code: accessErrorCodes.roleInUse });
+    }
+
+    throw error;
+  }
+};
+
+// The roles without an owner and those that `ownerScopes` own, of the given kinds.
+export const listRoles = async ({
+  db,
+  ownerScopes,
+  scopeKinds,
+  withInstanceRoles
+}: {
+  db: Kysely<unknown>;
+  ownerScopes: readonly ScopeWithId[];
+  scopeKinds: readonly string[];
+  withInstanceRoles: boolean;
+}) =>
+  gatewayTables(db)
+    .selectFrom("roles")
+    .select((eb) => [
+      "roles.id",
+      "roles.name",
+      ownerScope(eb).as("ownerScope"),
+      "roles.predefined",
+      "roles.scope_kind as scopeKind",
+      array(
+        eb
+          .selectFrom("role_permissions")
+          .select("role_permissions.permission")
+          .whereRef("role_permissions.role_id", "=", "roles.id")
+          .orderBy("role_permissions.permission")
+      ).as("permissions")
+    ])
+    .where("roles.scope_kind", "in", scopeKinds)
+    .$if(!withInstanceRoles, (query) => query.where("roles.scope_kind", "<>", INSTANCE_KIND))
+    .where(isUnownedOrOwnedBy(ownerScopes))
+    .orderBy("roles.scope_kind")
+    .orderBy("roles.name")
+    .orderBy("roles.id")
+    .execute();

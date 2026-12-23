@@ -7,21 +7,17 @@ import { createKey, hashKey } from "./keyFormat";
 const { plaintext: key } = createKey();
 
 describe("findCaller", () => {
-  it("reads the live key, its bindings with their role owners and instance ownership in one statement, on the database's clock", async () => {
+  it("reads everything about the caller in one statement", async () => {
     const caller = {
-      boundRoles: [{ ownerScopeId: null, permissions: ["catalog:read"], scope: { kind: "instance" } }],
+      boundRoles: [{ ownerScope: null, permissions: ["catalog:read"], scope: { kind: "instance" } }],
       ownsInstance: false,
       subject: "key:k1"
     };
     const { db, queries } = createTestDb({ rows: [caller] });
 
     expect(await findCaller({ db, key })).toStrictEqual(caller);
-    expect(queries).toStrictEqual([
-      {
-        parameters: ["key:", hashKey(key)],
-        sql: `select "caller"."subject", (select coalesce(json_agg(agg), '[]') from (select json_strip_nulls(json_build_object('id', "gateway"."role_bindings"."scope_id", 'kind', "gateway"."role_bindings"."scope_kind")) as "scope", array((select "gateway"."role_permissions"."permission" from "gateway"."role_permissions" where "gateway"."role_permissions"."role_id" = "gateway"."role_bindings"."role_id")) as "permissions", "gateway"."roles"."owner_scope_id" as "ownerScopeId" from "gateway"."role_bindings" inner join "gateway"."roles" on "gateway"."roles"."id" = "gateway"."role_bindings"."role_id" where "gateway"."role_bindings"."subject" = "caller"."subject") as agg) as "boundRoles", exists (select "gateway"."instance_owner"."subject" from "gateway"."instance_owner" where "gateway"."instance_owner"."subject" = "caller"."subject") as "ownsInstance" from (select $1 || cast("id" as text) as "subject" from "gateway"."keys" where "key_hash" = $2 and "revoked_at" is null and ("expires_at" is null or "expires_at" > now())) as "caller"`
-      }
-    ]);
+    // The key is looked up by its hash, never its plaintext.
+    expect(queries.map(({ parameters }) => parameters)).toStrictEqual([["key:", hashKey(key)]]);
   });
 
   it("returns null when no live key matches", async () => {

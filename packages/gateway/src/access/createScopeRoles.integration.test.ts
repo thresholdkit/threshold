@@ -8,32 +8,37 @@ import { gatewayTrack } from "../database/gatewayTrack";
 import { createScopeRoles } from "./createScopeRoles";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
+const scope = { id: SCOPE_ID, kind: "workspace" };
 const roles = [{ name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" }];
 
 describe("createScopeRoles against Postgres", () => {
   it("keeps the roles of a committed transaction and none of a rolled back one", async () => {
     await withTestDatabase(async ({ db }) => {
-      await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
+      expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
+        ok: true
+      });
       await gatewayTables(db).insertInto("scope_kinds").values({ name: "workspace" }).execute();
       const readOwned = () =>
         gatewayTables(db)
           .selectFrom("roles")
           .innerJoin("role_permissions", "role_permissions.role_id", "roles.id")
-          .select(["name", "permission"])
+          .select(["name", "owner_scope_kind", "permission"])
           .where("owner_scope_id", "=", SCOPE_ID)
           .execute();
 
       const rolledBack = db.transaction().execute(async (tx) => {
-        await createScopeRoles({ roles, scopeId: SCOPE_ID, tx });
+        await createScopeRoles({ roles, scope, tx });
         throw new Error("The scope was not created.");
       });
 
       await expect(rolledBack).rejects.toThrow("The scope was not created.");
       expect(await readOwned()).toStrictEqual([]);
 
-      await db.transaction().execute((tx) => createScopeRoles({ roles, scopeId: SCOPE_ID, tx }));
+      await db.transaction().execute((tx) => createScopeRoles({ roles, scope, tx }));
 
-      expect(await readOwned()).toStrictEqual([{ name: "auditor", permission: "catalog:read" }]);
+      expect(await readOwned()).toStrictEqual([
+        { name: "auditor", owner_scope_kind: "workspace", permission: "catalog:read" }
+      ]);
     });
   });
 });

@@ -96,13 +96,16 @@ export const toOwnerStores = (modules: readonly ThresholdModule[]) =>
 
 export const defineComposedAuthorizer = <TenantRef, Kind extends string>({
   composition: { modules, structure },
-  db
+  db,
+  // A caller that needs the catalog itself passes it in, so it is built once.
+  catalog = toPermissionCatalog({ modules, structure })
 }: {
   composition: Pick<Composition<TenantRef, Kind>, "modules" | "structure">;
   db: Kysely<unknown>;
+  catalog?: PermissionCatalog;
 }) =>
   defineAuthorizer({
-    catalog: toPermissionCatalog({ modules, scopeKinds: structure.scopeKinds }),
+    catalog,
     db,
     owners: toOwnerStores(modules)
   });

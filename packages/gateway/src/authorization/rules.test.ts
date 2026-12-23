@@ -51,6 +51,16 @@ describe("checkNewRole", () => {
     });
   });
 
+  it("lets an owner give a permission it does not hold, but not one that does not apply", () => {
+    const owner = { ...accessWith("roles:manage"), isOwner: true };
+    const check = (...permissions: readonly string[]) =>
+      checkNewRole({ access: owner, catalog, role: { permissions, scopeKind: "workspace" } });
+
+    expect(check("keys:manage")).toStrictEqual({ ok: true });
+    expect(check("roles:manage")).toStrictEqual({ code: "permission_not_applicable", ok: false });
+    expect(check("catalog:raed")).toStrictEqual({ code: "unknown_permission", ok: false });
+  });
+
   it("answers forbidden without roles:manage", () => {
     const role = { permissions: [], scopeKind: "workspace" };
 

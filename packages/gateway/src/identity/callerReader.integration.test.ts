@@ -46,7 +46,13 @@ const seedBindings = async ({ db, subject }: { db: Kysely<unknown>; subject: str
   await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
   const empty = await tables
     .insertInto("roles")
-    .values({ name: "empty", owner_scope_id: SCOPE_ID, predefined: false, scope_kind: "workspace" })
+    .values({
+      name: "empty",
+      owner_scope_id: SCOPE_ID,
+      owner_scope_kind: "workspace",
+      predefined: false,
+      scope_kind: "workspace"
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
 
@@ -59,9 +65,11 @@ const seedBindings = async ({ db, subject }: { db: Kysely<unknown>; subject: str
     .execute();
 };
 
-const itWithGatewayTrack = createItWithDatabase(({ db }) =>
-  prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })
-);
+const itWithGatewayTrack = createItWithDatabase(async ({ db }) => {
+  expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
+    ok: true
+  });
+});
 
 describe("findCaller against Postgres", () => {
   itWithGatewayTrack(
@@ -94,19 +102,19 @@ describe("findCaller against Postgres", () => {
     expect(caller?.ownsInstance).toBe(false);
     expect(caller?.boundRoles).toHaveLength(2);
     // The query promises no order of permissions.
-    const boundRoles = caller?.boundRoles.map(({ ownerScopeId, permissions, scope }) => ({
-      ownerScopeId,
+    const boundRoles = caller?.boundRoles.map(({ ownerScope, permissions, scope }) => ({
+      ownerScope,
       permissions: permissions.toSorted(),
       scope
     }));
 
     expect(boundRoles).toContainEqual({
-      ownerScopeId: null,
+      ownerScope: null,
       permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
       scope: { kind: "instance" }
     });
     expect(boundRoles).toContainEqual({
-      ownerScopeId: SCOPE_ID,
+      ownerScope: { id: SCOPE_ID, kind: "workspace" },
       permissions: [],
       scope: { id: SCOPE_ID, kind: "workspace" }
     });

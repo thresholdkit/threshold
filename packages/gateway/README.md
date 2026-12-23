@@ -460,6 +460,49 @@ const created = await writeTransaction({
 });
 ```
 
+### Create the first owner
+
+`bootstrapOwner` makes the instance's first owner. Call it at startup, after `prepareStorage`, on a database connection that may write the `gateway` tables:
+
+```ts
+const result = await bootstrapOwner({
+  db,
+  deliver: async (key) => {
+    // Written whole beside the target, flushed to disk, and renamed over it. A name of its own, so a file left by a
+    // crash is no obstacle. The directory is flushed too, so the rename itself survives a crash.
+    const temporary = `${keyFile}.${randomUUID()}.tmp`;
+    await writeFile(temporary, key, { flag: "wx", flush: true, mode: 0o600 });
+    await rename(temporary, keyFile);
+    const directory = await open(dirname(keyFile));
+
+    try {
+      await directory.sync();
+    } finally {
+      await directory.close();
+    }
+  },
+  seedKeyHash: null
+});
+```
+
+Here `open`, `rename` and `writeFile` come from `node:fs/promises`, `dirname` from `node:path` and `randomUUID` from `node:crypto`. Replacing a file at `keyFile` is safe as long as the path serves one database: `deliver` runs only while the instance has no owner, so an older file holds a key that does not work.
+
+| Result                            | What happened                                                        |
+| --------------------------------- | -------------------------------------------------------------------- |
+| outcome `minted`                  | a new key owns the instance, and `deliver` received it               |
+| outcome `seeded`                  | the seed key owns the instance                                       |
+| outcome `already_bootstrapped`    | the instance has an owner, and nothing was written                   |
+| failure `root_key_output_missing` | there is no owner, no `seedKeyHash` and `deliver` is null            |
+| failure `seed_key_inactive`       | the key with `seedKeyHash` was revoked, has expired or has an expiry |
+
+Any number of processes may call it at once: one makes the owner, and the others get `already_bootstrapped`.
+
+- **A new key:** `deliver` is called once, with the only copy of the key, before the transaction commits. It must not log it. `deliver` must return only once the key is stored durably, because after the commit no other copy exists and the next start does not make a new one. If it throws, nothing is stored and the error is thrown on. If the commit fails after `deliver`, the key may or may not have been stored: the reply to a commit can be lost. Keep the delivered key until you have tried it, or until the next start answers: `already_bootstrapped` leaves it in place, and `minted` delivers a new one.
+- **A time limit:** `deliver` must end. Other first starts wait while it runs, and no timeout applies by default. If it does more than write a file, such as calling a secret store, give it a time limit of its own.
+- **A seed key:** pass `seedKeyHash`, the SHA-256 digest of a key that the operator made, and `deliver` is not called. It is 32 bytes: `printf %s "$KEY" | sha256sum` prints it in hex, to be read with `Buffer.from(hex, "hex")`. Do not use `echo`, which adds a newline: the wrong digest makes a key that nobody has the owner, and changing the digest later does not correct it. The key itself must be `th_sk_` followed by 43 characters from `A-Z`, `a-z`, `0-9`, `_` and `-`, such as 32 random bytes in base64url. The gateway sees only the digest, so it cannot check this, and it refuses a request whose key has another form.
+
+Once there is an owner, `seedKeyHash` is ignored: changing it does not move the ownership.
+
 ### Add tenants
 
 A tenant is the value that keeps one customer's data apart. The tenancy gives its schema and `separatedBy`, which says how tenants are kept apart:

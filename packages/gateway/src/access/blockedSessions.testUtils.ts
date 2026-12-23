@@ -1,11 +1,11 @@
-import type { Kysely, Transaction } from "kysely";
+import type { Kysely } from "kysely";
 
 import { expect, vi } from "vite-plus/test";
 
 // Longer than the default, for a slow machine, and shorter than the timeout of an integration test.
 export const BLOCKED_TIMEOUT_MS = 20_000;
 
-export const sessionIdOf = async (session: Transaction<unknown>) => {
+export const sessionIdOf = async (session: Kysely<unknown>) => {
   const { pid } = await session
     .selectNoFrom((eb) => eb.fn<number>("pg_backend_pid", []).as("pid"))
     .executeTakeFirstOrThrow();

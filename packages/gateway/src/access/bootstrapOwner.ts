@@ -1,0 +1,127 @@
+import type { MaintenanceDb } from "@thresholdkit/postgres";
+import type { Transaction } from "kysely";
+
+import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
+import { match } from "ts-pattern";
+
+import type { Subject } from "../identity/subject";
+
+import { gatewayTables } from "../database/gatewayTables";
+import { isExpiringKey } from "../identity/isExpiringKey";
+import { KEY_HASH_BYTES, createKey } from "../identity/keyFormat";
+import { KEY_PREFIX, lockKeys } from "../identity/lockKeys";
+import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
+import { writeTransaction } from "../shared/writeTransaction";
+import { INSTANCE_KIND } from "../structure/defineStructure";
+import { accessErrorCodes } from "./accessErrorCodes";
+import { insertKey, readKeyId } from "./keyStore";
+
+// Writes the new key to where the operator reads it. It must not log it, and it must end: other first starts wait while it
+// runs, and no timeout applies by default.
+export type DeliverRootKey = (plaintext: string) => Promise<void>;
+
+const outcomes = { alreadyBootstrapped: "already_bootstrapped", minted: "minted", seeded: "seeded" } as const;
+const errorCodes = { rootKeyOutputMissing: "root_key_output_missing", seedKeyInactive: "seed_key_inactive" } as const;
+// Another call made the owner first. A failure, so that what this one wrote is rolled back.
+const lost = "owner_exists" as const;
+
+const ROOT_KEY_NAME = "root";
+const SEED_KEY_NAME = "seed";
+
+type Outcome = UnionOf<typeof outcomes>;
+type BootstrapOutput = SuccessOutput<{ outcome: Outcome }> | FailureOutput<{ code: UnionOf<typeof errorCodes> }>;
+type WriteOutput = BootstrapOutput | FailureOutput<{ code: typeof lost }>;
+
+// The table holds one row, so of all the calls that get here one inserts it. An insert beside one that is under way
+// waits for it to commit or roll back.
+const claimInstance = async ({ subject, tx }: { subject: Subject; tx: Transaction<unknown> }) => {
+  const claimed = await gatewayTables(tx)
+    .insertInto("instance_owner")
+    .values({ subject })
+    .onConflict((conflict) => conflict.column("singleton").doNothing())
+    .returning("subject")
+    .executeTakeFirst();
+
+  return claimed !== undefined;
+};
+
+// The key of the hash, made now unless it is there already. An owner must be live and not expire, so it is locked and
+// read again.
+const seedOwner = async ({ seedKeyHash, tx }: { seedKeyHash: Buffer; tx: Transaction<unknown> }) => {
+  // Checked here because the database's refusal carries the bytes in its detail, which may get logged.
+  if (seedKeyHash.length !== KEY_HASH_BYTES) {
+    throw new Error(`The seed key hash must be ${KEY_HASH_BYTES} bytes, a SHA-256 digest.`);
+  }
+
+  const inserted = await insertKey({
+    expiresAt: null,
+    keyHash: seedKeyHash,
+    lastFour: null,
+    name: SEED_KEY_NAME,
+    tx
+  });
+  if (!inserted.ok && inserted.code !== accessErrorCodes.conflict) {
+    throw new Error(`The seed key was not stored: ${inserted.code}.`);
+  }
+
+  const id = inserted.ok ? inserted.id : await readKeyId({ keyHash: seedKeyHash, tx });
+  const subject: Subject = `${KEY_PREFIX}${id}`;
+  const live = await lockKeys({ subjects: [subject], tx });
+
+  if (!live.has(subject) || (await isExpiringKey({ subject, tx }))) {
+    return nook({ code: errorCodes.seedKeyInactive });
+  }
+
+  return (await claimInstance({ subject, tx })) ? ok({ outcome: outcomes.seeded }) : nook({ code: lost });
+};
+
+// The new row is this transaction's own, so it is live and nothing else can change it before the commit.
+const mintOwner = async ({ deliver, tx }: { deliver: DeliverRootKey; tx: Transaction<unknown> }) => {
+  const { keyHash, lastFour, plaintext } = createKey();
+  const inserted = await insertKey({ expiresAt: null, keyHash, lastFour, name: ROOT_KEY_NAME, tx });
+
+  if (!inserted.ok) {
+    // A key made just now, without an expiry, can neither be expired nor have a hash that is taken: this is a bug.
+    throw new Error(`The root key was not stored: ${inserted.code}.`);
+  }
+
+  if (!(await claimInstance({ subject: `${KEY_PREFIX}${inserted.id}`, tx }))) {
+    return nook({ code: lost });
+  }
+
+  // Only the call that owns the instance delivers, and before the commit: a delivery that fails leaves nothing behind.
+  await deliver(plaintext);
+
+  return ok({ outcome: outcomes.minted });
+};
+
+// Makes the instance's first owner: the seed key when its hash is given, or else a new key, whose plaintext `deliver`
+// receives once. Safe to run on every start and by several processes at once. A `deliver` that throws is thrown on.
+export const bootstrapOwner = async ({
+  db,
+  deliver,
+  seedKeyHash
+}: {
+  db: MaintenanceDb;
+  deliver: Nullable<DeliverRootKey>;
+  seedKeyHash: Nullable<Buffer>;
+}): Promise<BootstrapOutput> => {
+  const written = await writeTransaction<WriteOutput>({
+    db,
+    run: async (tx) => {
+      if ((await instanceOwnerStore.ownerOf({ db: tx, scopeId: INSTANCE_KIND })) !== null) {
+        return ok({ outcome: outcomes.alreadyBootstrapped });
+      }
+
+      if (seedKeyHash !== null) {
+        return seedOwner({ seedKeyHash, tx });
+      }
+
+      return deliver === null ? nook({ code: errorCodes.rootKeyOutputMissing }) : mintOwner({ deliver, tx });
+    }
+  });
+
+  return match(written)
+    .with({ code: lost }, () => ok({ outcome: outcomes.alreadyBootstrapped }))
+    .otherwise((output) => output);
+};

@@ -32,6 +32,7 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
@@ -39,8 +40,10 @@ jobs:
           cache: true
           run-install: false
       - name: Fail if the release branch already exists
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git ls-remote --exit-code --heads origin "release/$VERSION" > /dev/null; then
+          if git -c credential.helper= -c 'credential.helper=!gh auth git-credential' ls-remote --exit-code --heads origin "release/$VERSION" > /dev/null; then
             echo "release/$VERSION already exists on origin" >&2
             exit 1
           fi
@@ -73,18 +76,20 @@ jobs:
           vp run -r build
           vp run release:verify
       - name: Create the release branch and push it
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git switch -c "release/$VERSION"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json packages/*/package.json
           git commit -m "chore: release $VERSION"
-          git push origin "release/$VERSION"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "release/$VERSION"
       - name: Open the draft release PR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh pr create --draft --base main --title "chore: release $VERSION" --body-file "$RUNNER_TEMP/notes.md"; then
-            git push --force-with-lease="refs/heads/release/$VERSION:$(git rev-parse HEAD)" origin ":release/$VERSION"
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --force-with-lease="refs/heads/release/$VERSION:$(git rev-parse HEAD)" origin ":release/$VERSION"
             exit 1
           fi

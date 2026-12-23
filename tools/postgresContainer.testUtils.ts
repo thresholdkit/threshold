@@ -5,6 +5,8 @@ const POSTGRES_IMAGE = "postgres:15-alpine";
 const POSTGRES_DATABASE = "postgres";
 const POSTGRES_USER = "threshold";
 const POSTGRES_PASSWORD = "threshold";
+// The server is thrown away, so durability buys nothing, and dropping each test's database is far slower with it.
+const POSTGRES_COMMAND = ["postgres", "-c", "fsync=off"];
 
 const ENV_PREFIX = "INTEGRATION_POSTGRES_";
 const HOST_KEY = `${ENV_PREFIX}HOST`;
@@ -26,6 +28,7 @@ const startIntegrationPostgres = async (): Promise<StopPostgres> => {
     .withDatabase(POSTGRES_DATABASE)
     .withUsername(POSTGRES_USER)
     .withPassword(POSTGRES_PASSWORD)
+    .withCommand(POSTGRES_COMMAND)
     .start();
 
   process.env[HOST_KEY] = container.getHost();

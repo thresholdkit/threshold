@@ -38,6 +38,8 @@ it("runs a query against a fresh database", async () => {
 | `TestDatabase`                           | Type of the object that `work` receives                                                                                      |
 | `readTestConnection()`, `TestConnection` | Reads the connection settings from the environment; throws if one is missing                                                 |
 
+`work` must return every connection it takes. If `work` resolves while a transaction or an unawaited query still holds a connection, `withTestDatabase` closes that connection, drops the database and rejects with an error that names the number of leaked connections. A query still running on a closed connection rejects with its own error. If `work` throws, its own error is the one that rejects, even when cleanup also fails.
+
 ## Requirements
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.

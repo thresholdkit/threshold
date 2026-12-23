@@ -134,7 +134,12 @@ export const checkComposition = ({
   ];
   const unowned = scopeKinds.filter((kind) => kind !== INSTANCE_KIND && !ownedKinds.includes(kind));
 
+  // Writes that lock the owners of several scopes take them in this order, outermost first.
+  const orderProblems =
+    scopeKinds[0] === INSTANCE_KIND ? [] : [`the structure must list scope kind "${INSTANCE_KIND}" first`];
+
   return [
+    ...orderProblems,
     ...duplicates,
     ...unowned.map((kind) => `no module declares the owner of scope kind "${kind}"`),
     ...modules.flatMap((module) => moduleProblems({ module, scopeKinds }))

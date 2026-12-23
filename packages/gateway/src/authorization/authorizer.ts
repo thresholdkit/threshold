@@ -4,6 +4,7 @@ import { P, match } from "ts-pattern";
 
 import type { Policy } from "../composition/defineAction";
 import type { Composition } from "../composition/defineThresholdComposition";
+import type { ThresholdModule } from "../composition/defineThresholdModule";
 import type { Caller } from "../identity/callerReader";
 import type { OwnerReader } from "../ownership/defineOwnerStore";
 
@@ -21,7 +22,7 @@ export type Authorizer = {
   allows: (a: { caller: Caller; chain: ScopeChain; policy: Policy }) => Promise<boolean>;
 };
 
-export const createAuthorizer = ({
+export const defineAuthorizer = ({
   catalog,
   db,
   owners
@@ -93,15 +94,18 @@ export const createAuthorizer = ({
   };
 };
 
-export const createComposedAuthorizer = <TenantRef, Kind extends string>({
+export const toOwnerStores = (modules: readonly ThresholdModule[]) =>
+  Object.fromEntries(modules.flatMap(({ owners = {} }) => Object.entries(owners)));
+
+export const defineComposedAuthorizer = <TenantRef, Kind extends string>({
   composition: { modules, structure },
   db
 }: {
   composition: Pick<Composition<TenantRef, Kind>, "modules" | "structure">;
   db: Kysely<unknown>;
 }) =>
-  createAuthorizer({
+  defineAuthorizer({
     catalog: toPermissionCatalog({ modules, scopeKinds: structure.scopeKinds }),
     db,
-    owners: Object.fromEntries(modules.flatMap(({ owners = {} }) => Object.entries(owners)))
+    owners: toOwnerStores(modules)
   });

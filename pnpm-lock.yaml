@@ -338,6 +338,9 @@ importers:
       '@thresholdkit/engine':
         specifier: workspace:*
         version: link:../engine
+      '@thresholdkit/migration-protocol':
+        specifier: workspace:*
+        version: link:../migration-protocol
       '@thresholdkit/postgres':
         specifier: workspace:*
         version: link:../postgres

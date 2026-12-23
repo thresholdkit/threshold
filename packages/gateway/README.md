@@ -2,7 +2,7 @@
 
 The gateway is where a Threshold app declares its shape. The app says who its tenants are, which scopes it has (the instance, and inside it scopes such as workspaces), and which modules add actions, permissions, routes and tables. The gateway checks that these parts fit together: at compile time where the types can, and again when the app loads, which also catches what the types cannot see.
 
-The gateway does not serve requests, authenticate anyone or enforce a permission yet. It declares and checks the shape; nothing calls it at run time.
+At run time, the Door is the one way in: it authenticates an API key, checks the policy and the modules' admission checks, and then runs an action or an engine command. The gateway is not an HTTP server, so an app calls the Door from its own request handlers. Nothing in the gateway creates API keys or owners yet.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/gateway.svg)](https://www.npmjs.com/package/@thresholdkit/gateway) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/LICENSE)
 
@@ -26,6 +26,8 @@ npm install @thresholdkit/gateway
 - **Module:** a unit that adds to the app: actions, permissions, routes, owners for scope kinds and a migration track for its tables.
 - **Action:** an operation the app offers. It has input and output schemas and a policy.
 - **Policy:** the rule that decides who may run an action: a permission the caller must hold, ownership of the scope, or `list`.
+- **Admission check:** a module's say on a request that the policy already allows. It admits or refuses, and can attach notices.
+- **Door:** the object that takes a request, checks it and runs the action or command.
 - **Owner:** the subject that owns a scope. Owning a scope covers it and the scopes inside it, never the scopes above it.
 - **Composition:** the one object that combines a structure, a tenancy and modules, and that the gateway checks.
 
@@ -85,23 +87,92 @@ export const app = defineThresholdComposition({
 });
 ```
 
-`defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
+`defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
-The policy says who may run the action. The gateway does not check it yet, so for now it only declares the rule:
+The policy says who may run the action. The [Door](#run-a-request) checks it before the action runs:
 
 - `{ permission: "workspaces:create" }`: the caller must hold that permission at the scope.
-- `{ owner: true }`: the caller must own the scope.
+- `{ owner: true }`: the caller must own the scope, or a scope that contains it.
 - `{ list: true }`: an open policy. At the instance any caller may run it. Below the instance, the caller needs a role bound on, or ownership of, the scope or a scope that contains it. The action itself decides what each caller sees.
 
-A permission in a policy must be declared by a module, with the scope kinds where it applies, or be one of the gateway's built-in permissions. The route path starts with `/v1/` and the module name.
+A permission in a policy must be declared by a module, with the scope kinds where it applies, or be one of the gateway's built-in permissions. The route path starts with `/v1/` and the module name. A route is a declaration for the app's HTTP layer: the gateway does not serve it.
+
+The gateway authorizes the target of a request and nothing else. An action checks every other id in its input, and the kind of the target where that matters.
+
+### Run a request
+
+`defineDoor` takes the composition, the database that holds the gateway's tables, and the engine from `defineEngine`. Its `db` handle must reach the `gateway` schema that `gatewayTrack` prepared.
+
+```ts
+import type { Kysely } from "kysely";
+
+import { catalogCommands, defineEngine } from "@thresholdkit/engine";
+import { defineDoor, defineTenancy, defineThresholdComposition, instanceOnly } from "@thresholdkit/gateway";
+import { createTenantStorage, instanceGate } from "@thresholdkit/postgres";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+
+// The app's database handle, its pool and the key that the request sent.
+declare const db: Kysely<unknown>;
+declare const pool: Parameters<typeof createTenantStorage>[0]["pool"];
+declare const apiKey: string;
+
+const tenancy = defineTenancy({ schema: z.null() });
+const composition = defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy });
+
+const { engine, issue } = defineEngine({
+  instanceGate,
+  storage: createTenantStorage({ binding: tenancy.binding, pool, schema: "engine" })
+});
+
+const door = defineDoor({ composition, db, engine, issue });
+
+const answer = await door.run({
+  command: { type: catalogCommands.ledger },
+  credential: apiKey,
+  requestId: randomUUID(),
+  target: null
+});
+
+if (answer.ok) {
+  console.log(answer.notices, answer.result);
+} else {
+  console.log(answer.code);
+}
+```
+
+The Door has three methods:
+
+- `act` runs a module action, named by `action`, on `input`.
+- `run` runs an engine command that reads: `catalog.read` or `catalog.ledger`.
+- `apply` runs `catalog.apply`. It parses `input` as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection.
+
+`credential` is the API key, or `null`. `target` is `instance` or `<kind>:<id>`, such as `workspace:<uuid>`. Pass `null` only when the request named no target: the structure's `defaultScope` then applies, and a bad value never falls back to it. The call holds the key, so do not log it.
+
+A request passes these steps in order, and stops at the first refusal:
+
+| Code                                                    | The request is refused because                                 |
+| ------------------------------------------------------- | -------------------------------------------------------------- |
+| `unauthenticated`                                       | the key is missing, malformed, unknown, revoked or expired     |
+| `unknown_action`                                        | no module declares the action, or `run` cannot run the command |
+| `target_missing`, `target_invalid`, `scope_unavailable` | there is no target, it is malformed, or it does not resolve    |
+| `forbidden`                                             | the policy does not allow the caller                           |
+| `tenant_required`                                       | an engine command targets a scope without a tenant             |
+| `admission_denied`                                      | a module's admission check said no, with its `reason`          |
+
+A request that passes returns `ok`, the `notices` of the admission checks and the `result` of the work. The result can itself be a failure, such as `invalid_input`: the input is parsed only after every step above.
 
 ### Add a scope kind
 
-A scope kind is a level inside the instance, such as `workspace`. Add it to the structure. The structure's `resolve` turns each scope into a chain and a target. The chain starts with the scope itself and ends with the instance. The target says what a request acts on.
+A scope kind is a level inside the instance, such as `workspace`. Add it to the structure. The structure's `resolve` turns each scope into a chain and a target. The chain starts with the scope itself and ends with the instance. The target says what a request acts on. The id that `resolve` receives may be any text a request sent: `resolve` checks it and puts the id as stored into the chain, because bindings and owners are matched against that id.
 
-Here the app has no tenants, so every target has the tenant `null`, as in `instanceOnly`. A workspace id that is not a UUID cannot be resolved.
+List the scope kinds outermost first, so `instance` comes first.
+
+Here the app has no tenants, so every target has the tenant `null`, as in `instanceOnly`. A workspace that the app does not store cannot be resolved.
 
 ```ts
+import type { Kysely } from "kysely";
+
 import {
   defineOwnerStore,
   defineStructure,
@@ -112,6 +183,10 @@ import {
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+// Stub for the example. A real one reads the app's table and returns the id as stored, or null.
+const findWorkspaceId = async ({ id }: { db: Kysely<unknown>; id: string }) =>
+  z.uuid().safeParse(id).success ? id.toLowerCase() : null;
+
 // Stub for the example. A real store reads and changes the owner in its own table.
 const ownerStore = defineOwnerStore({
   ownedBy: async () => [],
@@ -121,14 +196,21 @@ const ownerStore = defineOwnerStore({
 
 const workspaces = defineStructure({
   membershipKind: "instance",
-  resolve: async ({ scope }) => {
+  resolve: async ({ db, scope }) => {
     if (scope.kind === "instance") {
       return ok({ resolution: { chain: [scope], target: { kind: "tenant", tenant: null } } });
     }
 
-    return z.uuid().safeParse(scope.id).success
-      ? ok({ resolution: { chain: [scope, { kind: "instance" }], target: { kind: "tenant", tenant: null } } })
-      : nook({ code: "scope_unavailable" });
+    const id = await findWorkspaceId({ db, id: scope.id });
+
+    return id === null
+      ? nook({ code: "scope_unavailable" })
+      : ok({
+          resolution: {
+            chain: [{ id, kind: scope.kind }, { kind: "instance" }],
+            target: { kind: "tenant", tenant: null }
+          }
+        });
   },
   scopeKinds: ["instance", "workspace"]
 });
@@ -208,6 +290,7 @@ The structure's target carries a tenant that the same schema parses. The structu
 
 ```ts
 import type { TenantBinding, TrackScoping } from "@thresholdkit/postgres";
+import type { Kysely } from "kysely";
 
 import {
   defineOwnerStore,
@@ -225,6 +308,8 @@ const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().bra
 // Declared, not implemented here. The binding routes a transaction to one workspace, and the scoping names the tracks that run per tenant.
 declare const binding: TenantBinding<Readonly<{ workspaceId: string }>>;
 declare const scoping: TrackScoping;
+// Reads the app's table and returns the id as stored, or null.
+declare const findWorkspaceId: (a: { db: Kysely<unknown>; id: string }) => Promise<string | null>;
 
 const separatedBy: TenantSeparation<"workspaceId"> = { binding, fields: { workspaceId: true }, scoping };
 
@@ -238,15 +323,21 @@ const ownerStore = defineOwnerStore({
 
 const workspaces = defineStructure({
   membershipKind: "instance",
-  resolve: async ({ scope }) => {
+  resolve: async ({ db, scope }) => {
     if (scope.kind === "instance") {
       return ok({ resolution: { chain: [scope], target: { kind: "instance" } } });
     }
 
-    const tenant = workspaceSchema.safeParse({ workspaceId: scope.id });
+    const id = await findWorkspaceId({ db, id: scope.id });
+    const tenant = workspaceSchema.safeParse({ workspaceId: id });
 
     return tenant.success
-      ? ok({ resolution: { chain: [scope, { kind: "instance" }], target: { kind: "tenant", tenant: tenant.data } } })
+      ? ok({
+          resolution: {
+            chain: [{ id: tenant.data.workspaceId, kind: scope.kind }, { kind: "instance" }],
+            target: { kind: "tenant", tenant: tenant.data }
+          }
+        })
       : nook({ code: "scope_unavailable" });
   },
   scopeKinds: ["instance", "workspace"]
@@ -310,6 +401,7 @@ try {
 
 The load-time messages are:
 
+- `the structure must list scope kind "instance" first`
 - `more than one module is named "workspaces"`
 - `more than one action is named "workspaces.create"`
 - `more than one permission is named "workspaces:create"`, also for a built-in permission such as `keys:manage`
@@ -333,15 +425,16 @@ The load-time messages are:
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 - Zod 4 is a dependency and is installed with this package.
 - PostgreSQL 15 or later for `gatewayTrack`. Prepare it with `prepareStorage` from `@thresholdkit/postgres` before any access table is used. The track also seeds the `instance` scope kind, five permissions and three predefined roles (`admin`, `migrator`, `viewer`).
-- `ok` and `nook` come from `@thresholdkit/utilities`, and tenant types from `@thresholdkit/postgres`. Install both in the app.
+- `ok` and `nook` come from `@thresholdkit/utilities`, and tenant types from `@thresholdkit/postgres`. Install both in the app, and `@thresholdkit/engine` to create the engine that the Door uses.
 
 ## Integration tests
 
-`src/database/gatewayTrack.integration.test.ts` runs the track against PostgreSQL. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container. To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts.
+The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container. To use a PostgreSQL server you run yourself, set `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`. When `INTEGRATION_POSTGRES_HOST` is set, no container starts.
 
 ## Related packages
 
 - [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)
+- [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol)
 - [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)
 
 ## License

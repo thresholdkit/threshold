@@ -9,3 +9,7 @@ export * from "./database/gatewayTrack";
 export * from "./structure/instanceOnly";
 export * from "./structure/defineStructure";
 export * from "./tenancy/defineTenancy";
+export type { Visibility } from "./authorization/visibility";
+export * from "./requests/defineDoor";
+export type { GateRefusal } from "./requests/gate";
+export * from "./requests/gateErrorCodes";

@@ -33,11 +33,15 @@ export const workspaces = defineStructure({
       return ok({ resolution: { chain: [scope], target: { kind: "instance" } } });
     }
 
-    const tenant = workspaceSchema.safeParse({ workspaceId: scope.id });
+    // Stands in for reading the stored id: a database returns a UUID in lower case, whatever the request sent.
+    const tenant = workspaceSchema.safeParse({ workspaceId: scope.id.toLowerCase() });
 
     return tenant.success
       ? ok({
-          resolution: { chain: [scope, { kind: "instance" }], target: { kind: "tenant", tenant: tenant.data } }
+          resolution: {
+            chain: [{ id: tenant.data.workspaceId, kind: scope.kind }, { kind: "instance" }],
+            target: { kind: "tenant", tenant: tenant.data }
+          }
         })
       : nook({ code: "scope_unavailable" });
   },

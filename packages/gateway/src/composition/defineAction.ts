@@ -1,8 +1,10 @@
 import type { Kysely } from "kysely";
 
-import { type FailureOutput, type SuccessOutput, type UnionOf, nook } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import type { ScopeAccess } from "../authorization/rules";
+import type { Visibility } from "../authorization/visibility";
 import type { Subject } from "../identity/subject";
 import type { Resolution } from "../structure/defineStructure";
 
@@ -17,11 +19,17 @@ export type ActionClass = UnionOf<typeof actionClasses>;
 
 export type Policy<Permission extends string = string> = { permission: Permission } | { owner: true } | { list: true };
 
+// The gateway authorizes the target of a request and nothing else. An action checks every other id in its input, and the
+// kind of the target where that matters.
 export type ActionContext = {
+  // Everything the caller holds at the target.
+  access: () => Promise<ScopeAccess>;
   db: Kysely<unknown>;
   now: Date;
   principal: Subject;
   resolution: Resolution<unknown, string>;
+  // Asks the owner stores only when called.
+  visibility: () => Promise<Visibility>;
 };
 
 export type ActionOutput<Output> = SuccessOutput<{ output: Output }> | FailureOutput<{ code: string }>;
@@ -36,7 +44,8 @@ export type ActionDef<Permission extends string = string> = {
   run: (a: { context: ActionContext; input: unknown }) => Promise<ActionOutput<unknown>>;
 };
 
-// Types `run` from the schemas and parses the input in one place, so the caller passes the raw input.
+// Types `run` from the schemas and parses the input and the output in one place: the caller passes the raw input, and
+// only what the output schema declares comes back.
 export const defineAction = <
   Input extends z.core.$ZodType,
   Output extends z.core.$ZodType,
@@ -53,6 +62,13 @@ export const defineAction = <
   run: async ({ context, input }) => {
     const parsed = await z.safeParseAsync(action.input, input);
 
-    return parsed.success ? run({ context, input: parsed.data }) : nook({ code: actionErrorCodes.invalidInput });
+    if (!parsed.success) {
+      return nook({ code: actionErrorCodes.invalidInput });
+    }
+
+    const result = await run({ context, input: parsed.data });
+
+    // A mismatch is a bug in the action, so it throws. Zod leaves the values out of its error.
+    return result.ok ? ok({ output: await z.parseAsync(action.output, result.output) }) : result;
   }
 });

@@ -109,8 +109,8 @@ describe("bindings.grant", () => {
     expect(await grant.run({ context, input })).toStrictEqual({ ok: true, output: { id: BINDING_ID } });
     // Both keys locked, then judged, then the role of the chain, then the binding at the target.
     expect(queries.map(({ parameters }) => parameters)).toStrictEqual([
-      [CALLER_ID, RECEIVER_ID],
-      ["key:", CALLER_ID, RECEIVER_ID],
+      [[CALLER_ID, RECEIVER_ID]],
+      ["key:", [CALLER_ID, RECEIVER_ID]],
       [ROLE_ID, "board", BOARD_ID, "workspace", WORKSPACE_ID],
       [ROLE_ID, BOARD_ID, "board", receiver]
     ]);

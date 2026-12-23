@@ -1,16 +1,18 @@
-import type { Kysely, Transaction } from "kysely";
+import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
+import type { GatewayDB } from "../database/gatewayDb";
 import type { Subject } from "../identity/subject";
-import type { ScopeRef } from "../structure/defineStructure";
 
 import { now } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "../identity/expressions/array";
 import { jsonStripNulls } from "../identity/expressions/jsonStripNulls";
 import { isStillLiveKey } from "../identity/isLiveKey";
+import { KEY_PREFIX } from "../identity/lockKeys";
+import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { accessErrorCodes } from "./accessErrorCodes";
 import { isAt } from "./bindingStore";
 import { keyIdOf } from "./expressions/keyIdOf";
@@ -56,6 +58,16 @@ export const readKeyId = async ({ keyHash, tx }: { keyHash: Buffer; tx: Transact
   return id;
 };
 
+const isBoundAt = (scope: ScopeRef) => (eb: ExpressionBuilder<GatewayDB, "keys">) =>
+  eb(
+    "keys.id",
+    "in",
+    eb
+      .selectFrom("role_bindings")
+      .select((bindings) => keyIdOf(bindings).as("key_id"))
+      .where(isAt(scope))
+  );
+
 // The keys bound at exactly this scope. Never their hashes.
 export const listKeys = async ({ db, scope }: { db: Kysely<unknown>; scope: ScopeRef }) =>
   gatewayTables(db)
@@ -68,16 +80,7 @@ export const listKeys = async ({ db, scope }: { db: Kysely<unknown>; scope: Scop
       "keys.expires_at as expiresAt",
       "keys.revoked_at as revokedAt"
     ])
-    .where((eb) =>
-      eb(
-        "keys.id",
-        "in",
-        eb
-          .selectFrom("role_bindings")
-          .select((bindings) => keyIdOf(bindings).as("key_id"))
-          .where(isAt(scope))
-      )
-    )
+    .where(isBoundAt(scope))
     .orderBy("keys.name")
     .orderBy("keys.id")
     .execute();
@@ -105,6 +108,21 @@ export const readKeyBindings = async ({ db, subject }: { db: Kysely<unknown>; su
     .orderBy("role_bindings.scope_id")
     .execute();
 
+// The keys bound at the instance that are neither revoked nor expired. Recovery reads this both for what it revokes and
+// for its last look, and it has to judge a key live as `lockKeys` does, on the clock and not at the start of the
+// transaction: a key that this counts and `lockKeys` does not would be left unrevoked, and found by the last look.
+export const readLiveInstanceKeys = async ({ tx }: { tx: Transaction<unknown> }) => {
+  const keys = await gatewayTables(tx)
+    .selectFrom("keys")
+    .select((eb) => eb(eb.val(KEY_PREFIX), "||", eb.cast<string>("keys.id", "text")).$castTo<Subject>().as("subject"))
+    .where(isStillLiveKey)
+    .where(isBoundAt({ kind: INSTANCE_KIND }))
+    .orderBy("keys.id")
+    .execute();
+
+  return keys.map(({ subject }) => subject);
+};
+
 // Locks the key's row until the transaction ends. False when the key was already revoked, or there is none.
 export const revokeKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<unknown> }) => {
   const revoked = await gatewayTables(tx)
@@ -116,6 +134,20 @@ export const revokeKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<
     .executeTakeFirst();
 
   return revoked !== undefined;
+};
+
+// Revokes those of the keys that are not revoked yet, and returns their ids. One statement takes the rows in no set
+// order, so the caller has locked them by id already.
+export const revokeLockedKeys = async ({ keyIds, tx }: { keyIds: readonly string[]; tx: Transaction<unknown> }) => {
+  const revoked = await gatewayTables(tx)
+    .updateTable("keys")
+    .set({ revoked_at: now })
+    .where((eb) => eb("id", "=", eb.fn.any(eb.val(keyIds))))
+    .where("revoked_at", "is", null)
+    .returning("id")
+    .execute();
+
+  return revoked.map(({ id }) => id);
 };
 
 export const hasKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<unknown> }) => {

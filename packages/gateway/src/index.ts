@@ -1,6 +1,7 @@
 export * from "./access/createScopeRoles";
 export * from "./ownership/defineOwnerStore";
 export * from "./access/bootstrapOwner";
+export * from "./access/recoverOwner";
 export type { NewOwnerErrorCode } from "./access/checkNewOwner";
 export * from "./shared/writeTransaction";
 export * from "./authorization/permissions";

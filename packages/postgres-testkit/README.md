@@ -12,9 +12,53 @@ Test helpers that run code against a new, empty PostgreSQL database and drop it 
 npm install --save-dev @thresholdkit/postgres-testkit
 ```
 
+The `@thresholdkit/postgres-testkit/vitest` export needs `vitest` 5.x, from 5.1.2. It is an optional peer dependency: the root export does not load it.
+
 ## Usage
 
-Run a query in a fresh database. The example also uses `kysely` and `vitest`, which your project installs. Set the connection variables first (see Requirements):
+The examples need `kysely` and `vitest` installed in your project.
+
+### With Vitest
+
+`itWithDatabase` is Vitest's `it` with a `database` fixture. Each test that asks for `database` gets a fresh one, dropped after the test:
+
+```ts
+import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { sql } from "kysely";
+import { expect } from "vitest";
+
+itWithDatabase("runs a query against a fresh database", async ({ database: { db } }) => {
+  const result = await sql<{ one: number }>`select 1 as one`.execute(db);
+
+  expect(result.rows).toEqual([{ one: 1 }]);
+});
+```
+
+A test must destructure `database` in its arguments, or no database is created. For table-driven tests use `itWithDatabase.for`, because `.each` does not pass fixtures.
+
+Add your own fixtures with `extend`:
+
+```ts
+import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { expect } from "vitest";
+
+const itWithAccounts = itWithDatabase.extend<{ accounts: string }>({
+  accounts: async ({ database: { db } }, use) => {
+    await db.schema.createTable("accounts").addColumn("name", "text").execute();
+    await use("accounts");
+  }
+});
+
+itWithAccounts("sees the accounts table", async ({ accounts, database: { db } }) => {
+  const tables = await db.introspection.getTables();
+
+  expect(tables.map((table) => table.name)).toEqual([accounts]);
+});
+```
+
+### Without the fixture
+
+Run a query in a fresh database. Set the connection variables first (see Requirements):
 
 ```ts
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
@@ -36,6 +80,7 @@ it("runs a query against a fresh database", async () => {
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `withTestDatabase(work)`                 | Creates a database named `t_<random>`, runs `work` with `{ connection, db }`, then drops the database, even if `work` throws |
 | `TestDatabase`                           | Type of the object that `work` receives                                                                                      |
+| `itWithDatabase` (from `./vitest`)       | Vitest `it` with a `database` fixture of type `TestDatabase`, made with `withTestDatabase`                                   |
 | `readTestConnection()`, `TestConnection` | Reads the connection settings from the environment; throws if one is missing                                                 |
 
 `work` must return every connection it takes. If `work` resolves while a transaction or an unawaited query still holds a connection, `withTestDatabase` closes that connection, drops the database and rejects with an error that names the number of leaked connections. A query still running on a closed connection rejects with its own error. If `work` throws, its own error is the one that rejects, even when cleanup also fails.

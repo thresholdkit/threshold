@@ -2,7 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   pack: {
-    entry: ["src/index.ts"]
+    entry: { index: "src/index.ts", vitest: "src/itWithDatabase.ts" }
   },
   test: { exclude: ["**/node_modules/**", "**/*.integration.test.ts"], name: "postgres-testkit" }
 });

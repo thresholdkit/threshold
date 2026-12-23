@@ -47,13 +47,30 @@ export const insertKey = async ({
   return inserted.live ? ok({ id: inserted.id }) : nook({ code: accessErrorCodes.expiryInPast });
 };
 
-// The id of the key that has this hash. Keys are never deleted, so after a conflict there is one.
-export const readKeyId = async ({ keyHash, tx }: { keyHash: Buffer; tx: Transaction<unknown> }) => {
-  const { id } = await gatewayTables(tx)
+// The id of the key that has this hash, or null when no key has it.
+export const findKeyId = async ({
+  db,
+  keyHash
+}: {
+  db: Kysely<unknown>;
+  keyHash: Buffer;
+}): Promise<Nullable<string>> => {
+  const key = await gatewayTables(db)
     .selectFrom("keys")
     .select("id")
     .where("key_hash", "=", keyHash)
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+
+  return key?.id ?? null;
+};
+
+// The id of the key that has this hash. Keys are never deleted, so after a conflict there is one.
+export const readKeyId = async ({ keyHash, tx }: { keyHash: Buffer; tx: Transaction<unknown> }) => {
+  const id = await findKeyId({ db: tx, keyHash });
+
+  if (id === null) {
+    throw new Error("A key with this hash is missing after a conflict on it.");
+  }
 
   return id;
 };

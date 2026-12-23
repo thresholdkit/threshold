@@ -1,8 +1,8 @@
 import type { MaintenanceDb } from "@thresholdkit/postgres";
-import type { Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
-import { match } from "ts-pattern";
+import { P, match } from "ts-pattern";
 
 import type { Subject } from "../identity/subject";
 
@@ -14,7 +14,7 @@ import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { accessErrorCodes } from "./accessErrorCodes";
-import { insertKey, readKeyId } from "./keyStore";
+import { findKeyId, insertKey, readKeyId } from "./keyStore";
 
 // Writes the new key to where the operator reads it. It must not log it, and it must end: other first starts wait while it
 // runs, and no timeout applies by default.
@@ -28,9 +28,16 @@ const lost = "owner_exists" as const;
 const ROOT_KEY_NAME = "root";
 const SEED_KEY_NAME = "seed";
 
-type Outcome = UnionOf<typeof outcomes>;
-type BootstrapOutput = SuccessOutput<{ outcome: Outcome }> | FailureOutput<{ code: UnionOf<typeof errorCodes> }>;
-type WriteOutput = BootstrapOutput | FailureOutput<{ code: typeof lost }>;
+type CreatedOutcome = typeof outcomes.minted | typeof outcomes.seeded;
+type BootstrapOutput =
+  | SuccessOutput<{ outcome: CreatedOutcome }>
+  | SuccessOutput<{ outcome: typeof outcomes.alreadyBootstrapped; seedKeyIgnored: boolean }>
+  | FailureOutput<{ code: UnionOf<typeof errorCodes> }>;
+type WriteOutput =
+  | SuccessOutput<{ outcome: CreatedOutcome }>
+  | SuccessOutput<{ outcome: typeof outcomes.alreadyBootstrapped }>
+  | FailureOutput<{ code: UnionOf<typeof errorCodes> }>
+  | FailureOutput<{ code: typeof lost }>;
 
 // The table holds one row, so of all the calls that get here one inserts it. An insert beside one that is under way
 // waits for it to commit or roll back.
@@ -95,6 +102,23 @@ const mintOwner = async ({ deliver, tx }: { deliver: DeliverRootKey; tx: Transac
   return ok({ outcome: outcomes.minted });
 };
 
+// Whether the seed key has no effect: no key has its hash, or the owner is another key. A key that is revoked or
+// expired still owns the instance. Only reads: no key is locked or written.
+const isSeedKeyIgnored = async ({ db, seedKeyHash }: { db: Kysely<unknown>; seedKeyHash: Nullable<Buffer> }) => {
+  if (seedKeyHash === null) {
+    return false;
+  }
+
+  const owner = await instanceOwnerStore.ownerOf({ db, scopeId: INSTANCE_KIND });
+  const keyId = await findKeyId({ db, keyHash: seedKeyHash });
+
+  return keyId === null || owner !== `${KEY_PREFIX}${keyId}`;
+};
+
+// Read outside the transaction, so that it judges the owner that won, also when this call lost the race.
+const answerAlreadyBootstrapped = async ({ db, seedKeyHash }: { db: Kysely<unknown>; seedKeyHash: Nullable<Buffer> }) =>
+  ok({ outcome: outcomes.alreadyBootstrapped, seedKeyIgnored: await isSeedKeyIgnored({ db, seedKeyHash }) });
+
 // Makes the instance's first owner: the seed key when its hash is given, or else a new key, whose plaintext `deliver`
 // receives once. Safe to run on every start and by several processes at once. A `deliver` that throws is thrown on.
 export const bootstrapOwner = async ({
@@ -122,6 +146,8 @@ export const bootstrapOwner = async ({
   });
 
   return match(written)
-    .with({ code: lost }, () => ok({ outcome: outcomes.alreadyBootstrapped }))
+    .with(P.union({ code: lost }, { outcome: outcomes.alreadyBootstrapped }), () =>
+      answerAlreadyBootstrapped({ db, seedKeyHash })
+    )
     .otherwise((output) => output);
 };

@@ -139,16 +139,25 @@ const ownerInsert = `insert into "gateway"."instance_owner"`;
 const keyInsert = `insert into "gateway"."keys"`;
 
 const answered = (outcome: string) => ({ status: "fulfilled", value: { ok: true, outcome } });
+const alreadyBootstrapped = (seedKeyIgnored: boolean) => ({
+  ok: true,
+  outcome: "already_bootstrapped",
+  seedKeyIgnored
+});
+const alreadyAnswered = (seedKeyIgnored: boolean) => ({
+  status: "fulfilled",
+  value: alreadyBootstrapped(seedKeyIgnored)
+});
 
 describe("bootstrapOwner against Postgres", () => {
   itWithGateway.for([
-    { first: modes.mint, outcome: "minted", second: modes.mint, statement: ownerInsert },
-    { first: modes.mint, outcome: "minted", second: modes.seed, statement: ownerInsert },
-    { first: modes.seed, outcome: "seeded", second: modes.mint, statement: ownerInsert },
-    { first: modes.seed, outcome: "seeded", second: modes.seed, statement: keyInsert }
+    { first: modes.mint, ignored: false, outcome: "minted", second: modes.mint, statement: ownerInsert },
+    { first: modes.mint, ignored: true, outcome: "minted", second: modes.seed, statement: ownerInsert },
+    { first: modes.seed, ignored: false, outcome: "seeded", second: modes.mint, statement: ownerInsert },
+    { first: modes.seed, ignored: false, outcome: "seeded", second: modes.seed, statement: keyInsert }
   ])(
     "makes one owner when a $second starts while a $first is under way",
-    async ({ first, outcome, second, statement }, { database: { db } }) => {
+    async ({ first, ignored, outcome, second, statement }, { database: { db } }) => {
       const { keyHash: seedKeyHash } = createKey();
       const delivered: string[] = [];
 
@@ -159,11 +168,34 @@ describe("bootstrapOwner against Postgres", () => {
         statement
       });
 
-      expect(answers).toStrictEqual([answered(outcome), answered("already_bootstrapped")]);
+      expect(answers).toStrictEqual([answered(outcome), alreadyAnswered(ignored)]);
       const { keys, owners } = await written(db);
       expect(keys).toHaveLength(1);
       expect(owners).toStrictEqual([{ subject: `key:${keys[0]?.id}` }]);
       expect(delivered).toHaveLength(first === modes.mint ? 1 : 0);
+    }
+  );
+
+  itWithGateway(
+    "makes the first of two seed keys that start at once the owner, and no key of the other",
+    async ({ database: { db } }) => {
+      const { keyHash: firstKeyHash } = createKey();
+      const { keyHash: secondKeyHash } = createKey();
+
+      const answers = await raceForOwner({
+        db,
+        first: async (held) => bootstrapOwner({ db: held, deliver: null, seedKeyHash: firstKeyHash }),
+        second: async () => bootstrapOwner({ db, deliver: null, seedKeyHash: secondKeyHash }),
+        statement: ownerInsert
+      });
+
+      expect(answers).toStrictEqual([answered("seeded"), alreadyAnswered(true)]);
+      const { keys, owners } = await written(db);
+      expect(keys).toHaveLength(1);
+      expect(owners).toStrictEqual([{ subject: `key:${keys[0]?.id}` }]);
+      expect(await storedKeys(db)).toStrictEqual([
+        { expires_at: null, key_hash: firstKeyHash, last_four: null, name: "seed", revoked_at: null }
+      ]);
     }
   );
 
@@ -289,6 +321,71 @@ describe("bootstrapOwner against Postgres", () => {
       failure
     );
     expect(await written(db)).toStrictEqual({ keys: [], owners: [] });
+  });
+
+  itWithGateway(
+    "does not ignore a seed key that owns the instance, also once it is revoked or expired",
+    async ({ database: { db } }) => {
+      const { keyHash } = createKey();
+      const delivered: string[] = [];
+      await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: keyHash });
+
+      expect(await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: keyHash })).toStrictEqual(
+        alreadyBootstrapped(false)
+      );
+
+      await gatewayTables(db)
+        .updateTable("keys")
+        .set({ revoked_at: new Date() })
+        .where("key_hash", "=", keyHash)
+        .execute();
+      expect(await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: keyHash })).toStrictEqual(
+        alreadyBootstrapped(false)
+      );
+
+      await gatewayTables(db)
+        .updateTable("keys")
+        .set({ expires_at: "2000-01-01T00:00:00Z" })
+        .where("key_hash", "=", keyHash)
+        .execute();
+      expect(await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: keyHash })).toStrictEqual(
+        alreadyBootstrapped(false)
+      );
+    }
+  );
+
+  itWithGateway("ignores a stored seed key when another key owns the instance", async ({ database: { db } }) => {
+    const { keyHash: ownerKeyHash } = createKey();
+    const { keyHash } = createKey();
+    const delivered: string[] = [];
+    await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: ownerKeyHash });
+    await insertStoredKey({ db, keyHash });
+    const before = await written(db);
+
+    expect(await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: keyHash })).toStrictEqual(
+      alreadyBootstrapped(true)
+    );
+    expect(await written(db)).toStrictEqual(before);
+  });
+
+  itWithGateway("ignores an unknown seed key, and stores no key for it", async ({ database: { db } }) => {
+    const delivered: string[] = [];
+    await bootstrap({ db, delivered, mode: modes.mint, seedKeyHash: createKey().keyHash });
+    const before = await written(db);
+
+    expect(await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: createKey().keyHash })).toStrictEqual(
+      alreadyBootstrapped(true)
+    );
+    expect(await written(db)).toStrictEqual(before);
+  });
+
+  itWithGateway("does not ignore a call without a seed key", async ({ database: { db } }) => {
+    const delivered: string[] = [];
+    await bootstrap({ db, delivered, mode: modes.mint, seedKeyHash: createKey().keyHash });
+
+    expect(await bootstrap({ db, delivered, mode: modes.mint, seedKeyHash: createKey().keyHash })).toStrictEqual(
+      alreadyBootstrapped(false)
+    );
   });
 
   itWithGateway("refuses a seed key that is revoked while it waits", async ({ database: { db } }) => {

@@ -539,7 +539,7 @@ Any number of processes may call it at once: one makes the owner, and the others
 - **A time limit:** `deliver` must end. Other first starts wait while it runs, and no timeout applies by default. If it does more than write a file, such as calling a secret store, give it a time limit of its own.
 - **A seed key:** pass `seedKeyHash`, the SHA-256 digest of a key that the operator made, and `deliver` is not called. It is 32 bytes: `printf %s "$KEY" | sha256sum` prints it in hex, to be read with `Buffer.from(hex, "hex")`. Do not use `echo`, which adds a newline: the wrong digest makes a key that nobody has the owner, and changing the digest later does not correct it. The key itself must be `th_sk_` followed by 43 characters from `A-Z`, `a-z`, `0-9`, `_` and `-`, such as 32 random bytes in base64url. The gateway sees only the digest, so it cannot check this, and it refuses a request whose key has another form.
 
-Once there is an owner, `seedKeyHash` is ignored: changing it does not move the ownership.
+Once there is an owner, `seedKeyHash` is ignored: changing it does not move the ownership. `already_bootstrapped` also returns `seedKeyIgnored`. It is `true` when you pass a `seedKeyHash` whose key does not own the instance, because another key owns it or no key has that hash. It is `false` when you pass no `seedKeyHash`, or when its key owns the instance, even if that key is now revoked or expired.
 
 ### Recover ownership
 

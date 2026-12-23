@@ -10,7 +10,7 @@ import type { OwnerReader } from "../ownership/defineOwnerStore";
 
 import { INSTANCE_KIND, type InstanceKind, type ScopeChain, type ScopeRef } from "../structure/defineStructure";
 import { scopeIdOf } from "../structure/scopeId";
-import { effectivePermissions, includesScope } from "./effectivePermissions";
+import { countsInChain, effectivePermissions } from "./effectivePermissions";
 import { type PermissionCatalog, toPermissionCatalog } from "./permissionCatalog";
 import { type ScopeAccess, isAllowed } from "./rules";
 
@@ -18,7 +18,7 @@ export type Authorizer = {
   // Everything the caller holds at the target, for rules that compare sets of permissions.
   accessAt: (a: { caller: Caller; chain: ScopeChain }) => Promise<ScopeAccess>;
   // Looks up owners only when the bindings alone do not answer yes. An open policy passes any caller at the instance,
-  // and below it only a caller with a binding on, or ownership of, a scope in the chain.
+  // and below it only a caller with a binding that counts in the chain, or ownership of a scope in it.
   allows: (a: { caller: Caller; chain: ScopeChain; policy: Policy }) => Promise<boolean>;
 };
 
@@ -65,10 +65,7 @@ export const defineAuthorizer = ({
     accessOwning({ caller, chain, ownedScopes: await ownedScopesOf({ caller, chain }) });
 
   const isRelated = async ({ caller, chain }: { caller: Caller; chain: ScopeChain }) => {
-    if (
-      chain[0].kind === INSTANCE_KIND ||
-      caller.boundRoles.some(({ scope }) => includesScope({ scope, scopes: chain }))
-    ) {
+    if (chain[0].kind === INSTANCE_KIND || caller.boundRoles.some((boundRole) => countsInChain({ boundRole, chain }))) {
       return true;
     }
 

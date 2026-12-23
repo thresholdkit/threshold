@@ -25,7 +25,11 @@ const { plaintext: key } = createKey();
 const workspaceId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const workspace = { id: workspaceId, kind: "workspace" } as const;
 const notice = { code: "trial", severity: "info" } satisfies Notice;
-const member = { permissions: ["pages:read", "catalog:read", "catalog:migrate"], scope: workspace } satisfies BoundRole;
+const member = {
+  ownerScopeId: null,
+  permissions: ["pages:read", "catalog:read", "catalog:migrate"],
+  scope: workspace
+} satisfies BoundRole;
 const atInstance = { ...member, scope: { kind: "instance" } } satisfies BoundRole;
 const call = { credential: key, requestId: "request-1", target: `workspace:${workspaceId}` };
 const request = {

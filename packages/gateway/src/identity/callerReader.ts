@@ -48,9 +48,15 @@ export const findCaller = async ({
       jsonArrayFrom(
         eb
           .selectFrom("role_bindings")
+          .innerJoin("roles", "roles.id", "role_bindings.role_id")
           .select((binding) => [
             // A check constraint guarantees that only the instance has no id, so the stripped object is a ScopeRef.
-            jsonStripNulls(jsonBuildObject({ id: binding.ref("scope_id"), kind: binding.ref("scope_kind") }))
+            jsonStripNulls(
+              jsonBuildObject({
+                id: binding.ref("role_bindings.scope_id"),
+                kind: binding.ref("role_bindings.scope_kind")
+              })
+            )
               .$castTo<ScopeRef>()
               .as("scope"),
             array(
@@ -58,7 +64,8 @@ export const findCaller = async ({
                 .selectFrom("role_permissions")
                 .select("role_permissions.permission")
                 .whereRef("role_permissions.role_id", "=", "role_bindings.role_id")
-            ).as("permissions")
+            ).as("permissions"),
+            "roles.owner_scope_id as ownerScopeId"
           ])
           .whereRef("role_bindings.subject", "=", "caller.subject")
       ).as("boundRoles"),

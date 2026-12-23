@@ -12,7 +12,7 @@ const catalog = new Map([
   ["catalog:read", ["instance", "region", "workspace"]],
   ["roles:manage", ["instance"]]
 ]);
-const readAtWorkspace = { permissions: ["catalog:read"], scope: chain[0] };
+const readAtWorkspace = { ownerScopeId: null, permissions: ["catalog:read"], scope: chain[0] };
 const readPolicy = { permission: "catalog:read" };
 const ownerPolicy = { owner: true } as const;
 const openPolicy = { list: true } as const;
@@ -108,7 +108,7 @@ describe("defineAuthorizer", () => {
   ])("allows an open policy to a caller bound on $where and looks up no owner", async ({ scope }) => {
     const { authorizer, region, workspace } = createFixture();
     // The relation is the binding itself, whatever its role holds.
-    const caller = callerWith({ boundRoles: [{ permissions: [], scope }] });
+    const caller = callerWith({ boundRoles: [{ ownerScopeId: null, permissions: [], scope }] });
 
     expect(await authorizer.allows({ caller, chain, policy: openPolicy })).toBe(true);
     expect(workspace.ownerOf).not.toHaveBeenCalled();
@@ -118,10 +118,25 @@ describe("defineAuthorizer", () => {
   it("refuses an open policy below the instance to a caller with no relation to the chain", async () => {
     const { authorizer } = createFixture({ ownedWorkspace: "w2" });
     const caller = callerWith({
-      boundRoles: [{ permissions: ["catalog:read"], scope: { id: "w2", kind: "workspace" } }]
+      boundRoles: [{ ownerScopeId: null, permissions: ["catalog:read"], scope: { id: "w2", kind: "workspace" } }]
     });
 
     expect(await authorizer.allows({ caller, chain, policy: openPolicy })).toBe(false);
+  });
+
+  it("takes a binding to another scope's role as no relation and no permission", async () => {
+    const { authorizer } = createFixture();
+    const caller = callerWith({ boundRoles: [{ ...readAtWorkspace, ownerScopeId: "w2" }] });
+
+    expect(await authorizer.allows({ caller, chain, policy: openPolicy })).toBe(false);
+    expect(await authorizer.allows({ caller, chain, policy: readPolicy })).toBe(false);
+  });
+
+  it("allows an open policy to a caller bound to a role of a scope in the chain", async () => {
+    const { authorizer } = createFixture();
+    const caller = callerWith({ boundRoles: [{ ...readAtWorkspace, ownerScopeId: "r1" }] });
+
+    expect(await authorizer.allows({ caller, chain, policy: openPolicy })).toBe(true);
   });
 
   it("allows an open policy to the owner of a scope in the chain", async () => {
@@ -155,7 +170,7 @@ describe("defineAuthorizer", () => {
   it("adds what ownership gives to what bindings give in the full access", async () => {
     const { authorizer } = createFixture({ ownedRegion: "r1" });
     const caller = callerWith({
-      boundRoles: [{ permissions: ["roles:manage"], scope: { kind: "instance" } }]
+      boundRoles: [{ ownerScopeId: null, permissions: ["roles:manage"], scope: { kind: "instance" } }]
     });
 
     expect(await authorizer.accessAt({ caller, chain })).toStrictEqual({

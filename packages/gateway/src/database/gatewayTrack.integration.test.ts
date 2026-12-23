@@ -1,5 +1,5 @@
 // Only a server shows that Postgres accepts this DDL, what the constraints then refuse, that the seeded names are the
-// ones the code declares, and that down reverses it.
+// ones the code declares, and that down reverses it without losing rows.
 import {
   type ComponentDescriptor,
   componentTenancies,
@@ -21,6 +21,8 @@ import { gatewayTables } from "./gatewayTables";
 import { gatewayTrack } from "./gatewayTrack";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
+const OTHER_SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
+const BASELINE_MIGRATION = "1797937704080_access-baseline";
 const KEY_HASH_BYTES = 32;
 
 const refusalSchema = z.object({ constraint: z.string().optional(), message: z.string() });
@@ -71,6 +73,31 @@ const withGateway = (work: (database: Database) => Promise<unknown>) =>
     await prepare({ components: [gatewayTrack, workspacesTrack], db });
     await work({ db });
   });
+
+const createMigrator = ({ db }: Database) => {
+  const { lockTable, table } = ledgerTableNames(gatewayTrack.name);
+
+  return new Migrator({
+    db,
+    migrationLockTableName: lockTable,
+    migrationTableName: table,
+    migrationTableSchema: LEDGER_SCHEMA,
+    provider: gatewayTrack.provider
+  });
+};
+
+const readRolesAndBindings = async ({ db }: Database) => ({
+  bindings: await gatewayTables(db)
+    .selectFrom("role_bindings")
+    .select(["id", "role_id", "scope_id", "scope_kind", "subject"])
+    .orderBy("subject")
+    .execute(),
+  roles: await gatewayTables(db)
+    .selectFrom("roles")
+    .select(["id", "name", "predefined", "scope_kind"])
+    .orderBy("name")
+    .execute()
+});
 
 const readNames = async ({ db, table }: Database & { table: "permissions" | "scope_kinds" }) => {
   const rows = await gatewayTables(db).selectFrom(table).select("name").execute();
@@ -151,14 +178,7 @@ describe("gatewayTrack against Postgres", () => {
 
   it("down removes the schema, and up works again", async () => {
     await withTestDatabase(async ({ db }) => {
-      const { lockTable, table } = ledgerTableNames(gatewayTrack.name);
-      const migrator = new Migrator({
-        db,
-        migrationLockTableName: lockTable,
-        migrationTableName: table,
-        migrationTableSchema: LEDGER_SCHEMA,
-        provider: gatewayTrack.provider
-      });
+      const migrator = createMigrator({ db });
 
       const applied = await migrator.migrateToLatest();
       const reversed = await migrator.migrateTo(NO_MIGRATIONS);
@@ -322,6 +342,88 @@ describe("gatewayTrack against Postgres", () => {
         null,
         null
       ]);
+    });
+  });
+
+  it("keeps roles and bindings through up, down and up again", async () => {
+    await withTestDatabase(async ({ db }) => {
+      const migrator = createMigrator({ db });
+      const baseline = await migrator.migrateTo(BASELINE_MIGRATION);
+      const role_id = await roleIdOf({ db, kind: "instance", name: "viewer" });
+      await gatewayTables(db)
+        .insertInto("role_bindings")
+        .values({ role_id, scope_kind: "instance", subject: "user:1" })
+        .execute();
+      const before = await readRolesAndBindings({ db });
+
+      const applied = await migrator.migrateToLatest();
+      const upgraded = await readRolesAndBindings({ db });
+      const owners = await gatewayTables(db).selectFrom("roles").select("owner_scope_id").distinct().execute();
+      const reversed = await migrator.migrateTo(BASELINE_MIGRATION);
+      const downgraded = await readRolesAndBindings({ db });
+      const reapplied = await migrator.migrateToLatest();
+
+      expect([baseline.error, applied.error, reversed.error, reapplied.error]).toStrictEqual(Array.from({ length: 4 }));
+      expect(before.roles.map(({ name }) => name)).toStrictEqual(["admin", "migrator", "viewer"]);
+      expect(before.bindings).toMatchObject([{ role_id, subject: "user:1" }]);
+      expect([upgraded, downgraded, await readRolesAndBindings({ db })]).toStrictEqual([before, before, before]);
+      expect(owners).toStrictEqual([{ owner_scope_id: null }]);
+    });
+  });
+
+  it("refuses down while a role has an owner, and changes nothing", async () => {
+    await withGateway(async ({ db }) => {
+      const tables = gatewayTables(db);
+      await tables
+        .insertInto("roles")
+        .values({ name: "auditor", owner_scope_id: SCOPE_ID, scope_kind: "workspace" })
+        .execute();
+
+      const reversed = await createMigrator({ db }).migrateTo(BASELINE_MIGRATION);
+      const { indexname } = await db
+        .withSchema("pg_catalog")
+        .$extendTables<{ pg_indexes: { indexname: string } }>()
+        .selectFrom("pg_indexes")
+        .select("indexname")
+        .where("indexname", "=", "role_bindings_scope_id_idx")
+        .executeTakeFirstOrThrow();
+
+      expect(reversed.error).toMatchObject({ constraint: "roles_unowned_check" });
+      expect(indexname).toBe("role_bindings_scope_id_idx");
+      expect(
+        await tables.selectFrom("roles").select("owner_scope_id").where("name", "=", "auditor").execute()
+      ).toStrictEqual([{ owner_scope_id: SCOPE_ID }]);
+    });
+  });
+
+  it("holds a role name once in each scope, and once among the roles without an owner", async () => {
+    await withGateway(async ({ db }) => {
+      const add = (owner_scope_id: string | null) =>
+        refusedBy(
+          gatewayTables(db).insertInto("roles").values({ name: "auditor", owner_scope_id, scope_kind: "workspace" })
+        );
+
+      expect([
+        await add(SCOPE_ID),
+        await add(OTHER_SCOPE_ID),
+        await add(null),
+        await add(SCOPE_ID),
+        await add(null)
+      ]).toStrictEqual([
+        null,
+        null,
+        null,
+        "roles_owner_scope_id_scope_kind_name_unique",
+        "roles_owner_scope_id_scope_kind_name_unique"
+      ]);
+    });
+  });
+
+  it("refuses an owner for an instance role", async () => {
+    await withGateway(async ({ db }) => {
+      const role = { name: "auditor", owner_scope_id: SCOPE_ID, scope_kind: "instance" };
+
+      expect(await refusedBy(gatewayTables(db).insertInto("roles").values(role))).toBe("roles_owner_scope_id_check");
     });
   });
 });

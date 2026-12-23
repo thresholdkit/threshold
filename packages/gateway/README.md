@@ -29,6 +29,7 @@ npm install @thresholdkit/gateway
 - **Admission check:** a module's say on a request that the policy already allows. It admits or refuses, and can attach notices.
 - **Door:** the object that takes a request, checks it and runs the action or command.
 - **Owner:** the subject that owns a scope. Owning a scope covers it and the scopes inside it, never the scopes above it.
+- **Role:** a named set of permissions for one scope kind, which a binding gives a subject at a scope. A role can belong to one scope.
 - **Composition:** the one object that combines a structure, a tenancy and modules, and that the gateway checks.
 
 ## How to
@@ -93,7 +94,7 @@ The policy says who may run the action. The [Door](#run-a-request) checks it bef
 
 - `{ permission: "workspaces:create" }`: the caller must hold that permission at the scope.
 - `{ owner: true }`: the caller must own the scope, or a scope that contains it.
-- `{ list: true }`: an open policy. At the instance any caller may run it. Below the instance, the caller needs a role bound on, or ownership of, the scope or a scope that contains it. The action itself decides what each caller sees.
+- `{ list: true }`: an open policy. At the instance any caller may run it. Below the instance, the caller needs a role bound on, or ownership of, the scope or a scope that contains it. A binding to [another scope's role](#give-a-scope-its-own-roles) does not count. The action itself decides what each caller sees.
 
 A permission in a policy must be declared by a module, with the scope kinds where it applies, or be one of the gateway's built-in permissions. The route path starts with `/v1/` and the module name. A route is a declaration for the app's HTTP layer: the gateway does not serve it.
 
@@ -275,6 +276,38 @@ Add a test that migrates an empty database and compares the names in `gateway.sc
 - Remove a permission: delete its `role_permissions` rows for every role, then the permission. Roles lose it.
 - Rename a permission: insert the new name, copy the `role_permissions` rows to it, delete the old rows, then the old name.
 - Treat scope kinds as permanent. Removing one means deleting its bindings and roles first.
+
+### Give a scope its own roles
+
+A role without an owner can be used at every scope of its kind. A role that a scope owns grants permissions only when the request targets that scope or a scope inside it, and the role is bound on the target or on a scope that contains it. A binding elsewhere to such a role grants nothing. The database does not refuse that binding. Two scopes can each have a role with the same name.
+
+`createScopeRoles` inserts roles with their permissions, owned by one scope. Call it in the transaction that creates the scope, so that the scope never exists without its roles:
+
+```ts
+import type { Kysely } from "kysely";
+
+import { createScopeRoles } from "@thresholdkit/gateway";
+import { randomUUID } from "node:crypto";
+
+// Declared, not implemented here: the app's handle and its own insert.
+declare const db: Kysely<unknown>;
+declare const insertWorkspace: (a: { id: string; tx: Kysely<unknown> }) => Promise<void>;
+
+const id = randomUUID();
+
+await db.transaction().execute(async (tx) => {
+  await insertWorkspace({ id, tx });
+  await createScopeRoles({
+    roles: [{ name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" }],
+    scopeId: id,
+    tx
+  });
+});
+```
+
+The scope kind `workspace` must be in the database already, as [a module adds it](#adding-scope-kinds-and-permissions). An instance role cannot have an owner. The function is for the roles that the app gives every new scope, and marks them as predefined. It checks no caller, and it does not check that a permission applies at the role's kind. A permission that does not apply there grants nothing.
+
+Write owned roles only after every replica runs a version that knows role owners, because an older one lets such a role grant wherever it is bound. The migration that added owners refuses to be reversed while a role has one.
 
 ### Add tenants
 

@@ -7,6 +7,8 @@ import type { ScopeRef } from "../structure/defineStructure";
 // What a list may show the caller. `bound` and `owned` say which scopes the caller is related to, not what it is allowed to
 // do there. A caller bound at the instance without owning it still gets `everything: false`, and an open action at the
 // instance admits any valid key, so such an action has to filter.
+// `bound` follows the bindings as stored and does not look at who owns a role, so granting a role has to refuse one that
+// is owned outside the scope's chain.
 export type Visibility =
   | { everything: true }
   | { bound: readonly ScopeRef[]; everything: false; owned: readonly ScopeRef[] };

@@ -46,7 +46,7 @@ const seedBindings = async ({ db, subject }: { db: Kysely<unknown>; subject: str
   await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
   const empty = await tables
     .insertInto("roles")
-    .values({ name: "empty", predefined: false, scope_kind: "workspace" })
+    .values({ name: "empty", owner_scope_id: SCOPE_ID, predefined: false, scope_kind: "workspace" })
     .returning("id")
     .executeTakeFirstOrThrow();
 
@@ -92,16 +92,22 @@ describe("findCaller against Postgres", () => {
       expect(caller?.ownsInstance).toBe(false);
       expect(caller?.boundRoles).toHaveLength(2);
       // The query promises no order of permissions.
-      const boundRoles = caller?.boundRoles.map(({ permissions, scope }) => ({
+      const boundRoles = caller?.boundRoles.map(({ ownerScopeId, permissions, scope }) => ({
+        ownerScopeId,
         permissions: permissions.toSorted(),
         scope
       }));
 
       expect(boundRoles).toContainEqual({
+        ownerScopeId: null,
         permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
         scope: { kind: "instance" }
       });
-      expect(boundRoles).toContainEqual({ permissions: [], scope: { id: SCOPE_ID, kind: "workspace" } });
+      expect(boundRoles).toContainEqual({
+        ownerScopeId: SCOPE_ID,
+        permissions: [],
+        scope: { id: SCOPE_ID, kind: "workspace" }
+      });
       expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
         boundRoles: [],
         ownsInstance: true,

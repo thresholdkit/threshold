@@ -1,3 +1,4 @@
+export * from "./access/createScopeRoles";
 export * from "./ownership/defineOwnerStore";
 export * from "./authorization/permissions";
 export * from "./identity/subject";

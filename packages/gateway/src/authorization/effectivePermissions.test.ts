@@ -76,21 +76,21 @@ describe("effectivePermissions", () => {
   });
 
   it("applies a binding to every scope below it", () => {
-    expect(permissionsWith({ boundRoles: [{ permissions: ["catalog:read"], scope: instance }] })).toStrictEqual([
-      "catalog:read"
-    ]);
+    expect(
+      permissionsWith({ boundRoles: [{ ownerScopeId: null, permissions: ["catalog:read"], scope: instance }] })
+    ).toStrictEqual(["catalog:read"]);
   });
 
   it("ignores a binding on another scope of the same kind", () => {
-    expect(permissionsWith({ boundRoles: [{ permissions: ["catalog:read"], scope: otherWorkspace }] })).toStrictEqual(
-      []
-    );
+    expect(
+      permissionsWith({ boundRoles: [{ ownerScopeId: null, permissions: ["catalog:read"], scope: otherWorkspace }] })
+    ).toStrictEqual([]);
   });
 
   it("ignores a binding and an ownership on a region that is not in the chain, even with the same id", () => {
     expect(
       permissionsWith({
-        boundRoles: [{ permissions: ["catalog:read"], scope: regionW1 }],
+        boundRoles: [{ ownerScopeId: null, permissions: ["catalog:read"], scope: regionW1 }],
         ownedScopes: [regionW1]
       })
     ).toStrictEqual([]);
@@ -106,17 +106,21 @@ describe("effectivePermissions", () => {
   });
 
   it("gives nothing for a role without permissions", () => {
-    expect(permissionsWith({ boundRoles: [{ permissions: [], scope: workspace }] })).toStrictEqual([]);
+    expect(permissionsWith({ boundRoles: [{ ownerScopeId: null, permissions: [], scope: workspace }] })).toStrictEqual(
+      []
+    );
   });
 
   it("ignores permissions that do not apply at the bound kind or are not in the catalog", () => {
-    const boundRoles = [{ permissions: ["roles:manage", "gone:do", "catalog:read"], scope: workspace }];
+    const boundRoles = [
+      { ownerScopeId: null, permissions: ["roles:manage", "gone:do", "catalog:read"], scope: workspace }
+    ];
 
     expect(permissionsWith({ boundRoles })).toStrictEqual(["catalog:read"]);
   });
 
   it("adds bindings to ownership", () => {
-    const boundRoles = [{ permissions: ["workspaces:delete"], scope: region }];
+    const boundRoles = [{ ownerScopeId: null, permissions: ["workspaces:delete"], scope: region }];
 
     expect(permissionsWith({ boundRoles, ownedScopes: [workspace] })).toStrictEqual([
       "bindings:manage",
@@ -124,5 +128,32 @@ describe("effectivePermissions", () => {
       "sessions:end",
       "workspaces:delete"
     ]);
+  });
+
+  it.each([
+    { bound: workspace, owner: "the target" },
+    { bound: region, owner: "the target, bound on a containing scope" }
+  ])("counts a role owned by $owner", ({ bound }) => {
+    const boundRoles = [{ ownerScopeId: "w1", permissions: ["catalog:read"], scope: bound }];
+
+    expect(permissionsWith({ boundRoles })).toStrictEqual(["catalog:read"]);
+  });
+
+  it("counts a role owned by a containing scope", () => {
+    const boundRoles = [{ ownerScopeId: "r1", permissions: ["catalog:read"], scope: workspace }];
+
+    expect(permissionsWith({ boundRoles })).toStrictEqual(["catalog:read"]);
+  });
+
+  it.each([workspace, region, instance])("gives nothing for another scope's role bound on the $kind", (scope) => {
+    const boundRoles = [{ ownerScopeId: "w2", permissions: ["catalog:read"], scope }];
+
+    expect(permissionsWith({ boundRoles })).toStrictEqual([]);
+  });
+
+  it("gives nothing for an owned role bound outside the chain", () => {
+    const boundRoles = [{ ownerScopeId: "r1", permissions: ["catalog:read"], scope: otherWorkspace }];
+
+    expect(permissionsWith({ boundRoles })).toStrictEqual([]);
   });
 });

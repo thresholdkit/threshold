@@ -9,7 +9,7 @@ import { readVisibility } from "./visibility";
 const { db } = createTestDb();
 const boundWorkspace = { id: "w1", kind: "workspace" };
 const caller = {
-  boundRoles: [{ permissions: [], scope: boundWorkspace }],
+  boundRoles: [{ ownerScopeId: null, permissions: [], scope: boundWorkspace }],
   ownsInstance: false,
   subject: "user:1"
 } as const;

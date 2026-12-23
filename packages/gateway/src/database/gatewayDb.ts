@@ -45,6 +45,7 @@ type RolePermissions = {
 type Roles = {
   id: Generated<string>;
   name: string;
+  owner_scope_id: string | null;
   predefined: Generated<boolean>;
   scope_kind: string;
 };

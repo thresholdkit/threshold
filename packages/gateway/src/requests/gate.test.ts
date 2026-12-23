@@ -30,7 +30,7 @@ const call = {
   operation,
   target: `workspace:${workspaceId}`
 } as const;
-const reader = { permissions: ["pages:read"], scope: workspace } satisfies BoundRole;
+const reader = { ownerScopeId: null, permissions: ["pages:read"], scope: workspace } satisfies BoundRole;
 
 // The resolver and the owner store each send one statement, so the statement count shows which of them ran.
 const createFixture = ({
@@ -150,7 +150,7 @@ describe("defineGate", () => {
 
   it("takes the default scope when there is no target", async () => {
     const { gate } = createFixture({
-      boundRoles: [{ permissions: ["pages:read"], scope: { kind: "instance" } }]
+      boundRoles: [{ ownerScopeId: null, permissions: ["pages:read"], scope: { kind: "instance" } }]
     });
 
     expect(await gate({ ...call, target: null })).toMatchObject({
@@ -187,7 +187,9 @@ describe("defineGate", () => {
   );
 
   it("passes an open policy on a binding in the chain without an owner lookup", async () => {
-    const { gate, ownerOf } = createFixture({ boundRoles: [{ permissions: [], scope: workspace }] });
+    const { gate, ownerOf } = createFixture({
+      boundRoles: [{ ownerScopeId: null, permissions: [], scope: workspace }]
+    });
 
     expect(await gate({ ...call, operation: openOperation })).toMatchObject({ ok: true });
     expect(ownerOf).not.toHaveBeenCalled();

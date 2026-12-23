@@ -7,11 +7,11 @@ import type { BoundRole } from "../authorization/effectivePermissions";
 import type { ScopeRef } from "../structure/defineStructure";
 import type { Subject } from "./subject";
 
-import { now } from "../database/expressions/columnTypes";
 import { ownerScope } from "../database/expressions/ownerScope";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "./expressions/array";
 import { jsonStripNulls } from "./expressions/jsonStripNulls";
+import { isLiveKey } from "./isLiveKey";
 import { hashKey, isKey } from "./keyFormat";
 
 export type Caller = {
@@ -40,8 +40,7 @@ export const findCaller = async ({
         .selectFrom("keys")
         .select((eb) => eb(eb.val("key:"), "||", eb.cast<string>("id", "text")).$castTo<Subject>().as("subject"))
         .where("key_hash", "=", hashKey(key))
-        .where("revoked_at", "is", null)
-        .where((eb) => eb.or([eb("expires_at", "is", null), eb("expires_at", ">", now)]))
+        .where(isLiveKey)
         .as("caller")
     )
     .select((eb) => [

@@ -347,6 +347,36 @@ The list has no pages. The actions fail with these codes, besides `invalid_input
 | `role_not_found`            | the target has no such role, also when another scope has it |
 | `role_in_use`               | a binding names the role                                    |
 
+### Manage role bindings
+
+A binding gives a subject a role at one scope. The Door's `act` runs three binding actions, which no module declares. Each works at the request's target only: none takes a scope in its input.
+
+| Action            | Input                 | Who may run it              | What it does                         |
+| ----------------- | --------------------- | --------------------------- | ------------------------------------ |
+| `bindings.grant`  | `{ roleId, subject }` | holder of `bindings:manage` | binds the role and returns the `id`  |
+| `bindings.list`   | `{}`                  | holder of `bindings:manage` | returns the `bindings` of the target |
+| `bindings.revoke` | `{ bindingId }`       | holder of `bindings:manage` | removes a binding of the target      |
+
+`bindings.grant` takes a role of the target's kind that has no owner, or that the target or a scope containing it owns. The caller must hold every permission of the role at the target. Owning a scope gives the permissions that apply there and inside it, and no more. A role that holds a permission which no module declares any more cannot be granted.
+
+`subject` is `key:<id>` or `user:<id>`. A key must exist and be neither revoked nor expired. The gateway does not check that a user exists.
+
+`bindings.revoke` needs the same permissions as granting the role, except that a permission which no module declares any more, or which does not apply at the target's kind, does not count.
+
+A grant locks the rows of the caller's key and of the receiving key, so it waits for a revocation of either that is under way. A grant at the instance locks the instance owner's row first, and then reads the caller's permissions again. The caller's key that is already revoked or expired when the request arrives is `unauthenticated`, and one that is revoked or expires while the grant waits for its lock is `forbidden`. A receiving key that is revoked or expired, at either time, is `subject_not_found`. Whether a key is live is judged once, when its row is locked: a key that expires while the grant waits for that lock can neither grant nor receive, but a later wait in the same write does not check it again. A revoked key, a removed binding or lost ownership does not stop a `bindings.revoke` that has already passed the policy. Below the instance, a removed binding or lost ownership also does not stop a grant that has.
+
+`bindings.list` returns each binding's `id`, `roleId` and `subject`, and has no pages. The actions fail with these codes, besides `invalid_input`:
+
+| Code                | Why                                                            |
+| ------------------- | -------------------------------------------------------------- |
+| `forbidden`         | the caller lacks the permission, or a grant's key was revoked  |
+| `role_not_found`    | no such role can be used here, also when another scope owns it |
+| `kind_mismatch`     | the role is of another kind than the target                    |
+| `escalation`        | the role holds a permission the caller does not hold           |
+| `subject_not_found` | the key in `subject` is unknown, revoked or expired            |
+| `conflict`          | the subject already has this role at the target                |
+| `binding_not_found` | the target has no such binding, also when another scope has it |
+
 ### Add tenants
 
 A tenant is the value that keeps one customer's data apart. The tenancy gives its schema and `separatedBy`, which says how tenants are kept apart:

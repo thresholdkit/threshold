@@ -380,6 +380,21 @@ describe("defineDoor", () => {
     expect(ownerOf).toHaveBeenCalledTimes(1);
   });
 
+  it("asks the owner stores once for an owner's grant", async () => {
+    const { callerRow, door, ownerOf, rows } = createFixture({ boundRoles: [] });
+    ownerOf.mockResolvedValue("key:k1");
+    // Every statement answers with this row: the caller, its live key, the role to give and the new binding.
+    rows.splice(0, 1, { ...callerRow, id: otherWorkspaceId, permissions: [], scopeKind: "workspace" });
+    const grant = { ...call, action: "bindings.grant", input: { roleId: workspaceId, subject: "user:2" } };
+
+    expect(await door.act(grant)).toStrictEqual({
+      notices: [notice],
+      ok: true,
+      result: { ok: true, output: { id: otherWorkspaceId } }
+    });
+    expect(ownerOf).toHaveBeenCalledTimes(1);
+  });
+
   it("matches bindings against the stored id of the scope, however the request wrote it", async () => {
     const { door } = createFixture();
 

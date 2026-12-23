@@ -88,6 +88,7 @@ describe("defineGate", () => {
     const { gate, queries, steps } = createFixture({ boundRoles: [reader] });
 
     expect(await gate(call)).toStrictEqual({
+      access: expect.any(Function),
       bound: "bound",
       caller: { boundRoles: [reader], ownsInstance: false, subject: "user:1" },
       notices: [notice],

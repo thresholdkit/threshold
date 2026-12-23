@@ -14,8 +14,9 @@ import { commandPolicies } from "../authorization/commandPolicies";
 import { toPermissionCatalog } from "../authorization/permissionCatalog";
 import { readVisibility } from "../authorization/visibility";
 import { type ActionContext, type ActionDef, type ActionOutput, actionErrorCodes } from "../composition/defineAction";
+import { findCaller } from "../identity/callerReader";
 import { once } from "../shared/once";
-import { type ResolvedTarget, targetKinds } from "../structure/defineStructure";
+import { INSTANCE_KIND, type ResolvedTarget, targetKinds } from "../structure/defineStructure";
 import { type GateOperation, type GateRefusal, defineGate } from "./gate";
 
 export type DoorCall = { credential: Nullable<string>; requestId: string; target: Nullable<string> };
@@ -104,10 +105,18 @@ export const defineDoor = <TenantRef, Kind extends string>({
         return passed;
       }
 
-      const { bound, caller, notices, principal, resolution } = passed;
+      const { access, bound, caller, notices, principal, resolution } = passed;
       const context: ActionContext = {
-        access: once(() => authorizer.accessAt({ caller, chain: resolution.chain })),
+        access,
         db,
+        instanceAccess: async ({ tx }) => {
+          const again = await findCaller({ db: tx, key: credential });
+
+          // At the instance the authorizer asks no owner store, so this runs nothing more on the transaction.
+          return again === null
+            ? { isOwner: false, permissions: new Set<string>() }
+            : authorizer.accessAt({ caller: again, chain: [{ kind: INSTANCE_KIND }] });
+        },
         now,
         principal,
         // Member by member: the compiler cannot widen Resolution as a whole for a generic Kind.

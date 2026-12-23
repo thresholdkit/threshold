@@ -9,6 +9,7 @@ const { db } = createTestDb();
 const context = {
   access: async () => ({ isOwner: false, permissions: new Set<string>() }),
   db,
+  instanceAccess: async () => ({ isOwner: false, permissions: new Set<string>() }),
   now: new Date(0),
   principal: "user:1",
   resolution: { chain: [{ kind: "instance" }], target: { kind: "instance" } },

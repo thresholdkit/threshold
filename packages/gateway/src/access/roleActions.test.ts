@@ -43,6 +43,7 @@ const contextWith = ({
   const context: ActionContext = {
     access: async () => ({ isOwner, permissions: new Set(["catalog:read", "roles:manage"]) }),
     db,
+    instanceAccess: async () => ({ isOwner: false, permissions: new Set() }),
     now: new Date(),
     principal: "key:k1",
     resolution: { chain, target: { kind: "instance" } },

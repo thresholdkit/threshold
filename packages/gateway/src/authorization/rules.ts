@@ -47,6 +47,30 @@ export const checkGrant = ({ access, role, targetKind }: { access: ScopeAccess; 
   return holdsAll({ access, permissions: role.permissions }) ? ok() : nook({ code: grantErrorCodes.escalation });
 };
 
+const revokeErrorCodes = { escalation: "escalation", forbidden: "forbidden" } as const;
+
+// For taking a role away at the scope `access` was computed for. A name the code has dropped, or that does not apply at
+// the target's kind, grants nothing there, so it does not count, and a binding to a role that holds it can be removed.
+export const checkRevoke = ({
+  access,
+  catalog,
+  role,
+  targetKind
+}: {
+  access: ScopeAccess;
+  catalog: PermissionCatalog;
+  role: Pick<Role, "permissions">;
+  targetKind: string;
+}) => {
+  if (!access.permissions.has(accessPermissions.bindingsManage)) {
+    return nook({ code: revokeErrorCodes.forbidden });
+  }
+
+  const granted = role.permissions.filter((name) => catalog.get(name)?.includes(targetKind));
+
+  return holdsAll({ access, permissions: granted }) ? ok() : nook({ code: revokeErrorCodes.escalation });
+};
+
 // `access` is the creator's where the role is made. The catalog decides which names exist: only it knows the kinds they
 // apply at, and the database may still hold a name the code has dropped.
 export const checkNewRole = ({

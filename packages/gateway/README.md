@@ -91,7 +91,7 @@ The policy says who may run the action. The gateway does not check it yet, so fo
 
 - `{ permission: "workspaces:create" }`: the caller must hold that permission at the scope.
 - `{ owner: true }`: the caller must own the scope.
-- `{ list: true }`: any caller may run it. The action itself decides what each caller sees.
+- `{ list: true }`: an open policy. At the instance any caller may run it. Below the instance, the caller needs a role bound on, or ownership of, the scope or a scope that contains it. The action itself decides what each caller sees.
 
 A permission in a policy must be declared by a module, with the scope kinds where it applies, or be one of the gateway's built-in permissions. The route path starts with `/v1/` and the module name.
 

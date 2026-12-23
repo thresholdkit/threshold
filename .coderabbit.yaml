@@ -9,6 +9,7 @@ reviews:
       - "chore: release"
     ignore_usernames:
       - "renovate[bot]"
+      - "app/thresholdkit-renovate"
   path_filters:
     - "!**/pnpm-lock.yaml"
     - "!**/engineDb.ts"

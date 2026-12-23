@@ -1,6 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 
-import { nook, ok } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { Subject } from "../identity/subject";
@@ -15,7 +15,8 @@ import { accessErrorCodes } from "./accessErrorCodes";
 import { isAt } from "./bindingStore";
 import { keyIdOf } from "./expressions/keyIdOf";
 
-// Refuses an expiry that has passed on the database's clock. The row is inserted by then, so the caller rolls back.
+// Answers conflict for a hash that a key already has, after waiting for an insert of it that is under way. Refuses an
+// expiry that has passed on the database's clock: the row is inserted by then, so the caller rolls back.
 export const insertKey = async ({
   expiresAt,
   keyHash,
@@ -25,17 +26,34 @@ export const insertKey = async ({
 }: {
   expiresAt: string | null;
   keyHash: Buffer;
-  lastFour: string;
+  // Null for a key that the gateway did not make.
+  lastFour: Nullable<string>;
   name: string;
   tx: Transaction<unknown>;
 }) => {
   const inserted = await gatewayTables(tx)
     .insertInto("keys")
     .values({ expires_at: expiresAt, key_hash: keyHash, last_four: lastFour, name })
+    .onConflict((conflict) => conflict.column("key_hash").doNothing())
     .returning((eb) => ["id", isStillLiveKey(eb).$castTo<boolean>().as("live")])
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+
+  if (inserted === undefined) {
+    return nook({ code: accessErrorCodes.conflict });
+  }
 
   return inserted.live ? ok({ id: inserted.id }) : nook({ code: accessErrorCodes.expiryInPast });
+};
+
+// The id of the key that has this hash. Keys are never deleted, so after a conflict there is one.
+export const readKeyId = async ({ keyHash, tx }: { keyHash: Buffer; tx: Transaction<unknown> }) => {
+  const { id } = await gatewayTables(tx)
+    .selectFrom("keys")
+    .select("id")
+    .where("key_hash", "=", keyHash)
+    .executeTakeFirstOrThrow();
+
+  return id;
 };
 
 // The keys bound at exactly this scope. Never their hashes.

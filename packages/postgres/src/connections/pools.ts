@@ -38,8 +38,8 @@ export const createPool = ({
   connection: PoolConnection;
   limits: PoolLimits;
   password: PoolPassword;
-}) =>
-  new Pool({
+}) => {
+  const pool = new Pool({
     connectionTimeoutMillis,
     database,
     host,
@@ -52,3 +52,13 @@ export const createPool = ({
     types: typeParsers,
     user
   });
+
+  // pg removes its idle listener while a client is checked out, so an error on that client (for example the server
+  // ending the session mid-transaction) would throw and stop Node. This listener swallows it: the next query on the
+  // client rejects, and pg-pool drops the client on release because it is no longer queryable.
+  pool.on("connect", (client) => {
+    client.on("error", () => undefined);
+  });
+
+  return pool;
+};

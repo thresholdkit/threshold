@@ -55,6 +55,18 @@ tester.run("no-raw-kysely-sql", noRawKyselySql, {
       errors: [{ messageId: "useBuilder" }],
       filename: String.raw`C:\repo\packages\engine\src\plans\read.ts`,
       name: "Windows package path"
+    },
+    {
+      code: rawQuery,
+      errors: [{ messageId: "useBuilder" }],
+      filename: "/repo/apps/server/src/features/orders/services/read.ts",
+      name: "app source"
+    },
+    {
+      code: rawQuery,
+      errors: [{ messageId: "useBuilder" }],
+      filename: "/repo/products/one/apps/server/src/features/orders/services/read.ts",
+      name: "apps folder below another folder"
     }
   ],
   valid: [
@@ -76,9 +88,26 @@ tester.run("no-raw-kysely-sql", noRawKyselySql, {
       filename: "/repo/packages/engine/src/plans/read.integration.test.ts",
       name: "integration test file"
     },
-    { code: rawQuery, filename: "/repo/apps/server/src/features/orders/services/read.ts", name: "outside packages" },
+    {
+      code: rawQuery,
+      filename: "/repo/apps/backend/src/database/migrations/123_example.ts",
+      name: "app migration file"
+    },
+    {
+      code: rawCall,
+      filename: "/repo/apps/backend/src/database/migrations/123_example.ts",
+      name: "app migration raw call"
+    },
+    {
+      code: rawQuery,
+      filename: "/repo/apps/backend/src/database/expressions/createOrder.ts",
+      name: "app expression helper"
+    },
+    { code: rawQuery, filename: "/repo/apps/backend/src/orders/read.test.ts", name: "app unit test file" },
+    { code: rawQuery, filename: "/repo/other-apps/server/src/features/read.ts", name: "other-apps folder prefix" },
     { code: rawQuery, filename: "/repo/other-packages/engine/src/plans/read.ts", name: "other folder prefix" },
     { code: rawQuery, filename: "/repo/packages/engine/lib/read.ts", name: "outside src" },
+    { code: rawQuery, filename: "/repo/apps/server/lib/read.ts", name: "app outside src" },
     { code: 'import { sql } from "another-library"; sql.raw("select 1");', filename: source },
     { code: 'const sql = other; sql.raw("select 1");', filename: source },
     {

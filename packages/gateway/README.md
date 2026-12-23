@@ -100,6 +100,37 @@ A permission in a policy must be declared by a module, with the scope kinds wher
 
 The gateway authorizes the target of a request and nothing else. An action checks every other id in its input, and the kind of the target where that matters. `context.accessAt(scope)` answers what the caller holds at another scope, or `null` when that scope does not resolve.
 
+The `context` that `run` receives holds these:
+
+- `access()`: what the caller holds at the target.
+- `accessAt(scope)`: what the caller holds at another scope, or `null` when that scope does not resolve. Not for use inside a transaction.
+- `checkNewOwner({ memberOf, owner, tx })`: for an action that creates a scope. Call it inside `tx`, before the inserts.
+- `db`: the Kysely database that the action reads and writes through.
+- `instanceAccess({ tx })`: what the caller holds at the instance, read again inside `tx`.
+- `now`: the time at which the request began.
+- `principal`: the subject of the caller's key, such as `key:<id>`.
+- `resolution`: the chain and the target of the request.
+- `visibility()`: what a list may show the caller.
+
+`visibility()` gives `{ everything: true }` to the instance owner. For any other caller it gives `bound`, the scopes where the caller has a role binding, and `owned()`, which returns the scopes the caller owns. `owned()` reads the owner stores only when it is called. These values say which scopes the caller is related to, not what the caller may do there. An action with an open policy admits any valid key, so it must filter what each caller sees with `visibility`:
+
+```ts
+const listBoards = defineAction({
+  class: actionClasses.read,
+  input: z.strictObject({}),
+  output: z.object({ boards: z.array(z.object({ id: z.string() })) }),
+  policy: { list: true },
+  run: async ({ context }) => {
+    const visibility = await context.visibility();
+    const scopes = visibility.everything ? null : [...visibility.bound, ...(await visibility.owned())];
+
+    return ok({ output: { boards: await readBoards({ db: context.db, scopes }) } });
+  }
+});
+```
+
+`readBoards` is the app's own query. With `scopes` null it reads every board; otherwise it reads only the boards in those scopes.
+
 ### Run a request
 
 `defineDoor` takes the composition, the database that holds the gateway's tables, and the engine from `defineEngine`. Its `db` handle must reach the `gateway` schema that `gatewayTrack` prepared.
@@ -328,6 +359,8 @@ The Door's `act` runs three role actions of the gateway. No module declares them
 
 `roles.delete` deletes only a role that the target owns, or at the instance a role without an owner. A predefined role can be deleted too.
 
+A revoked key, a removed binding or lost ownership does not stop a `roles.create` or `roles.delete` that has already passed the policy. A role created that way gives nobody access, because nothing is bound to it yet.
+
 `roles.list` returns roles of the structure's scope kinds, with their permissions:
 
 - every role without an owner, except instance roles;
@@ -440,6 +473,8 @@ An action of a module that creates a scope asks `context.checkNewOwner` about th
 Once those rows are locked, `checkNewOwner` asks the action's policy again. A caller that no longer passes it gets `forbidden`, for example after it has handed on the scope that let it in. Ownership of a scope named only in `memberOf` does not count.
 
 `memberOf` names the existing scopes that the owner must belong to, and only those are checked for membership. To apply the same membership rule as a transfer, `memberOf` has to include the membership scope, which the structures in this README declare as the instance.
+
+A create whose `memberOf` names two scopes of one kind can deadlock with a transfer of a scope that contains both, when the action's own chain does not pass through that scope. The create locks the two rows in id order. The transfer locks them in the order that the module's `transferAll` uses, so each can wait for the other. Postgres aborts one side with `40P01`. Nothing is half written, and the call can be run again.
 
 `writeTransaction` runs a transaction that commits only when its result is `ok`:
 

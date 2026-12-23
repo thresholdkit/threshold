@@ -17,8 +17,14 @@ import { createScopeRoles } from "./createScopeRoles";
 import { defineRoleActions } from "./roleActions";
 
 const WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
+const OTHER_WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
+const MISSING_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f02";
 
 const atWorkspace = [{ id: WORKSPACE_ID, kind: "workspace" }, { kind: "instance" }] as const satisfies ScopeChain;
+const atOtherWorkspace = [
+  { id: OTHER_WORKSPACE_ID, kind: "workspace" },
+  { kind: "instance" }
+] as const satisfies ScopeChain;
 const actions = defineRoleActions({
   catalog: new Map([["catalog:read", ["instance", "workspace"]]]),
   membershipKind: "workspace",
@@ -87,6 +93,30 @@ describe("role actions against Postgres", () => {
       expect(deleted).toStrictEqual({ code: "role_not_found", ok: false });
     }
   );
+
+  itWithRole("neither deletes the role of a sibling workspace nor a missing one", async ({ database: { db } }) => {
+    const { id: roleId } = await gatewayTables(db)
+      .selectFrom("roles")
+      .select("id")
+      .where("name", "=", "auditor")
+      .executeTakeFirstOrThrow();
+    const fromSibling = {
+      ...contextFor(db),
+      resolution: { chain: atOtherWorkspace, target: { kind: "instance" } }
+    } as const satisfies ActionContext;
+
+    const deleted = await actions["roles.delete"].run({ context: fromSibling, input: { roleId } });
+    const missing = await actions["roles.delete"].run({ context: fromSibling, input: { roleId: MISSING_ID } });
+    const stillOwned = await gatewayTables(db)
+      .selectFrom("roles")
+      .select("owner_scope_id")
+      .where("id", "=", roleId)
+      .executeTakeFirst();
+
+    expect(deleted).toStrictEqual({ code: "role_not_found", ok: false });
+    expect(missing).toStrictEqual(deleted);
+    expect(stillOwned).toStrictEqual({ owner_scope_id: WORKSPACE_ID });
+  });
 
   itWithRole("lists instance roles only to a caller related to the instance", async ({ database: { db } }) => {
     const listedTo = async (visibility: Awaited<ReturnType<ActionContext["visibility"]>>) => {

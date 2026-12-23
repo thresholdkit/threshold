@@ -210,6 +210,25 @@ describe("binding grants against Postgres", () => {
   );
 
   itWithGrant(
+    "refuses the role of a sibling workspace, and a missing role, as role_not_found",
+    async ({ database: { db }, prepared }) => {
+      const { grant, receiverBindings, workspaceRoleId } = prepared;
+      const atSibling = `workspace:${OTHER_WORKSPACE_ID}`;
+
+      expect(await grant({ roleId: workspaceRoleId, target: atSibling })).toStrictEqual(failed("role_not_found"));
+      expect(await grant({ roleId: MISSING_ID, target: atSibling })).toStrictEqual(failed("role_not_found"));
+      expect(await receiverBindings()).toStrictEqual([]);
+      expect(
+        await gatewayTables(db)
+          .selectFrom("roles")
+          .select("owner_scope_id")
+          .where("id", "=", workspaceRoleId)
+          .executeTakeFirst()
+      ).toStrictEqual({ owner_scope_id: WORKSPACE_ID });
+    }
+  );
+
+  itWithGrant(
     "refuses at the instance a caller that lost its binding while the grant waited",
     async ({ database: { db }, prepared }) => {
       const { caller, grant, receiverBindings } = prepared;

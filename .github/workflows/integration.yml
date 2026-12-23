@@ -12,10 +12,11 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    # Keep equal to POSTGRES_IMAGE in tools/postgresContainer.testUtils.ts.
+    # Keep the image and command equal to the ones in tools/postgresContainer.testUtils.ts.
     services:
       postgres:
         image: postgres:15-alpine
+        command: -c fsync=off
         env:
           POSTGRES_USER: integration
           POSTGRES_PASSWORD: integration

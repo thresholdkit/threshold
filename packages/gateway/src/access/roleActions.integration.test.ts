@@ -4,13 +4,14 @@ import type { Kysely } from "kysely";
 
 import { prepareStorage } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { describe, expect, vi } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
 import type { ActionContext } from "../composition/defineAction";
 import type { ScopeChain } from "../structure/defineStructure";
 
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
+import { commitWhenBlocking } from "./blockedSessions.testUtils";
 import { createScopeRoles } from "./createScopeRoles";
 import { defineRoleActions } from "./roleActions";
 
@@ -26,6 +27,7 @@ const actions = defineRoleActions({
 const contextFor = (db: Kysely<unknown>): ActionContext => ({
   access: async () => ({ isOwner: false, permissions: new Set(["catalog:read", "roles:manage"]) }),
   db,
+  instanceAccess: async () => ({ isOwner: false, permissions: new Set() }),
   now: new Date(),
   principal: "user:1",
   resolution: { chain: atWorkspace, target: { kind: "instance" } },
@@ -50,18 +52,6 @@ const createRole = ({ db, kind, name }: { db: Kysely<unknown>; kind: string; nam
 
     await createScopeRoles({ roles, scope: { id: WORKSPACE_ID, kind }, tx });
   });
-
-// Sessions of this database whose delete of a role waits for `pid`.
-const deletesBlockedBy = ({ db, pid }: { db: Kysely<unknown>; pid: number }) =>
-  db
-    .withSchema("pg_catalog")
-    .$extendTables<{ pg_stat_activity: { datname: string; pid: number; query: string } }>()
-    .selectFrom("pg_stat_activity")
-    .select("pid")
-    .where((eb) => eb("datname", "=", eb.fn<string>("current_database", [])))
-    .where("query", "like", "delete from%")
-    .where((eb) => eb(eb.val(pid), "=", eb.fn<number>("any", [eb.fn("pg_blocking_pids", ["pid"])])))
-    .execute();
 
 const itWithRole = createItWithDatabase(({ db }) => prepare(db));
 
@@ -159,30 +149,18 @@ describe("role actions against Postgres", () => {
       .where("owner_scope_id", "=", WORKSPACE_ID)
       .executeTakeFirstOrThrow();
     const grant = await db.startTransaction().execute();
-    const { pid } = await grant
-      .selectNoFrom((eb) => eb.fn<number>("pg_backend_pid", []).as("pid"))
-      .executeTakeFirstOrThrow();
     await gatewayTables(grant)
       .insertInto("role_bindings")
       .values({ role_id: roleId, scope_id: WORKSPACE_ID, scope_kind: "workspace", subject: "user:1" })
       .execute();
 
-    const deleted = actions["roles.delete"].run({ context: contextFor(db), input: { roleId } });
+    const deleted = await commitWhenBlocking({
+      blocker: grant,
+      db,
+      statement: "delete from",
+      work: () => actions["roles.delete"].run({ context: contextFor(db), input: { roleId } })
+    });
 
-    try {
-      await vi.waitFor(async () => {
-        expect(await deletesBlockedBy({ db, pid })).toHaveLength(1);
-      });
-      await grant.commit().execute();
-    } finally {
-      // Releases the delete, and waits for it, before the database is dropped. Its own failure is read below.
-      if (!grant.isCommitted) {
-        await grant.rollback().execute();
-      }
-
-      await Promise.allSettled([deleted]);
-    }
-
-    expect(await deleted).toStrictEqual({ code: "role_in_use", ok: false });
+    expect(deleted).toStrictEqual({ code: "role_in_use", ok: false });
   });
 });

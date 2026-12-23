@@ -19,7 +19,13 @@ export type Authorizer = {
   accessAt: (a: { caller: Caller; chain: ScopeChain }) => Promise<ScopeAccess>;
   // Looks up owners only when the bindings alone do not answer yes. An open policy passes any caller at the instance,
   // and below it only a caller with a binding that counts in the chain, or ownership of a scope in it.
-  allows: (a: { caller: Caller; chain: ScopeChain; policy: Policy }) => Promise<boolean>;
+  // `access` is this caller's at this chain: one that loads once lets the work that follows reuse the owner lookups.
+  allows: (a: {
+    access?: () => Promise<ScopeAccess>;
+    caller: Caller;
+    chain: ScopeChain;
+    policy: Policy;
+  }) => Promise<boolean>;
 };
 
 export const defineAuthorizer = ({
@@ -64,28 +70,36 @@ export const defineAuthorizer = ({
   const accessAt: Authorizer["accessAt"] = async ({ caller, chain }) =>
     accessOwning({ caller, chain, ownedScopes: await ownedScopesOf({ caller, chain }) });
 
-  const isRelated = async ({ caller, chain }: { caller: Caller; chain: ScopeChain }) => {
+  const isRelated = async ({
+    access,
+    caller,
+    chain
+  }: {
+    access: () => Promise<ScopeAccess>;
+    caller: Caller;
+    chain: ScopeChain;
+  }) => {
     if (chain[0].kind === INSTANCE_KIND || caller.boundRoles.some((boundRole) => countsInChain({ boundRole, chain }))) {
       return true;
     }
 
-    const ownedScopes = await ownedScopesOf({ caller, chain });
+    const { isOwner } = await access();
 
-    return ownedScopes.length > 0;
+    return isOwner;
   };
 
   return {
     accessAt,
-    allows: async ({ caller, chain, policy }) =>
+    allows: async ({ access = () => accessAt({ caller, chain }), caller, chain, policy }) =>
       match(policy)
-        .with({ list: true }, () => isRelated({ caller, chain }))
+        .with({ list: true }, () => isRelated({ access, caller, chain }))
         .with(
           { permission: P.string },
           { owner: true },
           async (restricted) =>
             // Ownership only adds to what bindings grant, so a yes without it is final.
             isAllowed({ access: accessOwning({ caller, chain, ownedScopes: [] }), policy: restricted }) ||
-            isAllowed({ access: await accessAt({ caller, chain }), policy: restricted })
+            isAllowed({ access: await access(), policy: restricted })
         )
         .exhaustive()
   };

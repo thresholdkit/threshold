@@ -12,8 +12,8 @@ import { array } from "../identity/expressions/array";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { accessErrorCodes } from "./accessErrorCodes";
 
-// The foreign key that keeps a role while a binding names it.
-const BOUND_ROLE_CONSTRAINT = "role_bindings_role_fk";
+// The foreign key between a binding and its role: it keeps a bound role, and refuses a binding to a deleted one.
+export const BOUND_ROLE_CONSTRAINT = "role_bindings_role_fk";
 
 // Owned by exactly this scope. A null scope matches the roles without an owner: a check constraint makes the kind
 // null exactly when the id is, and the kind leads the unique index.
@@ -23,7 +23,7 @@ const isOwnedBy = (scope: Nullable<ScopeWithId>) => (eb: ExpressionBuilder<Gatew
     : eb.and([eb("roles.owner_scope_kind", "=", scope.kind), eb("roles.owner_scope_id", "=", scope.id)]);
 
 // The roles without an owner and those that one of `scopes` owns. Any other role answers like a missing one.
-const isUnownedOrOwnedBy = (scopes: readonly ScopeWithId[]) => (eb: ExpressionBuilder<GatewayDB, "roles">) =>
+export const isUnownedOrOwnedBy = (scopes: readonly ScopeWithId[]) => (eb: ExpressionBuilder<GatewayDB, "roles">) =>
   eb.or([null, ...scopes].map((scope) => isOwnedBy(scope)(eb)));
 
 export const insertRole = async ({

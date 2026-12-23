@@ -4,6 +4,7 @@ import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from 
 import { isDeepStrictEqual } from "node:util";
 
 import type { Authorizer } from "../authorization/authorizer";
+import type { ScopeAccess } from "../authorization/rules";
 import type { ActionClass, Policy } from "../composition/defineAction";
 import type { Composition } from "../composition/defineThresholdComposition";
 import type { Notice } from "../composition/defineThresholdModule";
@@ -11,6 +12,7 @@ import type { Subject } from "../identity/subject";
 import type { ResolvedTarget, Resolution } from "../structure/defineStructure";
 
 import { type Caller, findCaller } from "../identity/callerReader";
+import { once } from "../shared/once";
 import { checkAdmission } from "./admission";
 import { type GateErrorCode, gateErrorCodes } from "./gateErrorCodes";
 import { toTargetScope } from "./targetScope";
@@ -37,6 +39,8 @@ export type GateCall<TenantRef, Bound> = {
 
 export type GateOutput<TenantRef, Kind extends string, Bound> =
   | SuccessOutput<{
+      // What the caller holds at the target. The owner stores are asked at most once between the policy and the work.
+      access: () => Promise<ScopeAccess>;
       bound: Bound;
       caller: Caller;
       notices: readonly Notice[];
@@ -86,11 +90,13 @@ export const defineGate = <TenantRef, Kind extends string>({
 
     const { resolution } = resolved;
 
-    if (!(await authorizer.allows({ caller, chain: resolution.chain, policy: operation.policy }))) {
+    const access = once(() => authorizer.accessAt({ caller, chain: resolution.chain }));
+
+    if (!(await authorizer.allows({ access, caller, chain: resolution.chain, policy: operation.policy }))) {
       return nook({ code: gateErrorCodes.forbidden });
     }
 
-    return ok({ caller, operation, resolution });
+    return ok({ access, caller, operation, resolution });
   };
 
   // Steps run in this order and stop at the first refusal.
@@ -101,7 +107,7 @@ export const defineGate = <TenantRef, Kind extends string>({
       return authorized;
     }
 
-    const { caller, operation, resolution } = authorized;
+    const { access, caller, operation, resolution } = authorized;
     const bound = operation.bind(resolution.target);
 
     // Before admission: a request that can never run is not put to the checks, and its refusal carries no notices.
@@ -122,6 +128,7 @@ export const defineGate = <TenantRef, Kind extends string>({
     }
 
     return ok({
+      access,
       bound,
       caller,
       notices: admitted.notices,

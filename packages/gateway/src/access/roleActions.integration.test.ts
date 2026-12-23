@@ -4,6 +4,7 @@ import type { Kysely } from "kysely";
 
 import { prepareStorage } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { ok } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
 import type { ActionContext } from "../composition/defineAction";
@@ -27,6 +28,7 @@ const actions = defineRoleActions({
 const contextFor = (db: Kysely<unknown>): ActionContext => ({
   access: async () => ({ isOwner: false, permissions: new Set(["catalog:read", "roles:manage"]) }),
   accessAt: async () => null,
+  checkNewOwner: async () => ok(),
   db,
   instanceAccess: async () => ({ isOwner: false, permissions: new Set() }),
   now: new Date(),

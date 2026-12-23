@@ -29,5 +29,20 @@ export const instanceOwnerStore = defineOwnerStore({
       .executeTakeFirstOrThrow();
 
     return numUpdatedRows === 0n ? nook({ code: ownershipErrorCodes.ownerChanged }) : ok();
+  },
+  transferAll: async ({ from, to, tx, within }) => {
+    // The instance is inside no scope.
+    if (within !== null) {
+      return [];
+    }
+
+    const moved = await gatewayTables(tx)
+      .updateTable("instance_owner")
+      .set({ subject: to })
+      .where("subject", "=", from)
+      .returning("subject")
+      .execute();
+
+    return moved.map(() => INSTANCE_KIND);
   }
 });

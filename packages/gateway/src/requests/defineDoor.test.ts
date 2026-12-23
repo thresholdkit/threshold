@@ -55,6 +55,7 @@ const createFixture = ({
   });
   const ownedBy = vi.fn<OwnerStore["ownedBy"]>(async () => [workspaceId]);
   const ownerOf = vi.fn<OwnerStore["ownerOf"]>(async () => null);
+  const transfer = vi.fn<OwnerStore["transfer"]>(async () => ok());
   const contexts: ActionContext[] = [];
   const read = defineAction({
     class: "read",
@@ -77,7 +78,7 @@ const createFixture = ({
     actions: { "pages.read": read },
     admission,
     name: "pages",
-    owners: { workspace: { ownedBy, ownerOf, transfer: async () => ok() } },
+    owners: { workspace: { ownedBy, ownerOf, transfer, transferAll: async () => [] } },
     permissions: { "pages:read": ["instance", "workspace"] },
     scopeKinds: ["instance", "workspace"]
   });
@@ -109,7 +110,8 @@ const createFixture = ({
     resolve,
     rows,
     steps,
-    tenantScoped
+    tenantScoped,
+    transfer
   };
 };
 
@@ -418,6 +420,33 @@ describe("defineDoor", () => {
     });
     expect(await context?.accessAt({ id: "gone", kind: "workspace" })).toBeNull();
     expect(await context?.accessAt({ id: workspaceId, kind: "folder" })).toBeNull();
+  });
+
+  it("checks a new owner for the caller, over the modules' owner stores", async () => {
+    const { callerRow, contexts, door, ownerOf, queries, rows, transfer } = createFixture();
+
+    await door.act(act);
+    const [context] = contexts;
+    // The one row answers whether the new owner is instance level, and reads the caller again.
+    rows.splice(0, 1, { ...callerRow, instanceLevel: false });
+    ownerOf.mockClear();
+    ownerOf.mockResolvedValue("user:9");
+    const transactions: unknown[] = [];
+    const checked = await context?.db.transaction().execute((tx) => {
+      transactions.push(tx);
+
+      return context.checkNewOwner({ memberOf: [], owner: "key:k2", tx });
+    });
+
+    // The action's target is locked without being named in memberOf, in the transaction that was passed.
+    expect(ownerOf.mock.calls.map(([args]) => args.scopeId)).toStrictEqual([workspaceId]);
+    expect(ownerOf.mock.calls[0]?.[0].db).toBe(transactions[0]);
+    const locks = transfer.mock.calls.map(([args]) => ({ from: args.from, scopeId: args.scopeId, to: args.to }));
+    expect(locks).toStrictEqual([{ from: "user:9", scopeId: workspaceId, to: "user:9" }]);
+    expect(transfer.mock.calls[0]?.[0].tx).toBe(transactions[0]);
+    // The keys are locked last, and here the database answers only for the caller's.
+    expect(checked).toStrictEqual({ code: "owner_inactive", ok: false });
+    expect(queries.flatMap(({ parameters }) => parameters)).toContain("k1");
   });
 
   it("matches bindings against the stored id of the scope, however the request wrote it", async () => {

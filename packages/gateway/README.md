@@ -144,7 +144,7 @@ if (answer.ok) {
 
 The Door has three methods:
 
-- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings) or [key](#manage-keys) action of the gateway, named by `action`, on `input`.
+- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings), [key](#manage-keys) or [ownership](#transfer-ownership) action of the gateway, named by `action`, on `input`.
 - `run` runs an engine command that reads: `catalog.read` or `catalog.ledger`.
 - `apply` runs `catalog.apply`. It parses `input` as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection.
 
@@ -194,7 +194,8 @@ const findWorkspaceId = async ({ id }: { db: Kysely<unknown>; id: string }) =>
 const ownerStore = defineOwnerStore({
   ownedBy: async () => [],
   ownerOf: async () => null,
-  transfer: async () => ok()
+  transfer: async () => ok(),
+  transferAll: async () => []
 });
 
 const workspaces = defineStructure({
@@ -231,7 +232,7 @@ export const app = defineThresholdComposition({
 });
 ```
 
-`scope_unavailable` is the code for a scope that cannot be resolved. Every scope kind except the instance needs an owner. So a module must declare the owner with `defineOwnerStore` for each such kind, here `workspace`. The store reads and changes who owns one scope kind. The instance has an owner store of its own, so a module does not declare one for it.
+`scope_unavailable` is the code for a scope that cannot be resolved. Every scope kind except the instance needs an owner. So a module must declare the owner with `defineOwnerStore` for each such kind, here `workspace`. The store reads and changes who owns one scope kind, as [Transfer ownership](#transfer-ownership) describes. The instance has an owner store of its own, so a module does not declare one for it.
 
 For a module that adds its own names to the database, see [Adding scope kinds and permissions](#adding-scope-kinds-and-permissions).
 
@@ -413,6 +414,52 @@ The actions fail with these codes, besides `invalid_input`, and `keys.create` al
 | `key_not_found`  | there is no such key, or it is not bound at the target                        |
 | `owner_key`      | the key owns a scope                                                          |
 
+### Transfer ownership
+
+The Door's `act` also runs `ownership.transfer`, which gives the target scope a new owner: `{ to }`, a subject such as `key:<id>`. The scope's owner, the owner of a scope that contains it and the instance owner may run it. The new owner must hold a role both at the target and at its membership scope, or own that scope. A key that becomes an owner must be live and have no expiry. For now a user cannot become the owner of anything, because nobody can yet prove to be that user: a `user:` subject that is a member is `owner_inactive`, and one that is not is `owner_not_member`, here and in `checkNewOwner`. A user who already owns a scope stays its owner. Scopes inside the target that the old owner owns move with it, and those of other owners stay. The old owner keeps its role bindings and nothing is granted.
+
+| Code                | Why                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `same_owner`        | `to` already owns the target                                                                 |
+| `owner_changed`     | the target or a containing scope changed hands while the transfer ran, or has no owner       |
+| `owner_not_member`  | `to` holds no role at the target or at its membership scope                                  |
+| `owner_inactive`    | `to` is a user with a role at both, or a key that does not exist, was revoked or has expired |
+| `owner_key_expires` | `to` is a key with an expiry                                                                 |
+| `ownership_busy`    | `to` joined or left the instance while the transfer ran. Nothing changed, so run it again    |
+| `forbidden`         | the caller's key was revoked, or it lost its ownership, while the transfer waited            |
+
+A module's owner store does the writing, in the gateway's transaction:
+
+- `transfer` gives one scope to `to` if `from` still owns it, and otherwise returns `owner_changed`. The gateway also calls it with the same `from` and `to`, to lock a row until the transaction ends.
+- `transferAll` gives `to` every scope of the store's kind that `from` owns, and returns their ids. With `within`, only the scopes inside that scope move. Match it by its `kind` and its `id` together, because ids may repeat across kinds, and return `[]` for a scope that cannot contain the store's kind. `within: null` means everywhere. Never ignore `within`.
+
+List `scopeKinds` from the outermost kind to the innermost: a transfer moves the kinds listed after the target's.
+
+An action of a module that creates a scope asks `context.checkNewOwner` about the first owner, inside its transaction and before the inserts. The action must run at the new scope's parent. `checkNewOwner` locks the owner rows of the target and of every scope that contains it, so that a transfer of any of them runs before or after the insert. The instance itself is locked only when the new owner is bound at the instance or owns it.
+
+Once those rows are locked, `checkNewOwner` asks the action's policy again. A caller that no longer passes it gets `forbidden`, for example after it has handed on the scope that let it in. Ownership of a scope named only in `memberOf` does not count.
+
+`memberOf` names the existing scopes that the owner must belong to, and only those are checked for membership. To apply the same membership rule as a transfer, `memberOf` has to include the membership scope, which the structures in this README declare as the instance.
+
+`writeTransaction` runs a transaction that commits only when its result is `ok`:
+
+```ts
+const created = await writeTransaction({
+  db: context.db,
+  run: async (tx) => {
+    const checked = await context.checkNewOwner({ memberOf: [{ kind: "instance" }, workspace], owner, tx });
+
+    if (!checked.ok) {
+      return checked;
+    }
+
+    await insertBoard({ owner, tx });
+
+    return ok();
+  }
+});
+```
+
 ### Add tenants
 
 A tenant is the value that keeps one customer's data apart. The tenancy gives its schema and `separatedBy`, which says how tenants are kept apart:
@@ -455,7 +502,8 @@ export const tenancy = defineTenancy({ schema: workspaceSchema, separatedBy });
 const ownerStore = defineOwnerStore({
   ownedBy: async () => [],
   ownerOf: async () => null,
-  transfer: async () => ok()
+  transfer: async () => ok(),
+  transferAll: async () => []
 });
 
 const workspaces = defineStructure({
@@ -511,7 +559,8 @@ import { z } from "zod";
 const ownerStore = defineOwnerStore({
   ownedBy: async () => [],
   ownerOf: async () => null,
-  transfer: async () => ok()
+  transfer: async () => ok(),
+  transferAll: async () => []
 });
 
 const tenancy = defineTenancy({ schema: z.null() });

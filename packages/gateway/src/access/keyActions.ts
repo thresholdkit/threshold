@@ -13,11 +13,11 @@ import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { createKey } from "../identity/keyFormat";
 import { KEY_PREFIX } from "../identity/lockKeys";
-import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
+import { withInstanceStore } from "../ownership/ownerStoreOf";
 import { defineNameSchema } from "../shared/defineNameSchema";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
-import { isSameScope, scopeIdOf } from "../structure/scopeId";
+import { isSameScope, scopeKeyOf } from "../structure/scopeId";
 import { accessErrorCodes } from "./accessErrorCodes";
 import { insertBinding } from "./bindingStore";
 import { hasKey, insertKey, listKeys, readKeyBindings, revokeKey } from "./keyStore";
@@ -87,7 +87,7 @@ const checkKeyRevoke = async ({
   // In turn on purpose, up to the first refusal: a key can be bound at hundreds of scopes, and asking about all of them
   // at once would fill the pool's queue ahead of every other request.
   for (const { permissions, scope } of bindings) {
-    const name = `${scope.kind}:${scopeIdOf(scope)}`;
+    const name = scopeKeyOf(scope);
     const access = accessByScope.get(name) ?? (await context.accessAt(scope));
 
     if (!access?.permissions.has(accessPermissions.keysManage)) {
@@ -112,8 +112,7 @@ export const defineKeyActions = ({
   catalog: PermissionCatalog;
   owners: Readonly<Record<string, OwnerReader>>;
 }) => {
-  // The instance has its own store, which no module declares.
-  const ownerStores = [instanceOwnerStore, ...Object.values(owners)];
+  const ownerStores = Object.values(withInstanceStore(owners));
 
   return defineActions({
     actions: {

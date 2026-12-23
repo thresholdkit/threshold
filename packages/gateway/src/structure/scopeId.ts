@@ -8,6 +8,9 @@ const hasId = (scope: ScopeRef): scope is ScopeWithId => "id" in scope;
 // Owner stores are asked by id, and the instance has none, so its kind stands in.
 export const scopeIdOf = (scope: ScopeRef) => (hasId(scope) ? scope.id : INSTANCE_KIND);
 
+// One text for one scope, however many objects name it. JSON keeps a ":" in a kind or an id from joining two scopes into one.
+export const scopeKeyOf = (scope: ScopeRef) => JSON.stringify([scope.kind, scopeIdOf(scope)]);
+
 export const isSameScope = (scope: ScopeRef, other: ScopeRef) =>
   scope.kind === other.kind && scopeIdOf(scope) === scopeIdOf(other);
 

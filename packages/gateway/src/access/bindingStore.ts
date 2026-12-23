@@ -122,6 +122,26 @@ export const deleteBinding = async ({
   return deleted === undefined ? nook({ code: accessErrorCodes.bindingNotFound }) : ok();
 };
 
+export const hasBindingAt = async ({
+  db,
+  scope,
+  subject
+}: {
+  db: Kysely<unknown>;
+  scope: ScopeRef;
+  subject: Subject;
+}) => {
+  const binding = await gatewayTables(db)
+    .selectFrom("role_bindings")
+    .select("id")
+    .where("subject", "=", subject)
+    .where(isAt(scope))
+    .limit(1)
+    .executeTakeFirst();
+
+  return binding !== undefined;
+};
+
 export const listBindings = async ({ db, scope }: { db: Kysely<unknown>; scope: ScopeRef }) =>
   gatewayTables(db)
     .selectFrom("role_bindings")

@@ -17,7 +17,8 @@ const caller = {
 const storeOwning = (ids: readonly string[]) => ({
   ownedBy: vi.fn<OwnerStore["ownedBy"]>(async () => ids),
   ownerOf: async () => null,
-  transfer: async () => ok()
+  transfer: async () => ok(),
+  transferAll: async () => []
 });
 
 describe("readVisibility", () => {

@@ -1,8 +1,8 @@
 // Only a server shows that scope ids read from the database match the ids in a resolved chain.
 import { prepareStorage } from "@thresholdkit/postgres";
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { ok } from "@thresholdkit/utilities";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
 import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaces } from "../composition/composition.testUtils";
@@ -20,13 +20,21 @@ const openOperation = { ...operation, policy: { list: true } } as const;
 
 const pages = defineThresholdModule({
   name: "pages",
-  owners: { workspace: { ownedBy: async () => [], ownerOf: async () => null, transfer: async () => ok() } },
+  owners: {
+    workspace: {
+      ownedBy: async () => [],
+      ownerOf: async () => null,
+      transfer: async () => ok(),
+      transferAll: async () => []
+    }
+  },
   scopeKinds: ["instance", "workspace"]
 });
 
 describe("defineGate against Postgres", () => {
-  it("passes a key in the workspace it is bound at, and nowhere it has no relation to", async () => {
-    await withTestDatabase(async ({ db }) => {
+  itWithDatabase(
+    "passes a key in the workspace it is bound at, and nowhere it has no relation to",
+    async ({ database: { db } }) => {
       await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
       const tables = gatewayTables(db);
       const bound = createKey();
@@ -65,6 +73,6 @@ describe("defineGate against Postgres", () => {
       expect(await gate({ ...call, credential: stranger.plaintext, operation: openOperation })).toStrictEqual(
         forbidden
       );
-    });
-  });
+    }
+  );
 });

@@ -10,12 +10,12 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 
 ## Layers
 
-| Layer          | Proves                                               | Files                                                                                     | Runs with                 |
-| -------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------- |
-| L1 Types       | What compiles and what does not                      | `*.typetest.ts` (accepted), `*.misuse.ts` (rejected, each `@ts-expect-error` stating why) | `vp check`                |
-| L2 Unit        | One module or a few, with ports faked                | `*.test.ts`, `*.test.tsx`                                                                 | `vp test`                 |
-| L3 Integration | What mocks cannot prove                              | `*.integration.test.ts`                                                                   | `vp run test:integration` |
-| L4 End to end  | A published command against a real host and database | `*.e2e.test.ts`                                                                           | no runner yet             |
+| Layer          | Proves                                                                   | Files                                                                                     | Runs with                 |
+| -------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------- |
+| L1 Types       | What compiles and what does not                                          | `*.typetest.ts` (accepted), `*.misuse.ts` (rejected, each `@ts-expect-error` stating why) | `vp check`                |
+| L2 Unit        | One module or a few, with ports faked                                    | `*.test.ts`, `*.test.tsx`                                                                 | `vp test`                 |
+| L3 Integration | Queries and business behaviour on PostgreSQL, and what mocks cannot show | `*.integration.test.ts`                                                                   | `vp run test:integration` |
+| L4 End to end  | A published command against a real host and database                     | `*.e2e.test.ts`                                                                           | no runner yet             |
 
 ## Where tests live
 
@@ -38,9 +38,10 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 
 ## Integration tests
 
-- No database integration tests for ordinary Kysely queries or service behaviour.
-- Only for what mocks cannot prove: rollback, locking and concurrency, real constraints and cascades, migration up and down on a disposable database, planner and index behaviour. State the rationale and keep the scope narrow. Otherwise use unit tests, type checking, migration review and read-only database inspection.
-- Open each file with a short comment on what mocks cannot prove there.
+- Every Kysely query runs against PostgreSQL in at least one integration test, through the business behaviour that uses it. A query written wrong fails there.
+- Assert on business outcomes, not SQL text or database mechanics.
+- Rollback, locking and concurrency, constraints and cascades, migration up and down on a disposable database, and index behaviour also belong in integration tests when a behaviour depends on them. Keep each scope narrow.
+- Open each file with a short comment on the business or database behaviour it proves against PostgreSQL.
 - Each test creates its own database and drops it, with the `itWithDatabase` fixture or `withTestDatabase` from [`@thresholdkit/postgres-testkit`](../packages/postgres-testkit/README.md). No compose file.
 - Setup that several tests repeat goes in `createItWithDatabase`, which runs it on each test's own database.
 - Setup, Docker or Podman: [README](../README.md#development).

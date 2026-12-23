@@ -1,3 +1,5 @@
+import { unique } from "@thresholdkit/utilities";
+
 import type { ThresholdModule } from "./defineThresholdModule";
 
 import { accessPermissions } from "../authorization/permissions";
@@ -7,9 +9,7 @@ import { reservedNames } from "./reservedNames";
 const builtInTracks = ["engine", "gateway"];
 const builtInPermissions: ReadonlySet<string> = new Set(Object.values(accessPermissions));
 
-const repeated = (names: readonly string[]) => [
-  ...new Set(names.filter((name, index) => names.indexOf(name) !== index))
-];
+const repeated = (names: readonly string[]) => unique(names.filter((name, index) => names.indexOf(name) !== index));
 
 const isReservedActionName = (action: string) =>
   action.includes(".") && reservedNames.has(action.slice(0, action.indexOf(".")));

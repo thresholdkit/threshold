@@ -1,6 +1,6 @@
 # @thresholdkit/utilities
 
-Small shared helpers for Threshold packages: result outputs, nullable and union types, and time constants.
+Small shared helpers for Threshold packages: result outputs, a helper for unique values, nullable and union types, and time constants.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/utilities.svg)](https://www.npmjs.com/package/@thresholdkit/utilities) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/utilities/LICENSE)
 
@@ -49,13 +49,14 @@ if (result.ok) {
 
 ## Exports
 
-| Export                                           | What it does                                                                                     |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `ok()`, `ok(data)`                               | Builds a success result: `{ ok: true }`, plus the data if given                                  |
-| `nook(data)`                                     | Builds a failure result: `{ ok: false }` plus the data                                           |
-| `SuccessOutput`, `FailureOutput`                 | Types for the results that `ok` and `nook` return                                                |
-| `Nullable`, `UnionOf`                            | Types: `Nullable<Value>` is `Value \| null`; `UnionOf` is the union of a `const` object's values |
-| `MS_PER_SECOND`, `MINUTE`, `HOUR`, `DAY`, `WEEK` | Time constants in milliseconds                                                                   |
+| Export                                           | What it does                                                                                             |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `ok()`, `ok(data)`                               | Builds a success result: `{ ok: true }`, plus the data if given                                          |
+| `nook(data)`                                     | Builds a failure result: `{ ok: false }` plus the data                                                   |
+| `unique(values)`                                 | The values of any iterable, each once, in the order they first appear. Objects are compared by reference |
+| `SuccessOutput`, `FailureOutput`                 | Types for the results that `ok` and `nook` return                                                        |
+| `Nullable`, `UnionOf`                            | Types: `Nullable<Value>` is `Value \| null`; `UnionOf` is the union of a `const` object's values         |
+| `MS_PER_SECOND`, `MINUTE`, `HOUR`, `DAY`, `WEEK` | Time constants in milliseconds                                                                           |
 
 ## Requirements
 

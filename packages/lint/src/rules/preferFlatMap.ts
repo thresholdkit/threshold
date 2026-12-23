@@ -1,5 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities";
-
+import { type Nullable, unique } from "@thresholdkit/utilities";
 import { defineRule, type ESTree, type Fixer, type SourceCode } from "vite-plus/lint/plugins";
 
 import { calleeName, isFunction } from "../utils/ast";
@@ -220,7 +219,7 @@ const mergeCallbacks = ({
   if (sides.some(({ shape }) => !shape)) {
     return null;
   }
-  const names = [...new Set(sides.flatMap(({ shape }) => shape?.names ?? []))];
+  const names = unique(sides.flatMap(({ shape }) => shape?.names ?? []));
   // A field the other side brings in mustn't capture a name this side already uses.
   const captures = sides.some(({ callback, shape }) => {
     const used = namesUsedIn({ callback, sourceCode });

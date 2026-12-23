@@ -1,5 +1,5 @@
 import { createCommands } from "@thresholdkit/engine";
-import { nook, ok } from "@thresholdkit/utilities";
+import { nook, ok, unique } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 import { z } from "zod";
 
@@ -24,7 +24,7 @@ const roleCommands = createCommands(reservedName.roles, ["create", "delete", "li
 
 const createInput = z.strictObject({
   name: defineNameSchema(ROLE_NAME_LENGTH),
-  permissions: z.array(z.string()).transform((names) => [...new Set(names)]),
+  permissions: z.array(z.string()).transform(unique),
   scopeKind: z.string()
 });
 const createOutput = z.object({ id: z.string() });

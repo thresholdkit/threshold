@@ -1,5 +1,6 @@
-import type { Nullable } from "@thresholdkit/utilities";
 import type { ESTree, Reference, Scope, SourceCode, Variable } from "vite-plus/lint/plugins";
+
+import { type Nullable, unique } from "@thresholdkit/utilities";
 
 type Node = ESTree.Node;
 type Range = [number, number];
@@ -71,7 +72,7 @@ export const planDestructure = ({
   const fieldReads = referencesTo({ range, scope, variable })
     .map(({ identifier }) => asFieldRead(identifier))
     .filter((member) => member !== null);
-  const names = [...new Set(fieldReads.map(({ property }) => (property as ESTree.IdentifierName).name))];
+  const names = unique(fieldReads.map(({ property }) => (property as ESTree.IdentifierName).name));
   const scopesInRange = collectScopes(scope).filter(({ block }) => isWithin({ node: block, range }));
   const isTaken = (name: string): boolean =>
     collectReferences(scope).some(

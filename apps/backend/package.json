@@ -10,6 +10,7 @@
     "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
+    "kysely": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

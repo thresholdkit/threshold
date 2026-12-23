@@ -2,7 +2,7 @@
 
 The gateway is where a Threshold app declares its shape. The app says who its tenants are, which scopes it has (the instance, and inside it scopes such as workspaces), and which modules add actions, permissions, routes and tables. The gateway checks that these parts fit together: at compile time where the types can, and again when the app loads, which also catches what the types cannot see.
 
-At run time, the Door is the one way in: it authenticates an API key, checks the policy and the modules' admission checks, and then runs an action or an engine command. The gateway is not an HTTP server, so an app calls the Door from its own request handlers. Nothing in the gateway creates API keys or owners yet.
+At run time, the Door is the one way in: it authenticates an API key, checks the policy and the modules' admission checks, and then runs an action or an engine command. The gateway is not an HTTP server, so an app calls the Door from its own request handlers. Roles, keys and ownership are managed through the Door too, and [`bootstrapOwner`](#create-the-first-owner) makes the first owner.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/gateway.svg)](https://www.npmjs.com/package/@thresholdkit/gateway) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/LICENSE)
 

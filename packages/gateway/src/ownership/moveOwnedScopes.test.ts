@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createMemoryOwnerStore } from "../testing/ownerStores.testUtils";
 import { createTestDb } from "../testing/testDb.testUtils";
-import { moveOwnedScopes } from "./moveOwnedScopes";
+import { moveOwnedScopes, moveScopes } from "./moveOwnedScopes";
 
 const workspace = { id: "w", kind: "workspace" };
 
@@ -45,5 +45,36 @@ describe("moveOwnedScopes", () => {
       result: { code: "owner_changed", ok: false },
       steps: [["transfer", "workspace", "w", "key:9", "key:2"]]
     });
+  });
+});
+
+describe("moveScopes", () => {
+  it("moves kind by kind for every owner, and returns what moved", async () => {
+    const steps: unknown[] = [];
+    const { db } = createTestDb();
+    const board = createMemoryOwnerStore({ kind: "board", owners: {}, steps });
+    const workspaces = createMemoryOwnerStore({ kind: "workspace", owners: {}, steps });
+    board.transferAll.mockResolvedValueOnce(["b"]);
+    workspaces.transferAll.mockResolvedValueOnce(["w"]);
+    const owners = { board, workspace: workspaces };
+    const moved = await db.transaction().execute((tx) =>
+      moveScopes({
+        kinds: ["workspace", "board"],
+        owners,
+        previousOwners: ["key:1", "key:2"],
+        to: "key:3",
+        tx,
+        within: null
+      })
+    );
+
+    expect(moved).toStrictEqual([
+      { id: "w", kind: "workspace" },
+      { id: "b", kind: "board" }
+    ]);
+    // The outer kind is done for every owner before the inner one starts.
+    expect(Math.max(...workspaces.transferAll.mock.invocationCallOrder)).toBeLessThan(
+      Math.min(...board.transferAll.mock.invocationCallOrder)
+    );
   });
 });

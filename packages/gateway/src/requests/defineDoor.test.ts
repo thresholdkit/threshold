@@ -446,7 +446,7 @@ describe("defineDoor", () => {
     expect(transfer.mock.calls[0]?.[0].tx).toBe(transactions[0]);
     // The keys are locked last, and here the database answers only for the caller's.
     expect(checked).toStrictEqual({ code: "owner_inactive", ok: false });
-    expect(queries.flatMap(({ parameters }) => parameters)).toContain("k1");
+    expect(queries.flatMap(({ parameters }) => parameters)).toContainEqual(["k1", "k2"]);
   });
 
   it("matches bindings against the stored id of the scope, however the request wrote it", async () => {

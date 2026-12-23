@@ -1,0 +1,601 @@
+// Only a server shows what recoverOwner reads, moves and revokes, and what the real actions of leaked keys meet while it
+// runs: what waits for it, what it waits for, and what is left afterwards.
+import type { Kysely } from "kysely";
+
+import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { describe, expect } from "vite-plus/test";
+
+import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { gatewayTables } from "../database/gatewayTables";
+import { createKey, hashKey, isKey } from "../identity/keyFormat";
+import { type Subject, subjectSchema } from "../identity/subject";
+import { sessionIdOf, waitForBlocked } from "./blockedSessions.testUtils";
+import {
+  BOARD_ID,
+  CAROLS_BOARD_ID,
+  NEW_WORKSPACE_ID,
+  OTHER_WORKSPACE_ID,
+  OUTSIDE_BOARD_ID,
+  type Pauses,
+  SCOPE_KINDS,
+  WORKSPACE_ID,
+  addMembers,
+  atCarolsBoard,
+  createHold,
+  defineScopeOwners,
+  done,
+  failed,
+  itWithScopes,
+  prepare,
+  scopesOf
+} from "./ownershipScenario.testUtils";
+import { recoverOwner } from "./recoverOwner";
+
+const flags = [true, false];
+const EXPIRED = "2000-01-01T00:00:00Z";
+const LAST_CHARACTERS = 4;
+// Long enough for a recovery to read the key while it is live.
+const SHORT_LIFE_MS = 2000;
+
+type Scenario = Awaited<ReturnType<typeof prepare>>;
+
+const compositionWith = (pauses: Pauses) => {
+  const owners = defineScopeOwners(pauses);
+
+  return {
+    modules: [defineThresholdModule({ name: "pages", owners, scopeKinds: SCOPE_KINDS })],
+    structure: { scopeKinds: SCOPE_KINDS }
+  };
+};
+
+const recover = async ({
+  db,
+  pauses = {},
+  revokeOthers
+}: {
+  db: Kysely<unknown>;
+  pauses?: Pauses;
+  revokeOthers: boolean;
+}) => {
+  const delivered: string[] = [];
+  const result = await recoverOwner({
+    composition: compositionWith(pauses),
+    db,
+    deliver: async (plaintext) => {
+      delivered.push(plaintext);
+    },
+    revokeOthers
+  });
+
+  return { delivered, result };
+};
+
+const instanceOwner = async (db: Kysely<unknown>) => {
+  const { subject } = await gatewayTables(db).selectFrom("instance_owner").select("subject").executeTakeFirstOrThrow();
+
+  return subjectSchema.parse(subject);
+};
+
+const revokedIds = async (db: Kysely<unknown>) => {
+  const keys = await gatewayTables(db).selectFrom("keys").select("id").where("revoked_at", "is not", null).execute();
+
+  return keys.map(({ id }) => id).toSorted();
+};
+
+const keyCount = async (db: Kysely<unknown>) => {
+  const keys = await gatewayTables(db).selectFrom("keys").select("id").execute();
+
+  return keys.length;
+};
+
+const adminRoleId = async (db: Kysely<unknown>) => {
+  const { id } = await gatewayTables(db)
+    .selectFrom("roles")
+    .select("id")
+    .where("name", "=", "admin")
+    .where("scope_kind", "=", "instance")
+    .executeTakeFirstOrThrow();
+
+  return id;
+};
+
+// The scenario with alice as an admin of the instance: the key that has leaked.
+const prepareLeak = async (db: Kysely<unknown>) => {
+  const scenario = await prepare(db);
+  const roleId = await adminRoleId(db);
+  await gatewayTables(db)
+    .insertInto("role_bindings")
+    .values({ role_id: roleId, scope_kind: "instance", subject: scenario.alice.subject })
+    .execute();
+
+  return { ...scenario, roleId };
+};
+
+const itWithLeak = createItWithDatabase(({ db }) => prepareLeak(db));
+
+// Everything as `prepare` left it, with `owner` on the instance.
+const untouched = ({ alice, carol, root }: Scenario) => ({
+  [BOARD_ID]: alice.subject,
+  [CAROLS_BOARD_ID]: carol.subject,
+  [OTHER_WORKSPACE_ID]: root.subject,
+  [OUTSIDE_BOARD_ID]: alice.subject,
+  [WORKSPACE_ID]: alice.subject
+});
+
+const moved = [
+  { kind: "instance" },
+  { id: OTHER_WORKSPACE_ID, kind: "workspace" },
+  { id: WORKSPACE_ID, kind: "workspace" },
+  { id: BOARD_ID, kind: "board" },
+  { id: OUTSIDE_BOARD_ID, kind: "board" }
+];
+
+const byScope = (first: { id?: string; kind: string }, second: { id?: string; kind: string }) =>
+  `${first.kind}:${first.id}`.localeCompare(`${second.kind}:${second.id}`);
+
+describe("recoverOwner against Postgres", () => {
+  itWithLeak(
+    "with revokeOthers, leaves the new key as the only one at the instance, and keeps the keys bound below it",
+    async ({ database: { db }, prepared: scenario }) => {
+      const { alice, bob, carol, owners, root, transfer } = scenario;
+      // Bound at the instance but expired: it cannot act, so it is left as it is.
+      const { keyHash } = createKey();
+      const { id: expiredId } = await gatewayTables(db)
+        .insertInto("keys")
+        .values({ expires_at: EXPIRED, key_hash: keyHash, name: "old" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await addMembers({
+        db,
+        members: [{ id: expiredId, plaintext: "", subject: `key:${expiredId}` }],
+        scopeId: null,
+        scopeKind: "instance"
+      });
+      const before = await keyCount(db);
+
+      const { delivered, result } = await recover({ db, revokeOthers: true });
+
+      const owner = await instanceOwner(db);
+      expect(result).toMatchObject({ ok: true });
+      expect(result.ok && result.revoked.toSorted()).toStrictEqual([root.id, alice.id].toSorted());
+      expect(result.ok && result.transferred.toSorted(byScope)).toStrictEqual(moved.toSorted(byScope));
+      expect(await owners()).toStrictEqual({
+        [BOARD_ID]: owner,
+        [CAROLS_BOARD_ID]: carol.subject,
+        [OTHER_WORKSPACE_ID]: owner,
+        [OUTSIDE_BOARD_ID]: owner,
+        [WORKSPACE_ID]: owner
+      });
+      expect(await revokedIds(db)).toStrictEqual([root.id, alice.id].toSorted());
+      expect(await keyCount(db)).toBe(before + 1);
+      // The delivered key is the owner's, and it works.
+      const [plaintext = ""] = delivered;
+      expect(delivered).toHaveLength(1);
+      expect(isKey(plaintext)).toBe(true);
+      const stored = await gatewayTables(db)
+        .selectFrom("keys")
+        .select(["expires_at", "key_hash", "last_four"])
+        .where("id", "=", owner.slice("key:".length))
+        .execute();
+      expect(stored).toStrictEqual([
+        { expires_at: null, key_hash: hashKey(plaintext), last_four: plaintext.slice(-LAST_CHARACTERS) }
+      ]);
+      const recovered = { id: owner.slice("key:".length), plaintext, subject: owner };
+      expect(await transfer({ by: recovered, to: bob.subject })).toStrictEqual(done);
+    }
+  );
+
+  itWithLeak(
+    "without revokeOthers, moves only what the old owner held and revokes nothing",
+    async ({ database: { db }, prepared: scenario }) => {
+      const { result } = await recover({ db, revokeOthers: false });
+
+      const owner = await instanceOwner(db);
+      expect(result).toStrictEqual({
+        ok: true,
+        revoked: [],
+        transferred: [{ kind: "instance" }, { id: OTHER_WORKSPACE_ID, kind: "workspace" }]
+      });
+      expect(await scenario.owners()).toStrictEqual({ ...untouched(scenario), [OTHER_WORKSPACE_ID]: owner });
+      expect(await revokedIds(db)).toStrictEqual([]);
+    }
+  );
+
+  itWithScopes.for(
+    flags.flatMap((revokeOthers) =>
+      (["user", "revoked", "missing"] as const).map((unusable) => ({ revokeOthers, unusable }))
+    )
+  )(
+    "takes over from an owner that is $unusable, with revokeOthers $revokeOthers",
+    async ({ revokeOthers, unusable }, { database: { db }, prepared: { alice, owners, root } }) => {
+      const keys = gatewayTables(db);
+      let previous: Subject = root.subject;
+
+      if (unusable === "user") {
+        previous = "user:gone";
+        await keys.updateTable("instance_owner").set({ subject: previous }).execute();
+        await scopesOf(db)
+          .updateTable("workspaces")
+          .set({ owner: previous })
+          .where("id", "=", OTHER_WORKSPACE_ID)
+          .execute();
+      } else if (unusable === "revoked") {
+        await keys.updateTable("keys").set({ revoked_at: new Date() }).where("id", "=", root.id).execute();
+      } else {
+        await keys.deleteFrom("keys").where("id", "=", root.id).execute();
+      }
+
+      const { delivered, result } = await recover({ db, revokeOthers });
+
+      const owner = await instanceOwner(db);
+      expect(result).toMatchObject({ ok: true, revoked: [] });
+      expect(delivered).toHaveLength(1);
+      expect(owner).not.toBe(previous);
+      expect(await owners()).toMatchObject({ [OTHER_WORKSPACE_ID]: owner, [WORKSPACE_ID]: alice.subject });
+    }
+  );
+
+  itWithLeak(
+    "leaves everything as it was when the delivery fails",
+    async ({ database: { db }, prepared: scenario }) => {
+      const failure = new Error("The disk is full.");
+      const before = await keyCount(db);
+
+      await expect(
+        recoverOwner({
+          composition: compositionWith({}),
+          db,
+          deliver: async () => Promise.reject(failure),
+          revokeOthers: true
+        })
+      ).rejects.toBe(failure);
+
+      expect(await scenario.owners()).toStrictEqual(untouched(scenario));
+      expect(await instanceOwner(db)).toBe(scenario.root.subject);
+      expect(await revokedIds(db)).toStrictEqual([]);
+      expect(await keyCount(db)).toBe(before);
+    }
+  );
+
+  itWithScopes(
+    "answers not_bootstrapped without an instance owner, and writes and delivers nothing",
+    async ({ database: { db } }) => {
+      await gatewayTables(db).deleteFrom("instance_owner").execute();
+      const before = await keyCount(db);
+
+      const { delivered, result } = await recover({ db, revokeOthers: true });
+
+      expect(result).toStrictEqual({ code: "not_bootstrapped", ok: false });
+      expect(delivered).toStrictEqual([]);
+      expect(await keyCount(db)).toBe(before);
+    }
+  );
+
+  // The old owner keeps its key and its bindings, and only its ownership is gone.
+  itWithScopes(
+    "refuses a scope of its own to an old owner whose create was admitted before the recovery",
+    async ({ database: { db }, prepared: { createScope, owners, pauses, root } }) => {
+      const hold = createHold();
+      pauses.admitted = async () => {
+        delete pauses.admitted;
+        await hold.stopAt(0);
+      };
+      const created = createScope({ by: root, target: "instance" });
+
+      try {
+        await hold.reached;
+        const { result } = await recover({ db, revokeOthers: false });
+        expect(result).toMatchObject({ ok: true });
+      } finally {
+        hold.release();
+        await Promise.allSettled([created]);
+      }
+
+      expect(await created).toStrictEqual(failed("forbidden"));
+      expect(await owners()).not.toHaveProperty(NEW_WORKSPACE_ID);
+    }
+  );
+
+  itWithLeak("can be run again straight away", async ({ database: { db }, prepared: { alice, owners, root } }) => {
+    await recover({ db, revokeOthers: true });
+    const first = await instanceOwner(db);
+
+    const { result } = await recover({ db, revokeOthers: true });
+
+    const second = await instanceOwner(db);
+    expect(result).toMatchObject({ ok: true, revoked: [first.slice("key:".length)] });
+    expect(await owners()).toMatchObject({ [OTHER_WORKSPACE_ID]: second, [WORKSPACE_ID]: second });
+    expect(await revokedIds(db)).toStrictEqual([root.id, alice.id, first.slice("key:".length)].toSorted());
+  });
+
+  itWithLeak(
+    "goes through when a key bound at the instance expires while it runs",
+    async ({ database: { db }, prepared: scenario }) => {
+      const tables = gatewayTables(db);
+      const hasExpired = async (id: string) => {
+        const rows = await tables
+          .selectFrom("keys")
+          .select("id")
+          .where("id", "=", id)
+          .where("expires_at", "<", (eb) => eb.fn<Date>("clock_timestamp", []))
+          .execute();
+
+        return rows.length > 0;
+      };
+      const { keyHash } = createKey();
+      const { id } = await tables
+        .insertInto("keys")
+        .values({ expires_at: new Date(Date.now() + SHORT_LIFE_MS).toISOString(), key_hash: keyHash, name: "brief" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await addMembers({
+        db,
+        members: [{ id, plaintext: "", subject: `key:${id}` }],
+        scopeId: null,
+        scopeKind: "instance"
+      });
+      // Boards move after the live keys have been read and before they are locked.
+      const pauses: Pauses = {
+        transferAll: async () => {
+          delete pauses.transferAll;
+          await expect.poll(async () => hasExpired(id), { timeout: SHORT_LIFE_MS + SHORT_LIFE_MS }).toBe(true);
+        }
+      };
+
+      const { delivered, result } = await recover({ db, pauses, revokeOthers: true });
+
+      expect(result).toMatchObject({ ok: true });
+      expect(delivered).toHaveLength(1);
+      expect(await revokedIds(db)).toContain(scenario.alice.id);
+    }
+  );
+
+  // Each of these gets past the locks in a way that no action can, from inside the recovery's own transaction.
+  itWithLeak.for(["a scope given back to the old owner", "a key bound at the instance"] as const)(
+    "rolls back and delivers nothing when the last look finds %s",
+    async (found, { database: { db }, prepared: scenario }) => {
+      const roleId = await adminRoleId(db);
+      const bindKey = async (tx: Kysely<unknown>) => {
+        await gatewayTables(tx)
+          .insertInto("role_bindings")
+          .values({ role_id: roleId, scope_kind: "instance", subject: scenario.bob.subject })
+          .execute();
+      };
+      const giveBack = async (tx: Kysely<unknown>) => {
+        await scopesOf(tx)
+          .updateTable("workspaces")
+          .set({ owner: scenario.root.subject })
+          .where("id", "=", OTHER_WORKSPACE_ID)
+          .execute();
+      };
+      const pauses: Pauses = {
+        // Boards move after workspaces, and after the keys bound at the instance have been read.
+        transferAll: async (tx) => {
+          delete pauses.transferAll;
+
+          await (found === "a key bound at the instance" ? bindKey(tx) : giveBack(tx));
+        }
+      };
+
+      const { delivered, result } = await recover({ db, pauses, revokeOthers: true });
+
+      expect(result).toStrictEqual({ code: "ownership_busy", ok: false });
+      expect(delivered).toStrictEqual([]);
+      expect(await scenario.owners()).toStrictEqual(untouched(scenario));
+      expect(await revokedIds(db)).toStrictEqual([]);
+    }
+  );
+
+  // Recovery is held at the delivery, with everything written and nothing committed.
+  itWithLeak.for(["grant", "create", "transfer"] as const)(
+    "makes a %s wait, and then refuses what involves a revoked key",
+    async (action, { database: { db }, prepared: scenario }) => {
+      const { alice, bob, carol, owners, roleId } = scenario;
+      // A workspace that the recovery leaves alone, so that carol's transfer meets only the question of the new owner.
+      await scopesOf(db)
+        .updateTable("workspaces")
+        .set({ owner: carol.subject })
+        .where("id", "=", WORKSPACE_ID)
+        .execute();
+      const calls = {
+        create: {
+          code: "forbidden",
+          run: async () =>
+            scenario.act({ action: "keys.create", by: alice, input: { name: "x", roleId }, target: "instance" })
+        },
+        grant: {
+          code: "forbidden",
+          run: async () =>
+            scenario.act({
+              action: "bindings.grant",
+              by: alice,
+              input: { roleId, subject: bob.subject },
+              target: "instance"
+            })
+        },
+        // Carol's key stays. The new owner she names is one that the recovery is revoking.
+        transfer: {
+          code: "owner_inactive",
+          run: async () => scenario.transfer({ by: carol, target: atCarolsBoard, to: alice.subject })
+        }
+      };
+      const hold = createHold();
+      const before = await keyCount(db);
+
+      await db.connection().execute(async (connection) => {
+        // Asked before the recovery: afterwards the connection is busy with its transaction.
+        const session = await sessionIdOf(connection);
+        const recovery = recoverOwner({
+          composition: compositionWith({}),
+          db: connection,
+          deliver: async () => hold.stopAt(session),
+          revokeOthers: true
+        });
+        const running: Promise<unknown>[] = [];
+        running.push(recovery);
+
+        try {
+          const pid = await hold.reached;
+          const answer = calls[action].run();
+          running.push(answer);
+          await waitForBlocked({ db, pid });
+          hold.release();
+
+          expect(await recovery).toMatchObject({ ok: true });
+          expect(await answer).toStrictEqual(failed(calls[action].code));
+        } finally {
+          hold.release();
+          await Promise.allSettled(running);
+        }
+      });
+
+      expect(await owners()).toMatchObject({ [CAROLS_BOARD_ID]: carol.subject });
+      expect(await keyCount(db)).toBe(before + 1);
+    }
+  );
+
+  itWithLeak(
+    "waits for a transfer of the instance that is under way, and takes over from the owner it names",
+    async ({ database: { db }, prepared: { alice, pauses, root, transfer } }) => {
+      const hold = createHold();
+      // Boards move after the instance has its new owner, with nothing committed.
+      pauses.transferAll = async (tx) => {
+        delete pauses.transferAll;
+        await hold.stop(tx);
+      };
+      const running: Promise<unknown>[] = [];
+
+      try {
+        const given = transfer({ by: root, target: "instance", to: alice.subject });
+        running.push(given);
+        const pid = await hold.reached;
+        const recovery = recover({ db, revokeOthers: false });
+        running.push(recovery);
+        await waitForBlocked({ db, pid });
+        hold.release();
+
+        expect(await given).toStrictEqual(done);
+        const { result } = await recovery;
+        expect(result).toMatchObject({ ok: true });
+      } finally {
+        hold.release();
+        await Promise.allSettled(running);
+      }
+    }
+  );
+
+  itWithLeak(
+    "waits for a transfer to a key bound at the instance, and moves what it gave",
+    async ({ database: { db }, prepared: { alice, carol, owners, pauses, transfer } }) => {
+      const hold = createHold();
+      // The board moves after the instance has been locked for a new owner that is bound at it.
+      pauses.transfer = async (tx) => {
+        delete pauses.transfer;
+        await hold.stop(tx);
+      };
+      const running: Promise<unknown>[] = [];
+
+      try {
+        const given = transfer({ by: carol, target: atCarolsBoard, to: alice.subject });
+        running.push(given);
+        const pid = await hold.reached;
+        const recovery = recover({ db, revokeOthers: true });
+        running.push(recovery);
+        await waitForBlocked({ db, pid });
+        hold.release();
+
+        expect(await given).toStrictEqual(done);
+        await recovery;
+      } finally {
+        hold.release();
+        await Promise.allSettled(running);
+      }
+
+      expect(await owners()).toMatchObject({ [CAROLS_BOARD_ID]: await instanceOwner(db) });
+    }
+  );
+
+  itWithLeak(
+    "waits for a revocation that is under way, and leaves that key out",
+    async ({ database: { db }, prepared: { bob, pauses, revoke, root } }) => {
+      await addMembers({ db, members: [bob], scopeId: null, scopeKind: "instance" });
+      const hold = createHold();
+      pauses.ownedBy = async (tx) => {
+        delete pauses.ownedBy;
+        await hold.stop(tx);
+      };
+      const running: Promise<unknown>[] = [];
+
+      try {
+        const revocation = revoke({ by: root, key: bob });
+        running.push(revocation);
+        const pid = await hold.reached;
+        const recovery = recover({ db, revokeOthers: true });
+        running.push(recovery);
+        await waitForBlocked({ db, pid });
+        hold.release();
+
+        expect(await revocation).toStrictEqual(done);
+        const { result } = await recovery;
+        expect(result).toMatchObject({ ok: true });
+        expect(result.ok && result.revoked).not.toContain(bob.id);
+      } finally {
+        hold.release();
+        await Promise.allSettled(running);
+      }
+    }
+  );
+
+  itWithLeak("holds against leaked keys that keep writing", async ({ database: { db }, prepared: scenario }) => {
+    const { alice, bob, carol, owners, roleId, root } = scenario;
+    await addMembers({ db, members: [root, bob], scopeId: null, scopeKind: "instance" });
+    const state = { recovered: false };
+    const leaked = [root, alice, bob];
+    // Each worker repeats one write of a leaked key until the recovery is through, and then once more.
+    const writes = [
+      ...leaked.map(
+        (by) => async () =>
+          scenario.act({ action: "keys.create", by, input: { name: "x", roleId }, target: "instance" })
+      ),
+      ...leaked.map(
+        (by) => async () =>
+          scenario.act({ action: "bindings.grant", by, input: { roleId, subject: carol.subject }, target: "instance" })
+      ),
+      ...leaked.map((to) => async () => scenario.transfer({ by: root, target: atCarolsBoard, to: to.subject })),
+      async () => scenario.revoke({ by: alice, key: bob })
+    ];
+    const answered: unknown[] = [];
+    const work = async (write: () => Promise<unknown>) => {
+      while (!state.recovered) {
+        answered.push(await write());
+      }
+
+      answered.push(await write());
+    };
+    const workers = writes.map(work);
+
+    try {
+      await expect.poll(() => answered.length).toBeGreaterThan(writes.length);
+      const { result } = await recover({ db, revokeOthers: true });
+      expect(result).toMatchObject({ ok: true });
+    } finally {
+      state.recovered = true;
+      await Promise.all(workers);
+    }
+
+    const owner = await instanceOwner(db);
+    const tables = gatewayTables(db);
+    const bound = await tables
+      .selectFrom("role_bindings")
+      .select("subject")
+      .where("scope_kind", "=", "instance")
+      .execute();
+    const ids = await revokedIds(db);
+    const revoked = new Set(ids.map((id) => `key:${id}`));
+    const owning = Object.values(await owners());
+
+    // Every key that is still bound at the instance is revoked, and nothing revoked owns anything.
+    expect(bound.filter(({ subject }) => !revoked.has(subject))).toStrictEqual([]);
+    expect([owner, ...owning].filter((subject) => revoked.has(subject))).toStrictEqual([]);
+  });
+});

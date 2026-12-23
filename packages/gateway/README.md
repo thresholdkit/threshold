@@ -503,6 +503,33 @@ Any number of processes may call it at once: one makes the owner, and the others
 
 Once there is an owner, `seedKeyHash` is ignored: changing it does not move the ownership.
 
+### Recover ownership
+
+`recoverOwner` is the way back in when the instance owner's key is lost, unusable or has leaked. It asks for no caller: whoever can write to the `gateway` tables and the tables of your owner stores is the authority. Call it on an instance whose tables are up to date, with the servers running or stopped:
+
+```ts
+const result = await recoverOwner({ composition: app, db, deliver, revokeOthers: true });
+```
+
+It makes a new key without bindings, makes it the instance owner, and moves to it every scope that the old owner held. The old owner may be a user, a revoked key or a key that is gone. With `revokeOthers`, it also moves to the new key what every live key bound at the instance owns, and revokes those keys and the old owner's.
+
+| Result                     | What happened                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| success                    | `transferred` lists the scopes that moved, `revoked` the ids of the keys revoked       |
+| failure `not_bootstrapped` | the instance has no owner yet; use [`bootstrapOwner`](#create-the-first-owner)         |
+| failure `ownership_busy`   | a write got past the locks. Nothing changed and nothing was delivered, so run it again |
+
+**What stays alive after a leak:**
+
+- Keys bound below the instance are kept, also those that a leaked key created, and so is what they own. Review them with `keys.list` at each scope and revoke the ones you did not make.
+- A key can own a scope without having any binding, so `keys.list` does not show it. Check the owner of every scope in your owner tables, move any that you do not expect with [`ownership.transfer`](#transfer-ownership), then revoke that key with `keys.revoke` and its id.
+- Without `revokeOthers`, nothing is revoked. The old owner's key keeps working with the roles it is bound to, and so does every other key.
+- Role bindings of users are not changed.
+
+`deliver` is as in [`bootstrapOwner`](#create-the-first-owner): it is called once, with the only copy of the key, as the last step before the commit, and if it throws, nothing has changed. While it runs, the transaction holds the instance owner's row: grants and key creation at the instance wait behind it, and so do transfers of the instance and any transfer or creation whose new owner is bound at it. No timeout applies by default, so give it a time limit of its own. If the commit fails after `deliver`, the recovery may or may not have happened. Keep the delivered key until you have tried it.
+
+Postgres may abort a recovery with a deadlock error (`40P01`) when it meets other writes. Nothing is half done then, and running it again works.
+
 ### Add tenants
 
 A tenant is the value that keeps one customer's data apart. The tenancy gives its schema and `separatedBy`, which says how tenants are kept apart:

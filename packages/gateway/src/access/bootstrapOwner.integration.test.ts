@@ -354,11 +354,12 @@ describe("bootstrapOwner against Postgres", () => {
     }
   );
 
-  itWithGateway("ignores a seed key that another key owns, and stores no key for it", async ({ database: { db } }) => {
+  itWithGateway("ignores a stored seed key when another key owns the instance", async ({ database: { db } }) => {
     const { keyHash: ownerKeyHash } = createKey();
     const { keyHash } = createKey();
     const delivered: string[] = [];
     await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: ownerKeyHash });
+    await insertStoredKey({ db, keyHash });
     const before = await written(db);
 
     expect(await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: keyHash })).toStrictEqual(

@@ -1,0 +1,107 @@
+import type { Kysely, Transaction } from "kysely";
+
+import { nook, ok } from "@thresholdkit/utilities";
+import { jsonBuildObject } from "kysely/helpers/postgres";
+
+import type { Subject } from "../identity/subject";
+import type { ScopeRef } from "../structure/defineStructure";
+
+import { now } from "../database/expressions/columnTypes";
+import { gatewayTables } from "../database/gatewayTables";
+import { array } from "../identity/expressions/array";
+import { jsonStripNulls } from "../identity/expressions/jsonStripNulls";
+import { isStillLiveKey } from "../identity/isLiveKey";
+import { accessErrorCodes } from "./accessErrorCodes";
+import { isAt } from "./bindingStore";
+import { keyIdOf } from "./expressions/keyIdOf";
+
+// Refuses an expiry that has passed on the database's clock. The row is inserted by then, so the caller rolls back.
+export const insertKey = async ({
+  expiresAt,
+  keyHash,
+  lastFour,
+  name,
+  tx
+}: {
+  expiresAt: string | null;
+  keyHash: Buffer;
+  lastFour: string;
+  name: string;
+  tx: Transaction<unknown>;
+}) => {
+  const inserted = await gatewayTables(tx)
+    .insertInto("keys")
+    .values({ expires_at: expiresAt, key_hash: keyHash, last_four: lastFour, name })
+    .returning((eb) => ["id", isStillLiveKey(eb).$castTo<boolean>().as("live")])
+    .executeTakeFirstOrThrow();
+
+  return inserted.live ? ok({ id: inserted.id }) : nook({ code: accessErrorCodes.expiryInPast });
+};
+
+// The keys bound at exactly this scope. Never their hashes.
+export const listKeys = async ({ db, scope }: { db: Kysely<unknown>; scope: ScopeRef }) =>
+  gatewayTables(db)
+    .selectFrom("keys")
+    .select([
+      "keys.id",
+      "keys.name",
+      "keys.last_four as lastFour",
+      "keys.created_at as createdAt",
+      "keys.expires_at as expiresAt",
+      "keys.revoked_at as revokedAt"
+    ])
+    .where((eb) =>
+      eb(
+        "keys.id",
+        "in",
+        eb
+          .selectFrom("role_bindings")
+          .select((bindings) => keyIdOf(bindings).as("key_id"))
+          .where(isAt(scope))
+      )
+    )
+    .orderBy("keys.name")
+    .orderBy("keys.id")
+    .execute();
+
+// Every binding of the key, at any scope, with the permissions of its role.
+export const readKeyBindings = async ({ db, subject }: { db: Kysely<unknown>; subject: Subject }) =>
+  gatewayTables(db)
+    .selectFrom("role_bindings")
+    .select((eb) => [
+      // A check constraint guarantees that only the instance has no id, so the stripped object is a ScopeRef.
+      jsonStripNulls(
+        jsonBuildObject({ id: eb.ref("role_bindings.scope_id"), kind: eb.ref("role_bindings.scope_kind") })
+      )
+        .$castTo<ScopeRef>()
+        .as("scope"),
+      array(
+        eb
+          .selectFrom("role_permissions")
+          .select("role_permissions.permission")
+          .whereRef("role_permissions.role_id", "=", "role_bindings.role_id")
+      ).as("permissions")
+    ])
+    .where("role_bindings.subject", "=", subject)
+    .orderBy("role_bindings.scope_kind")
+    .orderBy("role_bindings.scope_id")
+    .execute();
+
+// Locks the key's row until the transaction ends. False when the key was already revoked, or there is none.
+export const revokeKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<unknown> }) => {
+  const revoked = await gatewayTables(tx)
+    .updateTable("keys")
+    .set({ revoked_at: now })
+    .where("id", "=", keyId)
+    .where("revoked_at", "is", null)
+    .returning("id")
+    .executeTakeFirst();
+
+  return revoked !== undefined;
+};
+
+export const hasKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<unknown> }) => {
+  const key = await gatewayTables(tx).selectFrom("keys").select("id").where("id", "=", keyId).executeTakeFirst();
+
+  return key !== undefined;
+};

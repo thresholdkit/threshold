@@ -5,7 +5,7 @@ import type { Subject } from "./subject";
 import { gatewayTables } from "../database/gatewayTables";
 import { isStillLiveKey } from "./isLiveKey";
 
-const KEY_PREFIX = "key:";
+export const KEY_PREFIX = "key:";
 
 // Locks the rows of the keys among `subjects`, all in one statement and by id, so writes that name the same keys cannot
 // deadlock, and a revocation waits or is seen. Returns the subjects that may still act: the live ones among those keys,

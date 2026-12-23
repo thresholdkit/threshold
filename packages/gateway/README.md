@@ -98,7 +98,7 @@ The policy says who may run the action. The [Door](#run-a-request) checks it bef
 
 A permission in a policy must be declared by a module, with the scope kinds where it applies, or be one of the gateway's built-in permissions. The route path starts with `/v1/` and the module name. A route is a declaration for the app's HTTP layer: the gateway does not serve it.
 
-The gateway authorizes the target of a request and nothing else. An action checks every other id in its input, and the kind of the target where that matters.
+The gateway authorizes the target of a request and nothing else. An action checks every other id in its input, and the kind of the target where that matters. `context.accessAt(scope)` answers what the caller holds at another scope, or `null` when that scope does not resolve.
 
 ### Run a request
 
@@ -144,7 +144,7 @@ if (answer.ok) {
 
 The Door has three methods:
 
-- `act` runs a module action or a [role action](#manage-roles), named by `action`, on `input`.
+- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings) or [key](#manage-keys) action of the gateway, named by `action`, on `input`.
 - `run` runs an engine command that reads: `catalog.read` or `catalog.ledger`.
 - `apply` runs `catalog.apply`. It parses `input` as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection.
 
@@ -376,6 +376,42 @@ A grant locks the rows of the caller's key and of the receiving key, so it waits
 | `subject_not_found` | the key in `subject` is unknown, revoked or expired            |
 | `conflict`          | the subject already has this role at the target                |
 | `binding_not_found` | the target has no such binding, also when another scope has it |
+
+### Manage keys
+
+The Door's `act` runs three key actions, which no module declares.
+
+| Action        | Input                          | Who may run it                                | What it does                                   |
+| ------------- | ------------------------------ | --------------------------------------------- | ---------------------------------------------- |
+| `keys.create` | `{ name, roleId, expiresAt? }` | holder of `keys:manage` and `bindings:manage` | adds a key with one role at the target         |
+| `keys.list`   | `{}`                           | holder of `keys:manage`                       | returns the `keys` bound at exactly the target |
+| `keys.revoke` | `{ keyId }`                    | open, with the rules below                    | revokes a key                                  |
+
+`keys.create` returns the key's `id` and the `key` itself. This is the only time the key can be read: the gateway stores its hash and its last four characters. Do not log the output. The role and the caller's permissions are checked as in [`bindings.grant`](#manage-role-bindings), and the key and its binding are written together, or not at all. A name has 1 to 100 characters, with no control or format character and no space at either end. `expiresAt` is a UTC time such as `2030-01-01T00:00:00Z`, judged on the database's clock. Without it the key does not expire. A key that expires can make a key that lives longer.
+
+`keys.list` returns each key's `id`, `name`, `lastFour`, `createdAt`, `expiresAt` and `revokedAt`, revoked keys too, and has no pages. `lastFour` is null for a key that the gateway did not make.
+
+Every caller may revoke its own key. Below the instance, the [open policy](#add-an-action) still asks the caller to be related to the target, so a key that has no relation to the target revokes itself by naming the instance as the target. The instance owner may revoke any key that owns no scope, also one bound to a scope that no longer resolves. Anyone else needs, for another key:
+
+- `keys:manage` at the target;
+- below the instance, a binding of the key at exactly the target; at the instance, any key will do;
+- for every binding of the key, at the scope of that binding: `keys:manage`, and what [`bindings.revoke`](#manage-role-bindings) asks for. A scope that no longer resolves gives `forbidden`.
+
+A key without bindings can therefore be revoked only at the instance. A key that owns a scope is never revoked: give the scope another owner first. Revoking a revoked key succeeds.
+
+A key can be bound at a scope that its own scope's managers have no say in, and they are then refused. They remove the key's bindings at their scope with `bindings.revoke`, which ends its access there.
+
+A binding added at the very moment of a revocation does not stop it: the key is revoked.
+
+The actions fail with these codes, besides `invalid_input`, and `keys.create` also with `role_not_found`, `kind_mismatch` and `escalation` as `bindings.grant` does:
+
+| Code             | Why                                                                           |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `forbidden`      | the caller lacks a permission, or its key was revoked while a creation waited |
+| `escalation`     | the key holds a permission that the caller does not                           |
+| `expiry_in_past` | `expiresAt` is not ahead of the database's clock                              |
+| `key_not_found`  | there is no such key, or it is not bound at the target                        |
+| `owner_key`      | the key owns a scope                                                          |
 
 ### Add tenants
 

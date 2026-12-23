@@ -14,7 +14,7 @@ import { accessErrorCodes } from "./accessErrorCodes";
 import { BOUND_ROLE_CONSTRAINT, isUnownedOrOwnedBy } from "./roleStore";
 
 // Bound at exactly this scope. `is` and `=`, so the index on the scope id is used.
-const isAt = (scope: ScopeRef) => (eb: ExpressionBuilder<GatewayDB, "role_bindings">) => {
+export const isAt = (scope: ScopeRef) => (eb: ExpressionBuilder<GatewayDB, "role_bindings">) => {
   const scopeId = storedScopeIdOf(scope);
 
   return eb.and([

@@ -5,18 +5,15 @@ import { z } from "zod";
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
 
 import { accessPermissions } from "../authorization/permissions";
-import { checkGrant, checkRevoke } from "../authorization/rules";
+import { checkRevoke } from "../authorization/rules";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
-import { lockKeys } from "../identity/lockKeys";
 import { subjectSchema } from "../identity/subject";
-import { lockInstance } from "../ownership/lockInstance";
 import { writeTransaction } from "../shared/writeTransaction";
-import { INSTANCE_KIND } from "../structure/defineStructure";
-import { scopesWithId } from "../structure/scopeId";
 import { accessErrorCodes } from "./accessErrorCodes";
-import { deleteBinding, insertBinding, listBindings, readBoundRole, readGrantableRole } from "./bindingStore";
+import { deleteBinding, insertBinding, listBindings, readBoundRole } from "./bindingStore";
+import { writeGrant } from "./writeGrant";
 
 const bindingCommands = createCommands(reservedName.bindings, ["grant", "list", "revoke"]);
 
@@ -38,39 +35,12 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
         output: grantOutput,
         policy: { permission: accessPermissions.bindingsManage },
         run: async ({ context, input }) => {
-          const { chain } = context.resolution;
-          const [target] = chain;
-          // Below the instance the access is read before the transaction, because it asks the owner stores, on other
-          // connections. At the instance it is read after the locks instead.
-          const accessBelowInstance = target.kind === INSTANCE_KIND ? null : await context.access();
-
-          const granted = await writeTransaction({
-            db: context.db,
-            run: async (tx) => {
-              if (accessBelowInstance === null) {
-                await lockInstance({ tx });
-              }
-
-              const live = await lockKeys({ subjects: [context.principal, input.subject], tx });
-
-              if (!live.has(context.principal)) {
-                return nook({ code: accessErrorCodes.forbidden });
-              }
-
-              const access = accessBelowInstance ?? (await context.instanceAccess({ tx }));
-              const ownerScopes = scopesWithId(chain);
-              const role = await readGrantableRole({ ownerScopes, roleId: input.roleId, tx });
-
-              if (role === undefined) {
-                return nook({ code: accessErrorCodes.roleNotFound });
-              }
-
-              const checked = checkGrant({ access, role, targetKind: target.kind });
-
-              if (!checked.ok) {
-                return checked;
-              }
-
+          const [target] = context.resolution.chain;
+          const granted = await writeGrant({
+            context,
+            receivers: [input.subject],
+            roleId: input.roleId,
+            write: async ({ live, tx }) => {
               // After the grant check, so only a caller that may grant the role learns whether a key exists.
               if (!live.has(input.subject)) {
                 return nook({ code: accessErrorCodes.subjectNotFound });

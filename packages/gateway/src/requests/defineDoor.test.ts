@@ -395,6 +395,31 @@ describe("defineDoor", () => {
     expect(ownerOf).toHaveBeenCalledTimes(1);
   });
 
+  it("answers what the caller holds at another scope, and null where no scope resolves", async () => {
+    const elsewhereId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f02";
+    const elsewhere = { ...member, permissions: ["catalog:read"], scope: { id: elsewhereId, kind: "workspace" } };
+    const { contexts, door, ownerOf } = createFixture({ boundRoles: [member, elsewhere] });
+    const full = { isOwner: false, permissions: new Set(member.permissions) };
+
+    await door.act(act);
+    const [context] = contexts;
+
+    // The target shares the answer of `access`.
+    expect(await context?.accessAt(workspace)).toStrictEqual(full);
+    expect(await context?.access()).toStrictEqual(full);
+    expect(ownerOf).toHaveBeenCalledTimes(1);
+    expect(await context?.accessAt({ id: otherWorkspaceId, kind: "workspace" })).toStrictEqual({
+      isOwner: false,
+      permissions: new Set()
+    });
+    expect(await context?.accessAt(elsewhere.scope)).toStrictEqual({
+      isOwner: false,
+      permissions: new Set(["catalog:read"])
+    });
+    expect(await context?.accessAt({ id: "gone", kind: "workspace" })).toBeNull();
+    expect(await context?.accessAt({ id: workspaceId, kind: "folder" })).toBeNull();
+  });
+
   it("matches bindings against the stored id of the scope, however the request wrote it", async () => {
     const { door } = createFixture();
 

@@ -42,6 +42,7 @@ const contextWith = ({
   const { db, queries, transactions } = createTestDb(answer);
   const context: ActionContext = {
     access: async () => ({ isOwner, permissions: new Set(["catalog:read", "roles:manage"]) }),
+    accessAt: async () => null,
     db,
     instanceAccess: async () => ({ isOwner: false, permissions: new Set() }),
     now: new Date(),

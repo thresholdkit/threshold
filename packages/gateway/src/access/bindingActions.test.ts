@@ -86,6 +86,7 @@ const contextWith = ({
   const instanceAccess = vi.fn<ActionContext["instanceAccess"]>(async () => access);
   const context: ActionContext = {
     access: accessRead,
+    accessAt: async () => null,
     db,
     instanceAccess,
     now: new Date(),

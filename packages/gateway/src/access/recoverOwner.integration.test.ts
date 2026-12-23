@@ -3,7 +3,7 @@
 import type { Kysely } from "kysely";
 
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { describe, expect } from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
 
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
@@ -36,6 +36,8 @@ const EXPIRED = "2000-01-01T00:00:00Z";
 const LAST_CHARACTERS = 4;
 // Long enough for a recovery to read the key while it is live.
 const SHORT_LIFE_MS = 2000;
+// One more than the count of parameters a statement can have.
+const MANY_KEYS = 65_536;
 
 type Scenario = Awaited<ReturnType<typeof prepare>>;
 
@@ -45,6 +47,55 @@ const compositionWith = (pauses: Pauses) => {
   return {
     modules: [defineThresholdModule({ name: "pages", owners, scopeKinds: SCOPE_KINDS })],
     structure: { scopeKinds: SCOPE_KINDS }
+  };
+};
+
+// `count` live keys bound at the instance, without a plaintext.
+const insertInstanceKeys = async ({ count, db }: { count: number; db: Kysely<unknown> }) => {
+  const tables = gatewayTables(db);
+  const keys = await tables
+    .insertInto("keys")
+    .columns(["key_hash", "name"])
+    .expression((eb) =>
+      eb
+        .selectFrom(eb.fn<{ n: number }>("generate_series", [eb.lit(1), eb.lit(count)]).as("n"))
+        .select((series) => [
+          series.fn<Buffer>("sha256", [series.fn("int4send", ["n.n"])]).as("key_hash"),
+          series.val("bulk").as("name")
+        ])
+    )
+    .returning("id")
+    .execute();
+  const roleId = await adminRoleId(db);
+  await tables
+    .insertInto("role_bindings")
+    .columns(["role_id", "scope_kind", "subject"])
+    .expression((eb) =>
+      eb
+        .selectFrom("keys")
+        .select((key) => [
+          key.val(roleId).as("role_id"),
+          key.val("instance").as("scope_kind"),
+          key(key.val("key:"), "||", key.cast<string>("id", "text")).as("subject")
+        ])
+        .where("name", "=", "bulk")
+    )
+    .execute();
+
+  return keys.map(({ id }) => subjectSchema.parse(`key:${id}`));
+};
+
+// The stores of a composition, with their bulk calls counted.
+const countedOwners = () => {
+  const owners = defineScopeOwners({});
+  const spies = Object.values(owners).flatMap((store) => [vi.spyOn(store, "ownedBy"), vi.spyOn(store, "transferAll")]);
+
+  return {
+    calls: () => spies.map(({ mock }) => mock.calls.length),
+    composition: {
+      modules: [defineThresholdModule({ name: "pages", owners, scopeKinds: SCOPE_KINDS })],
+      structure: { scopeKinds: SCOPE_KINDS }
+    }
   };
 };
 
@@ -198,6 +249,46 @@ describe("recoverOwner against Postgres", () => {
       });
       expect(await scenario.owners()).toStrictEqual({ ...untouched(scenario), [OTHER_WORKSPACE_ID]: owner });
       expect(await revokedIds(db)).toStrictEqual([]);
+    }
+  );
+
+  itWithScopes(
+    "asks each store as often for more owners than a statement has parameters as for one, and moves what they held",
+    async ({ database: { db }, prepared: { alice, carol, owners } }) => {
+      const run = async (revokeOthers: boolean) => {
+        const { calls, composition } = countedOwners();
+        const result = await recoverOwner({ composition, db, deliver: async () => {}, revokeOthers });
+
+        return { calls: calls(), result };
+      };
+      const one = await run(false);
+      const bulk = await insertInstanceKeys({ count: MANY_KEYS, db });
+      const [first = "user:none"] = bulk;
+      const last = bulk.at(-1) ?? "user:none";
+      await scopesOf(db).insertInto("workspaces").values({ id: NEW_WORKSPACE_ID, owner: first }).execute();
+      await scopesOf(db).updateTable("boards").set({ owner: last }).where("id", "=", OUTSIDE_BOARD_ID).execute();
+
+      const many = await run(true);
+
+      const owner = await instanceOwner(db);
+      expect(many.calls).toStrictEqual(one.calls);
+      expect(many.result.ok && many.result.revoked).toHaveLength(MANY_KEYS + 1);
+      expect(many.result.ok && many.result.transferred.toSorted(byScope)).toStrictEqual(
+        [
+          { kind: "instance" },
+          { id: OTHER_WORKSPACE_ID, kind: "workspace" },
+          { id: NEW_WORKSPACE_ID, kind: "workspace" },
+          { id: OUTSIDE_BOARD_ID, kind: "board" }
+        ].toSorted(byScope)
+      );
+      expect(await owners()).toStrictEqual({
+        [BOARD_ID]: alice.subject,
+        [CAROLS_BOARD_ID]: carol.subject,
+        [NEW_WORKSPACE_ID]: owner,
+        [OTHER_WORKSPACE_ID]: owner,
+        [OUTSIDE_BOARD_ID]: owner,
+        [WORKSPACE_ID]: alice.subject
+      });
     }
   );
 

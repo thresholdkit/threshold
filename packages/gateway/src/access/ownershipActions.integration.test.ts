@@ -10,6 +10,7 @@ import { accessPermissions } from "../authorization/permissions";
 import { gatewayTables } from "../database/gatewayTables";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { lockInstance } from "../ownership/lockInstance";
+import { moveScopes } from "../ownership/moveOwnedScopes";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { commitWhenBlocking } from "./blockedSessions.testUtils";
 import {
@@ -30,6 +31,7 @@ import {
   failed,
   done,
   createHold,
+  defineScopeOwners,
   raceWhileHeld,
   holdAfterKeyLock,
   itWithScopes
@@ -342,12 +344,45 @@ describe("ownership transfers against Postgres", () => {
       const move = async ({ from, within }: { from: Key; within: Nullable<{ id: string; kind: string }> }) =>
         db
           .transaction()
-          .execute((tx) => instanceOwnerStore.transferAll({ from: from.subject, to: bob.subject, tx, within }));
+          .execute((tx) =>
+            instanceOwnerStore.transferAll({ previousOwners: [from.subject], to: bob.subject, tx, within })
+          );
 
       expect(await move({ from: root, within: { id: WORKSPACE_ID, kind: "workspace" } })).toStrictEqual([]);
       expect(await move({ from: carol, within: null })).toStrictEqual([]);
       expect(await move({ from: root, within: null })).toStrictEqual(["instance"]);
       expect(await instanceOwnerStore.ownerOf({ db, scopeId: INSTANCE_KIND })).toBe(bob.subject);
+    }
+  );
+
+  itWithScopes(
+    "moves what any of several owners holds, and only what is within the scope",
+    async ({ database: { db }, prepared: { alice, bob, carol, owners, root } }) => {
+      const moved = await db.transaction().execute((tx) =>
+        moveScopes({
+          kinds: ["workspace", "board"],
+          owners: defineScopeOwners({}),
+          previousOwners: [alice.subject, carol.subject],
+          to: bob.subject,
+          tx,
+          within: { id: WORKSPACE_ID, kind: "workspace" }
+        })
+      );
+
+      expect(moved).toHaveLength(2);
+      expect(moved).toStrictEqual(
+        expect.arrayContaining([
+          { id: BOARD_ID, kind: "board" },
+          { id: CAROLS_BOARD_ID, kind: "board" }
+        ])
+      );
+      expect(await owners()).toStrictEqual({
+        [BOARD_ID]: bob.subject,
+        [CAROLS_BOARD_ID]: bob.subject,
+        [OTHER_WORKSPACE_ID]: root.subject,
+        [OUTSIDE_BOARD_ID]: alice.subject,
+        [WORKSPACE_ID]: alice.subject
+      });
     }
   );
 

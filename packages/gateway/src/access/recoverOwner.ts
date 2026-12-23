@@ -37,13 +37,12 @@ const ownsAny = async ({
   subjects: readonly Subject[];
   tx: Transaction<unknown>;
 }) => {
+  // One at a time: a transaction has one connection.
   for (const store of Object.values(withInstanceStore(owners))) {
-    for (const subject of subjects) {
-      const owned = await store.ownedBy({ db: tx, subject });
+    const owned = await store.ownedBy({ db: tx, subjects });
 
-      if (owned.length > 0) {
-        return true;
-      }
+    if (owned.length > 0) {
+      return true;
     }
   }
 

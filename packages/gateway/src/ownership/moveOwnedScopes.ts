@@ -30,13 +30,11 @@ export const moveScopes = async ({
 
   // One at a time: a transaction has one connection.
   for (const kind of kinds) {
-    for (const from of previousOwners) {
-      const ids = await ownerStoreOf({ kind, owners }).transferAll({ from, to, tx, within });
+    const ids = await ownerStoreOf({ kind, owners }).transferAll({ previousOwners, to, tx, within });
 
-      // One at a time: an app can own more scopes than a call can take arguments.
-      for (const id of ids) {
-        moved.push({ id, kind });
-      }
+    // One at a time: an app can own more scopes than a call can take arguments.
+    for (const id of ids) {
+      moved.push({ id, kind });
     }
   }
 

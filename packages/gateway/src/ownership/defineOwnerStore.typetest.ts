@@ -8,8 +8,8 @@ import type { Subject } from "../identity/subject";
 import { defineOwnerStore } from "./defineOwnerStore";
 
 export const accepted = defineOwnerStore({
-  ownedBy: async ({ subject }) => {
-    expectTypeOf(subject).toEqualTypeOf<Subject>();
+  ownedBy: async ({ subjects }) => {
+    expectTypeOf(subjects).toEqualTypeOf<readonly Subject[]>();
 
     return [];
   },
@@ -24,7 +24,8 @@ export const accepted = defineOwnerStore({
 
     return ok();
   },
-  transferAll: async ({ within }) => {
+  transferAll: async ({ previousOwners, within }) => {
+    expectTypeOf(previousOwners).toEqualTypeOf<readonly Subject[]>();
     expectTypeOf(within).toEqualTypeOf<Nullable<{ id: string; kind: string }>>();
 
     return [];

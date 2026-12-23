@@ -49,7 +49,7 @@ describe("readVisibility", () => {
 
     expect(await visibility.owned()).toStrictEqual(owned);
     expect(await visibility.owned()).toStrictEqual(owned);
-    expect(owners.region.ownedBy).toHaveBeenCalledExactlyOnceWith({ db, subject: "user:1" });
+    expect(owners.region.ownedBy).toHaveBeenCalledExactlyOnceWith({ db, subjects: ["user:1"] });
   });
 
   it("shows the instance owner everything and asks no store", () => {

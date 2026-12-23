@@ -16,15 +16,16 @@ export const createMemoryOwnerStore = ({
   steps: unknown[];
 }) =>
   ({
-    ownedBy: async ({ subject }) => Object.keys(owners).filter((id) => owners[id] === subject),
+    ownedBy: async ({ subjects }) =>
+      Object.entries(owners).flatMap(([id, owner]) => (subjects.includes(owner) ? [id] : [])),
     ownerOf: vi.fn<OwnerStore["ownerOf"]>(async ({ scopeId }): Promise<Nullable<Subject>> => owners[scopeId] ?? null),
     transfer: vi.fn<OwnerStore["transfer"]>(async ({ from, scopeId, to }) => {
       steps.push(["transfer", kind, scopeId, from, to]);
 
       return owners[scopeId] === from ? ok() : nook({ code: ownershipErrorCodes.ownerChanged });
     }),
-    transferAll: vi.fn<OwnerStore["transferAll"]>(async ({ from, to, within }) => {
-      steps.push(["transferAll", kind, within, from, to]);
+    transferAll: vi.fn<OwnerStore["transferAll"]>(async ({ previousOwners, to, within }) => {
+      steps.push(["transferAll", kind, within, previousOwners, to]);
 
       return [];
     })

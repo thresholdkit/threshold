@@ -7,11 +7,11 @@ import { defineOwnerStore, ownershipErrorCodes } from "./defineOwnerStore";
 
 // The table holds one row, so the scope id is not needed.
 export const instanceOwnerStore = defineOwnerStore({
-  ownedBy: async ({ db, subject }) => {
+  ownedBy: async ({ db, subjects }) => {
     const row = await gatewayTables(db)
       .selectFrom("instance_owner")
       .select("subject")
-      .where("subject", "=", subject)
+      .where((eb) => eb("subject", "=", eb.fn.any(eb.val(subjects))))
       .executeTakeFirst();
 
     return row === undefined ? [] : [INSTANCE_KIND];
@@ -30,7 +30,7 @@ export const instanceOwnerStore = defineOwnerStore({
 
     return numUpdatedRows === 0n ? nook({ code: ownershipErrorCodes.ownerChanged }) : ok();
   },
-  transferAll: async ({ from, to, tx, within }) => {
+  transferAll: async ({ previousOwners, to, tx, within }) => {
     // The instance is inside no scope.
     if (within !== null) {
       return [];
@@ -39,7 +39,7 @@ export const instanceOwnerStore = defineOwnerStore({
     const moved = await gatewayTables(tx)
       .updateTable("instance_owner")
       .set({ subject: to })
-      .where("subject", "=", from)
+      .where((eb) => eb("subject", "=", eb.fn.any(eb.val(previousOwners))))
       .returning("subject")
       .execute();
 

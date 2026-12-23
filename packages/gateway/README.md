@@ -464,7 +464,10 @@ The Door's `act` also runs `ownership.transfer`, which gives the target scope a 
 A module's owner store does the writing, in the gateway's transaction:
 
 - `transfer` gives one scope to `to` if `from` still owns it, and otherwise returns `owner_changed`. The gateway also calls it with the same `from` and `to`, to lock a row until the transaction ends.
-- `transferAll` gives `to` every scope of the store's kind that `from` owns, and returns their ids. With `within`, only the scopes inside that scope move. Match it by its `kind` and its `id` together, because ids may repeat across kinds, and return `[]` for a scope that cannot contain the store's kind. `within: null` means everywhere. Never ignore `within`.
+- `ownedBy` returns the ids of the scopes of the store's kind that any of `subjects` owns.
+- `transferAll` gives `to` every scope of the store's kind that any of `previousOwners` owns, and returns their ids. With `within`, only the scopes inside that scope move. Match it by its `kind` and its `id` together, because ids may repeat across kinds, and return `[]` for a scope that cannot contain the store's kind. `within: null` means everywhere. Never ignore `within`.
+
+`subjects` and `previousOwners` are lists, and an empty one matches nothing. A recovery passes every owner it takes over from, which can be more than the 65,535 parameters that a PostgreSQL statement can have. So send the list as one array parameter, in Kysely `eb("owner", "=", eb.fn.any(eb.val(previousOwners)))`, and not as `eb("owner", "in", previousOwners)`. `.where("owner", "=", previousOwners)` also compiles, but it works for one owner only, so test a store with several.
 
 List `scopeKinds` from the outermost kind to the innermost: a transfer moves the kinds listed after the target's.
 

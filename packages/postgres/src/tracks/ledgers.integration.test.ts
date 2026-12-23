@@ -1,7 +1,7 @@
 // The `_migrations` suffix filter reads the real pg_catalog.pg_tables listing, which a mock cannot reproduce.
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Kysely } from "kysely";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
 import { LEDGER_SCHEMA, readLedgers } from "./ledgers";
 
@@ -26,20 +26,19 @@ const insertApplied = async ({ db, names, table }: { db: Kysely<unknown>; names:
 };
 
 describe("readLedgers against Postgres", () => {
-  it("excludes the lock table through the _migrations suffix filter", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await db.schema.createSchema(LEDGER_SCHEMA).execute();
-      await createLedgerTable({ db, table: "engine_migrations" });
-      await createLedgerTable({ db, table: "engine_migrations_lock" });
+  itWithDatabase("excludes the lock table through the _migrations suffix filter", async ({ database: { db } }) => {
+    await db.schema.createSchema(LEDGER_SCHEMA).execute();
+    await createLedgerTable({ db, table: "engine_migrations" });
+    await createLedgerTable({ db, table: "engine_migrations_lock" });
 
-      const ledgers = await readLedgers({ db });
+    const ledgers = await readLedgers({ db });
 
-      expect([...ledgers.keys()]).toStrictEqual(["engine"]);
-    });
+    expect([...ledgers.keys()]).toStrictEqual(["engine"]);
   });
 
-  it("matches the suffix literally, so a LIKE wildcard in the name does not count", async () => {
-    await withTestDatabase(async ({ db }) => {
+  itWithDatabase(
+    "matches the suffix literally, so a LIKE wildcard in the name does not count",
+    async ({ database: { db } }) => {
       await db.schema.createSchema(LEDGER_SCHEMA).execute();
       await createLedgerTable({ db, table: "engine_migrations" });
       await createLedgerTable({ db, table: "xmigrations" });
@@ -48,32 +47,28 @@ describe("readLedgers against Postgres", () => {
       const ledgers = await readLedgers({ db });
 
       expect([...ledgers.keys()]).toStrictEqual(["engine"]);
-    });
+    }
+  );
+
+  itWithDatabase("counts an empty ledger table as present", async ({ database: { db } }) => {
+    await db.schema.createSchema(LEDGER_SCHEMA).execute();
+    await createLedgerTable({ db, table: "engine_migrations" });
+
+    const ledgers = await readLedgers({ db });
+
+    expect(ledgers.get("engine")).toStrictEqual([]);
   });
 
-  it("counts an empty ledger table as present", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await db.schema.createSchema(LEDGER_SCHEMA).execute();
-      await createLedgerTable({ db, table: "engine_migrations" });
+  itWithDatabase("returns track names in code-unit order", async ({ database: { db } }) => {
+    await db.schema.createSchema(LEDGER_SCHEMA).execute();
+    await createLedgerTable({ db, table: "b_migrations" });
+    await createLedgerTable({ db, table: "B_migrations" });
+    await createLedgerTable({ db, table: "a_migrations" });
+    await insertApplied({ db, names: ["1_first"], table: "a_migrations" });
 
-      const ledgers = await readLedgers({ db });
+    const ledgers = await readLedgers({ db });
 
-      expect(ledgers.get("engine")).toStrictEqual([]);
-    });
-  });
-
-  it("returns track names in code-unit order", async () => {
-    await withTestDatabase(async ({ db }) => {
-      await db.schema.createSchema(LEDGER_SCHEMA).execute();
-      await createLedgerTable({ db, table: "b_migrations" });
-      await createLedgerTable({ db, table: "B_migrations" });
-      await createLedgerTable({ db, table: "a_migrations" });
-      await insertApplied({ db, names: ["1_first"], table: "a_migrations" });
-
-      const ledgers = await readLedgers({ db });
-
-      expect([...ledgers.keys()]).toStrictEqual(["B", "a", "b"]);
-      expect(ledgers.get("a")).toStrictEqual(["1_first"]);
-    });
+    expect([...ledgers.keys()]).toStrictEqual(["B", "a", "b"]);
+    expect(ledgers.get("a")).toStrictEqual(["1_first"]);
   });
 });

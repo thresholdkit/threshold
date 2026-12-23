@@ -7,7 +7,7 @@
   "packageRules": [
     {
       "groupName": "vite-plus",
-      "matchPackageNames": ["vite-plus", "@voidzero-dev/**"]
+      "matchPackageNames": ["vite-plus", "vitest", "@voidzero-dev/**"]
     },
     {
       "matchPackageNames": ["kysely"],

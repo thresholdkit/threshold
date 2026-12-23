@@ -5,7 +5,7 @@ import { scopeIdOf } from "../structure/scopeId";
 
 export type BoundRole = { permissions: readonly string[]; scope: ScopeRef };
 
-const includesScope = ({ scope, scopes }: { scope: ScopeRef; scopes: readonly ScopeRef[] }) =>
+export const includesScope = ({ scope, scopes }: { scope: ScopeRef; scopes: readonly ScopeRef[] }) =>
   scopes.some((candidate) => candidate.kind === scope.kind && scopeIdOf(candidate) === scopeIdOf(scope));
 
 export const effectivePermissions = ({

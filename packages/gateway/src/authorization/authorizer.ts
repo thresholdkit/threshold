@@ -1,19 +1,23 @@
 import type { Kysely } from "kysely";
 
+import { P, match } from "ts-pattern";
+
 import type { Policy } from "../composition/defineAction";
+import type { Composition } from "../composition/defineThresholdComposition";
 import type { Caller } from "../identity/callerReader";
 import type { OwnerReader } from "../ownership/defineOwnerStore";
-import type { PermissionCatalog } from "./permissionCatalog";
 
 import { INSTANCE_KIND, type InstanceKind, type ScopeChain, type ScopeRef } from "../structure/defineStructure";
 import { scopeIdOf } from "../structure/scopeId";
-import { effectivePermissions } from "./effectivePermissions";
+import { effectivePermissions, includesScope } from "./effectivePermissions";
+import { type PermissionCatalog, toPermissionCatalog } from "./permissionCatalog";
 import { type ScopeAccess, isAllowed } from "./rules";
 
 export type Authorizer = {
   // Everything the caller holds at the target, for rules that compare sets of permissions.
   accessAt: (a: { caller: Caller; chain: ScopeChain }) => Promise<ScopeAccess>;
-  // Looks up owners only when the bindings alone do not answer yes.
+  // Looks up owners only when the bindings alone do not answer yes. An open policy passes any caller at the instance,
+  // and below it only a caller with a binding on, or ownership of, a scope in the chain.
   allows: (a: { caller: Caller; chain: ScopeChain; policy: Policy }) => Promise<boolean>;
 };
 
@@ -59,11 +63,45 @@ export const createAuthorizer = ({
   const accessAt: Authorizer["accessAt"] = async ({ caller, chain }) =>
     accessOwning({ caller, chain, ownedScopes: await ownedScopesOf({ caller, chain }) });
 
+  const isRelated = async ({ caller, chain }: { caller: Caller; chain: ScopeChain }) => {
+    if (
+      chain[0].kind === INSTANCE_KIND ||
+      caller.boundRoles.some(({ scope }) => includesScope({ scope, scopes: chain }))
+    ) {
+      return true;
+    }
+
+    const ownedScopes = await ownedScopesOf({ caller, chain });
+
+    return ownedScopes.length > 0;
+  };
+
   return {
     accessAt,
     allows: async ({ caller, chain, policy }) =>
-      // Ownership only adds to what bindings grant, so a yes without it is final.
-      isAllowed({ access: accessOwning({ caller, chain, ownedScopes: [] }), policy }) ||
-      isAllowed({ access: await accessAt({ caller, chain }), policy })
+      match(policy)
+        .with({ list: true }, () => isRelated({ caller, chain }))
+        .with(
+          { permission: P.string },
+          { owner: true },
+          async (restricted) =>
+            // Ownership only adds to what bindings grant, so a yes without it is final.
+            isAllowed({ access: accessOwning({ caller, chain, ownedScopes: [] }), policy: restricted }) ||
+            isAllowed({ access: await accessAt({ caller, chain }), policy: restricted })
+        )
+        .exhaustive()
   };
 };
+
+export const createComposedAuthorizer = <TenantRef, Kind extends string>({
+  composition: { modules, structure },
+  db
+}: {
+  composition: Pick<Composition<TenantRef, Kind>, "modules" | "structure">;
+  db: Kysely<unknown>;
+}) =>
+  createAuthorizer({
+    catalog: toPermissionCatalog({ modules, scopeKinds: structure.scopeKinds }),
+    db,
+    owners: Object.fromEntries(modules.flatMap(({ owners = {} }) => Object.entries(owners)))
+  });

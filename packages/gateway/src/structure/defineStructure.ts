@@ -35,6 +35,7 @@ export type Structure<TenantRef, Kind extends string> = {
   scopeKinds: readonly Kind[];
   membershipKind: NoInfer<Kind>;
   defaultScope?: ScopeRef<NoInfer<Kind>>;
+  // Checks the id, which may be any text a request sent, and puts the id as stored into the chain.
   resolve: (a: {
     db: Kysely<unknown>;
     scope: ScopeRef<NoInfer<Kind>>;

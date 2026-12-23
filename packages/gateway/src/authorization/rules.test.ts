@@ -22,10 +22,6 @@ describe("isAllowed", () => {
     expect(isAllowed({ access: { isOwner: true, permissions: new Set() }, policy: { owner: true } })).toBe(true);
     expect(isAllowed({ access: accessWith("catalog:read"), policy: { owner: true } })).toBe(false);
   });
-
-  it("admits every caller to a list", () => {
-    expect(isAllowed({ access: accessWith(), policy: { list: true } })).toBe(true);
-  });
 });
 
 describe("checkGrant", () => {

@@ -1,7 +1,6 @@
 // Only a server shows the app's tenancy, the real storage and the engine working together.
 import { type ApplyCommand, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
 import {
-  createPool,
   createTenantStorage,
   instanceGate,
   prepareStorage,
@@ -11,25 +10,11 @@ import {
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
+import { applyRequest, createTestPool } from "./runtime.testUtils";
 import { tenancy } from "./tenancy";
 import { tracks } from "./tracks";
 
 const CHECKSUM_LENGTH = 64;
-const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
-const MIGRATION = "001-first";
-const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
-
-const request = {
-  dryRun: false,
-  expectedHeadVersion: null,
-  files: [
-    {
-      checksum: CHECKSUM,
-      migration: MIGRATION,
-      ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
-    }
-  ]
-} as const satisfies ApplyCommand["request"];
 
 const collect = async <Message>(messages: AsyncIterable<Message>) => {
   const received: Message[] = [];
@@ -43,7 +28,7 @@ const collect = async <Message>(messages: AsyncIterable<Message>) => {
 
 describe("the engine runtime through the backend tenancy", () => {
   it("applies a migration, reads its ledger and restarts in check mode", async () => {
-    await withTestDatabase(async ({ connection: { database, host, password, port, user }, db }) => {
+    await withTestDatabase(async ({ connection, db }) => {
       const prepared = await prepareStorage({
         components: tracks,
         db,
@@ -53,13 +38,7 @@ describe("the engine runtime through the backend tenancy", () => {
 
       expect(prepared.ok).toBe(true);
 
-      const pool = createPool({
-        connection: { database, host, port, ssl: false, user },
-        limits,
-        password: async () => password
-      });
-
-      pool.on("error", () => undefined);
+      const pool = createTestPool(connection);
 
       try {
         const storage = createTenantStorage({ binding: tenancy.binding, pool, schema: "engine" });
@@ -68,7 +47,7 @@ describe("the engine runtime through the backend tenancy", () => {
           engine.apply({
             call: issue({
               actor: "actor",
-              command: { request, type: catalogCommands.apply } satisfies ApplyCommand,
+              command: { request: applyRequest, type: catalogCommands.apply } satisfies ApplyCommand,
               requestId: "request",
               tenant: null
             }),
@@ -84,7 +63,7 @@ describe("the engine runtime through the backend tenancy", () => {
         );
 
         expect(ledger).toMatchObject({
-          ledger: [{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }],
+          ledger: [{ catalogVersion: 1, checksum: "a".repeat(CHECKSUM_LENGTH), name: "001-first" }],
           ok: true
         });
 

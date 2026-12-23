@@ -1,6 +1,6 @@
 # @thresholdkit/backend
 
-The open backend app. It declares its composition, its tenancy and the migration tracks it runs, then migrates the gateway's and the engine's tables against PostgreSQL.
+The open backend app. It declares its composition, its tenancy and the migration tracks it runs, and makes the Door that authenticates, authorizes and runs requests.
 
 This app is private: it is never published to npm, and it does not start a server yet.
 
@@ -9,8 +9,28 @@ This app is private: it is never published to npm, and it does not start a serve
 - `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineThresholdComposition` refuses a combination that does not fit.
 - `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
 - `src/tracks.ts` builds the migration tracks in the order they run: the engine's, the gateway's, then the track of each module in `modules`.
+- `src/defineAppDoor.ts` makes the app's [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request) from the composition, the tenancy and the engine.
 
 ## How to
+
+### Run a request
+
+Migrate the database with `tracks`, and make the [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner). Then make the Door once:
+
+```ts
+const door = defineAppDoor({ db, pool });
+
+const answer = await door.run({
+  command: { type: catalogCommands.ledger },
+  credential: apiKey,
+  requestId: randomUUID(),
+  target: null
+});
+```
+
+`db` is a Kysely handle that reaches the `gateway` schema. `pool` is a pool from `createPool` in `@thresholdkit/postgres`, which the engine uses. The app opens and closes both.
+
+`door.act` runs a gateway action, such as `keys.create`, and `door.apply` applies migrations. Read all messages of an apply: its transaction runs while they are read. Before the commit, `apply` checks the caller again through `db`, so it needs a second connection while the first one holds the apply. If `db` and `pool` share connections, allow at least two.
 
 ### Add a module to the composition
 
@@ -46,7 +66,10 @@ apps/backend/
 │   ├── tenancy.test.ts                    # unit tests: no tenant, a null tenant, a rejected tenant
 │   ├── tracks.ts                          # the migration tracks, in run order
 │   ├── tracks.test.ts                     # the track order and the module tracks
-│   └── engineRuntime.integration.test.ts  # integration tests: the tracks and the engine against PostgreSQL
+│   ├── defineAppDoor.ts                   # the app's Door
+│   ├── defineAppDoor.integration.test.ts  # integration tests: keys, ownership and apply through the Door
+│   ├── engineRuntime.integration.test.ts  # integration tests: the tracks and the engine against PostgreSQL
+│   └── runtime.testUtils.ts               # the apply request and the pool of the integration tests
 ├── package.json
 └── vite.config.ts
 ```

@@ -1,6 +1,6 @@
 import type { Nullable } from "@thresholdkit/utilities";
 
-import { createServer, type Server, type Socket } from "node:net";
+import { createServer, type Socket } from "node:net";
 
 const PASSWORD_MESSAGE_TYPE = "p";
 const AUTH_MESSAGE_TYPE = "R";
@@ -70,7 +70,7 @@ export const startFakeAuthServer = async ({
 }: { acceptLogins?: boolean } = {}): Promise<FakeAuthServer> => {
   const passwords: string[] = [];
   const sockets = new Set<Socket>();
-  const server: Server = createServer((socket) => {
+  const server = createServer((socket) => {
     let startupDone = false;
 
     sockets.add(socket);

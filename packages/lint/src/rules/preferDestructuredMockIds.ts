@@ -1,6 +1,6 @@
 import type { Nullable } from "@thresholdkit/utilities";
 
-import { defineRule, type ESTree, type Fix } from "vite-plus/lint/plugins";
+import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 type Node = ESTree.Node;
 
@@ -132,7 +132,7 @@ export const preferDestructuredMockIds = defineRule({
           const fix =
             anchor && isSafe
               ? (fixer: ReportFixer) => {
-                  const fixes: Fix[] = group.map(({ node }) => fixer.replaceText(node, name));
+                  const fixes = group.map(({ node }) => fixer.replaceText(node, name));
                   fixes.push(fixer.insertTextAfter(anchor, `\n\nconst [{ id: ${name} }] = ${array};`));
 
                   return fixes;

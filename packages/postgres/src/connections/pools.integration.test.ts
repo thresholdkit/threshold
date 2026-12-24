@@ -1,7 +1,5 @@
 // Mocks cannot prove this: only a backend session that the server really ends shows whether pg's client error
 // listeners let the process survive a connection lost while a client is checked out.
-import type { PoolClient } from "pg";
-
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { sql } from "kysely";
 import { describe, expect } from "vite-plus/test";
@@ -44,7 +42,7 @@ describe("createPool against Postgres", () => {
       process.on("uncaughtException", recordUnhandled);
 
       try {
-        const client: PoolClient = await pool.connect();
+        const client = await pool.connect();
 
         try {
           const { rows } = await client.query<{ pid: number }>("select pg_backend_pid() as pid");

@@ -1,9 +1,8 @@
-import type { Kysely } from "kysely";
-
 // Only a server shows that the database's clock decides expiry, that the subject is built in the query, and that the
 // one statement's JSON, arrays and boolean come back as the types declare.
-import { prepareStorage } from "@thresholdkit/postgres";
+import { createPool, prepareStorage } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
 import { gatewayTables } from "../database/gatewayTables";
@@ -137,6 +136,47 @@ describe("findCaller against Postgres", () => {
         ownsInstance: true,
         subject: owner.subject
       });
+    }
+  );
+
+  itWithGatewayTrack(
+    "prepares the lookup, and sees new bindings and a revoked key on the same connection",
+    async ({ database }) => {
+      const { plaintext, subject } = await insertKey({ db: database.db });
+      const { database: name, host, password, port, user } = database.connection;
+      const pool = createPool({
+        connection: { database: name, host, port, ssl: false, user },
+        limits: { connectionTimeoutMillis: 5000, idleTimeoutMillis: 10_000, max: 1, maxLifetimeSeconds: 900 },
+        password: async () => password
+      });
+      pool.on("error", () => undefined);
+      const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+      const readRuns = async () => {
+        const { rows } = await sql<{ runs: number }>`
+          select (generic_plans + custom_plans)::int as runs from pg_prepared_statements
+        `.execute(db);
+
+        return rows;
+      };
+
+      try {
+        expect(await findCaller({ db, key: plaintext })).toMatchObject({ boundRoles: [] });
+
+        await seedBindings({ db: database.db, subject });
+        const bound = await findCaller({ db, key: plaintext });
+        expect(bound?.boundRoles).toHaveLength(2);
+
+        await gatewayTables(database.db).deleteFrom("role_bindings").where("scope_kind", "=", "instance").execute();
+        const unbound = await findCaller({ db, key: plaintext });
+        expect(unbound?.boundRoles).toHaveLength(1);
+
+        await gatewayTables(database.db).updateTable("keys").set({ revoked_at: new Date() }).execute();
+        expect(await findCaller({ db, key: plaintext })).toBeNull();
+
+        expect(await readRuns()).toStrictEqual([{ runs: 4 }]);
+      } finally {
+        await db.destroy();
+      }
     }
   );
 });

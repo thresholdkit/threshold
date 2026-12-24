@@ -1,10 +1,12 @@
 import type { Transaction } from "kysely";
 
+import { arrayAgg, anyOf } from "@thresholdkit/postgres";
 import { match } from "ts-pattern";
 
 import { gatewayTables } from "../database/gatewayTables";
+import { keySubject } from "./expressions/keySubject";
 import { isStillLiveKey } from "./isLiveKey";
-import { isKeySubject, isUserSubject, keyIdFrom, type Subject, subjectPrefixes } from "./subject";
+import { isKeySubject, isUserSubject, keyIdFrom, type Subject } from "./subject";
 
 type SplitSubjects = { keyIds: string[]; users: Subject[] };
 
@@ -40,27 +42,25 @@ export const lockKeys = async ({
     return new Set(users);
   }
 
-  const locked = await gatewayTables(tx)
-    .selectFrom("keys")
-    .select("id")
-    .where((eb) => eb("id", "=", eb.fn.any(eb.val(keyIds))))
-    .orderBy("id")
-    .forNoKeyUpdate()
-    .execute();
+  // The lock is in a CTE because Postgres refuses it beside an aggregate.
+  const { lockedIds } = await gatewayTables(tx)
+    .with("locked", (qb) =>
+      qb.selectFrom("keys").select("id").where("id", "=", anyOf(keyIds)).orderBy("id").forNoKeyUpdate()
+    )
+    .selectFrom("locked")
+    .select((eb) => arrayAgg(eb.ref("id")).as("lockedIds"))
+    .executeTakeFirstOrThrow();
 
-  if (locked.length === 0) {
+  if (lockedIds.length === 0) {
     return new Set(users);
   }
 
-  const lockedIds = locked.map(({ id }) => id);
-  const live = await gatewayTables(tx)
+  const { live } = await gatewayTables(tx)
     .selectFrom("keys")
-    .select((eb) =>
-      eb(eb.val<string>(subjectPrefixes.key), "||", eb.cast<string>("id", "text")).$castTo<Subject>().as("subject")
-    )
-    .where((eb) => eb("id", "=", eb.fn.any(eb.val(lockedIds))))
+    .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("live"))
+    .where("id", "=", anyOf(lockedIds))
     .where(isStillLiveKey)
-    .execute();
+    .executeTakeFirstOrThrow();
 
-  return new Set([...users, ...live.map(({ subject }) => subject)]);
+  return new Set([...users, ...live]);
 };

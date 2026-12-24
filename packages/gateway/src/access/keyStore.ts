@@ -1,16 +1,18 @@
 import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
+import { arrayAgg, anyOf } from "@thresholdkit/postgres";
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { GatewayDB } from "../database/gatewayDb";
+import type { Subject } from "../identity/subject";
 
 import { now } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "../identity/expressions/array";
 import { jsonStripNulls } from "../identity/expressions/jsonStripNulls";
+import { keySubject } from "../identity/expressions/keySubject";
 import { isStillLiveKey } from "../identity/isLiveKey";
-import { subjectPrefixes, type Subject } from "../identity/subject";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { accessErrorCodes } from "./accessErrorCodes";
 import { isAt } from "./bindingStore";
@@ -128,17 +130,20 @@ export const readKeyBindings = async ({ db, subject }: { db: Kysely<unknown>; su
 // for its last look, and it has to judge a key live as `lockKeys` does, on the clock and not at the start of the
 // transaction: a key that this counts and `lockKeys` does not would be left unrevoked, and found by the last look.
 export const readLiveInstanceKeys = async ({ tx }: { tx: Transaction<unknown> }) => {
-  const keys = await gatewayTables(tx)
-    .selectFrom("keys")
-    .select((eb) =>
-      eb(eb.val<string>(subjectPrefixes.key), "||", eb.cast<string>("keys.id", "text")).$castTo<Subject>().as("subject")
+  const { subjects } = await gatewayTables(tx)
+    .selectNoFrom((eb) =>
+      array(
+        eb
+          .selectFrom("keys")
+          .select((key) => keySubject(key.ref("keys.id")).as("subject"))
+          .where(isStillLiveKey)
+          .where(isBoundAt({ kind: INSTANCE_KIND }))
+          .orderBy("keys.id")
+      ).as("subjects")
     )
-    .where(isStillLiveKey)
-    .where(isBoundAt({ kind: INSTANCE_KIND }))
-    .orderBy("keys.id")
-    .execute();
+    .executeTakeFirstOrThrow();
 
-  return keys.map(({ subject }) => subject);
+  return subjects;
 };
 
 // Locks the key's row until the transaction ends. False when the key was already revoked, or there is none.
@@ -157,15 +162,20 @@ export const revokeKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<
 // Revokes those of the keys that are not revoked yet, and returns their ids. One statement takes the rows in no set
 // order, so the caller has locked them by id already.
 export const revokeLockedKeys = async ({ keyIds, tx }: { keyIds: readonly string[]; tx: Transaction<unknown> }) => {
-  const revoked = await gatewayTables(tx)
-    .updateTable("keys")
-    .set({ revoked_at: now })
-    .where((eb) => eb("id", "=", eb.fn.any(eb.val(keyIds))))
-    .where("revoked_at", "is", null)
-    .returning("id")
-    .execute();
+  const { revokedIds } = await gatewayTables(tx)
+    .with("revoked", (qb) =>
+      qb
+        .updateTable("keys")
+        .set({ revoked_at: now })
+        .where("id", "=", anyOf(keyIds))
+        .where("revoked_at", "is", null)
+        .returning("id")
+    )
+    .selectFrom("revoked")
+    .select((eb) => arrayAgg(eb.ref("id")).as("revokedIds"))
+    .executeTakeFirstOrThrow();
 
-  return revoked.map(({ id }) => id);
+  return revokedIds;
 };
 
 export const hasKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<unknown> }) => {

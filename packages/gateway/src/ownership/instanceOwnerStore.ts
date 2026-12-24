@@ -1,3 +1,4 @@
+import { anyOf } from "@thresholdkit/postgres";
 import { nook, ok } from "@thresholdkit/utilities";
 
 import { gatewayTables } from "../database/gatewayTables";
@@ -11,7 +12,7 @@ export const instanceOwnerStore = defineOwnerStore({
     const row = await gatewayTables(db)
       .selectFrom("instance_owner")
       .select("subject")
-      .where((eb) => eb("subject", "=", eb.fn.any(eb.val(subjects))))
+      .where("subject", "=", anyOf(subjects))
       .executeTakeFirst();
 
     return row === undefined ? [] : [INSTANCE_KIND];
@@ -39,10 +40,10 @@ export const instanceOwnerStore = defineOwnerStore({
     const moved = await gatewayTables(tx)
       .updateTable("instance_owner")
       .set({ subject: to })
-      .where((eb) => eb("subject", "=", eb.fn.any(eb.val(previousOwners))))
+      .where("subject", "=", anyOf(previousOwners))
       .returning("subject")
-      .execute();
+      .executeTakeFirst();
 
-    return moved.map(() => INSTANCE_KIND);
+    return moved === undefined ? [] : [INSTANCE_KIND];
   }
 });

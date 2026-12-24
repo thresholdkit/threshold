@@ -213,7 +213,7 @@ describe("roles.list", () => {
     { visibility: { everything: true } as const, who: "the instance owner" },
     { visibility: boundAt(instance), who: "a caller bound at the instance" }
   ])("asks for $who for the instance roles and those of the whole chain", async ({ visibility }) => {
-    expect(await listed({ visibility })).toStrictEqual([[...kinds, "board", BOARD_ID, "workspace", WORKSPACE_ID]]);
+    expect(await listed({ visibility })).toStrictEqual([[kinds, "board", BOARD_ID, "workspace", WORKSPACE_ID]]);
   });
 
   it.each([
@@ -221,11 +221,11 @@ describe("roles.list", () => {
     { visibility: boundAt(workspace), who: "the workspace" }
   ])("asks for a caller bound on $who without instance roles", async ({ visibility }) => {
     expect(await listed({ visibility })).toStrictEqual([
-      [...kinds, "instance", "board", BOARD_ID, "workspace", WORKSPACE_ID]
+      [kinds, "instance", "board", BOARD_ID, "workspace", WORKSPACE_ID]
     ]);
   });
 
   it("asks for no scope's own roles at the instance", async () => {
-    expect(await listed({ chain: [instance], visibility: { everything: true } })).toStrictEqual([kinds]);
+    expect(await listed({ chain: [instance], visibility: { everything: true } })).toStrictEqual([[kinds]]);
   });
 });

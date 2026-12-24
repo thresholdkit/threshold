@@ -3,6 +3,7 @@ import type { Transaction } from "kysely";
 import { arrayAgg, anyOf } from "@thresholdkit/postgres";
 import { match } from "ts-pattern";
 
+import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 import { keySubject } from "./expressions/keySubject";
 import { isStillLiveKey } from "./isLiveKey";
@@ -42,25 +43,31 @@ export const lockKeys = async ({
     return new Set(users);
   }
 
-  // The lock is in a CTE because Postgres refuses it beside an aggregate.
-  const { lockedIds } = await gatewayTables(tx)
-    .with("locked", (qb) =>
-      qb.selectFrom("keys").select("id").where("id", "=", anyOf(keyIds)).orderBy("id").forNoKeyUpdate()
-    )
-    .selectFrom("locked")
-    .select((eb) => arrayAgg(eb.ref("id")).as("lockedIds"))
-    .executeTakeFirstOrThrow();
+  return gatewayRows.withNamed({
+    db: tx,
+    named: { key_ids: keyIds },
+    run: async (named) => {
+      // The lock is in a CTE because Postgres refuses it beside an aggregate.
+      const { lockedIds } = await gatewayTables(named)
+        .with("locked", (qb) =>
+          qb.selectFrom("keys").select("id").where("id", "=", anyOf(keyIds)).orderBy("id").forNoKeyUpdate()
+        )
+        .selectFrom("locked")
+        .select((eb) => arrayAgg(eb.ref("id")).as("lockedIds"))
+        .executeTakeFirstOrThrow();
 
-  if (lockedIds.length === 0) {
-    return new Set(users);
-  }
+      if (lockedIds.length === 0) {
+        return new Set(users);
+      }
 
-  const { live } = await gatewayTables(tx)
-    .selectFrom("keys")
-    .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("live"))
-    .where("id", "=", anyOf(lockedIds))
-    .where(isStillLiveKey)
-    .executeTakeFirstOrThrow();
+      const { live } = await gatewayTables(named)
+        .selectFrom("keys")
+        .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("live"))
+        .where("id", "=", anyOf(lockedIds))
+        .where(isStillLiveKey)
+        .executeTakeFirstOrThrow();
 
-  return new Set([...users, ...live]);
+      return new Set([...users, ...live]);
+    }
+  });
 };

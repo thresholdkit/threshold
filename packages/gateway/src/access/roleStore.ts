@@ -8,6 +8,7 @@ import type { GatewayDB } from "../database/gatewayDb";
 import type { ScopeWithId } from "../structure/scopeId";
 
 import { ownerScope } from "../database/expressions/ownerScope";
+import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "../identity/expressions/array";
 import { INSTANCE_KIND } from "../structure/defineStructure";
@@ -27,6 +28,14 @@ const isOwnedBy = (scope: Nullable<ScopeWithId>) => (eb: ExpressionBuilder<Gatew
 export const isUnownedOrOwnedBy = (scopes: readonly ScopeWithId[]) => (eb: ExpressionBuilder<GatewayDB, "roles">) =>
   eb.or([null, ...scopes].map((scope) => isOwnedBy(scope)(eb)));
 
+// The lists that open the roles without an owner and those that one of `scopes` owns.
+export const namedRolesOf = (scopes: readonly ScopeWithId[]) =>
+  ({ role_owners: scopes.map(({ id }) => id), shared_roles: true }) as const;
+
+// The list that opens the roles of exactly this owner.
+const namedRolesOwnedBy = (owner: Nullable<ScopeWithId>) =>
+  owner === null ? ({ shared_roles: true } as const) : { role_owners: [owner.id] };
+
 export const insertRole = async ({
   name,
   owner,
@@ -40,25 +49,39 @@ export const insertRole = async ({
   scopeKind: string;
   tx: Transaction<unknown>;
 }) => {
-  const tables = gatewayTables(tx);
-  const inserted = await tables
-    .insertInto("roles")
-    .values({ name, owner_scope_id: owner?.id ?? null, owner_scope_kind: owner?.kind ?? null, scope_kind: scopeKind })
-    .onConflict((conflict) =>
-      conflict.constraint("roles_owner_scope_kind_owner_scope_id_scope_kind_name_unique").doNothing()
-    )
-    .returning("id")
-    .executeTakeFirst();
+  const inserted = await gatewayRows.withNamed({
+    db: tx,
+    named: namedRolesOwnedBy(owner),
+    run: (named) =>
+      gatewayTables(named)
+        .insertInto("roles")
+        .values({
+          name,
+          owner_scope_id: owner?.id ?? null,
+          owner_scope_kind: owner?.kind ?? null,
+          scope_kind: scopeKind
+        })
+        .onConflict((conflict) =>
+          conflict.constraint("roles_owner_scope_kind_owner_scope_id_scope_kind_name_unique").doNothing()
+        )
+        .returning("id")
+        .executeTakeFirst()
+  });
 
   if (inserted === undefined) {
     return nook({ code: accessErrorCodes.conflict });
   }
 
   if (permissions.length > 0) {
-    await tables
-      .insertInto("role_permissions")
-      .values(permissions.map((permission) => ({ permission, role_id: inserted.id })))
-      .execute();
+    await gatewayRows.withNamed({
+      db: tx,
+      named: { granted_roles: [inserted.id] },
+      run: (named) =>
+        gatewayTables(named)
+          .insertInto("role_permissions")
+          .values(permissions.map((permission) => ({ permission, role_id: inserted.id })))
+          .execute()
+    });
   }
 
   return ok({ id: inserted.id });
@@ -75,12 +98,17 @@ export const deleteRole = async ({
   tx: Transaction<unknown>;
 }) => {
   try {
-    const deleted = await gatewayTables(tx)
-      .deleteFrom("roles")
-      .where("id", "=", roleId)
-      .where(isOwnedBy(owner))
-      .returning("id")
-      .executeTakeFirst();
+    const deleted = await gatewayRows.withNamed({
+      db: tx,
+      named: namedRolesOwnedBy(owner),
+      run: (named) =>
+        gatewayTables(named)
+          .deleteFrom("roles")
+          .where("id", "=", roleId)
+          .where(isOwnedBy(owner))
+          .returning("id")
+          .executeTakeFirst()
+    });
 
     return deleted === undefined ? nook({ code: accessErrorCodes.roleNotFound }) : ok();
   } catch (error) {
@@ -104,26 +132,45 @@ export const listRoles = async ({
   scopeKinds: readonly string[];
   withInstanceRoles: boolean;
 }) =>
-  gatewayTables(db)
-    .selectFrom("roles")
-    .select((eb) => [
-      "roles.id",
-      "roles.name",
-      ownerScope(eb).as("ownerScope"),
-      "roles.predefined",
-      "roles.scope_kind as scopeKind",
-      array(
-        eb
-          .selectFrom("role_permissions")
-          .select("role_permissions.permission")
-          .whereRef("role_permissions.role_id", "=", "roles.id")
-          .orderBy("role_permissions.permission")
-      ).as("permissions")
-    ])
-    .where("roles.scope_kind", "=", anyOf(scopeKinds))
-    .$if(!withInstanceRoles, (query) => query.where("roles.scope_kind", "<>", INSTANCE_KIND))
-    .where(isUnownedOrOwnedBy(ownerScopes))
-    .orderBy("roles.scope_kind")
-    .orderBy("roles.name")
-    .orderBy("roles.id")
-    .execute();
+  gatewayRows.readNamed({
+    db,
+    named: namedRolesOf(ownerScopes),
+    query: (named) =>
+      gatewayRows.nameFound({
+        as: "role",
+        db: named,
+        found: gatewayTables(named)
+          .selectFrom("roles")
+          .select((eb) => [
+            "roles.id",
+            "roles.name",
+            ownerScope(eb).as("ownerScope"),
+            "roles.predefined",
+            "roles.scope_kind as scopeKind"
+          ])
+          .where("roles.scope_kind", "=", anyOf(scopeKinds))
+          .$if(!withInstanceRoles, (query) => query.where("roles.scope_kind", "<>", INSTANCE_KIND))
+          .where(isUnownedOrOwnedBy(ownerScopes)),
+        named: { granted_roles: "id" },
+        read: (found) =>
+          gatewayTables(named)
+            .selectFrom(found.as("role"))
+            .select((eb) => [
+              "role.id",
+              "role.name",
+              "role.ownerScope",
+              "role.predefined",
+              "role.scopeKind",
+              array(
+                eb
+                  .selectFrom("role_permissions")
+                  .select("role_permissions.permission")
+                  .whereRef("role_permissions.role_id", "=", "role.id")
+                  .orderBy("role_permissions.permission")
+              ).as("permissions")
+            ])
+            .orderBy("role.scopeKind")
+            .orderBy("role.name")
+            .orderBy("role.id")
+      })
+  });

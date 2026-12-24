@@ -4,7 +4,9 @@ import type { Kysely, Transaction } from "kysely";
 import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 
+import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
+import { turnRowSecurityOff } from "../database/turnRowSecurityOff";
 import { isExpiringKey } from "../identity/isExpiringKey";
 import { KEY_HASH_BYTES, createKey } from "../identity/keyFormat";
 import { lockKeys } from "../identity/lockKeys";
@@ -41,12 +43,17 @@ type WriteOutput =
 // The table holds one row, so of all the calls that get here one inserts it. An insert beside one that is under way
 // waits for it to commit or roll back.
 const claimInstance = async ({ subject, tx }: { subject: Subject; tx: Transaction<unknown> }) => {
-  const claimed = await gatewayTables(tx)
-    .insertInto("instance_owner")
-    .values({ subject })
-    .onConflict((conflict) => conflict.column("singleton").doNothing())
-    .returning("subject")
-    .executeTakeFirst();
+  const claimed = await gatewayRows.withNamed({
+    db: tx,
+    named: { owner_instance: true },
+    run: (named) =>
+      gatewayTables(named)
+        .insertInto("instance_owner")
+        .values({ subject })
+        .onConflict((conflict) => conflict.column("singleton").doNothing())
+        .returning("subject")
+        .executeTakeFirst()
+  });
 
   return claimed !== undefined;
 };
@@ -120,6 +127,7 @@ const answerAlreadyBootstrapped = async ({ db, seedKeyHash }: { db: Kysely<unkno
 
 // Makes the instance's first owner: the seed key when its hash is given, or else a new key, whose plaintext `deliver`
 // receives once. Safe to run on every start and by several processes at once. A `deliver` that throws is thrown on.
+// `db` logs in as the owner of the tables; Postgres refuses any login that their policies apply to.
 export const bootstrapOwner = async ({
   db,
   deliver,
@@ -132,6 +140,8 @@ export const bootstrapOwner = async ({
   const written = await writeTransaction<WriteOutput>({
     db,
     run: async (tx) => {
+      await turnRowSecurityOff({ tx });
+
       if ((await instanceOwnerStore.ownerOf({ db: tx, scopeId: INSTANCE_KIND })) !== null) {
         return ok({ outcome: outcomes.alreadyBootstrapped });
       }

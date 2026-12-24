@@ -4,6 +4,7 @@ import { ok } from "@thresholdkit/utilities";
 
 import type { Subject } from "../identity/subject";
 
+import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { scopeIdOf, scopeKeyOf } from "../structure/scopeId";
@@ -33,24 +34,27 @@ export type OwnerRow = { owner: Subject; scope: ScopeRef };
 
 // Bound at the instance or owning it. A write that makes such a subject an owner takes the instance lock.
 export const isInstanceLevel = async ({ db, subject }: { db: Kysely<unknown>; subject: Subject }) => {
-  const { instanceLevel } = await gatewayTables(db)
-    .selectNoFrom((eb) =>
-      eb
-        .or([
-          eb.exists(
-            eb
-              .selectFrom("role_bindings")
-              .select("id")
-              .where("subject", "=", subject)
-              .where("scope_kind", "=", INSTANCE_KIND)
-          ),
-          eb.exists(eb.selectFrom("instance_owner").select("subject").where("subject", "=", subject))
-        ])
-        // Postgres answers with a boolean; Kysely also allows for dialects that answer with a number.
-        .$castTo<boolean>()
-        .as("instanceLevel")
-    )
-    .executeTakeFirstOrThrow();
+  const { instanceLevel } = await gatewayRows.readNamedOrThrow({
+    db,
+    named: { binding_subjects: [subject], owner_subjects: [subject] },
+    query: (named) =>
+      gatewayTables(named).selectNoFrom((eb) =>
+        eb
+          .or([
+            eb.exists(
+              eb
+                .selectFrom("role_bindings")
+                .select("id")
+                .where("subject", "=", subject)
+                .where("scope_kind", "=", INSTANCE_KIND)
+            ),
+            eb.exists(eb.selectFrom("instance_owner").select("subject").where("subject", "=", subject))
+          ])
+          // Postgres answers with a boolean; Kysely also allows for dialects that answer with a number.
+          .$castTo<boolean>()
+          .as("instanceLevel")
+      )
+  });
 
   return instanceLevel;
 };

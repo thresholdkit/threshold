@@ -8,7 +8,7 @@ import {
   reconcileModes,
   storageRefusals
 } from "@thresholdkit/postgres";
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { withServerLogin, withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
 
 import { applyRequest, createTestPool } from "./runtime.testUtils";
@@ -29,7 +29,8 @@ const collect = async <Message>(messages: AsyncIterable<Message>) => {
 
 describe("the engine runtime through the backend tenancy", () => {
   it("applies a migration, reads its ledger and restarts in check mode", async () => {
-    await withTestDatabase(async ({ connection, db }) => {
+    await withTestDatabase(async (database) => {
+      const { db } = database;
       const prepared = await prepareStorage({
         components: tracks,
         db,
@@ -39,46 +40,52 @@ describe("the engine runtime through the backend tenancy", () => {
 
       expect(prepared.ok).toBe(true);
 
-      const pool = createTestPool(connection);
+      await withServerLogin({
+        database,
+        schemas: [ENGINE_SCHEMA],
+        work: async (server) => {
+          const pool = createTestPool(server.connection);
 
-      try {
-        const storage = createTenantStorage({ binding: tenancy.binding, pool, schema: ENGINE_SCHEMA });
-        const { engine, issue } = defineEngine({ instanceGate, storage });
-        const messages = await collect(
-          engine.apply({
-            call: issue({
-              actor: "actor",
-              command: { request: applyRequest, type: catalogCommands.apply } satisfies ApplyCommand,
-              requestId: "request",
-              tenant: null
-            }),
-            guard: { recheck: async () => true },
-            signal: new AbortController().signal
-          })
-        );
+          try {
+            const storage = createTenantStorage({ binding: tenancy.binding, pool, schema: ENGINE_SCHEMA });
+            const { engine, issue } = defineEngine({ instanceGate, storage });
+            const messages = await collect(
+              engine.apply({
+                call: issue({
+                  actor: "actor",
+                  command: { request: applyRequest, type: catalogCommands.apply } satisfies ApplyCommand,
+                  requestId: "request",
+                  tenant: null
+                }),
+                guard: { recheck: async () => true },
+                signal: new AbortController().signal
+              })
+            );
 
-        expect(messages.at(-1)).toMatchObject({ type: "done" });
+            expect(messages.at(-1)).toMatchObject({ type: "done" });
 
-        const ledger = await engine.run(
-          issue({ actor: "actor", command: { type: catalogCommands.ledger }, requestId: "request", tenant: null })
-        );
+            const ledger = await engine.run(
+              issue({ actor: "actor", command: { type: catalogCommands.ledger }, requestId: "request", tenant: null })
+            );
 
-        expect(ledger).toMatchObject({
-          ledger: [{ catalogVersion: 1, checksum: "a".repeat(CHECKSUM_LENGTH), name: "001-first" }],
-          ok: true
-        });
+            expect(ledger).toMatchObject({
+              ledger: [{ catalogVersion: 1, checksum: "a".repeat(CHECKSUM_LENGTH), name: "001-first" }],
+              ok: true
+            });
 
-        const restarted = await prepareStorage({
-          components: tracks,
-          db,
-          mode: reconcileModes.check,
-          scoping: tenancy.scoping
-        });
+            const restarted = await prepareStorage({
+              components: tracks,
+              db,
+              mode: reconcileModes.check,
+              scoping: tenancy.scoping
+            });
 
-        expect(restarted.ok).toBe(true);
-      } finally {
-        await pool.end();
-      }
+            expect(restarted.ok).toBe(true);
+          } finally {
+            await pool.end();
+          }
+        }
+      });
     });
   });
 });

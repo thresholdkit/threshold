@@ -3,11 +3,11 @@
 import type { Kysely } from "kysely";
 
 import { arrayAgg } from "@thresholdkit/postgres";
-import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { assert, describe, expect, vi } from "vite-plus/test";
 
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
+import { createItWithServer } from "../database/itWithServer.testUtils";
 import { array } from "../identity/expressions/array";
 import { keySubject } from "../identity/expressions/keySubject";
 import { createKey, hashKey, isKey } from "../identity/keyFormat";
@@ -164,8 +164,8 @@ const adminRoleId = async (db: Kysely<unknown>) => {
 };
 
 // The scenario with alice as an admin of the instance: the key that has leaked.
-const prepareLeak = async (db: Kysely<unknown>) => {
-  const scenario = await prepare(db);
+const prepareLeak = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unknown> }) => {
+  const scenario = await prepare({ db, server });
   const roleId = await adminRoleId(db);
   await gatewayTables(db)
     .insertInto("role_bindings")
@@ -175,7 +175,7 @@ const prepareLeak = async (db: Kysely<unknown>) => {
   return { ...scenario, roleId };
 };
 
-const itWithLeak = createItWithDatabase(({ db }) => prepareLeak(db));
+const itWithLeak = createItWithServer(({ database, server }) => prepareLeak({ db: database.db, server: server.db }));
 
 // Everything as `prepare` left it, with `owner` on the instance.
 const untouched = ({ alice, carol, root }: Scenario) => ({

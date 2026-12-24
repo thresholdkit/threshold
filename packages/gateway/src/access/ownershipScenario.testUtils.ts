@@ -1,9 +1,7 @@
 import { defineEngine } from "@thresholdkit/engine";
-import { arrayAgg, prepareStorage, anyOf, jsonObjectAgg } from "@thresholdkit/postgres";
-import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { arrayAgg, anyOf, jsonObjectAgg } from "@thresholdkit/postgres";
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { type Kysely, type KyselyPlugin, type OperationNode, SelectQueryNode, type Transaction } from "kysely";
-import { expect } from "vite-plus/test";
 import { z } from "zod";
 
 import { accessPermissions } from "../authorization/permissions";
@@ -11,7 +9,7 @@ import { workspaceTenancy } from "../composition/composition.testUtils";
 import { type Policy, defineAction } from "../composition/defineAction";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
-import { gatewayTrack } from "../database/gatewayTrack";
+import { createItWithServer } from "../database/itWithServer.testUtils";
 import { createKey } from "../identity/keyFormat";
 import { type Subject, subjectSchema } from "../identity/subject";
 import { defineOwnerStore, ownershipErrorCodes } from "../ownership/defineOwnerStore";
@@ -374,10 +372,7 @@ export const addMembers = async ({
 
 // An instance owner, `alice` who owns a workspace, its board and a board elsewhere, and `carol` who owns a board in
 // alice's workspace. All three are members of the workspace and of its boards.
-export const prepare = async (db: Kysely<unknown>) => {
-  expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
-    ok: true
-  });
+export const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unknown> }) => {
   await createScopeTables(db);
   await gatewayTables(db)
     .insertInto("scope_kinds")
@@ -419,12 +414,12 @@ export const prepare = async (db: Kysely<unknown>) => {
         requestId: "request",
         target
       });
-  const act = actOn(db);
+  const act = actOn(server);
   const transferOn =
     (handle: Kysely<unknown>) =>
     async ({ by, target = atWorkspace, to }: { by: Key; target?: string; to: Subject }) =>
       actOn(handle)({ action: "ownership.transfer", by, input: { to }, target });
-  const transfer = transferOn(db);
+  const transfer = transferOn(server);
   const revoke = async ({ by, key }: { by: Key; key: Key }) =>
     act({ action: "keys.revoke", by, input: { keyId: key.id }, target: "instance" });
   // The owner of every scope, by the scope's id.
@@ -446,7 +441,7 @@ export const prepare = async (db: Kysely<unknown>) => {
   // What an action at carol's board does to give a new card to `owner`. `beforeCommit` runs after the insert.
   const createCard = async ({ beforeCommit, by, owner }: { beforeCommit?: Pause; by: Key; owner: Subject }) =>
     writeTransaction({
-      db,
+      db: server,
       run: async (tx) => {
         const checked = await checkNewOwner({
           chain: carolsBoardChain,
@@ -579,4 +574,6 @@ export const holdAfterKeyLock = ({ db, pauses }: { db: Kysely<unknown>; pauses: 
   return { held: db.withPlugin(plugin), hold };
 };
 
-export const itWithScopes = createItWithDatabase(({ db }) => prepare(db));
+export const itWithScopes = createItWithServer(({ database, server }) =>
+  prepare({ db: database.db, server: server.db })
+);

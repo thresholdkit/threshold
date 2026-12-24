@@ -1,12 +1,11 @@
 // Only a server shows that the database's clock decides expiry, that the subject is built in the query, and that the
 // one statement's JSON, arrays and boolean come back as the types declare.
-import { createPool, prepareStorage } from "@thresholdkit/postgres";
-import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { createPool } from "@thresholdkit/postgres";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
 import { gatewayTables } from "../database/gatewayTables";
-import { gatewayTrack } from "../database/gatewayTrack";
+import { createItWithServer } from "../database/itWithServer.testUtils";
 import { findCaller } from "./callerReader";
 import { createKey } from "./keyFormat";
 import { subjectSchema } from "./subject";
@@ -64,35 +63,31 @@ const seedBindings = async ({ db, subject }: { db: Kysely<unknown>; subject: str
     .execute();
 };
 
-const itWithGatewayTrack = createItWithDatabase(async ({ db }) => {
-  expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
-    ok: true
-  });
-});
+const itWithGatewayTrack = createItWithServer(async () => {});
 
 describe("findCaller against Postgres", () => {
   itWithGatewayTrack(
     "finds a key that has not expired, and no revoked, expired or unknown key",
-    async ({ database: { db } }) => {
+    async ({ database: { db }, server: { db: server } }) => {
       const unbound = await insertKey({ db });
       const expiring = await insertKey({ db, expiresAt: new Date(Date.now() + DAY_MS) });
       const revoked = await insertKey({ db, revokedAt: new Date() });
       const expired = await insertKey({ db, expiresAt: new Date(Date.now() - DAY_MS) });
 
-      const caller = await findCaller({ db, key: unbound.plaintext });
+      const caller = await findCaller({ db: server, key: unbound.plaintext });
 
       expect(caller).toStrictEqual({ boundRoles: [], ownsInstance: false, subject: unbound.subject });
       expect(subjectSchema.safeParse(caller?.subject).success).toBe(true);
-      expect(await findCaller({ db, key: expiring.plaintext })).toMatchObject({ subject: expiring.subject });
-      expect(await findCaller({ db, key: revoked.plaintext })).toBeNull();
-      expect(await findCaller({ db, key: expired.plaintext })).toBeNull();
-      expect(await findCaller({ db, key: createKey().plaintext })).toBeNull();
+      expect(await findCaller({ db: server, key: expiring.plaintext })).toMatchObject({ subject: expiring.subject });
+      expect(await findCaller({ db: server, key: revoked.plaintext })).toBeNull();
+      expect(await findCaller({ db: server, key: expired.plaintext })).toBeNull();
+      expect(await findCaller({ db: server, key: createKey().plaintext })).toBeNull();
     }
   );
 
   itWithGatewayTrack(
     "reads only the caller's bindings and instance ownership, in one query",
-    async ({ database: { db } }) => {
+    async ({ database: { db }, server: { db: server } }) => {
       const owner = await insertKey({ db });
       const bound = await insertKey({ db });
       await seedBindings({ db, subject: bound.subject });
@@ -100,7 +95,7 @@ describe("findCaller against Postgres", () => {
 
       // A request pays one round trip to learn who is calling.
       const queries: unknown[] = [];
-      const counted = db.withPlugin({
+      const counted = server.withPlugin({
         transformQuery: ({ node }) => {
           queries.push(node);
 
@@ -131,7 +126,7 @@ describe("findCaller against Postgres", () => {
         permissions: [],
         scope: { id: SCOPE_ID, kind: "workspace" }
       });
-      expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
+      expect(await findCaller({ db: server, key: owner.plaintext })).toStrictEqual({
         boundRoles: [],
         ownsInstance: true,
         subject: owner.subject
@@ -141,9 +136,9 @@ describe("findCaller against Postgres", () => {
 
   itWithGatewayTrack(
     "prepares the lookup, and sees new bindings and a revoked key on the same connection",
-    async ({ database }) => {
+    async ({ database, server }) => {
       const { plaintext, subject } = await insertKey({ db: database.db });
-      const { database: name, host, password, port, user } = database.connection;
+      const { database: name, host, password, port, user } = server.connection;
       const pool = createPool({
         connection: { database: name, host, port, ssl: false, user },
         limits: { connectionTimeoutMillis: 5000, idleTimeoutMillis: 10_000, max: 1, maxLifetimeSeconds: 900 },

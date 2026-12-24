@@ -1,9 +1,9 @@
-// These prove keys, ownership and apply through the app's Door against PostgreSQL.
-import type { TestDatabase } from "@thresholdkit/postgres-testkit";
-
-import { catalogCommands } from "@thresholdkit/engine";
-import { createKeySubject, bootstrapOwner, recoverOwner } from "@thresholdkit/gateway";
+// These prove keys, ownership and apply through the app's Door against PostgreSQL. The Door runs with a login that does
+// not own the tables, as a server does; migration, bootstrap and recovery run with the owner's.
+import { ENGINE_SCHEMA, catalogCommands } from "@thresholdkit/engine";
+import { GATEWAY_SCHEMA, createKeySubject, bootstrapOwner, recoverOwner } from "@thresholdkit/gateway";
 import { type RuntimePool, prepareStorage, reconcileModes } from "@thresholdkit/postgres";
+import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { assert, describe, expect } from "vite-plus/test";
 import { z } from "zod";
@@ -19,16 +19,15 @@ const listedRolesSchema = z.object({ roles: z.object({ id: z.string(), name: z.s
 
 const allowed = { ok: true, result: { ok: true } } as const;
 
-const startApp = async ({ db, pool }: { db: TestDatabase["db"]; pool: RuntimePool }) => {
-  const prepared = await prepareStorage({
-    components: tracks,
-    db,
-    mode: reconcileModes.apply,
-    scoping: tenancy.scoping
-  });
-
-  expect(prepared.ok).toBe(true);
-
+const startApp = async ({
+  db,
+  pool,
+  server
+}: {
+  db: TestDatabase["db"];
+  pool: RuntimePool;
+  server: TestDatabase["db"];
+}) => {
   const delivered: string[] = [];
   const deliver = async (key: string) => {
     delivered.push(key);
@@ -36,7 +35,7 @@ const startApp = async ({ db, pool }: { db: TestDatabase["db"]; pool: RuntimePoo
 
   expect(await bootstrapOwner({ db, deliver, seedKeyHash: null })).toMatchObject({ ok: true, outcome: "minted" });
 
-  const door = defineAppDoor({ db, pool });
+  const door = defineAppDoor({ db: server, pool });
   const [ownerKey = ""] = delivered;
 
   const act = ({ action, credential, input }: { action: string; credential: string; input: unknown }) =>
@@ -76,17 +75,32 @@ const startApp = async ({ db, pool }: { db: TestDatabase["db"]; pool: RuntimePoo
   return { act, apply, createRole, createViewerKey, db, ownerKey, readLedger };
 };
 
-// A migrated database, the app's Door on it and the key of the first owner. `extend`, not `createItWithDatabase`,
-// because the pool must be closed after the test.
+// A migrated database, the app's Door on it and the key of the first owner. `extend`, not `createItWithServerLogin`,
+// because the pool must be closed before the login is dropped.
 const itWithApp = itWithDatabase.extend<{ app: Awaited<ReturnType<typeof startApp>> }>({
-  app: async ({ database: { connection, db } }, use) => {
-    const pool = createTestPool(connection);
+  app: async ({ database }, use) => {
+    const prepared = await prepareStorage({
+      components: tracks,
+      db: database.db,
+      mode: reconcileModes.apply,
+      scoping: tenancy.scoping
+    });
 
-    try {
-      await use(await startApp({ db, pool }));
-    } finally {
-      await pool.end();
-    }
+    expect(prepared.ok).toBe(true);
+
+    await withServerLogin({
+      database,
+      schemas: [ENGINE_SCHEMA, GATEWAY_SCHEMA],
+      work: async (server) => {
+        const pool = createTestPool(server.connection);
+
+        try {
+          await use(await startApp({ db: database.db, pool, server: server.db }));
+        } finally {
+          await pool.end();
+        }
+      }
+    });
   }
 });
 

@@ -4,8 +4,7 @@ import type { Kysely } from "kysely";
 import type { z } from "zod";
 
 import { defineEngine } from "@thresholdkit/engine";
-import { anyOf, arrayAgg, prepareStorage } from "@thresholdkit/postgres";
-import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { anyOf, arrayAgg } from "@thresholdkit/postgres";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect, vi } from "vite-plus/test";
 
@@ -14,7 +13,7 @@ import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { clockTimestamp } from "../database/expressions/columnTypes";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
-import { gatewayTrack } from "../database/gatewayTrack";
+import { createItWithServer } from "../database/itWithServer.testUtils";
 import { array } from "../identity/expressions/array";
 import { createKey } from "../identity/keyFormat";
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
@@ -79,10 +78,7 @@ const instanceRoleId = async ({ db, name }: { db: Kysely<unknown>; name: string 
 };
 
 // An instance owner, a caller bound as admin at the instance, a receiver without a role, and a workspace role.
-const prepare = async (db: Kysely<unknown>) => {
-  expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
-    ok: true
-  });
+const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unknown> }) => {
   const tables = gatewayTables(db);
   await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
   const owner = await insertKey(db);
@@ -99,7 +95,7 @@ const prepare = async (db: Kysely<unknown>) => {
     .returning("id")
     .executeTakeFirstOrThrow();
 
-  const door = defineTestDoor(db);
+  const door = defineTestDoor(server);
   const act = ({ action, input, target }: { action: string; input: unknown; target: string }) =>
     door.act({ action, credential: caller.plaintext, input, requestId: "request", target });
   const grant = ({ roleId, target }: { roleId: string; target: string }) =>
@@ -125,7 +121,7 @@ const revokeKey = async ({ db, id }: { db: Kysely<unknown>; id: string }) => {
   return revocation;
 };
 
-const itWithGrant = createItWithDatabase(({ db }) => prepare(db));
+const itWithGrant = createItWithServer(({ database, server }) => prepare({ db: database.db, server: server.db }));
 
 describe("binding grants against Postgres", () => {
   itWithGrant(

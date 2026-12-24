@@ -1,6 +1,4 @@
 // Only a server shows that scope ids read from the database match the ids in a resolved chain.
-import { prepareStorage } from "@thresholdkit/postgres";
-import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
@@ -8,7 +6,7 @@ import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaces } from "../composition/composition.testUtils";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
-import { gatewayTrack } from "../database/gatewayTrack";
+import { createItWithServer } from "../database/itWithServer.testUtils";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
 import { defineGate } from "./gate";
@@ -32,11 +30,12 @@ const pages = defineThresholdModule({
   scopeKinds: ["instance", "workspace"]
 });
 
+const itWithGate = createItWithServer(async () => {});
+
 describe("defineGate against Postgres", () => {
-  itWithDatabase(
+  itWithGate(
     "passes a key in the workspace it is bound at, and nowhere it has no relation to",
-    async ({ database: { db } }) => {
-      await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null });
+    async ({ database: { db }, server: { db: server } }) => {
       const tables = gatewayTables(db);
       const bound = createKey();
       const stranger = createKey();
@@ -63,7 +62,11 @@ describe("defineGate against Postgres", () => {
         })
         .execute();
       const composition = { modules: [pages], structure: workspaces };
-      const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
+      const gate = defineGate({
+        authorizer: defineComposedAuthorizer({ composition, db: server }),
+        composition,
+        db: server
+      });
       const call = {
         action: "pages.read",
         credential: bound.plaintext,

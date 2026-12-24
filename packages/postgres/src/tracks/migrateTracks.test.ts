@@ -1,7 +1,7 @@
 import { Kysely, PostgresDialect } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createRecordingPool } from "../testing/recordingPool.testUtils";
+import { createIdlePool } from "../testing/idlePool.testUtils";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 
@@ -28,7 +28,7 @@ vi.mock("kysely/migration", () => ({
   }
 }));
 
-const { pool } = createRecordingPool();
+const pool = createIdlePool();
 const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
 
 const describeTrack = ({ name, tenancy }: Pick<ComponentDescriptor, "name" | "tenancy">): ComponentDescriptor => ({

@@ -12,6 +12,7 @@ import { commitWhenBlocking, sessionIdOf, waitForBlocked } from "./blockedSessio
 import { bootstrapOwner } from "./bootstrapOwner";
 
 const LAST_CHARACTERS = 4;
+const HASH_BYTES = 32;
 const modes = { mint: "mint", seed: "seed" } as const;
 
 type Mode = (typeof modes)[keyof typeof modes];
@@ -259,6 +260,23 @@ describe("bootstrapOwner against Postgres", () => {
           revokedAt: null
         }
       ]);
+    }
+  );
+
+  itWithGateway(
+    "writes nothing without a way to make an owner, or with a seed hash that is no SHA-256 digest",
+    async ({ database: { db } }) => {
+      expect(await bootstrapOwner({ db, deliver: null, seedKeyHash: null })).toStrictEqual({
+        code: "root_key_output_missing",
+        ok: false
+      });
+      // A hex digest passed as text bytes is the likely mistake: twice the length. The error does not show it.
+      const wrong = Buffer.from("ab".repeat(HASH_BYTES));
+
+      await expect(bootstrapOwner({ db, deliver: null, seedKeyHash: wrong })).rejects.toThrow(
+        /^The seed key hash must be 32 bytes, a SHA-256 digest\.$/
+      );
+      expect(await written(db)).toStrictEqual({ keys: [], owners: [] });
     }
   );
 

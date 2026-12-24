@@ -1,10 +1,14 @@
-// Only a server shows that an abort removes rows already written and that a retry sees the committed ledger.
+// Only a server shows that an abort removes rows already written, that a retry sees the committed ledger, what the
+// catalog reads answer and which held locks refuse an apply.
 import { type ApplyCommand, type EngineDB, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
 import { type TestDatabase } from "@thresholdkit/postgres-testkit";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { type Nullable } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
 import { createPool } from "../connections/pools";
+import { tryTransactionLock } from "../locks/advisoryLocks";
+import { catalogLockKey, instanceGateLockKey } from "../locks/constantLockKeys";
 import { instanceGate } from "../locks/instanceGate";
 import { prepareStorage } from "../tracks/prepareStorage";
 import { createTenantStorage } from "./createTenantStorage";
@@ -14,6 +18,7 @@ import { passthroughBinding } from "./storageHooks.testUtils";
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
 const MIGRATION = "001-first";
+const MISSING_VERSION = 7;
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
 const request = {
@@ -61,6 +66,10 @@ const setUp = async ({ connection: { database, host, password, port, user }, db 
       requestId: "request",
       tenant: null
     });
+  const read = (version: Nullable<number>) =>
+    engine.run(
+      issue({ actor: "actor", command: { type: catalogCommands.read, version }, requestId: "request", tenant: null })
+    );
   const readLedger = async () => {
     const result = await engine.run(
       issue({ actor: "actor", command: { type: catalogCommands.ledger }, requestId: "request", tenant: null })
@@ -77,7 +86,7 @@ const setUp = async ({ connection: { database, host, password, port, user }, db 
     return Number(count);
   };
 
-  return { applyCall, countRows, engine, pool, readLedger };
+  return { applyCall, countRows, engine, engineDb, issue, pool, read, readLedger };
 };
 
 describe("the engine runtime against Postgres", () => {
@@ -128,6 +137,81 @@ describe("the engine runtime against Postgres", () => {
         { code: "alreadyApplied", detail: `Migration ${MIGRATION} is already applied`, type: "error" }
       ]);
       expect(await readLedger()).toStrictEqual([{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }]);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  itWithEngineTrack("reads the catalog's versions, and the ledger in their order", async ({ database }) => {
+    const { applyCall, engine, engineDb, issue, pool, read, readLedger } = await setUp(database);
+    const emptyModel = { grants: {}, limits: {}, namespaces: {}, plans: {} };
+    const notFound = { code: "versionNotFound", message: "The catalog version was not found", ok: false };
+
+    try {
+      const guard = { recheck: async () => true };
+      const { signal } = new AbortController();
+
+      expect(await read(null)).toStrictEqual({ catalog: { ...emptyModel, version: null }, ok: true });
+      expect(await read(1)).toStrictEqual(notFound);
+
+      await collect(engine.apply({ call: applyCall(), guard, signal }));
+      const second = issue({
+        actor: "actor",
+        command: {
+          request: {
+            ...request,
+            expectedHeadVersion: 1,
+            files: [{ checksum: CHECKSUM, migration: "002-second", ops: [] }]
+          },
+          type: catalogCommands.apply
+        } satisfies ApplyCommand,
+        requestId: "request",
+        tenant: null
+      });
+      await collect(engine.apply({ call: second, guard, signal }));
+      // Writes the first row anew, so the table no longer holds the rows in version order.
+      await engineDb.updateTable("catalog_versions").set({ checksum: CHECKSUM }).where("version", "=", 1).execute();
+
+      expect(await read(null)).toStrictEqual({ catalog: { ...emptyModel, version: 2 }, ok: true });
+      expect(await read(1)).toStrictEqual({ catalog: { ...emptyModel, version: 1 }, ok: true });
+      expect(await read(MISSING_VERSION)).toStrictEqual(notFound);
+      expect(await readLedger()).toStrictEqual([
+        { catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION },
+        { catalogVersion: 2, checksum: CHECKSUM, name: "002-second" }
+      ]);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  itWithEngineTrack("an apply is refused while a restore or another apply holds its lock", async ({ database }) => {
+    const { applyCall, engine, pool, readLedger } = await setUp(database);
+    const applyWhileHeld = async (key: typeof catalogLockKey) => {
+      const holder = await database.db.startTransaction().execute();
+
+      try {
+        await tryTransactionLock({ key, mode: "exclusive", tx: holder });
+
+        return await collect(
+          engine.apply({
+            call: applyCall(),
+            guard: { recheck: async () => true },
+            signal: new AbortController().signal
+          })
+        );
+      } finally {
+        await holder.rollback().execute();
+      }
+    };
+
+    try {
+      expect(await applyWhileHeld(instanceGateLockKey)).toStrictEqual([
+        { code: "inProgress", detail: "A restore is running; retry shortly", type: "error" }
+      ]);
+      expect(await applyWhileHeld(catalogLockKey)).toStrictEqual([
+        { code: "inProgress", detail: "Another migration is running", type: "error" }
+      ]);
+      expect(await readLedger()).toStrictEqual([]);
     } finally {
       await pool.end();
     }

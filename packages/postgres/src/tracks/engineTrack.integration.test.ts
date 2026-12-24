@@ -112,6 +112,8 @@ const CUSTOM_MINUTES = 30;
 const ABOVE_MAXIMUM_MINUTES = 565_921;
 const NOT_NULL_VIOLATION = "23502";
 const LOCK_TIMEOUT_MS = 1000;
+// The notice PostgreSQL sends when it cuts an identifier to 63 bytes.
+const NAME_TOO_LONG = "42622";
 const RELATION_KIND_TABLE = "r";
 
 const NEW_INDEX_DEFINITIONS = {
@@ -580,6 +582,22 @@ describe("engineTrack against Postgres", () => {
     expect(second).toStrictEqual(expect.objectContaining({ ok: true, state: "current" }));
     expect(ledgers.get(engineTrack.name)).toStrictEqual(names);
     expect(names).toHaveLength(MIGRATION_COUNT);
+  });
+
+  // PostgreSQL cuts a longer name and goes on, so two names can become one.
+  itWithDatabase("keeps every identifier within 63 bytes", async ({ database: { connection } }) => {
+    const notices: (string | undefined)[] = [];
+    const pool = new Pool({ ...connection, ssl: false });
+    pool.on("connect", (client) => client.on("notice", ({ code }) => notices.push(code)));
+    pool.on("error", () => undefined);
+    const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+
+    try {
+      expect(await prepare({ db })).toMatchObject({ ok: true });
+      expect(notices).not.toContain(NAME_TOO_LONG);
+    } finally {
+      await db.destroy();
+    }
   });
 
   itWithEngine("has no tenant column", async ({ database: { db } }) => {

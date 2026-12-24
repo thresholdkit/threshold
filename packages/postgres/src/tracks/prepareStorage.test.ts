@@ -4,7 +4,7 @@ import { Kysely, PostgresDialect } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { type ReconcileResult, type TrackScoping, reconcileModes } from "../tenants/storageHooks";
-import { createRecordingPool } from "../testing/recordingPool.testUtils";
+import { createIdlePool } from "../testing/idlePool.testUtils";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 import { preflight } from "./preflight";
@@ -15,7 +15,7 @@ vi.mock("./migrateTracks", () => ({ migrateTracks: vi.fn() }));
 
 const events: string[] = [];
 
-const { pool } = createRecordingPool();
+const pool = createIdlePool();
 const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
 
 const describeTrack = ({ name, tenancy }: Pick<ComponentDescriptor, "name" | "tenancy">): ComponentDescriptor => ({

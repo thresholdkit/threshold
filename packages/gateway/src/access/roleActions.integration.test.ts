@@ -5,7 +5,7 @@ import type { Kysely } from "kysely";
 import { prepareStorage } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { ok } from "@thresholdkit/utilities";
-import { describe, expect } from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
 
 import type { ActionContext } from "../composition/defineAction";
 import type { ScopeChain } from "../structure/defineStructure";
@@ -118,19 +118,46 @@ describe("role actions against Postgres", () => {
     expect(stillOwned).toStrictEqual({ ownerScopeId: WORKSPACE_ID });
   });
 
-  itWithRole("lists instance roles only to a caller related to the instance", async ({ database: { db } }) => {
-    const listedTo = async (visibility: Awaited<ReturnType<ActionContext["visibility"]>>) => {
-      const context = { ...contextFor(db), visibility: async () => visibility };
-      const listed = await actions["roles.list"].run({ context, input: {} });
+  itWithRole(
+    "lists the roles of the chain, and instance roles only to a caller related to the instance",
+    async ({ database: { db } }) => {
+      const listedTo = async (
+        visibility: Awaited<ReturnType<ActionContext["visibility"]>>,
+        chain: ScopeChain = atWorkspace
+      ) => {
+        const context = {
+          ...contextFor(db),
+          resolution: { chain, target: { kind: "instance" } },
+          visibility: async () => visibility
+        } satisfies ActionContext;
+        const listed = await actions["roles.list"].run({ context, input: {} });
 
-      return listed.ok ? (listed.output as { roles: { name: string }[] }).roles.map(({ name }) => name) : [];
-    };
+        return listed.ok ? (listed.output as { roles: { name: string }[] }).roles.map(({ name }) => name) : [];
+      };
 
-    expect(await listedTo({ everything: true })).toStrictEqual(["admin", "migrator", "viewer", "auditor"]);
-    expect(await listedTo({ bound: [atWorkspace[0]], everything: false, owned: async () => [] })).toStrictEqual([
-      "auditor"
-    ]);
-  });
+      expect(await listedTo({ everything: true })).toStrictEqual(["admin", "migrator", "viewer", "auditor"]);
+      const owned = vi.fn(async () => []);
+      const boundAt = (...bound: ScopeChain[number][]) => ({ bound, everything: false, owned }) as const;
+
+      expect(await listedTo(boundAt(atWorkspace[0]))).toStrictEqual(["auditor"]);
+      expect(await listedTo(boundAt({ kind: "instance" }))).toStrictEqual(["admin", "migrator", "viewer", "auditor"]);
+      // A list needs no owner store.
+      expect(owned).not.toHaveBeenCalled();
+      expect(await listedTo({ everything: true }, [{ kind: "instance" }])).toStrictEqual([
+        "admin",
+        "migrator",
+        "viewer"
+      ]);
+
+      // A role of the board that the target is in belongs to the chain, and one of a kind that the structure has dropped
+      // is not listed.
+      await createRole({ db, kind: "board", name: "moderator" });
+      await gatewayTables(db).insertInto("roles").values({ name: "dropped", scope_kind: "board" }).execute();
+      const atBoard = [{ id: WORKSPACE_ID, kind: "board" }, ...atWorkspace] as const satisfies ScopeChain;
+
+      expect(await listedTo(boundAt(atWorkspace[0]), atBoard)).toStrictEqual(["auditor", "moderator"]);
+    }
+  );
 
   itWithRole("deletes a role of the target, and no role of another", async ({ database: { db } }) => {
     const roleId = async (name: string) => {
@@ -155,12 +182,40 @@ describe("role actions against Postgres", () => {
 
   itWithRole("creates a role of the target with its permissions, and lists it", async ({ database: { db } }) => {
     const input = { name: "clerk", permissions: ["catalog:read"], scopeKind: "workspace" };
+    // A permission named twice is stored once.
+    const twice = { ...input, permissions: ["catalog:read", "catalog:read"] };
 
-    expect(await actions["roles.create"].run({ context: contextFor(db), input })).toMatchObject({ ok: true });
+    expect(await actions["roles.create"].run({ context: contextFor(db), input: twice })).toMatchObject({ ok: true });
     expect(await actions["roles.list"].run({ context: contextFor(db), input: {} })).toMatchObject({
       output: {
         roles: expect.arrayContaining([
           expect.objectContaining({ ...input, ownerScope: { id: WORKSPACE_ID, kind: "workspace" } })
+        ])
+      }
+    });
+  });
+
+  itWithRole("creates roles without an owner at the instance", async ({ database: { db } }) => {
+    const context = {
+      ...contextFor(db),
+      resolution: { chain: [{ kind: "instance" }], target: { kind: "instance" } }
+    } as const satisfies ActionContext;
+    // Where the instance is the membership kind, the roles of every kind are made at it.
+    const atMembership = defineRoleActions({
+      catalog: new Map([["catalog:read", ["instance", "workspace"]]]),
+      membershipKind: "instance",
+      scopeKinds: ["instance", "workspace"]
+    });
+    const permissions = ["catalog:read"];
+
+    await actions["roles.create"].run({ context, input: { name: "clerk", permissions, scopeKind: "instance" } });
+    await atMembership["roles.create"].run({ context, input: { name: "porter", permissions, scopeKind: "workspace" } });
+
+    expect(await actions["roles.list"].run({ context, input: {} })).toMatchObject({
+      output: {
+        roles: expect.arrayContaining([
+          expect.objectContaining({ name: "clerk", ownerScope: null, scopeKind: "instance" }),
+          expect.objectContaining({ name: "porter", ownerScope: null, scopeKind: "workspace" })
         ])
       }
     });

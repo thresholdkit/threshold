@@ -14,7 +14,7 @@ const heir = createKeySubject(HEIR_ID);
 
 // What the action answers before it opens a transaction. The rest is proven against PostgreSQL.
 const transferWith = (owners: Record<string, Subject>) => {
-  const { db, queries, transactions } = createTestDb();
+  const { db, transactions } = createTestDb();
   const { "ownership.transfer": transfer } = defineOwnershipActions({
     membershipKind: "workspace",
     owners: { board: createMemoryOwnerStore({ kind: "board", owners, steps: [] }) },
@@ -30,7 +30,7 @@ const transferWith = (owners: Record<string, Subject>) => {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- only what the action reads before it writes
   const run = () => transfer.run({ context: context as unknown as ActionContext, input: { to: heir } });
 
-  return { queries, run, transactions, transfer };
+  return { run, transactions, transfer };
 };
 
 describe("ownership.transfer", () => {
@@ -55,11 +55,10 @@ describe("ownership.transfer", () => {
   it.each([{ to: "key:abc" }, { to: "" }, { scope: BOARD_ID, to: heir }])(
     "answers invalid_input for %j",
     async (input) => {
-      const { queries, transfer } = transferWith({});
+      const { transfer } = transferWith({});
       const context = {} as ActionContext;
 
       expect(await transfer.run({ context, input })).toStrictEqual({ code: "invalid_input", ok: false });
-      expect(queries).toStrictEqual([]);
     }
   );
 });

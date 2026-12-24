@@ -3,7 +3,6 @@ import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { Engine } from "./engine";
 import type { InstanceGate } from "./storagePort";
 
-import { createRecordingTransaction } from "../testing/recordingTransaction.testUtils";
 import { createStorageDouble } from "../testing/storageDouble.testUtils";
 import { defineEngine } from "./defineEngine";
 import { catalogCommands } from "./engineCommand";
@@ -39,21 +38,6 @@ describe("defineEngine", () => {
     const { engine } = setUp();
 
     expectTypeOf(engine).toEqualTypeOf<Engine<null>>();
-  });
-
-  it("runs catalog.ledger through issue", async () => {
-    const rows = [{ catalogVersion: 1, checksum: CHECKSUM, name: "001-first" }];
-    const { tx } = await createRecordingTransaction({ respond: () => rows });
-    const { engine, issue } = defineEngine({
-      instanceGate: { tryShared: async () => true },
-      storage: { tenantScoped: ({ work }) => work(tx) }
-    });
-
-    const result = await engine.run(
-      issue({ actor: "actor", command: { type: catalogCommands.ledger }, requestId: "request", tenant: null })
-    );
-
-    expect(result).toStrictEqual({ ledger: rows, ok: true });
   });
 
   it("apply accepts only calls issued by the same engine", async () => {

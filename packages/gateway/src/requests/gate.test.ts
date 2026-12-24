@@ -1,5 +1,5 @@
 import { nook, ok } from "@thresholdkit/utilities";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { BoundRole } from "../authorization/effectivePermissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
@@ -8,10 +8,14 @@ import type { Structure } from "../structure/defineStructure";
 import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaces } from "../composition/composition.testUtils";
 import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
-import { gatewayTables } from "../database/gatewayTables";
+import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
+import { createUserSubject } from "../identity/subject";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineGate } from "./gate";
+
+// The caller is read through `findCaller`, which the integration tests prove.
+vi.mock(import("../identity/callerReader"), () => ({ findCaller: vi.fn() }));
 
 const { plaintext: key } = createKey();
 const workspaceId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
@@ -32,7 +36,6 @@ const call = {
 } as const;
 const reader = { ownerScope: null, permissions: ["pages:read"], scope: workspace } satisfies BoundRole;
 
-// The resolver and the owner store each send one statement, so the statement count shows which of them ran.
 const createFixture = ({
   admits = true,
   boundRoles = [],
@@ -44,19 +47,16 @@ const createFixture = ({
   known?: boolean;
   owner?: "user:1" | null;
 } = {}) => {
-  const { db, queries } = createTestDb({
-    rows: known ? [{ boundRoles, ownsInstance: false, subject: "user:1" }] : []
-  });
+  const { db } = createTestDb();
+  const caller = { boundRoles, ownsInstance: false, subject: createUserSubject("1") } satisfies Caller;
+  vi.mocked(findCaller).mockResolvedValue(known ? caller : null);
   const steps: string[] = [];
   const resolve = vi.fn<(typeof workspaces)["resolve"]>(async (args) => {
     steps.push("resolve");
-    await gatewayTables(args.db).selectFrom("scope_kinds").select("name").execute();
-
     return workspaces.resolve(args);
   });
-  const ownerOf = vi.fn<OwnerStore["ownerOf"]>(async (args) => {
+  const ownerOf = vi.fn<OwnerStore["ownerOf"]>(async () => {
     steps.push("authorize");
-    await gatewayTables(args.db).selectFrom("instance_owner").select("subject").execute();
 
     return owner;
   });
@@ -82,12 +82,16 @@ const createFixture = ({
   const composition = { modules: [pages], structure };
   const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
 
-  return { admission, gate, ownerOf, queries, resolve, steps };
+  return { admission, db, gate, ownerOf, resolve, steps };
 };
 
 describe("defineGate", () => {
-  it("passes a key whose role allows it with the caller statement and resolve", async () => {
-    const { gate, queries, steps } = createFixture({ boundRoles: [reader] });
+  beforeEach(() => {
+    vi.mocked(findCaller).mockReset();
+  });
+
+  it("passes a key whose role allows it, after reading the caller once", async () => {
+    const { db, gate, steps } = createFixture({ boundRoles: [reader] });
 
     expect(await gate(call)).toStrictEqual({
       access: expect.any(Function),
@@ -102,7 +106,7 @@ describe("defineGate", () => {
         target: { kind: "tenant", tenant: { workspaceId } }
       }
     });
-    expect(queries).toHaveLength(2);
+    expect(findCaller).toHaveBeenCalledExactlyOnceWith({ db, key });
     expect(steps).toStrictEqual(["resolve", "admission"]);
   });
 
@@ -123,18 +127,10 @@ describe("defineGate", () => {
     expect(steps).toStrictEqual(["resolve", "authorize", "admission"]);
   });
 
-  it.each([
-    { credential: null, known: true },
-    { credential: "th_sk_short", known: true },
-    // Unknown, revoked and expired keys match no row.
-    { credential: key, known: false }
-  ])("tells a caller nothing about the target without a live key: %o", async ({ credential, known }) => {
-    const { gate, resolve, steps } = createFixture({ known });
+  it("tells a caller nothing about the target without a live key", async () => {
+    const { gate, resolve, steps } = createFixture({ known: false });
 
-    expect(await gate({ ...call, credential, target: "nonsense" })).toStrictEqual({
-      code: "unauthenticated",
-      ok: false
-    });
+    expect(await gate({ ...call, target: "nonsense" })).toStrictEqual({ code: "unauthenticated", ok: false });
     expect(resolve).not.toHaveBeenCalled();
     expect(steps).toStrictEqual([]);
   });
@@ -144,10 +140,9 @@ describe("defineGate", () => {
     { code: "target_invalid", target: "workspace" },
     { code: "scope_unavailable", target: `region:${workspaceId}` }
   ])("refuses $target with $code and never falls back to the default", async ({ code, target }) => {
-    const { gate, queries, steps } = createFixture({ boundRoles: [reader] });
+    const { gate, steps } = createFixture({ boundRoles: [reader] });
 
     expect(await gate({ ...call, target })).toStrictEqual({ code, ok: false });
-    expect(queries).toHaveLength(1);
     expect(steps).toStrictEqual([]);
   });
 
@@ -162,7 +157,8 @@ describe("defineGate", () => {
   });
 
   it("refuses a missing target when the structure has no default scope", async () => {
-    const { db } = createTestDb({ rows: [{ boundRoles: [], ownsInstance: false, subject: "user:1" }] });
+    const { db } = createTestDb();
+    vi.mocked(findCaller).mockResolvedValue({ boundRoles: [], ownsInstance: false, subject: createUserSubject("1") });
     const composition = { modules: [], structure: workspaces };
     const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
 
@@ -199,21 +195,22 @@ describe("defineGate", () => {
   });
 
   it("names an unknown action only to a known caller, and reads no target", async () => {
-    const known = createFixture();
-    const unknown = createFixture({ known: false });
     const nothing = { ...call, operation: null, target: "nonsense" };
+    const known = createFixture();
 
     expect(await known.gate(nothing)).toStrictEqual({ code: "unknown_action", ok: false });
-    expect(await unknown.gate(nothing)).toStrictEqual({ code: "unauthenticated", ok: false });
     expect(known.steps).toStrictEqual([]);
+    expect(await createFixture({ known: false }).gate(nothing)).toStrictEqual({ code: "unauthenticated", ok: false });
   });
 
   it("asks for a tenant only of an authorized caller, and before any admission check", async () => {
     const needsTenant = { ...operation, bind: () => null };
-    const stranger = createFixture();
-    const allowed = createFixture({ boundRoles: [reader] });
 
-    expect(await stranger.gate({ ...call, operation: needsTenant })).toStrictEqual({ code: "forbidden", ok: false });
+    expect(await createFixture().gate({ ...call, operation: needsTenant })).toStrictEqual({
+      code: "forbidden",
+      ok: false
+    });
+    const allowed = createFixture({ boundRoles: [reader] });
     expect(await allowed.gate({ ...call, operation: needsTenant })).toStrictEqual({
       code: "tenant_required",
       ok: false

@@ -217,6 +217,29 @@ describe("binding grants against Postgres", () => {
   );
 
   itWithGrant(
+    "refuses a role of another kind, and one that holds more than the caller",
+    async ({ database: { db }, prepared }) => {
+      const { grant, receiverBindings, workspaceRoleId } = prepared;
+      const tables = gatewayTables(db);
+      await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
+      const { id: boardRoleId } = await tables
+        .insertInto("roles")
+        .values({ name: "boarder", scope_kind: "board" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      // The caller, an admin, does not hold roles:manage at a workspace.
+      await tables
+        .insertInto("role_permissions")
+        .values({ permission: "roles:manage", role_id: workspaceRoleId })
+        .execute();
+
+      expect(await grant({ roleId: boardRoleId, target: atWorkspace })).toStrictEqual(failed("kind_mismatch"));
+      expect(await grant({ roleId: workspaceRoleId, target: atWorkspace })).toStrictEqual(failed("escalation"));
+      expect(await receiverBindings()).toStrictEqual([]);
+    }
+  );
+
+  itWithGrant(
     "refuses the role of a sibling workspace, and a missing role, as role_not_found",
     async ({ database: { db }, prepared }) => {
       const { grant, receiverBindings, workspaceRoleId } = prepared;

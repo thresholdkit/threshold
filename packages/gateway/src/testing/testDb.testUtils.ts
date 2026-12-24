@@ -1,35 +1,21 @@
 import {
-  type CompiledQuery,
   type DatabaseConnection,
   DummyDriver,
   Kysely,
   PostgresAdapter,
   PostgresIntrospector,
   PostgresQueryCompiler,
-  type QueryResult,
   type TransactionSettings
 } from "kysely";
 
-type RecordedQuery = Pick<CompiledQuery, "parameters" | "sql">;
-
-type Answer = QueryResult<object> | ((query: RecordedQuery) => QueryResult<object>);
-
-// Records the compiled SQL and how transactions end, without a server. Every query gets the same scripted result, unless
-// a function answers per query, or throws as the database would.
-export const createTestDb = (answer: Answer = { rows: [] }) => {
-  const queries: RecordedQuery[] = [];
+// A database for code that must not need one: every query fails with `failure`, and only how transactions end is
+// recorded.
+export const createTestDb = ({ failure = new Error("The test database answers no query.") } = {}) => {
   const transactions: string[] = [];
-  const connection = {
-    executeQuery: async <Row>({ parameters, sql }: CompiledQuery) => {
-      queries.push({ parameters, sql });
-      const result = typeof answer === "function" ? answer({ parameters, sql }) : answer;
-
-      return result as QueryResult<Row>;
-    },
-    streamQuery: () => {
-      throw new Error("The test database does not stream.");
-    }
-  } satisfies DatabaseConnection;
+  const fail = () => {
+    throw failure;
+  };
+  const connection = { executeQuery: async () => fail(), streamQuery: fail } satisfies DatabaseConnection;
   const driver = Object.assign(new DummyDriver(), {
     acquireConnection: async () => connection,
     beginTransaction: async (_connection: DatabaseConnection, { isolationLevel }: TransactionSettings) => {
@@ -51,5 +37,5 @@ export const createTestDb = (answer: Answer = { rows: [] }) => {
     }
   });
 
-  return { db, queries, transactions };
+  return { db, transactions };
 };

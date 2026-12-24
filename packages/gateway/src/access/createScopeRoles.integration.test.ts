@@ -39,6 +39,20 @@ describe("createScopeRoles against Postgres", () => {
       expect(await readOwned()).toStrictEqual([
         { name: "auditor", ownerScopeKind: "workspace", permission: "catalog:read" }
       ]);
+
+      // Neither a role without permissions nor no role at all is an error.
+      await db.transaction().execute(async (tx) => {
+        await createScopeRoles({ roles: [{ name: "empty", permissions: [], scopeKind: "workspace" }], scope, tx });
+        await createScopeRoles({ roles: [], scope, tx });
+      });
+      const names = await gatewayTables(db)
+        .selectFrom("roles")
+        .select("name")
+        .where("owner_scope_id", "=", SCOPE_ID)
+        .orderBy("name")
+        .execute();
+
+      expect(names).toStrictEqual([{ name: "auditor" }, { name: "empty" }]);
     });
   });
 });

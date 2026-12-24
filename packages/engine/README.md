@@ -19,7 +19,7 @@ The engine reaches the database through a storage port. `@thresholdkit/postgres`
 Compose the engine from a PostgreSQL storage and the tenancy, then run a catalog read. `issue()` marks a call as authorized, and `run()` returns an `unauthorized_call` failure for any call it did not issue:
 
 ```ts
-import { defineEngine } from "@thresholdkit/engine";
+import { ENGINE_SCHEMA, defineEngine } from "@thresholdkit/engine";
 import { defineTenancy } from "@thresholdkit/gateway";
 import { createPool, createTenantStorage, instanceGate } from "@thresholdkit/postgres";
 import { randomUUID } from "node:crypto";
@@ -50,7 +50,7 @@ const tenancy = defineTenancy({ schema: z.null() });
 
 const { engine, issue } = defineEngine({
   instanceGate,
-  storage: createTenantStorage({ binding: tenancy.binding, pool, schema: "engine" })
+  storage: createTenantStorage({ binding: tenancy.binding, pool, schema: ENGINE_SCHEMA })
 });
 
 // Call issue() only after your own code has authenticated the caller. run() returns an unauthorized_call failure for any call that issue() did not return.

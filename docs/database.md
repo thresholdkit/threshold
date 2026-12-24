@@ -65,6 +65,7 @@ Then register the file in the package's track (`engineTrack.ts` or `gatewayTrack
 
 - Use meaningful names and idempotent, reversible `up` and `down`.
 - Each track has one folder and one PostgreSQL schema. Ledgers are in the `threshold_migrations` schema, one table per track.
+- A schema name comes from its constant: `ENGINE_SCHEMA`, `GATEWAY_SCHEMA` or `LEDGER_SCHEMA`. Lint refuses a written-out name, also in migrations and tests.
 - Tracks never reference each other: no foreign key or join crosses a schema. Hold another schema's rows as plain ids.
 - A track with tenancy `scoped` (`engine`) can be rewritten per tenant by an app's `TrackScoping`. Its migrations name no tenant column and use no raw SQL, column-level unique or references, nulling foreign keys or non-btree indexes.
 

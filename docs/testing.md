@@ -33,6 +33,7 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 ## Writing tests
 
 - Write literal expected values, not internal constants, so a changed constant fails the test.
+- The exception is a database schema name: use its constant, in tests too. One test per schema writes the name out, so an accidental rename fails there: `engineTrack.test.ts` for `ENGINE_SCHEMA`, `gatewayTrack.test.ts` for `GATEWAY_SCHEMA` and `migrateTracks.test.ts` for `LEDGER_SCHEMA`.
 - Use fictional names and data.
 - Comment only a non-obvious why.
 - Check fixtures with `satisfies` against the library type.

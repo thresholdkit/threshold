@@ -15,7 +15,9 @@ export const namingStyles = {
   // A transaction that adds up.
   adding: { named: appendedText, sibling: keptOrEmptyText, unnamed: keptOrUnnamedText },
   // Nothing from before counts: a statement on its own, or a transaction that replaces.
-  afresh: { named: valuesText, sibling: emptyText, unnamed: unnamedText }
+  afresh: { named: valuesText, sibling: emptyText, unnamed: unnamedText },
+  // Rows found by the statement itself come on top of what it already named, and leave the other tables alone.
+  found: { named: appendedText, sibling: keptOrEmptyText, unnamed: null }
 } as const;
 
 export type NamingStyle = (typeof namingStyles)[keyof typeof namingStyles];
@@ -31,6 +33,7 @@ const listsOfNamedTables = ({ named, tables }: { named: ReadonlyMap<string, unkn
     )
   );
 
+// The values of a list are one parameter, or the expression that collects them.
 export const nameLists = ({
   definition: { names, schema, tables },
   named,
@@ -51,7 +54,7 @@ export const nameLists = ({
 
     const rest = siblings.has(list) ? style.sibling : style.unnamed;
 
-    return [setSetting({ setting, value: rest(text) })];
+    return rest === null ? [] : [setSetting({ setting, value: rest(text) })];
   });
 
   return allSet(settings);

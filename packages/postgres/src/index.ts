@@ -17,5 +17,6 @@ export * from "./tenants/createTenantStorage";
 export { POLICY_TRACK_PREFIX } from "./tracks/trackNames";
 export { catalogLockKey } from "./locks/constantLockKeys";
 export * from "./namedRows/defineNamedRows";
+export type { FoundColumns } from "./namedRows/nameFound";
 export type { NamedCondition, NamedRowPolicy, NamedRows, NamedType } from "./namedRows/namedRowPolicy";
 export * from "./namedRows/protectNamedRows";

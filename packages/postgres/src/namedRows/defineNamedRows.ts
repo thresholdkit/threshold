@@ -12,6 +12,7 @@ import {
   namedTypes,
   policyCommands
 } from "./namedRowPolicy";
+import { defineNameFound } from "./nameFound";
 import { readAfterNaming } from "./readAfterNaming";
 
 // What a call inside a transaction does with the rows that the transaction named before.
@@ -175,5 +176,5 @@ export const defineNamedRows = <const Names extends ListTypes>({
     return row;
   };
 
-  return { policies, readNamed, readNamedOrThrow, withNamed };
+  return { nameFound: defineNameFound(definition), policies, readNamed, readNamedOrThrow, withNamed };
 };

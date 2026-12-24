@@ -6,10 +6,10 @@ export type NamedType = UnionOf<typeof namedTypes>;
 export const policyCommands = { all: "all", select: "select" } as const;
 
 // `named` is the list of values a transaction gives before it touches the rows, and `column` holds one of them.
-export type NamedColumn = { column: string; named: string; type: Exclude<NamedType, typeof namedTypes.flag> };
+type NamedColumn = { column: string; named: string; type: Exclude<NamedType, typeof namedTypes.flag> };
 
 // A flag holds no values: it is named or not. `whereNull` limits it to the rows where that column is null.
-export type NamedFlag = { named: string; type: typeof namedTypes.flag; whereNull: Nullable<string> };
+type NamedFlag = { named: string; type: typeof namedTypes.flag; whereNull: Nullable<string> };
 
 export type NamedCondition = NamedColumn | NamedFlag;
 

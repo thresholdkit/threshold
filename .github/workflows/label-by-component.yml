@@ -1,6 +1,9 @@
-# Labels a pull request with the components its changed files belong to.
-# apps/<name>, packages/<name> and editions/<name> give component:<name>; docs, CI and dependency files have their own labels.
-# Labels are created when first needed and component labels that no longer apply are removed.
+# Labels a pull request with what its changed files belong to.
+# apps/<name> gives app, packages/<name> gives package:<name>, editions/<name> gives edition:<name>;
+# .github and tools files give tool:ci; docs and dependency files give docs and deps.
+# Labels are created when first needed, and labels of these kinds that no longer apply (including the old component:* ones) are removed.
+# Release pull requests (head branch release/*) and Renovate pull requests (head branch renovate/*) get none of these.
+# Release PRs carry only the release label, which prepare-release applies.
 name: Label by component
 
 on:
@@ -30,23 +33,23 @@ jobs:
           set -euo pipefail
 
           label_color() {
-            case "$1" in
-              component:api) echo 0e8a16 ;;
-              component:backend) echo 5319e7 ;;
-              component:domain) echo d93f0b ;;
-              component:engine) echo fbca04 ;;
-              component:gateway) echo 1d76db ;;
-              component:lint) echo b60205 ;;
-              component:migration-protocol) echo 006b75 ;;
-              component:postgres) echo f9a8d4 ;;
-              component:postgres-testkit) echo 8d6e63 ;;
-              component:utilities) echo 808080 ;;
-              component:tsconfig) echo 2c3e50 ;;
-              component:docs) echo 00b4d8 ;;
-              component:ci) echo ff8c00 ;;
-              component:deps) echo 9e9d24 ;;
+            case "${1#*:}" in
+              api) echo 0e8a16 ;;
+              backend) echo 5319e7 ;;
+              domain) echo d93f0b ;;
+              engine) echo fbca04 ;;
+              gateway) echo 1d76db ;;
+              lint) echo b60205 ;;
+              migration-protocol) echo 006b75 ;;
+              postgres) echo f9a8d4 ;;
+              postgres-testkit) echo 8d6e63 ;;
+              utilities) echo 808080 ;;
+              tsconfig) echo 2c3e50 ;;
+              docs) echo 00b4d8 ;;
+              ci) echo ff8c00 ;;
+              deps) echo 9e9d24 ;;
               *)
-                # Components not listed above get a colour derived from their name.
+                # Labels not listed above get a colour derived from their name.
                 local sum
                 sum=$(printf '%s' "$1" | cksum | cut -d' ' -f1)
                 printf '%06x\n' $(( sum % 16777216 ))
@@ -71,19 +74,27 @@ jobs:
             name="${rest%%/*}"
             if [[ "$path" == */* && "$rest" == */* ]]; then
               case "$root" in
-                apps | packages | editions) add_label "component:$name" ;;
+                apps) add_label "app" ;;
+                packages) add_label "package:$name" ;;
+                editions) add_label "edition:$name" ;;
               esac
             fi
             case "$path" in
-              docs/* | README.md | */README.md) add_label "component:docs" ;;
-              .github/* | tools/*) add_label "component:ci" ;;
-              package.json | */package.json | pnpm-lock.yaml | pnpm-workspace.yaml | renovate.json) add_label "component:deps" ;;
+              docs/* | README.md | */README.md) add_label "docs" ;;
+              .github/* | tools/*) add_label "tool:ci" ;;
+              package.json | */package.json | pnpm-lock.yaml | pnpm-workspace.yaml | renovate.json) add_label "deps" ;;
             esac
           done < <(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
 
+          head_ref=$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')
+          if [[ "$head_ref" == release/* || "$head_ref" == renovate/* ]]; then
+            # Release and Renovate PRs change package.json in many packages, so no content label applies to them.
+            wanted=()
+          fi
+
           while IFS= read -r current; do
             case "$current" in
-              component:*)
+              app | package:* | edition:* | tool:* | component:* | docs | deps)
                 keep=false
                 for label in "${wanted[@]}"; do
                   if [[ "$label" == "$current" ]]; then

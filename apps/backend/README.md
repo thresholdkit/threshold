@@ -28,7 +28,7 @@ const answer = await door.run({
 });
 ```
 
-`db` is a Kysely handle that reaches the `gateway` schema. `pool` is a pool from `createPool` in `@thresholdkit/postgres`, which the engine uses. The app opens and closes both.
+`db` is a Kysely handle that reaches the `gateway` schema. Give it and `pool` a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), and migrate and make the first owner with the owner's. `pool` is a pool from `createPool` in `@thresholdkit/postgres`, which the engine uses. The app opens and closes both.
 
 `door.act` runs a gateway action, such as `keys.create`, and `door.apply` applies migrations. Read all messages of an apply: its transaction runs while they are read. Before the commit, `apply` checks the caller again through `db`, so it needs a second connection while the first one holds the apply. If `db` and `pool` share connections, allow at least two.
 

@@ -53,6 +53,16 @@ const { boardIds } = await db
 
 Before using raw SQL, or accepting that Kysely cannot express something, check in this order: official docs, the installed package's types and source, patterns in this repository, then Kysely issues and pull requests if still unsure.
 
+## Gateway tables: named rows
+
+The gateway tables have row level security, so a server's login sees only the rows that a query names with `gatewayRows` (`packages/gateway/src/database/gatewayRows.ts`).
+
+- A new table in the `gateway` schema gets an entry in `gatewayRows`, with an empty list when no server reads it, and a migration that protects it. A start refuses the database otherwise.
+- A new query names the rows it reads or writes, of every table it touches: `readNamed`, `withNamed` or `nameFound`. Never name a row by an id from the request when that would open another scope's row.
+- Never run two named calls at once in one transaction: each replaces the names of the one before.
+- A migration writes its policies out, not from `gatewayRows`, which changes later.
+- Test with `createItWithServer`: fixtures through the owner, the code under test through the server's login. With the owner's login no policy applies, so such a test shows nothing.
+
 ## Migrations
 
 From `packages/engine` or `packages/gateway`:

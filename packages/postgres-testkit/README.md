@@ -131,9 +131,13 @@ itWithLibrary("shows the server only the open shelf", async ({ server }) => {
 
 A test must destructure `server` in its arguments, or no login is created. Without Vitest's fixtures, call `withServerLogin({ database, schemas, work })` inside `withTestDatabase`, after the schemas exist. `work` receives a `TestDatabase` of its own: `server.db`, and `server.connection` for a test that opens its own pool. It must close such a pool before it returns.
 
-In each of `schemas`, the login may select, insert, update and delete rows and use sequences. It cannot create, alter, drop or truncate a table. Functions keep what PostgreSQL grants to every role. Tables and sequences that the owner creates later are covered too, through default privileges, so a migration can run after the login was created. A schema must exist when the login is created.
+In each of `schemas`, the login may select, insert, update and delete rows and use sequences. It gets no privilege to create, alter, drop or truncate a table. It does keep what `PUBLIC` has, so it can create tables in a schema that grants `CREATE` to `PUBLIC`, as the `public` schema of a cluster upgraded from before PostgreSQL 15 can. Functions keep what PostgreSQL grants to every role. Tables and sequences that the owner creates later are covered too, through default privileges, so a migration can run after the login was created. A schema must exist when the login is created.
 
-The role is named `server_<random>`, so tests that run in parallel do not clash, and it is dropped after the test.
+The role is named `server_<random>`, so tests that run in parallel do not clash, and it is dropped after the test. A role belongs to the whole PostgreSQL server, not to one database, so use a server that is only for tests. A test process that is killed can leave its role behind: such a role can log in and its name is `server_` and 32 hexadecimal digits.
+
+For a test user that is `NOINHERIT` and not a superuser, the cleanup takes back only what the helper granted. If a test grants the role more, drops one of `schemas`, or the role owns something, such as a temporary table, dropping it can fail.
+
+If a test fails and the cleanup fails too, the test's error is the one you get, and the cleanup's is a Node.js warning.
 
 ## Exports
 

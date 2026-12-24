@@ -77,8 +77,10 @@ export const withDatabaseHandle = async <Result>({
   const run = async () => work({ connection, db });
 
   const result = await run().catch(async (error: unknown) => {
-    // A failing teardown must not replace the error that the work threw.
-    await teardown().catch(() => undefined);
+    // A failing teardown must not replace the error that the work threw, so it is only warned about.
+    await teardown().catch((error_: unknown) => {
+      process.emitWarning(`The cleanup after a failed test failed too: ${String(error_)}`);
+    });
     throw error;
   });
   const leaked = await teardown();

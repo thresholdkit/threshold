@@ -1,7 +1,8 @@
 // What a login that does not own the tables reads and may change under row level security, and that its role is gone
 // afterwards, show only in PostgreSQL.
 import { type Kysely, sql } from "kysely";
-import { describe, expect, it } from "vite-plus/test";
+import { randomUUID } from "node:crypto";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import type { TestDatabase } from "./databaseHandle";
@@ -130,6 +131,52 @@ describe("withServerLogin", () => {
 
     expect([first.left, second.left]).toStrictEqual([[], []]);
     expect(first.role).not.toBe(second.role);
+  });
+
+  // Such a user is a member of the login's role without its privileges, so it cannot drop what that role owns.
+  it("drops the role for an owner that does not inherit the privileges of its roles", async () => {
+    await withTestDatabase(async ({ db: admin }) => {
+      const owner = `owner_${randomUUID().replaceAll("-", "")}`;
+      const password = randomUUID();
+      let role = "";
+
+      await sql`create role ${sql.id(owner)} login createdb createrole noinherit password ${sql.lit(password)}`.execute(
+        admin
+      );
+
+      try {
+        vi.stubEnv("INTEGRATION_POSTGRES_USER", owner);
+        vi.stubEnv("INTEGRATION_POSTGRES_PASSWORD", password);
+
+        await withTestDatabase(async (database) => {
+          await createLibrary(database);
+          await withServerLogin({
+            database,
+            schemas: [LIBRARY_SCHEMA],
+            work: async (server) => {
+              role = server.connection.user;
+              // Covered by the default privileges, which the cleanup has to remove too.
+              await database.db.schema
+                .withSchema(LIBRARY_SCHEMA)
+                .createTable("visits")
+                .addColumn("id", "serial")
+                .execute();
+
+              expect(await titlesOf(server.db)).toStrictEqual(["Atlas"]);
+            }
+          });
+
+          const left = await sql`select rolname from pg_catalog.pg_roles where rolname = ${role}`.execute(database.db);
+
+          expect([role.startsWith("server_"), left.rows]).toStrictEqual([true, []]);
+        });
+      } finally {
+        vi.unstubAllEnvs();
+        // By now the database is gone, and with it everything that would keep a role the test left behind.
+        await sql`drop role if exists ${sql.id(role || owner)}`.execute(admin);
+        await sql`drop role if exists ${sql.id(owner)}`.execute(admin);
+      }
+    });
   });
 
   const fail = () => {

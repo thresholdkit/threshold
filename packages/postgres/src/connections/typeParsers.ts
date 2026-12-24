@@ -1,3 +1,4 @@
+import { type Nullable } from "@thresholdkit/utilities";
 import { type CustomTypesConfig, types } from "pg";
 
 const parseTimestamp = (value: string) => {
@@ -18,13 +19,36 @@ const parseJsonb = (value: string) => {
   }
 };
 
-const textParsers = new Map<number, (value: string) => unknown>([
+type ArrayText = readonly Nullable<ArrayText | string>[];
+
+// pg names no array type. Its parser of text[] splits any array into the text of its elements, with NULL as null.
+const arrayOids = { int8: 1016, jsonb: 3807, numeric: 1231, text: 1009, timestamp: 1115 };
+const splitArray: (value: string) => ArrayText = types.getTypeParser(arrayOids.text);
+
+const parseElements = ({ elements, parse }: { elements: ArrayText; parse: (value: string) => unknown }): unknown[] =>
+  elements.map((element) => {
+    if (element === null) {
+      return null;
+    }
+
+    return typeof element === "string" ? parse(element) : parseElements({ elements: element, parse });
+  });
+
+const parsedTypes = [
   // Exact only up to Number.MAX_SAFE_INTEGER (2^53 - 1); larger bigint values silently lose precision.
-  [types.builtins.INT8, Number],
-  [types.builtins.NUMERIC, Number],
-  [types.builtins.TIMESTAMP, parseTimestamp],
-  [types.builtins.JSONB, parseJsonb]
-]);
+  { arrayOid: arrayOids.int8, oid: types.builtins.INT8, parse: Number },
+  { arrayOid: arrayOids.numeric, oid: types.builtins.NUMERIC, parse: Number },
+  { arrayOid: arrayOids.timestamp, oid: types.builtins.TIMESTAMP, parse: parseTimestamp },
+  { arrayOid: arrayOids.jsonb, oid: types.builtins.JSONB, parse: parseJsonb }
+];
+
+// An array of a type is read as the type is, element by element.
+const textParsers = new Map<number, (value: string) => unknown>(
+  parsedTypes.flatMap(({ arrayOid, oid, parse }) => [
+    [oid, parse],
+    [arrayOid, (value: string) => parseElements({ elements: splitArray(value), parse })]
+  ])
+);
 
 const TEXT_FORMAT = "text";
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { typeParsers } from "./typeParsers";
 
 const SEVEN = 7;
+const AMOUNT = 1.25;
 
 const parse = ({ oid, text }: { oid: number; text: string }) => typeParsers.getTypeParser(oid, "text")(text);
 
@@ -46,6 +47,16 @@ describe("typeParsers", () => {
     } catch (error) {
       expect(error).toHaveProperty("cause");
     }
+  });
+
+  it.each([
+    { oid: 1016, text: "{1,NULL,9007199254740993}", value: [1, null, Number.MAX_SAFE_INTEGER + 1] },
+    { oid: 1231, text: "{{1.25},{NULL}}", value: [[AMOUNT], [null]] },
+    { oid: 1115, text: '{"2026-01-02 03:04:05",NULL}', value: [new Date("2026-01-02 03:04:05"), null] },
+    { oid: 3807, text: String.raw`{"{\"a\": 1}","null",NULL}`, value: [{ a: 1 }, null, null] },
+    { oid: 1016, text: "{}", value: [] }
+  ])("reads each element of the array $text as its scalar type", ({ oid, text, value }) => {
+    expect(parse({ oid, text })).toStrictEqual(value);
   });
 
   it("leaves other types to the pg defaults", () => {

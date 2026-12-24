@@ -3,6 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { defineNamedRows, namedModes } from "./defineNamedRows";
 
 const BOARDS_SCHEMA = "boards";
+const LONGEST_NAME = 63;
+// named_<list> is the policy's name.
+const LONGEST_LIST = 57;
 
 describe("defineNamedRows", () => {
   it("gives a policy for all commands unless the list is for reading only", () => {
@@ -47,7 +50,7 @@ describe("defineNamedRows names", () => {
     ["a column", { column: "boardId" }],
     ["a list", { list: "my-cards" }],
     ["a table", { table: "2cards" }]
-  ])("refuses %s that Postgres would print in quotes", (_case, names) => {
+  ])("refuses %s with other characters", (_case, names) => {
     expect(defineWith(names)).toThrow(TypeError);
   });
 
@@ -68,6 +71,16 @@ describe("defineNamedRows names", () => {
       });
 
     expect(define).toThrow(TypeError);
+  });
+
+  // Postgres cuts a name at 63 bytes.
+  it.each([
+    ["a list", (length: number) => ({ list: "a".repeat(length) }), LONGEST_LIST],
+    ["a table", (length: number) => ({ table: "a".repeat(length) }), LONGEST_NAME],
+    ["a column", (length: number) => ({ column: "a".repeat(length) }), LONGEST_NAME]
+  ])("accepts %s of the longest name Postgres keeps, and refuses a longer one", (_case, names, longest) => {
+    expect(defineWith(names(longest))).not.toThrow();
+    expect(defineWith(names(longest + 1))).toThrow(TypeError);
   });
 
   it("refuses a table that uses one list twice", () => {

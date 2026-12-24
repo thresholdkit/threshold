@@ -64,25 +64,39 @@ const printedAnyOfList = ({ named, schema, type, value }: { value: string; schem
   return `(${value} = ANY (( SELECT (current_setting('${namedSetting({ named, schema })}'::text))::${array} AS current_setting)::${array}))`;
 };
 
+// Each column's name as Postgres prints it, which for a keyword is in quotes.
+type PrintedNames = ReadonlyMap<string, string>;
+
 // The parts that Postgres joins with AND.
-const printedParts = ({ condition, schema }: InSchema) => {
+const printedParts = ({ columnNames, condition, schema }: InSchema & { columnNames: PrintedNames }) => {
+  // A column that no table has keeps its name here, and its policy then matches nothing.
+  const printedName = (column: string) => columnNames.get(column) ?? column;
+
   if (condition.type !== namedTypes.flag) {
-    const value = printedColumns[condition.type](condition.column);
+    const value = printedColumns[condition.type](printedName(condition.column));
 
     return [printedAnyOfList({ ...condition, schema, value })];
   }
 
   const flag = printedAnyOfList({ ...condition, schema, value: "true" });
 
-  return condition.whereNull === null ? [flag] : [`(${condition.whereNull} IS NULL)`, flag];
+  return condition.whereNull === null ? [flag] : [`(${printedName(condition.whereNull)} IS NULL)`, flag];
 };
 
 // Postgres prints one list of ANDs, however the conditions were nested when written.
 const printedAll = (parts: readonly string[]) => (parts.length === 1 ? parts.join("") : `(${parts.join(" AND ")})`);
 
 // How Postgres prints the conditions above when it lists policies.
-export const printedNamedRowPolicy = ({ policy, schema }: { policy: NamedRowPolicy; schema: string }) => {
-  const using = printedParts({ condition: policy, schema });
+export const printedNamedRowPolicy = ({
+  columnNames,
+  policy,
+  schema
+}: {
+  columnNames: PrintedNames;
+  policy: NamedRowPolicy;
+  schema: string;
+}) => {
+  const using = printedParts({ columnNames, condition: policy, schema });
   const { writesAlsoMatch } = policy;
 
   return {
@@ -90,6 +104,9 @@ export const printedNamedRowPolicy = ({ policy, schema }: { policy: NamedRowPoli
     withCheck:
       writesAlsoMatch.length === 0
         ? null
-        : printedAll([...using, ...writesAlsoMatch.flatMap((condition) => printedParts({ condition, schema }))])
+        : printedAll([
+            ...using,
+            ...writesAlsoMatch.flatMap((condition) => printedParts({ columnNames, condition, schema }))
+          ])
   };
 };

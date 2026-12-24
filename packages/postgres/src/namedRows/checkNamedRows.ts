@@ -6,8 +6,9 @@ import { isDeepStrictEqual } from "node:util";
 import type { MaintenanceDb } from "../connections/pools";
 
 import { anyOf } from "../expressions/anyOf";
+import { jsonObjectAgg } from "../expressions/jsonObjectAgg";
 import { namedPolicyName, printedNamedRowPolicy } from "./expressions/namedRowPolicy";
-import { type policyCommands, type NamedRows } from "./namedRowPolicy";
+import { type NamedRows, namedTypes, type policyCommands } from "./namedRowPolicy";
 
 const ORDINARY_TABLE = "r";
 // Ordinary, partitioned and foreign tables, views and materialized views. Only the first can be protected.
@@ -19,7 +20,14 @@ const EVERY_ROLE = "{public}";
 const printedCommands: Readonly<Record<keyof typeof policyCommands, string>> = { all: "ALL", select: "SELECT" };
 
 type Catalog = {
-  "pg_catalog.pg_class": { relkind: string; relname: string; relnamespace: number; relrowsecurity: boolean };
+  "pg_catalog.pg_attribute": { attname: string; attrelid: number };
+  "pg_catalog.pg_class": {
+    oid: number;
+    relkind: string;
+    relname: string;
+    relnamespace: number;
+    relrowsecurity: boolean;
+  };
   "pg_catalog.pg_namespace": { nspname: string; oid: number };
   "pg_catalog.pg_policies": {
     cmd: string;
@@ -60,7 +68,35 @@ const readPolicies = ({ db, schema }: { db: MaintenanceDb; schema: string }) =>
     .where("schemaname", "=", schema)
     .execute();
 
-const expectedPolicies = ({ schema, tables, table }: NamedRows & { table: string }) => {
+const columnsOf = ({ tables }: NamedRows) =>
+  Object.values(tables)
+    .flat()
+    .flatMap((policy) => [policy, ...policy.writesAlsoMatch])
+    .map((condition) => (condition.type === namedTypes.flag ? condition.whereNull : condition.column))
+    .filter((column) => column !== null);
+
+// Asked of the database, because which words are keywords differs between versions of Postgres.
+const readColumnNames = async ({ db, namedRows }: { db: MaintenanceDb; namedRows: NamedRows }) => {
+  const { names } = await catalogOf(db)
+    .selectFrom("pg_catalog.pg_attribute as a")
+    .innerJoin("pg_catalog.pg_class as c", "c.oid", "a.attrelid")
+    .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "c.relnamespace")
+    .select((eb) =>
+      jsonObjectAgg({ key: eb.ref("a.attname"), value: eb.fn<string>("quote_ident", ["a.attname"]) }).as("names")
+    )
+    .where("n.nspname", "=", namedRows.schema)
+    .where("a.attname", "=", anyOf(columnsOf(namedRows)))
+    .executeTakeFirstOrThrow();
+
+  return new Map(Object.entries(names));
+};
+
+const expectedPolicies = ({
+  columnNames,
+  schema,
+  tables,
+  table
+}: NamedRows & { columnNames: ReadonlyMap<string, string>; table: string }) => {
   // Own keys only: a table called `constructor` must not find what every object inherits.
   const policies = Object.hasOwn(tables, table) ? tables[table] : undefined;
 
@@ -70,7 +106,7 @@ const expectedPolicies = ({ schema, tables, table }: NamedRows & { table: string
     permissive: PERMISSIVE,
     roles: EVERY_ROLE,
     table,
-    ...printedNamedRowPolicy({ policy, schema })
+    ...printedNamedRowPolicy({ columnNames, policy, schema })
   }));
 };
 
@@ -83,12 +119,13 @@ export const matchesNamedRows = async ({ db, namedRows }: { db: MaintenanceDb; n
   const { schema, tables } = namedRows;
   const relations = await readRelations({ db, schema });
   const policies = await readPolicies({ db, schema });
+  const columnNames = await readColumnNames({ db, namedRows });
   const allListedExist = Object.keys(tables).every((table) => relations.some((relation) => relation.table === table));
 
   return (
     allListedExist &&
     relations.every(({ enabled, kind, table }) => {
-      const expected = expectedPolicies({ ...namedRows, table });
+      const expected = expectedPolicies({ ...namedRows, columnNames, table });
 
       return (
         kind === ORDINARY_TABLE &&

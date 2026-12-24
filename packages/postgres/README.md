@@ -137,7 +137,7 @@ const { owners } = await db
 
 Named rows are row level security for tables whose rows only a query can tell apart. A query names the values it is about, table by table, and Postgres shows no other rows, also to a query that lost a condition. It catches mistakes in queries. It is not a permission check: a query that names the wrong value gets the wrong rows.
 
-Declare the lists and which columns they are compared with. Table, column and list names are lower case letters, digits and `_`:
+Declare the lists and which columns they are compared with. Table, column and list names are lower case letters, digits and `_`, at most 63 characters and 57 for a list:
 
 ```ts
 import { defineNamedRows, namedModes } from "@thresholdkit/postgres";

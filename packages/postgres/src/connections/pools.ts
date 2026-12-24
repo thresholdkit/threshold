@@ -2,6 +2,7 @@ import type { Kysely, PostgresPool } from "kysely";
 
 import { Pool, type PoolConfig } from "pg";
 
+import { createStatementPreparer, type PrepareFallbackHook } from "./prepareMarked";
 import { typeParsers } from "./typeParsers";
 
 export type PoolConnection = {
@@ -33,11 +34,17 @@ export type MaintenanceDb = Kysely<unknown>;
 export const createPool = ({
   connection: { database, host, port, ssl, user },
   limits: { connectionTimeoutMillis, idleTimeoutMillis, max, maxLifetimeSeconds },
-  password
+  onPrepareFallback,
+  password,
+  prepareStatements = true
 }: {
   connection: PoolConnection;
   limits: PoolLimits;
   password: PoolPassword;
+  // Told each time Postgres refuses a prepared statement and the pool stops naming its SQL, for the app to log.
+  onPrepareFallback?: PrepareFallbackHook;
+  // Set to false for a pooler that cannot keep prepared statements: no statement gets a name.
+  prepareStatements?: boolean;
 }) => {
   const pool = new Pool({
     connectionTimeoutMillis,
@@ -59,6 +66,10 @@ export const createPool = ({
   pool.on("connect", (client) => {
     client.on("error", () => undefined);
   });
+
+  if (prepareStatements) {
+    pool.on("connect", createStatementPreparer({ onFallback: onPrepareFallback }));
+  }
 
   return pool;
 };

@@ -147,9 +147,12 @@ const revokedIds = async (db: Kysely<unknown>) => {
 };
 
 const keyCount = async (db: Kysely<unknown>) => {
-  const keys = await gatewayTables(db).selectFrom("keys").select("id").execute();
+  const { count } = await gatewayTables(db)
+    .selectFrom("keys")
+    .select((eb) => eb.cast<number>(eb.fn.countAll(), "integer").as("count"))
+    .executeTakeFirstOrThrow();
 
-  return keys.length;
+  return count;
 };
 
 const adminRoleId = async (db: Kysely<unknown>) => {
@@ -430,14 +433,14 @@ describe("recoverOwner against Postgres", () => {
     async ({ database: { db }, prepared: scenario }) => {
       const tables = gatewayTables(db);
       const hasExpired = async (id: string) => {
-        const rows = await tables
+        const expired = await tables
           .selectFrom("keys")
           .select("id")
           .where("id", "=", id)
           .where("expires_at", "<", (eb) => eb.fn<Date>("clock_timestamp", []))
-          .execute();
+          .executeTakeFirst();
 
-        return rows.length > 0;
+        return expired !== undefined;
       };
       const { keyHash } = createKey();
       const { id } = await tables

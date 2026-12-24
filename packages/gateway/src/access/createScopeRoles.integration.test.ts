@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
+import { array } from "../identity/expressions/array";
 import { createScopeRoles } from "./createScopeRoles";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
@@ -51,14 +52,15 @@ describe("createScopeRoles against Postgres", () => {
             await createScopeRoles({ roles: [{ name: "empty", permissions: [], scopeKind: "workspace" }], scope, tx });
             await createScopeRoles({ roles: [], scope, tx });
           });
-          const names = await gatewayTables(db)
-            .selectFrom("roles")
-            .select("name")
-            .where("owner_scope_id", "=", SCOPE_ID)
-            .orderBy("name")
-            .execute();
+          const owned = await gatewayTables(db)
+            .selectNoFrom((eb) =>
+              array(eb.selectFrom("roles").select("name").where("owner_scope_id", "=", SCOPE_ID).orderBy("name")).as(
+                "names"
+              )
+            )
+            .executeTakeFirstOrThrow();
 
-          expect(names).toStrictEqual([{ name: "auditor" }, { name: "empty" }]);
+          expect(owned).toStrictEqual({ names: ["auditor", "empty"] });
         }
       });
     });

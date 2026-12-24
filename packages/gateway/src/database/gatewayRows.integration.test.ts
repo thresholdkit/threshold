@@ -5,10 +5,12 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
 import { findCaller } from "../identity/callerReader";
+import { array } from "../identity/expressions/array";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
 import { lockInstance } from "../ownership/lockInstance";
 import { isInstanceLevel } from "../ownership/lockOwnerRows";
+import { INSTANCE_KIND } from "../structure/defineStructure";
 import { gatewayRows } from "./gatewayRows";
 import { GATEWAY_SCHEMA } from "./gatewaySchema";
 import { gatewayTables } from "./gatewayTables";
@@ -88,22 +90,45 @@ const asNamed = <Result>({
   run: (tx: Kysely<unknown>) => Promise<Result>;
 }) => gatewayRows.withNamed({ db, named, run });
 
-// Every row that a table shows without any condition, as one text each.
+// One column of every row that a table shows without any condition, collected in order.
 const reads = {
   instance_owner: (db: Kysely<unknown>) =>
-    gatewayTables(db).selectFrom("instance_owner").select("subject as row").execute(),
-  keys: (db: Kysely<unknown>) => gatewayTables(db).selectFrom("keys").select("name as row").execute(),
-  permissions: (db: Kysely<unknown>) => gatewayTables(db).selectFrom("permissions").select("name as row").execute(),
+    gatewayTables(db)
+      .selectNoFrom((eb) => array(eb.selectFrom("instance_owner").select("subject").orderBy("subject")).as("values"))
+      .executeTakeFirstOrThrow(),
+  keys: (db: Kysely<unknown>) =>
+    gatewayTables(db)
+      .selectNoFrom((eb) => array(eb.selectFrom("keys").select("name").orderBy("name")).as("values"))
+      .executeTakeFirstOrThrow(),
+  permissions: (db: Kysely<unknown>) =>
+    gatewayTables(db)
+      .selectNoFrom((eb) => array(eb.selectFrom("permissions").select("name").orderBy("name")).as("values"))
+      .executeTakeFirstOrThrow(),
   role_bindings: (db: Kysely<unknown>) =>
     gatewayTables(db)
-      .selectFrom("role_bindings")
-      .select((eb) => eb.fn.coalesce(eb.cast<string>("scope_id", "text"), eb.val("instance")).as("row"))
-      .orderBy("row")
-      .execute(),
+      .selectNoFrom((eb) =>
+        array(
+          eb
+            .selectFrom("role_bindings")
+            .select((binding) =>
+              binding.fn.coalesce(binding.cast<string>("scope_id", "text"), binding.val(INSTANCE_KIND)).as("scope")
+            )
+            .orderBy("scope")
+        ).as("values")
+      )
+      .executeTakeFirstOrThrow(),
   role_permissions: (db: Kysely<unknown>) =>
-    gatewayTables(db).selectFrom("role_permissions").select("role_id as row").execute(),
-  roles: (db: Kysely<unknown>) => gatewayTables(db).selectFrom("roles").select("name as row").orderBy("name").execute(),
-  scope_kinds: (db: Kysely<unknown>) => gatewayTables(db).selectFrom("scope_kinds").select("name as row").execute()
+    gatewayTables(db)
+      .selectNoFrom((eb) => array(eb.selectFrom("role_permissions").select("role_id").orderBy("role_id")).as("values"))
+      .executeTakeFirstOrThrow(),
+  roles: (db: Kysely<unknown>) =>
+    gatewayTables(db)
+      .selectNoFrom((eb) => array(eb.selectFrom("roles").select("name").orderBy("name")).as("values"))
+      .executeTakeFirstOrThrow(),
+  scope_kinds: (db: Kysely<unknown>) =>
+    gatewayTables(db)
+      .selectNoFrom((eb) => array(eb.selectFrom("scope_kinds").select("name").orderBy("name")).as("values"))
+      .executeTakeFirstOrThrow()
 };
 
 const cases: readonly {
@@ -132,7 +157,7 @@ const cases: readonly {
     what: "a scope"
   },
   {
-    expected: () => ["instance"],
+    expected: () => [INSTANCE_KIND],
     named: () => ({ binding_instance: true }),
     table: "role_bindings",
     what: "the instance"
@@ -174,9 +199,9 @@ describe("the gateway's named rows against Postgres", () => {
   itWithRows.for(cases)(
     "shows of $table only the rows of $what",
     async ({ expected, named, table }, { prepared, server: { db } }) => {
-      const rows = await asNamed({ db, named: named(prepared), run: reads[table] });
+      const shown = await asNamed({ db, named: named(prepared), run: reads[table] });
 
-      expect(rows.map(({ row }) => row)).toStrictEqual(expected(prepared));
+      expect(shown).toStrictEqual({ values: expected(prepared) });
     }
   );
 
@@ -228,20 +253,16 @@ describe("the gateway's named rows against Postgres", () => {
       run: (tx) => gatewayTables(tx).deleteFrom("roles").execute()
     });
 
-    const rowsOf = async (table: keyof typeof reads) => {
-      const rows = await reads[table](database.db);
+    const owner = database.db;
 
-      return rows.map(({ row }) => row);
-    };
-
-    expect(await rowsOf("keys")).toContain("renamed");
-    expect(await rowsOf("keys")).toContain("second");
-    expect(await rowsOf("role_bindings")).toStrictEqual([OTHER_WORKSPACE_ID, "instance"]);
-    expect(await rowsOf("role_permissions")).not.toContain(roles.first);
-    expect(await rowsOf("role_permissions")).toStrictEqual(expect.arrayContaining([roles.second, roles.shared]));
-    expect(await rowsOf("roles")).not.toContain("first");
-    expect(await rowsOf("roles")).toStrictEqual(expect.arrayContaining(["second", "shared", "viewer"]));
-    expect(await rowsOf("instance_owner")).toStrictEqual([first.subject]);
+    expect(await reads.keys(owner)).toStrictEqual({ values: ["renamed", "second"] });
+    expect(await reads.role_bindings(owner)).toStrictEqual({ values: [OTHER_WORKSPACE_ID, INSTANCE_KIND] });
+    // The seeded roles keep their permissions beside these.
+    const { values: granted } = await reads.role_permissions(owner);
+    expect(granted).not.toContain(roles.first);
+    expect(granted).toStrictEqual(expect.arrayContaining([roles.second, roles.shared]));
+    expect(await reads.roles(owner)).toStrictEqual({ values: ["admin", "migrator", "second", "shared", "viewer"] });
+    expect(await reads.instance_owner(owner)).toStrictEqual({ values: [first.subject] });
   });
 
   itWithRows("refuses to write a row outside the named ones", async ({ prepared: { first, roles }, server }) => {
@@ -264,7 +285,7 @@ describe("the gateway's named rows against Postgres", () => {
   });
 
   itWithRows("opens nothing by a flag that is set to false", async ({ server: { db } }) => {
-    const rows = await asNamed({
+    const shown = await asNamed({
       db,
       named: { binding_scopes: [] },
       run: async (tx) => {
@@ -277,7 +298,7 @@ describe("the gateway's named rows against Postgres", () => {
       }
     });
 
-    expect(rows).toStrictEqual([]);
+    expect(shown).toStrictEqual({ values: [] });
     // @ts-expect-error -- a flag is named with true or left out
     await expect(asNamed({ db, named: { binding_instance: false }, run: reads.role_bindings })).rejects.toThrow(
       "malformed array literal"
@@ -308,11 +329,35 @@ describe("the gateway's named rows against Postgres", () => {
           expect(await isInstanceLevel({ db: tx, subject: first.subject })).toBe(true);
           expect(await findCaller({ db: tx, key: second.plaintext })).toMatchObject(stranger);
           // As a lookup without its owner condition would read it.
-          expect(await reads.instance_owner(tx)).toStrictEqual([]);
+          expect(await reads.instance_owner(tx)).toStrictEqual({ values: [] });
         });
       } finally {
         await db.destroy();
       }
+    }
+  );
+
+  itWithRows(
+    "finds the instance owner with its bindings inside a transaction, also right after lockInstance",
+    async ({ prepared: { first, second }, server: { db } }) => {
+      const owning = {
+        boundRoles: [
+          { ownerScope: null, permissions: ["catalog:read"], scope: { id: WORKSPACE_ID, kind: "workspace" } }
+        ],
+        ownsInstance: true,
+        subject: first.subject
+      };
+      const stranger = { ownsInstance: false, subject: second.subject };
+
+      await db.transaction().execute(async (tx) => {
+        expect(await findCaller({ db: tx, key: first.plaintext })).toStrictEqual(owning);
+
+        await lockInstance({ tx });
+
+        expect(await findCaller({ db: tx, key: first.plaintext })).toStrictEqual(owning);
+        expect(await findCaller({ db: tx, key: second.plaintext })).toMatchObject(stranger);
+        expect(await findCaller({ db: tx, key: first.plaintext })).toStrictEqual(owning);
+      });
     }
   );
 });
@@ -329,16 +374,25 @@ describe("a start against the gateway's row security", () => {
     expect(await check(server.db)).toMatchObject({ ok: true, state: "current" });
   });
 
-  itWithRows.for([
-    { statement: `drop policy named_key_ids on ${GATEWAY_SCHEMA}.keys`, what: "a missing policy" },
-    { statement: `create policy named_all on ${GATEWAY_SCHEMA}.keys using (true)`, what: "an extra policy" },
-    { statement: `alter policy named_key_ids on ${GATEWAY_SCHEMA}.keys using (true)`, what: "a changed policy" },
-    { statement: `alter table ${GATEWAY_SCHEMA}.permissions disable row level security`, what: "security off" },
-    { statement: `create table ${GATEWAY_SCHEMA}.invitations (id uuid)`, what: "a table that no list knows" }
-  ])("refuses $what", async ({ statement }, { database: { db } }) => {
+  const keys = sql.id(GATEWAY_SCHEMA, "keys");
+  const changes: readonly { change: (db: Kysely<unknown>) => Promise<unknown>; what: string }[] = [
+    { change: (db) => sql`drop policy named_key_ids on ${keys}`.execute(db), what: "a missing policy" },
+    { change: (db) => sql`create policy named_all on ${keys} using (true)`.execute(db), what: "an extra policy" },
+    { change: (db) => sql`alter policy named_key_ids on ${keys} using (true)`.execute(db), what: "a changed policy" },
+    {
+      change: (db) => sql`alter table ${sql.id(GATEWAY_SCHEMA, "permissions")} disable row level security`.execute(db),
+      what: "security off"
+    },
+    {
+      change: (db) => db.schema.withSchema(GATEWAY_SCHEMA).createTable("invitations").addColumn("id", "uuid").execute(),
+      what: "a table that no list knows"
+    }
+  ];
+
+  itWithRows.for(changes)("refuses $what", async ({ change }, { database: { db } }) => {
     expect(await check(db)).toMatchObject({ ok: true });
 
-    await sql.raw(statement).execute(db);
+    await change(db);
 
     expect(await check(db)).toMatchObject({
       code: storageRefusals.rowSecurityMismatch,

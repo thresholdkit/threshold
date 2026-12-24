@@ -85,12 +85,23 @@ const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unk
     target?: string;
   }) => door.act({ action, credential, input, requestId: "request", target });
   const create = (expiresAt?: string) => act({ action: "keys.create", input: { expiresAt, name: "deploy", roleId } });
-  const written = async () => {
-    const bindings = await tables.selectFrom("role_bindings").select("id").execute();
-    const keys = await tables.selectFrom("keys").select("id").execute();
-
-    return { bindings: bindings.length, keys: keys.length };
-  };
+  const written = async () =>
+    tables
+      .selectNoFrom((eb) => [
+        eb
+          .selectFrom("role_bindings")
+          .select((bindings) => bindings.cast<number>(bindings.fn.countAll(), "integer").as("count"))
+          .$asScalar()
+          .$notNull()
+          .as("bindings"),
+        eb
+          .selectFrom("keys")
+          .select((keys) => keys.cast<number>(keys.fn.countAll(), "integer").as("count"))
+          .$asScalar()
+          .$notNull()
+          .as("keys")
+      ])
+      .executeTakeFirstOrThrow();
 
   return { act, caller, create, roleId, written };
 };

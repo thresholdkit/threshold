@@ -4,6 +4,7 @@ import { type Generated, type Kysely, sql } from "kysely";
 import { type Migration } from "kysely/migration";
 import { describe, expect, it } from "vite-plus/test";
 
+import { arrayAgg } from "../expressions/arrayAgg";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 import { preflight } from "./preflight";
@@ -44,15 +45,15 @@ describe("migrateTracks against Postgres", () => {
         .values({ label: "first" })
         .returning("id")
         .executeTakeFirstOrThrow();
-      const ledger = await db
+      const { applied } = await db
         .withTables<LedgerTables>()
         .selectFrom("threshold_migrations.smoke_migrations")
-        .select("name")
-        .execute();
+        .select((eb) => arrayAgg(eb.ref("name")).as("applied"))
+        .executeTakeFirstOrThrow();
 
       expect(result).toStrictEqual({ ok: true });
       expect(widget.id).toMatch(UUID_V4);
-      expect(ledger.map(({ name }) => name)).toStrictEqual([WIDGETS_MIGRATION]);
+      expect(applied).toStrictEqual([WIDGETS_MIGRATION]);
     });
   });
 

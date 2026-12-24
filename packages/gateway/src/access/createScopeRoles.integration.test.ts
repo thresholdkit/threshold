@@ -22,7 +22,7 @@ describe("createScopeRoles against Postgres", () => {
         gatewayTables(db)
           .selectFrom("roles")
           .innerJoin("role_permissions", "role_permissions.role_id", "roles.id")
-          .select(["name", "owner_scope_kind", "permission"])
+          .select(["name", "owner_scope_kind as ownerScopeKind", "permission"])
           .where("owner_scope_id", "=", SCOPE_ID)
           .execute();
 
@@ -37,7 +37,7 @@ describe("createScopeRoles against Postgres", () => {
       await db.transaction().execute((tx) => createScopeRoles({ roles, scope, tx }));
 
       expect(await readOwned()).toStrictEqual([
-        { name: "auditor", owner_scope_kind: "workspace", permission: "catalog:read" }
+        { name: "auditor", ownerScopeKind: "workspace", permission: "catalog:read" }
       ]);
     });
   });

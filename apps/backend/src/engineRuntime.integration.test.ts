@@ -112,15 +112,15 @@ describe("the backend tracks against PostgreSQL", () => {
         ]
       });
 
-      const roles = await db
+      const { roleNames } = await db
         .withTables<{ roles: { name: string } }>()
         .withSchema("gateway")
-        .selectFrom("roles")
-        .select("name")
-        .orderBy("name")
-        .execute();
+        .selectNoFrom((eb) =>
+          eb.fn<string[]>("array", [eb.selectFrom("roles").select("name").orderBy("name")]).as("roleNames")
+        )
+        .executeTakeFirstOrThrow();
 
-      expect(roles.map(({ name }) => name)).toStrictEqual(["admin", "migrator", "viewer"]);
+      expect(roleNames).toStrictEqual(["admin", "migrator", "viewer"]);
     });
   });
 

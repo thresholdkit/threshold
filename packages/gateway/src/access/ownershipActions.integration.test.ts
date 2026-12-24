@@ -3,11 +3,17 @@
 // deadlocks.
 import type { Kysely } from "kysely";
 
+import { arrayAgg } from "@thresholdkit/postgres";
 import { type Nullable, unique } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
 import { accessPermissions } from "../authorization/permissions";
 import { gatewayTables } from "../database/gatewayTables";
+import { keySubject } from "../identity/expressions/keySubject";
+import { createKey } from "../identity/keyFormat";
+// Only a server shows which scopes a bulk move reaches, and how a transfer serializes with another transfer, with a
+// revocation and with the creation of a scope: what waits for what, what is seen afterwards, and that no mix of them
+// deadlocks.
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { lockInstance } from "../ownership/lockInstance";
 import { moveScopes } from "../ownership/moveOwnedScopes";
@@ -149,8 +155,17 @@ describe("ownership transfers against Postgres", () => {
       expect(answers).toStrictEqual({ first: done, second: failed("owner_key") });
       expect(await owners()).toMatchObject({ [BOARD_ID]: bob.subject });
       expect(
-        await gatewayTables(db).selectFrom("keys").select("revoked_at").where("id", "=", bob.id).execute()
-      ).toStrictEqual([{ revoked_at: null }]);
+        await gatewayTables(db).selectFrom("keys").select("revoked_at as revokedAt").where("id", "=", bob.id).execute()
+      ).toStrictEqual([{ revokedAt: null }]);
+    }
+  );
+
+  itWithScopes(
+    "keeps the key of a subject that owns nothing but a card",
+    async ({ prepared: { bob, carol, createCard, revoke, root } }) => {
+      expect(await createCard({ by: carol, owner: bob.subject })).toStrictEqual({ ok: true });
+
+      expect(await revoke({ by: root, key: bob })).toStrictEqual(failed("owner_key"));
     }
   );
 
@@ -264,6 +279,12 @@ describe("ownership transfers against Postgres", () => {
 
         return keys.find((key) => key.subject === subject) ?? root;
       };
+      // Revoked before the run, so that the last check has a revoked key to look at.
+      const spare = await gatewayTables(db)
+        .insertInto("keys")
+        .values({ key_hash: createKey().keyHash, name: "spare", revoked_at: new Date() })
+        .returning("id")
+        .executeTakeFirstOrThrow();
       const answers: unknown[] = [];
       const ROUNDS = 8;
       const REVOKE_EVERY = 3;
@@ -284,14 +305,15 @@ describe("ownership transfers against Postgres", () => {
       const scopeOwners = await owners();
       const { subject } = await instanceOwner();
       const owning = unique([...Object.values(scopeOwners), subject]);
-      const revoked = await gatewayTables(db)
+      const { revoked } = await gatewayTables(db)
         .selectFrom("keys")
-        .select("id")
+        .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("revoked"))
         .where("revoked_at", "is not", null)
-        .execute();
+        .executeTakeFirstOrThrow();
 
       expect(answers).toContainEqual(done);
-      expect(revoked.filter(({ id }) => owning.includes(`key:${id}`))).toStrictEqual([]);
+      expect(revoked).toContain(`key:${spare.id}`);
+      expect(revoked.filter((subject) => owning.includes(subject))).toStrictEqual([]);
     }
   );
 

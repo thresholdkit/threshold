@@ -197,8 +197,8 @@ describe("key actions against Postgres", () => {
 
       expect(revoked).toStrictEqual(failed("owner_key"));
       expect(
-        await gatewayTables(db).selectFrom("keys").select("revoked_at").where("id", "=", id).execute()
-      ).toStrictEqual([{ revoked_at: null }]);
+        await gatewayTables(db).selectFrom("keys").select("revoked_at as revokedAt").where("id", "=", id).execute()
+      ).toStrictEqual([{ revokedAt: null }]);
     }
   );
 });
@@ -247,9 +247,13 @@ const bind = ({
     .execute();
 
 const revokedAtOf = async ({ db, id }: { db: Kysely<unknown>; id: string }) => {
-  const key = await gatewayTables(db).selectFrom("keys").select("revoked_at").where("id", "=", id).executeTakeFirst();
+  const key = await gatewayTables(db)
+    .selectFrom("keys")
+    .select("revoked_at as revokedAt")
+    .where("id", "=", id)
+    .executeTakeFirst();
 
-  return key?.revoked_at;
+  return key?.revokedAt;
 };
 
 const revoked = { notices: [], ok: true, result: { ok: true, output: {} } };

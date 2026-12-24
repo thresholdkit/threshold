@@ -4,14 +4,13 @@ import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { GatewayDB } from "../database/gatewayDb";
-import type { Subject } from "../identity/subject";
 
 import { now } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "../identity/expressions/array";
 import { jsonStripNulls } from "../identity/expressions/jsonStripNulls";
 import { isStillLiveKey } from "../identity/isLiveKey";
-import { KEY_PREFIX } from "../identity/lockKeys";
+import { subjectPrefixes, type Subject } from "../identity/subject";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { accessErrorCodes } from "./accessErrorCodes";
 import { isAt } from "./bindingStore";
@@ -131,7 +130,9 @@ export const readKeyBindings = async ({ db, subject }: { db: Kysely<unknown>; su
 export const readLiveInstanceKeys = async ({ tx }: { tx: Transaction<unknown> }) => {
   const keys = await gatewayTables(tx)
     .selectFrom("keys")
-    .select((eb) => eb(eb.val(KEY_PREFIX), "||", eb.cast<string>("keys.id", "text")).$castTo<Subject>().as("subject"))
+    .select((eb) =>
+      eb(eb.val<string>(subjectPrefixes.key), "||", eb.cast<string>("keys.id", "text")).$castTo<Subject>().as("subject")
+    )
     .where(isStillLiveKey)
     .where(isBoundAt({ kind: INSTANCE_KIND }))
     .orderBy("keys.id")

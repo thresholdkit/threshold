@@ -5,7 +5,14 @@ export * from "./access/recoverOwner";
 export type { NewOwnerErrorCode } from "./access/checkNewOwner";
 export * from "./shared/writeTransaction";
 export * from "./authorization/permissions";
-export * from "./identity/subject";
+export {
+  createKeySubject,
+  createUserSubject,
+  isKeySubject,
+  isUserSubject,
+  type Subject,
+  subjectSchema
+} from "./identity/subject";
 export * from "./composition/defineAction";
 export * from "./composition/defineThresholdComposition";
 export type { DefinedModule } from "./composition/definedModule";

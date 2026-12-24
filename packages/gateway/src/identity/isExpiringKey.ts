@@ -1,22 +1,24 @@
 import type { Transaction } from "kysely";
 
-import type { Subject } from "./subject";
+import { match } from "ts-pattern";
 
 import { gatewayTables } from "../database/gatewayTables";
-import { KEY_PREFIX } from "./lockKeys";
+import { isKeySubject, isUserSubject, keyIdFrom, type Subject } from "./subject";
 
-// Whether the subject is a key with an expiry, past or not. A user has none.
-export const isExpiringKey = async ({ subject, tx }: { subject: Subject; tx: Transaction<unknown> }) => {
-  if (!subject.startsWith(KEY_PREFIX)) {
-    return false;
-  }
-
+const hasExpiry = async ({ keyId, tx }: { keyId: string; tx: Transaction<unknown> }) => {
   const key = await gatewayTables(tx)
     .selectFrom("keys")
     .select("id")
-    .where("id", "=", subject.slice(KEY_PREFIX.length))
+    .where("id", "=", keyId)
     .where("expires_at", "is not", null)
     .executeTakeFirst();
 
   return key !== undefined;
 };
+
+// Whether the subject is a key with an expiry, past or not. A user has none.
+export const isExpiringKey = async ({ subject, tx }: { subject: Subject; tx: Transaction<unknown> }) =>
+  match(subject)
+    .when(isKeySubject, async (key) => hasExpiry({ keyId: keyIdFrom(key), tx }))
+    .when(isUserSubject, async () => false)
+    .exhaustive();

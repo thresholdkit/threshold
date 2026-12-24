@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { ScopeAccess } from "../authorization/rules";
 import type { Visibility } from "../authorization/visibility";
 import type { ActionContext } from "../composition/defineAction";
-import type { Subject } from "../identity/subject";
 import type { OwnerReader } from "../ownership/defineOwnerStore";
 import type { ScopeChain, ScopeRef } from "../structure/defineStructure";
 
 import { hashKey, isKey } from "../identity/keyFormat";
+import { createKeySubject, type Subject } from "../identity/subject";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineBindingActions } from "./bindingActions";
 import { defineKeyActions } from "./keyActions";
@@ -392,7 +392,7 @@ describe("keys.revoke", () => {
   });
 
   it.each([
-    { instanceOwned: [{ subject: `key:${KEY_ID}` }], owned: [], what: "the instance" },
+    { instanceOwned: [{ subject: createKeySubject(KEY_ID) }], owned: [], what: "the instance" },
     { instanceOwned: [], owned: [OTHER_ID], what: "a workspace" }
   ])("answers owner_key and rolls back for a key that owns $what", async ({ instanceOwned, owned }) => {
     const store = { ownedBy: async () => owned, ownerOf: async () => null };

@@ -3,12 +3,19 @@
 import type { Kysely } from "kysely";
 
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { describe, expect, vi } from "vite-plus/test";
+import { assert, describe, expect, vi } from "vite-plus/test";
 
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createKey, hashKey, isKey } from "../identity/keyFormat";
-import { type Subject, subjectSchema } from "../identity/subject";
+import {
+  createKeySubject,
+  isKeySubject,
+  keyIdFrom,
+  type Subject,
+  subjectPrefixes,
+  subjectSchema
+} from "../identity/subject";
 import { sessionIdOf, waitForBlocked } from "./blockedSessions.testUtils";
 import {
   BOARD_ID,
@@ -76,13 +83,13 @@ const insertInstanceKeys = async ({ count, db }: { count: number; db: Kysely<unk
         .select((key) => [
           key.val(roleId).as("role_id"),
           key.val("instance").as("scope_kind"),
-          key(key.val("key:"), "||", key.cast<string>("id", "text")).as("subject")
+          key(key.val<string>(subjectPrefixes.key), "||", key.cast<string>("id", "text")).as("subject")
         ])
         .where("name", "=", "bulk")
     )
     .execute();
 
-  return keys.map(({ id }) => subjectSchema.parse(`key:${id}`));
+  return keys.map(({ id }) => createKeySubject(id));
 };
 
 // The stores of a composition, with their bulk calls counted.
@@ -198,7 +205,7 @@ describe("recoverOwner against Postgres", () => {
         .executeTakeFirstOrThrow();
       await addMembers({
         db,
-        members: [{ id: expiredId, plaintext: "", subject: `key:${expiredId}` }],
+        members: [{ id: expiredId, plaintext: "", subject: createKeySubject(expiredId) }],
         scopeId: null,
         scopeKind: "instance"
       });
@@ -223,15 +230,16 @@ describe("recoverOwner against Postgres", () => {
       const [plaintext = ""] = delivered;
       expect(delivered).toHaveLength(1);
       expect(isKey(plaintext)).toBe(true);
+      assert(isKeySubject(owner));
       const stored = await gatewayTables(db)
         .selectFrom("keys")
         .select(["expires_at", "key_hash", "last_four"])
-        .where("id", "=", owner.slice("key:".length))
+        .where("id", "=", keyIdFrom(owner))
         .execute();
       expect(stored).toStrictEqual([
         { expires_at: null, key_hash: hashKey(plaintext), last_four: plaintext.slice(-LAST_CHARACTERS) }
       ]);
-      const recovered = { id: owner.slice("key:".length), plaintext, subject: owner };
+      const recovered = { id: keyIdFrom(owner), plaintext, subject: owner };
       expect(await transfer({ by: recovered, to: bob.subject })).toStrictEqual(done);
     }
   );
@@ -421,7 +429,7 @@ describe("recoverOwner against Postgres", () => {
         .executeTakeFirstOrThrow();
       await addMembers({
         db,
-        members: [{ id, plaintext: "", subject: `key:${id}` }],
+        members: [{ id, plaintext: "", subject: createKeySubject(id) }],
         scopeId: null,
         scopeKind: "instance"
       });

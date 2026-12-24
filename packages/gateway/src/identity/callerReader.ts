@@ -5,7 +5,6 @@ import { jsonArrayFrom, jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { BoundRole } from "../authorization/effectivePermissions";
 import type { ScopeRef } from "../structure/defineStructure";
-import type { Subject } from "./subject";
 
 import { ownerScope } from "../database/expressions/ownerScope";
 import { gatewayTables } from "../database/gatewayTables";
@@ -13,6 +12,7 @@ import { array } from "./expressions/array";
 import { jsonStripNulls } from "./expressions/jsonStripNulls";
 import { isLiveKey } from "./isLiveKey";
 import { hashKey, isKey } from "./keyFormat";
+import { subjectPrefixes, type Subject } from "./subject";
 
 export type Caller = {
   // Every binding of the subject, whatever its scope.
@@ -38,7 +38,9 @@ export const findCaller = async ({
     .selectFrom((eb) =>
       eb
         .selectFrom("keys")
-        .select((eb) => eb(eb.val("key:"), "||", eb.cast<string>("id", "text")).$castTo<Subject>().as("subject"))
+        .select((eb) =>
+          eb(eb.val<string>(subjectPrefixes.key), "||", eb.cast<string>("id", "text")).$castTo<Subject>().as("subject")
+        )
         .where("key_hash", "=", hashKey(key))
         .where(isLiveKey)
         .as("caller")

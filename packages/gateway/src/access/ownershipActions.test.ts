@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ActionContext } from "../composition/defineAction";
-import type { Subject } from "../identity/subject";
 
+import { createKeySubject, type Subject } from "../identity/subject";
 import { createMemoryOwnerStore } from "../testing/ownerStores.testUtils";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineOwnershipActions } from "./ownershipActions";
@@ -10,7 +10,7 @@ import { defineOwnershipActions } from "./ownershipActions";
 const BOARD_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
 const HEIR_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f05";
 
-const heir = `key:${HEIR_ID}` as const;
+const heir = createKeySubject(HEIR_ID);
 
 // What the action answers before it opens a transaction. The rest is proven against PostgreSQL.
 const transferWith = (owners: Record<string, Subject>) => {

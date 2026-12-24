@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ScopeAccess } from "../authorization/rules";
 import type { ActionContext } from "../composition/defineAction";
-import type { Subject } from "../identity/subject";
 import type { ScopeChain } from "../structure/defineStructure";
 
+import { isKeySubject, keyIdFrom, type Subject } from "../identity/subject";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineBindingActions } from "./bindingActions";
 
@@ -68,7 +68,7 @@ const contextWith = ({
   // Each statement is told apart by how it starts.
   const { db, queries, transactions } = createTestDb(({ sql }) => {
     if (sql.includes(`from "gateway"."keys"`)) {
-      return { rows: live.map((subject) => ({ id: subject.slice("key:".length), subject })) };
+      return { rows: live.flatMap((subject) => (isKeySubject(subject) ? [{ id: keyIdFrom(subject), subject }] : [])) };
     }
 
     if (sql.startsWith(`select "roles"`) || sql.startsWith(`select "gateway"."roles"`)) {

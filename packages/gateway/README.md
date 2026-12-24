@@ -108,7 +108,7 @@ The `context` that `run` receives holds these:
 - `db`: the Kysely database that the action reads and writes through.
 - `instanceAccess({ tx })`: what the caller holds at the instance, read again inside `tx`.
 - `now`: the time at which the request began.
-- `principal`: the subject of the caller's key, such as `key:<id>`.
+- `principal`: the subject of the caller's key, such as `key:<id>`. `createKeySubject(id)` builds such a subject.
 - `resolution`: the chain and the target of the request.
 - `visibility()`: what a list may show the caller.
 
@@ -393,7 +393,7 @@ A binding gives a subject a role at one scope. The Door's `act` runs three bindi
 
 `bindings.grant` takes a role of the target's kind that has no owner, or that the target or a scope containing it owns. The caller must hold every permission of the role at the target. Owning a scope gives the permissions that apply there and inside it, and no more. A role that holds a permission which no module declares any more cannot be granted.
 
-`subject` is `key:<id>` or `user:<id>`. A key must exist and be neither revoked nor expired. The gateway does not check that a user exists.
+`subject` is `key:<id>` or `user:<id>`. A key must exist and be neither revoked nor expired. The gateway does not check that a user exists. `createKeySubject` and `createUserSubject` build the two kinds, and `isKeySubject` and `isUserSubject` tell them apart.
 
 `bindings.revoke` needs the same permissions as granting the role, except that a permission which no module declares any more, or which does not apply at the target's kind, does not count.
 

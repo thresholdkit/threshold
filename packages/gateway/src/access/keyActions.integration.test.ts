@@ -15,6 +15,7 @@ import { clockTimestamp } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { createKey } from "../identity/keyFormat";
+import { createKeySubject } from "../identity/subject";
 import { defineDoor } from "../requests/defineDoor";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
 
@@ -54,7 +55,7 @@ const insertKey = async (db: Kysely<unknown>) => {
     .returning("id")
     .executeTakeFirstOrThrow();
 
-  return { id, plaintext, subject: `key:${id}` };
+  return { id, plaintext, subject: createKeySubject(id) };
 };
 
 // A caller that owns the instance, and a workspace role.

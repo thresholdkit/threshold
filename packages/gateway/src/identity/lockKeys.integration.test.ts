@@ -8,8 +8,8 @@ import { describe, expect } from "vite-plus/test";
 
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
-import { KEY_PREFIX, lockKeys } from "./lockKeys";
-import { subjectSchema } from "./subject";
+import { lockKeys } from "./lockKeys";
+import { createKeySubject, keyIdFrom } from "./subject";
 
 // One more than the count of parameters can hold.
 const KEY_COUNT = 65_536;
@@ -37,12 +37,12 @@ describe("lockKeys against Postgres", () => {
         ok: true
       });
       const inserted = await insertKeys(db);
-      const subjects = inserted.map(({ id }) => subjectSchema.parse(`${KEY_PREFIX}${id}`));
-      const [revoked = "user:none"] = subjects;
+      const subjects = inserted.map(({ id }) => createKeySubject(id));
+      const [revoked = createKeySubject("none")] = subjects;
       await gatewayTables(db)
         .updateTable("keys")
         .set({ revoked_at: new Date() })
-        .where("id", "=", revoked.slice(KEY_PREFIX.length))
+        .where("id", "=", keyIdFrom(revoked))
         .execute();
 
       const live = await db.transaction().execute(async (tx) => lockKeys({ subjects, tx }));

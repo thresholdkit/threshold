@@ -2,11 +2,11 @@ import type { Transaction } from "kysely";
 
 import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok, unique } from "@thresholdkit/utilities";
 
-import type { Subject } from "../identity/subject";
 import type { ScopeChain, ScopeRef } from "../structure/defineStructure";
 
 import { isExpiringKey } from "../identity/isExpiringKey";
-import { KEY_PREFIX, lockKeys } from "../identity/lockKeys";
+import { lockKeys } from "../identity/lockKeys";
+import { isKeySubject, type Subject } from "../identity/subject";
 import { ownershipErrorCodes } from "../ownership/defineOwnerStore";
 import { inLockOrder, isInstanceLevel, lockOwnerRows, readOwnerRows } from "../ownership/lockOwnerRows";
 import { type OwnerStores, ownerStoreOf } from "../ownership/ownerStoreOf";
@@ -67,7 +67,7 @@ export const checkOwnerKeys = async ({
   // goes when sign-in exists, and the user's own row is then locked and checked here instead. Only a user who is a
   // member gets this far: `checkMembership` answers `owner_not_member` for any other. It comes before the answers that
   // follow, which would say more about a user.
-  if (!owner.startsWith(KEY_PREFIX) || !live.has(owner)) {
+  if (!isKeySubject(owner) || !live.has(owner)) {
     return nook({ code: ownershipErrorCodes.ownerInactive });
   }
 

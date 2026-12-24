@@ -2,7 +2,7 @@
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 
 import { catalogCommands } from "@thresholdkit/engine";
-import { bootstrapOwner, recoverOwner } from "@thresholdkit/gateway";
+import { createKeySubject, bootstrapOwner, recoverOwner } from "@thresholdkit/gateway";
 import { type RuntimePool, prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { assert, describe, expect } from "vite-plus/test";
@@ -122,7 +122,11 @@ describe("the app's Door", () => {
     const successor = await app.createViewerKey();
 
     expect(
-      await app.act({ action: "ownership.transfer", credential: app.ownerKey, input: { to: `key:${successor.id}` } })
+      await app.act({
+        action: "ownership.transfer",
+        credential: app.ownerKey,
+        input: { to: createKeySubject(successor.id) }
+      })
     ).toMatchObject(allowed);
     expect(await app.createRole({ credential: successor.key, name: "auditor" })).toMatchObject(allowed);
     expect(await app.createRole({ credential: app.ownerKey, name: "operator" })).toMatchObject({

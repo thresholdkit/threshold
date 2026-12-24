@@ -467,6 +467,55 @@ A module's owner store does the writing, in the gateway's transaction:
 - `ownedBy` returns the ids of the scopes of the store's kind that any of `subjects` owns.
 - `transferAll` gives `to` every scope of the store's kind that any of `previousOwners` owns, and returns their ids. With `within`, only the scopes inside that scope move. Match it by its `kind` and its `id` together, because ids may repeat across kinds, and return `[]` for a scope that cannot contain the store's kind. `within: null` means everywhere. Never ignore `within`.
 
+`defineOwnerStore` also gives `transferAll` the store's own `ownedBy`, for a store that has to read what the previous owners own before it writes, such as one under row level security that writes only rows named by id. The write still checks the previous owner, because a workspace may have changed hands since the read:
+
+```ts
+import type { Kysely } from "kysely";
+
+import { defineOwnerStore } from "@thresholdkit/gateway";
+import { type Nullable, ok } from "@thresholdkit/utilities";
+
+const scoped = (db: Kysely<unknown>) => db.$extendTables<{ workspaces: { id: string; owner: string } }>();
+
+const workspaceOwners = defineOwnerStore({
+  ownedBy: async ({ db, subjects }) => {
+    const row = await scoped(db)
+      .selectFrom("workspaces")
+      .select((eb) => eb.fn.agg<Nullable<string[]>>("array_agg", ["id"]).as("workspaceIds"))
+      .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
+      .executeTakeFirstOrThrow();
+
+    // Null when nothing is owned.
+    return row.workspaceIds ?? [];
+  },
+  // Stubs for the example.
+  ownerOf: async () => null,
+  transfer: async () => ok(),
+  transferAll: async ({ ownedBy, previousOwners, to, tx, within }) => {
+    // Nothing but the instance contains a workspace.
+    if (within !== null) {
+      return [];
+    }
+
+    const ids = await ownedBy({ db: tx, subjects: previousOwners });
+    const row = await scoped(tx)
+      .with("moved", (db) =>
+        db
+          .updateTable("workspaces")
+          .set({ owner: to })
+          .where((eb) => eb("id", "=", eb.fn.any(eb.val(ids))))
+          .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))))
+          .returning("id")
+      )
+      .selectFrom("moved")
+      .select((eb) => eb.fn.agg<Nullable<string[]>>("array_agg", ["id"]).as("workspaceIds"))
+      .executeTakeFirstOrThrow();
+
+    return row.workspaceIds ?? [];
+  }
+});
+```
+
 `subjects` and `previousOwners` are lists, and an empty one matches nothing. A recovery passes every owner it takes over from, which can be more than the 65,535 parameters that a PostgreSQL statement can have. So send the list as one array parameter, in Kysely `eb("owner", "=", eb.fn.any(eb.val(previousOwners)))`, and not as `eb("owner", "in", previousOwners)`. `.where("owner", "=", previousOwners)` also compiles, but it works for one owner only, so test a store with several.
 
 List `scopeKinds` from the outermost kind to the innermost: a transfer moves the kinds listed after the target's.

@@ -43,4 +43,23 @@ export type OwnerStore = OwnerReader & {
   }) => Promise<readonly string[]>;
 };
 
-export const defineOwnerStore = (store: OwnerStore): OwnerStore => store;
+type TransferAllArgs = Parameters<OwnerStore["transferAll"]>[0];
+
+// A store as its module writes it. Its `transferAll` is also given the store's `ownedBy`, for a store that has to read
+// what `previousOwners` own before it can write.
+type OwnerStoreDefinition = Omit<OwnerStore, "transferAll"> & {
+  transferAll: (a: TransferAllArgs & Pick<OwnerReader, "ownedBy">) => ReturnType<OwnerStore["transferAll"]>;
+};
+
+// Each operation is called on `store` itself, so a store that is a class instance keeps `this`.
+export const defineOwnerStore = (store: OwnerStoreDefinition): OwnerStore => {
+  const ownedBy: OwnerReader["ownedBy"] = (call) => store.ownedBy(call);
+
+  return {
+    ownedBy,
+    ownerOf: (call) => store.ownerOf(call),
+    transfer: (call) => store.transfer(call),
+    // Not the returned store's `ownedBy` property: replacing that, as a spy does, leaves this call as it is.
+    transferAll: (call) => store.transferAll({ ...call, ownedBy })
+  };
+};

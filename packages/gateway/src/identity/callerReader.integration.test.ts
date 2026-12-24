@@ -134,6 +134,23 @@ describe("findCaller against Postgres", () => {
     }
   );
 
+  // A server with the owner's login has no policy behind it, so the lookup's own conditions are all there is.
+  itWithGatewayTrack(
+    "finds only the caller's own rows with a login that no policy holds back",
+    async ({ database: { db } }) => {
+      const owner = await insertKey({ db });
+      await seedBindings({ db, subject: owner.subject });
+      await gatewayTables(db).insertInto("instance_owner").values({ subject: owner.subject }).execute();
+      const other = await insertKey({ db });
+
+      expect(await findCaller({ db, key: other.plaintext })).toStrictEqual({
+        boundRoles: [],
+        ownsInstance: false,
+        subject: other.subject
+      });
+    }
+  );
+
   itWithGatewayTrack(
     "prepares the lookup, and sees new bindings and a revoked key on the same connection",
     async ({ database, server }) => {

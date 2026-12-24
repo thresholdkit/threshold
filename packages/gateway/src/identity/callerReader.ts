@@ -1,6 +1,7 @@
 import type { Nullable } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
+import { prepared } from "@thresholdkit/postgres";
 import { jsonArrayFrom, jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { BoundRole } from "../authorization/effectivePermissions";
@@ -35,7 +36,7 @@ export const findCaller = async ({
     return null;
   }
 
-  const row = await gatewayTables(db)
+  const query = gatewayTables(db)
     .selectFrom((eb) =>
       eb
         .selectFrom("keys")
@@ -80,8 +81,10 @@ export const findCaller = async ({
         // Postgres's exists is a boolean; Kysely also allows for dialects that answer with a number.
         .$castTo<boolean>()
         .as("ownsInstance")
-    ])
-    .executeTakeFirst();
+    ]);
+
+  // Every request runs this, and only its values vary.
+  const row = await prepared(query).executeTakeFirst();
 
   return row ?? null;
 };

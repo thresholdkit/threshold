@@ -181,6 +181,8 @@ The Door has three methods:
 
 `credential` is the API key, or `null`. `target` is `instance` or `<kind>:<id>`, such as `workspace:<uuid>`. Pass `null` only when the request named no target: the structure's `defaultScope` then applies, and a bad value never falls back to it. The call holds the key, so do not log it.
 
+Every request first looks up the caller. When `db` uses a pool from `createPool`, that lookup is [prepared](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#prepared-statements); read what that needs from a pooler.
+
 A request passes these steps in order, and stops at the first refusal:
 
 | Code                                                    | The request is refused because                                 |

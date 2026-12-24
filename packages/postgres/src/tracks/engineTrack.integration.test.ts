@@ -814,7 +814,10 @@ describe("engineTrack against Postgres", () => {
     try {
       // The open transaction holds ACCESS SHARE on a grant table until it ends. Only the migration runs under the lock timeout.
       await db.transaction().execute(async (transaction) => {
-        await engineOf({ db: transaction }).selectFrom("grant_rule_enum_selections").select("grant_rule_id").execute();
+        await engineOf({ db: transaction })
+          .selectFrom("grant_rule_enum_selections")
+          .select("grant_rule_id as grantRuleId")
+          .execute();
 
         const error = await migrationError({
           migrator: createMigrator({ db: timedDb }),

@@ -173,6 +173,7 @@ export const thresholdLintRules = {
   "import/no-named-export": "off",
   "import/no-nodejs-modules": "off",
   "import/prefer-default-export": "off",
+  "threshold/camel-case-selects": "error",
   "threshold/no-deep-relative-imports": "error",
   "threshold/no-duplicate-id-literals": "error",
   "threshold/no-internal-constants-in-tests": "error",

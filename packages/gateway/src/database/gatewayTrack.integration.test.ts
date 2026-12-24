@@ -94,6 +94,34 @@ const createMigrator = ({ db }: Database) => {
   });
 };
 
+const readRowSecurity = async ({ db }: Database) =>
+  db
+    .withSchema(PG_CATALOG)
+    .$extendTables<{
+      pg_class: { relname: string; relnamespace: number; relrowsecurity: boolean };
+      pg_namespace: { nspname: string; oid: number };
+      pg_policies: { policyname: string; schemaname: string };
+    }>()
+    .selectNoFrom((eb) => [
+      eb
+        .selectFrom("pg_policies")
+        .select((policies) => policies.cast<number>(policies.fn.countAll(), "integer").as("count"))
+        .where("schemaname", "=", GATEWAY_SCHEMA)
+        .$asScalar()
+        .$notNull()
+        .as("policies"),
+      eb
+        .selectFrom("pg_class")
+        .innerJoin("pg_namespace", "pg_namespace.oid", "pg_class.relnamespace")
+        .select((tables) => tables.cast<number>(tables.fn.countAll(), "integer").as("count"))
+        .where("nspname", "=", GATEWAY_SCHEMA)
+        .where("relrowsecurity", "=", true)
+        .$asScalar()
+        .$notNull()
+        .as("protectedTables")
+    ])
+    .executeTakeFirstOrThrow();
+
 const readRolesAndBindings = async ({ db }: Database) => ({
   bindings: await gatewayTables(db)
     .selectFrom("role_bindings")
@@ -212,6 +240,19 @@ describe("gatewayTrack against Postgres", () => {
       seeded("migrator", "catalog:read"),
       seeded("viewer", "catalog:read")
     ]);
+  });
+
+  itWithDatabase("undoes its row security and protects the tables again", async ({ database: { db } }) => {
+    const migrator = createMigrator({ db });
+    await migrator.migrateToLatest();
+
+    await migrator.migrateDown();
+
+    expect(await readRowSecurity({ db })).toStrictEqual({ policies: 0, protectedTables: 0 });
+
+    await migrator.migrateToLatest();
+
+    expect(await readRowSecurity({ db })).toStrictEqual({ policies: 11, protectedTables: 7 });
   });
 
   itWithDatabase("down removes the schema, and up works again", async ({ database: { db } }) => {

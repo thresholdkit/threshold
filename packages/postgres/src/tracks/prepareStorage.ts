@@ -2,6 +2,7 @@ import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, no
 
 import type { MaintenanceDb } from "../connections/pools";
 
+import { matchesNamedRows } from "../namedRows/checkNamedRows";
 import { type ReconcileMode, type TrackScoping, reconcileModes } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
@@ -10,7 +11,8 @@ import { isPolicyTrack, namesInState } from "./trackNames";
 
 export const storageRefusals = {
   migrationsPending: "migrations_pending",
-  policyTrackNameInvalid: "policy_track_name_invalid"
+  policyTrackNameInvalid: "policy_track_name_invalid",
+  rowSecurityMismatch: "row_security_mismatch"
 } as const;
 
 export type StorageRefusal = UnionOf<typeof storageRefusals>;
@@ -52,6 +54,23 @@ const wrapScopedTracks = ({
       ? { ...descriptor, provider: wrapMigrations(descriptor.provider) }
       : descriptor
   );
+
+// The names of the tracks whose schema does not hold the row level security that they declare.
+const tracksWithOtherRowSecurity = async ({
+  db,
+  tracks
+}: {
+  db: MaintenanceDb;
+  tracks: readonly ComponentDescriptor[];
+}) => {
+  const checked = await Promise.all(
+    tracks.map(async ({ name, namedRows }) =>
+      namedRows === undefined || (await matchesNamedRows({ db, namedRows })) ? [] : [name]
+    )
+  );
+
+  return checked.flat();
+};
 
 export const prepareStorage = async ({
   components,
@@ -99,6 +118,12 @@ export const prepareStorage = async ({
     if (!migrated.ok) {
       return nook({ cause: migrated.cause, code: migrated.code, tracks: [migrated.track] });
     }
+  }
+
+  const mismatched = await tracksWithOtherRowSecurity({ db, tracks });
+
+  if (mismatched.length > 0) {
+    return nook({ code: storageRefusals.rowSecurityMismatch, tracks: mismatched });
   }
 
   if (scoping === null) {

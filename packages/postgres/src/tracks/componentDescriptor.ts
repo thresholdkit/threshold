@@ -1,6 +1,8 @@
 import type { UnionOf } from "@thresholdkit/utilities";
 import type { MigrationProvider } from "kysely/migration";
 
+import type { NamedRows } from "../namedRows/namedRowPolicy";
+
 export const componentTenancies = {
   instance: "instance",
   scoped: "scoped"
@@ -15,6 +17,8 @@ export type ComponentDescriptor = {
   schema: string;
   tenancy: ComponentTenancy;
   provider: MigrationProvider;
+  // The row level security that a start expects in a schema. A schema that differs stops the start.
+  namedRows?: NamedRows;
 };
 
 export const defineComponentDescriptor = (descriptor: ComponentDescriptor): ComponentDescriptor => descriptor;

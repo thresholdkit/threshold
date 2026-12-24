@@ -137,7 +137,7 @@ const { owners } = await db
 
 Named rows are row level security for tables whose rows only a query can tell apart. A query names the values it is about, table by table, and Postgres shows no other rows, also to a query that lost a condition. It catches mistakes in queries. It is not a permission check: a query that names the wrong value gets the wrong rows.
 
-Declare the lists and which columns they are compared with. Table, column and list names are lower case letters, digits and `_`, at most 63 characters and 57 for a list:
+Declare the lists and which columns they are compared with. The schema, table, column and list names are lower case letters, digits and `_`, not starting with a digit, at most 63 characters and 57 for a list:
 
 ```ts
 import { defineNamedRows, namedModes } from "@thresholdkit/postgres";
@@ -207,6 +207,22 @@ await boardRows.withNamed({
 });
 ```
 
+An update or delete skips an existing row that the call did not name, without an error. Check the number of changed rows when it matters:
+
+```ts
+const { numDeletedRows } = await boardRows.withNamed({
+  db,
+  named: { board_ids: [boardId] },
+  run: (tx) =>
+    tx
+      .$extendTables<BoardsDb>()
+      .withSchema(BOARDS_SCHEMA)
+      .deleteFrom("cards")
+      .where("board_id", "=", boardId)
+      .executeTakeFirstOrThrow()
+});
+```
+
 When a query only learns the names from another read, use `nameFound` inside the `query` of `readNamed`. It reads `found` once, names the listed columns of its rows, and then runs what `read` returns, all in the same statement. The found rows are only reachable through the argument of `read`:
 
 ```ts
@@ -228,7 +244,7 @@ const titles = await boardRows.readNamed({
 });
 ```
 
-`as` is the name of the found rows in the statement, so do not use the name of a table that the query reads. Calls of `nameFound` nest.
+`as` is the name of the found rows in the statement, so do not use the name of a table that the query reads. `threshold_named_rows` is refused. Calls of `nameFound` nest.
 
 What a table shows depends on what the call named:
 
@@ -241,7 +257,7 @@ What a table shows depends on what the call named:
 - A forgotten table fails with SQLSTATE `22P02`, or `42704` for a query that named nothing on a new connection. It fails when there is a row to hide: if the query's own conditions already exclude every row, it returns nothing.
 - A forgotten second list of a table does not fail. The query gets fewer rows.
 - A list that several tables use opens all of them: naming another list of one table can leave a second table empty instead of failing.
-- A write of a row that was not named fails with `42501`.
+- An insert of a row that was not named, or an update that changes a named row into one, fails with `42501`. An update or delete of a row that was not named changes nothing.
 - A read that locks rows (`for update`, `for share`) gets none that only a `select` policy shows.
 
 Inside a transaction, `inTransaction` decides what happens to earlier names. With `namedModes.replace` each call replaces them all, so a query never sees rows because of an earlier one. With `namedModes.add` they stay until the transaction ends. With `replace`, never run two calls at once in one transaction, with `Promise.all` or otherwise: the second replaces the names of the first, which then finds nothing.

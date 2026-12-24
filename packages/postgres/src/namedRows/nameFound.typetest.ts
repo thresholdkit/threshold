@@ -1,3 +1,4 @@
+import type { Nullable } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
 import { expectTypeOf } from "vite-plus/test";
@@ -12,8 +13,6 @@ type BoardsDb = {
   invites: { board_id: string; token: Buffer };
   members: { board_id: Nullable<string>; subject: string };
 };
-
-type Nullable<Value> = Value | null;
 
 const rows = defineNamedRows({
   inTransaction: namedModes.replace,

@@ -132,7 +132,14 @@ describe("withServerLogin", () => {
     expect(first.role).not.toBe(second.role);
   });
 
-  it("drops the role when the work throws", async () => {
+  const fail = () => {
+    throw new Error("work failed");
+  };
+
+  it.for([
+    { failingWork: async () => fail(), failure: "rejects" },
+    { failingWork: fail, failure: "throws before it returns a promise" }
+  ])("drops the role when the work $failure", async ({ failingWork }) => {
     await withTestDatabase(async (database) => {
       let role = "";
 
@@ -140,9 +147,10 @@ describe("withServerLogin", () => {
         withServerLogin({
           database,
           schemas: [],
-          work: async (server) => {
+          work: (server) => {
             role = server.connection.user;
-            throw new Error("work failed");
+
+            return failingWork();
           }
         })
       ).rejects.toThrow("work failed");

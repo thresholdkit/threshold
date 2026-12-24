@@ -73,7 +73,10 @@ export const withDatabaseHandle = async <Result>({
     }
   };
 
-  const result = await work({ connection, db }).catch(async (error: unknown) => {
+  // Async, so that a throw before the work returns its promise is a rejection too, and the teardown runs.
+  const run = async () => work({ connection, db });
+
+  const result = await run().catch(async (error: unknown) => {
     // A failing teardown must not replace the error that the work threw.
     await teardown().catch(() => undefined);
     throw error;

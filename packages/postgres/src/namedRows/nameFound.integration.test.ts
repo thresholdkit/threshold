@@ -196,15 +196,18 @@ describe("nameFound", () => {
       };
       const seen = inTransaction ? await runtime.transaction().execute(readAll) : await readAll(runtime);
       const statements = await runtime
-        .$extendTables<{ "pg_catalog.pg_prepared_statements": { name: string } }>()
+        .$extendTables<{
+          "pg_catalog.pg_prepared_statements": { custom_plans: number; generic_plans: number; name: string };
+        }>()
         .selectFrom("pg_catalog.pg_prepared_statements")
-        .select("name")
+        .select((eb) => eb(eb.ref("generic_plans"), "+", eb.ref("custom_plans")).as("runs"))
         .execute();
 
       expect(seen).toStrictEqual(
         tokens.map((token) => (token === PLANS_TOKEN ? PLANS_MEMBERSHIPS : IDEAS_MEMBERSHIPS))
       );
-      expect(statements).toHaveLength(1);
+      // One statement, and every call ran it.
+      expect(statements).toStrictEqual([{ runs: tokens.length }]);
     });
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/lint",
-  "version": "0.1.0-alpha.7",
+  "version": "0.1.0-alpha.8",
   "description": "Oxlint plugin and shared lint configuration for Threshold projects.",
   "keywords": [
     "kysely",

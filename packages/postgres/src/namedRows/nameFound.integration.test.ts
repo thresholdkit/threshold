@@ -89,6 +89,29 @@ describe("nameFound", () => {
     });
   });
 
+  it("reads the tables it names only after naming them", async () => {
+    await withBoards(async ({ runtime }) => {
+      const read = boardRows.readNamed({
+        db: runtime,
+        named: { token_hashes: [IDEAS_TOKEN] },
+        query: (db) =>
+          boardRows.nameFound({
+            as: "invite",
+            db,
+            found: invitesOf({ db, token: IDEAS_TOKEN }),
+            named: { board_ids: "boardId" },
+            read: () =>
+              boardsOf(db)
+                .selectFrom("boards")
+                .innerJoin("members", "members.board_id", "boards.id")
+                .select(["boards.title", "members.subject"])
+          })
+      });
+
+      expect(await read).toStrictEqual([{ subject: ADA, title: "ideas" }]);
+    });
+  });
+
   it("opens the tables of its lists also when it found nothing", async () => {
     await withBoards(async ({ runtime }) => {
       expect(await readByToken({ db: runtime, token: Buffer.from("no such token") })).toStrictEqual([]);

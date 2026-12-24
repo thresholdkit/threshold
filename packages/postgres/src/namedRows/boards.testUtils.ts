@@ -1,15 +1,15 @@
 import type { Nullable } from "@thresholdkit/utilities";
-import type { Kysely } from "kysely";
 
 import { getErrorCode } from "@thresholdkit/engine";
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { createItWithServerLogin } from "@thresholdkit/postgres-testkit/vitest";
+import { Kysely, PostgresDialect } from "kysely";
 
+import { createPool } from "../connections/pools";
 import { reconcileModes } from "../tenants/storageHooks";
 import { componentTenancies, defineComponentDescriptor } from "../tracks/componentDescriptor";
 import { prepareStorage } from "../tracks/prepareStorage";
 import { type NamedMode, defineNamedRows, namedModes } from "./defineNamedRows";
 import { protectNamedRows } from "./protectNamedRows";
-import { withRuntimeLogin } from "./runtimeLogin.testUtils";
 
 export const BOARDS_SCHEMA = "boards";
 export const BOARDS_TRACK = "boards";
@@ -159,9 +159,12 @@ const seed = async (db: Kysely<unknown>) => {
     .execute();
 };
 
-// The owner login migrates and writes the fixtures. The runtime login is the one that policies apply to.
-export const withBoards = (work: (logins: { owner: Kysely<unknown>; runtime: Kysely<unknown> }) => Promise<void>) =>
-  withTestDatabase(async ({ connection, db }) => {
+const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, maxLifetimeSeconds: 60 } as const;
+
+// `owner` migrates and writes the rows. The policies apply to `runtime`: the testkit's server login on one connection of
+// this package's pool, so each statement meets what the one before it left behind, prepared ones too.
+export const itWithBoards = createItWithServerLogin({
+  prepare: async ({ db }) => {
     const applied = await startBoards({ db, mode: "apply" });
 
     if (!applied.ok) {
@@ -169,8 +172,27 @@ export const withBoards = (work: (logins: { owner: Kysely<unknown>; runtime: Kys
     }
 
     await seed(db);
-    await withRuntimeLogin({ connection, db, schema: BOARDS_SCHEMA, work: (runtime) => work({ owner: db, runtime }) });
-  });
+  },
+  schemas: [BOARDS_SCHEMA]
+}).extend<{ owner: Kysely<unknown>; runtime: Kysely<unknown> }>({
+  owner: async ({ database }, use) => use(database.db),
+  runtime: async ({ server }, use) => {
+    const { database, host, password, port, user } = server.connection;
+    const pool = createPool({
+      connection: { database, host, port, ssl: false, user },
+      limits: { ...limits, max: 1 },
+      password: async () => password
+    });
+
+    pool.on("error", () => undefined);
+
+    try {
+      await use(new Kysely({ dialect: new PostgresDialect({ pool }) }));
+    } finally {
+      await pool.end();
+    }
+  }
+});
 
 // The SQLSTATE a statement fails with, or null when it succeeds.
 export const failureCodeOf = async (statement: Promise<unknown>) => {

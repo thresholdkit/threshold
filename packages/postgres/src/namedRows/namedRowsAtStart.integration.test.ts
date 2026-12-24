@@ -1,16 +1,16 @@
 // A start compares the policies as Postgres prints them with what the track declares, and refuses any difference.
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
-import { type Kysely, sql } from "kysely";
-import { describe, expect, it } from "vite-plus/test";
+import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { type Kysely, type RawBuilder, sql } from "kysely";
+import { describe, expect } from "vite-plus/test";
 
 import { reconcileModes } from "../tenants/storageHooks";
 import { componentTenancies, defineComponentDescriptor } from "../tracks/componentDescriptor";
 import { prepareStorage } from "../tracks/prepareStorage";
-import { BOARDS_SCHEMA, BOARDS_TRACK, boardsTrack, startBoards, withBoards } from "./boards.testUtils";
+import { BOARDS_SCHEMA, BOARDS_TRACK, boardsTrack, startBoards, itWithBoards } from "./boards.testUtils";
 import { defineNamedRows, namedModes } from "./defineNamedRows";
 import { protectNamedRows } from "./protectNamedRows";
 
-const table = (name: string) => `${BOARDS_SCHEMA}.${name}`;
+const table = (name: string) => sql.id(BOARDS_SCHEMA, name);
 
 const KEYWORDS_SCHEMA = "keywords";
 
@@ -57,19 +57,15 @@ const keywordTrack = defineComponentDescriptor({
 });
 
 describe("a start of a track with named rows", () => {
-  it("accepts the tables as its migration protected them", async () => {
-    await withBoards(async ({ owner }) => {
-      const results = [
-        await startBoards({ db: owner, mode: "apply" }),
-        await startBoards({ db: owner, mode: "check" })
-      ];
+  itWithBoards("accepts the tables as its migration protected them", async ({ owner }) => {
+    const results = [await startBoards({ db: owner, mode: "apply" }), await startBoards({ db: owner, mode: "check" })];
 
-      expect(results.map((result) => result.ok)).toStrictEqual([true, true]);
-    });
+    expect(results.map((result) => result.ok)).toStrictEqual([true, true]);
   });
 
-  it("accepts columns that are keywords, and still refuses a changed policy on them", async () => {
-    await withTestDatabase(async ({ db }) => {
+  itWithDatabase(
+    "accepts columns that are keywords, and still refuses a changed policy on them",
+    async ({ database: { db } }) => {
       const start = (mode: "apply" | "check") =>
         prepareStorage({ components: [keywordTrack], db, mode: reconcileModes[mode], scoping: null });
 
@@ -81,47 +77,40 @@ describe("a start of a track with named rows", () => {
         altered: { code: "row_security_mismatch", ok: false },
         installed: [true, true]
       });
-    });
+    }
+  );
+
+  itWithBoards.for<[string, RawBuilder<unknown>]>([
+    ["row level security is off", sql`alter table ${table("boards")} disable row level security`],
+    ["it is off on a table without policies", sql`alter table ${table("audit_entries")} disable row level security`],
+    ["a policy is missing", sql`drop policy named_public_notices on ${table("notices")}`],
+    ["a policy is wider", sql`alter policy named_board_ids on ${table("boards")} using (true)`],
+    ["a written row is checked less", sql`alter policy named_board_ids on ${table("boards")} with check (true)`],
+    ["there is another policy", sql`create policy extra on ${table("audit_entries")} using (true)`],
+    ["a table is not in the list", sql`create table ${table("drafts")} (id uuid)`],
+    ["an unlisted table has the name of an inherited key", sql`create table ${table("constructor")} (id uuid)`],
+    ["a listed table does not exist", sql`drop table ${table("settings")}`],
+    ["there is a view", sql`create view ${table("listing")} as select 1 as one`]
+  ])("is refused when %s, and repairs nothing", async ([_case, change], { owner }) => {
+    await change.execute(owner);
+
+    const results = [await startBoards({ db: owner, mode: "apply" }), await startBoards({ db: owner, mode: "check" })];
+    const refusal = { code: "row_security_mismatch", ok: false, tracks: [BOARDS_TRACK] };
+
+    expect(results).toStrictEqual([refusal, refusal]);
   });
 
-  it.each([
-    ["row level security is off", `alter table ${table("boards")} disable row level security`],
-    ["it is off on a table without policies", `alter table ${table("audit_entries")} disable row level security`],
-    ["a policy is missing", `drop policy named_public_notices on ${table("notices")}`],
-    ["a policy is wider", `alter policy named_board_ids on ${table("boards")} using (true)`],
-    ["a written row is checked less", `alter policy named_board_ids on ${table("boards")} with check (true)`],
-    ["there is another policy", `create policy extra on ${table("audit_entries")} using (true)`],
-    ["a table is not in the list", `create table ${table("drafts")} (id uuid)`],
-    ["an unlisted table has the name of an inherited key", `create table ${table("constructor")} (id uuid)`],
-    ["a listed table does not exist", `drop table ${table("settings")}`],
-    ["there is a view", `create view ${table("listing")} as select 1 as one`]
-  ])("is refused when %s, and repairs nothing", async (_case, change) => {
-    await withBoards(async ({ owner }) => {
-      await sql.raw(change).execute(owner);
+  itWithBoards("is not checked when the database is ahead of the code", async ({ owner }) => {
+    await sql`drop table ${table("settings")}`.execute(owner);
 
-      const results = [
-        await startBoards({ db: owner, mode: "apply" }),
-        await startBoards({ db: owner, mode: "check" })
-      ];
-      const refusal = { code: "row_security_mismatch", ok: false, tracks: [BOARDS_TRACK] };
-
-      expect(results).toStrictEqual([refusal, refusal]);
+    const older = { ...boardsTrack, provider: { getMigrations: async () => ({}) } };
+    const result = await prepareStorage({
+      components: [older],
+      db: owner,
+      mode: reconcileModes.check,
+      scoping: null
     });
-  });
 
-  it("is not checked when the database is ahead of the code", async () => {
-    await withBoards(async ({ owner }) => {
-      await sql.raw(`drop table ${table("settings")}`).execute(owner);
-
-      const older = { ...boardsTrack, provider: { getMigrations: async () => ({}) } };
-      const result = await prepareStorage({
-        components: [older],
-        db: owner,
-        mode: reconcileModes.check,
-        scoping: null
-      });
-
-      expect(result).toMatchObject({ ok: true, state: "databaseAhead" });
-    });
+    expect(result).toMatchObject({ ok: true, state: "databaseAhead" });
   });
 });

@@ -2,6 +2,7 @@ import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, no
 
 import type { MaintenanceDb } from "../connections/pools";
 
+import { matchesNamedRows } from "../namedRows/checkNamedRows";
 import { type ReconcileMode, type TrackScoping, reconcileModes } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
@@ -10,7 +11,8 @@ import { isPolicyTrack, namesInState } from "./trackNames";
 
 export const storageRefusals = {
   migrationsPending: "migrations_pending",
-  policyTrackNameInvalid: "policy_track_name_invalid"
+  policyTrackNameInvalid: "policy_track_name_invalid",
+  rowSecurityMismatch: "row_security_mismatch"
 } as const;
 
 export type StorageRefusal = UnionOf<typeof storageRefusals>;
@@ -52,6 +54,26 @@ const wrapScopedTracks = ({
       ? { ...descriptor, provider: wrapMigrations(descriptor.provider) }
       : descriptor
   );
+
+// The names of the tracks whose schema does not hold the row level security that they declare.
+const tracksWithOtherRowSecurity = async ({
+  db,
+  tracks
+}: {
+  db: MaintenanceDb;
+  tracks: readonly ComponentDescriptor[];
+}) => {
+  const mismatched: string[] = [];
+
+  // One after the other: when `db` is a transaction, two checks would change its settings at once.
+  for (const { name, namedRows } of tracks) {
+    if (namedRows !== undefined && !(await matchesNamedRows({ db, namedRows }))) {
+      mismatched.push(name);
+    }
+  }
+
+  return mismatched;
+};
 
 export const prepareStorage = async ({
   components,
@@ -101,11 +123,7 @@ export const prepareStorage = async ({
     }
   }
 
-  if (scoping === null) {
-    return ok({ state, tracks: reports });
-  }
-
-  const reconciled = await scoping.reconcile?.({
+  const reconciled = await scoping?.reconcile?.({
     db,
     mode,
     schemas: tracks.flatMap(({ tenancy, schema }) => (tenancy === componentTenancies.scoped ? [schema] : []))
@@ -115,5 +133,10 @@ export const prepareStorage = async ({
     return nook({ code: reconciled.code, tracks: [] });
   }
 
-  return ok({ state, tracks: reports });
+  // Last, so that it sees what the reconcile left behind.
+  const mismatched = await tracksWithOtherRowSecurity({ db, tracks });
+
+  return mismatched.length > 0
+    ? nook({ code: storageRefusals.rowSecurityMismatch, tracks: mismatched })
+    : ok({ state, tracks: reports });
 };

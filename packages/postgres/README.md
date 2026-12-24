@@ -1,6 +1,6 @@
 # @thresholdkit/postgres
 
-PostgreSQL storage for Threshold: connection pools, migration tracks, storage preparation and the tenant transactions that the engine uses. Install it in the service that connects to PostgreSQL.
+PostgreSQL storage for Threshold: connection pools, migration tracks, storage preparation, the tenant transactions that the engine uses, and row level security by [named rows](#named-rows). Install it in the service that connects to PostgreSQL.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/postgres.svg)](https://www.npmjs.com/package/@thresholdkit/postgres) [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/LICENSE)
 
@@ -64,21 +64,24 @@ await db.destroy();
 
 ## Exports
 
-| Export                                              | What it does                                                                                                    |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `createPool({ connection, limits, password })`      | Creates a `pg` pool. The `password` function runs for each new connection                                       |
-| `prepared(query)`                                   | Marks a select for the pool to [prepare](#prepared-statements)                                                  |
-| `prepareStorage({ components, db, mode, scoping })` | Checks or applies pending migrations for the tracks. `mode` is `reconcileModes.check` or `reconcileModes.apply` |
-| `migrateTracks`, `preflight`                        | Applies the migrations of each track; checks the state of each track's ledger                                   |
-| `createTenantStorage({ binding, pool, schema })`    | Builds the engine's `EngineStorage` port on a pool                                                              |
-| `instanceGate`                                      | The engine's `InstanceGate` port. It never waits                                                                |
-| `TenantBinding`, `TrackScoping`                     | Types for binding a tenant to a transaction, and for scoping tracks                                             |
-| `defineComponentDescriptor(descriptor)`             | Declares a migration track: its name, schema, tenancy and migration provider                                    |
-| `ComponentDescriptor`, `componentTenancies`         | The type of a migration track, and the tenancies it can have                                                    |
-| `catalogLockKey`, `createLockKey`, `lockClasses`    | Advisory lock keys and lock classes                                                                             |
-| `anyOf(values)`                                     | `any($1)`: matches a column against a list sent as one parameter                                                |
-| `arrayAgg(expression)`                              | A Kysely aggregate: the values in one array, `[]` for no rows                                                   |
-| `jsonObjectAgg({ key, value })`                     | A Kysely aggregate: one object from two columns, `{}` for no rows                                               |
+| Export                                                      | What it does                                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `createPool({ connection, limits, password })`              | Creates a `pg` pool. The `password` function runs for each new connection                                       |
+| `prepared(query)`                                           | Marks a select for the pool to [prepare](#prepared-statements)                                                  |
+| `prepareStorage({ components, db, mode, scoping })`         | Checks or applies pending migrations for the tracks. `mode` is `reconcileModes.check` or `reconcileModes.apply` |
+| `migrateTracks`, `preflight`                                | Applies the migrations of each track; checks the state of each track's ledger                                   |
+| `createTenantStorage({ binding, pool, schema })`            | Builds the engine's `EngineStorage` port on a pool                                                              |
+| `instanceGate`                                              | The engine's `InstanceGate` port. It never waits                                                                |
+| `TenantBinding`, `TrackScoping`                             | Types for binding a tenant to a transaction, and for scoping tracks                                             |
+| `defineComponentDescriptor(descriptor)`                     | Declares a migration track: its name, schema, tenancy and migration provider                                    |
+| `ComponentDescriptor`, `componentTenancies`                 | The type of a migration track, and the tenancies it can have                                                    |
+| `catalogLockKey`, `createLockKey`, `lockClasses`            | Advisory lock keys and lock classes                                                                             |
+| `defineNamedRows({ inTransaction, names, schema, tables })` | Declares [named rows](#named-rows): row level security for the rows that a query names                          |
+| `protectNamedRows({ db, policies, schema, table })`         | Gives a table its named-row policies, in the migration that creates it                                          |
+| `namedModes`                                                | What a call does with older names in its transaction: `add` or `replace`                                        |
+| `anyOf(values)`                                             | `any($1)`: matches a column against a list sent as one parameter                                                |
+| `arrayAgg(expression)`                                      | A Kysely aggregate: the values in one array, `[]` for no rows                                                   |
+| `jsonObjectAgg({ key, value })`                             | A Kysely aggregate: one object from two columns, `{}` for no rows                                               |
 
 ### Prepared statements
 
@@ -90,7 +93,7 @@ import { prepared } from "@thresholdkit/postgres";
 const board = await prepared(db.selectFrom("boards").select("owner").where("id", "=", id)).executeTakeFirst();
 ```
 
-Mark a query only when its SQL text never varies, whatever its values. Every text is one more statement on every connection, so do not mark a query with a list that changes length (`in` with a list; `anyOf` is one parameter), with conditions added per call, or with a schema name that changes. Mark the query that you execute with `execute`, `executeTakeFirst` or `executeTakeFirstOrThrow`, not a subquery of it. `pool.query`, callbacks, config objects and cursors are never prepared.
+Mark a query only when its SQL text never varies, whatever its values. Every text is one more statement on every connection, so do not mark a query with a list that changes length (`in` with a list; `anyOf` is one parameter), with conditions added per call, or with a schema name that changes. Mark the query that you execute with `execute`, `executeTakeFirst` or `executeTakeFirstOrThrow`, not a subquery of it. The one exception is a [named read](#named-rows), where you mark what `query` returns. `pool.query`, callbacks, config objects and cursors are never prepared.
 
 Postgres refuses a prepared statement when a column of its result changed type, when the session no longer has it, or when the session already has its name. It does so before anything runs, and the pool then prepares that SQL no more until you create a new pool. Outside a transaction it sends the query once more, without preparing it. Inside a transaction there is no second try: the query fails with that error. The same error from a statement that a function of your query runs itself is not a refusal, and reaches you unchanged. To log these fallbacks, pass `onPrepareFallback`. It gets the Postgres error and the SQL text, without the parameter values.
 
@@ -129,6 +132,139 @@ const { owners } = await db
   .select((eb) => jsonObjectAgg({ key: eb.ref("id"), value: eb.ref("owner") }).as("owners"))
   .executeTakeFirstOrThrow();
 ```
+
+### Named rows
+
+Named rows are row level security for tables whose rows only a query can tell apart. A query names the values it is about, table by table, and Postgres shows no other rows, also to a query that lost a condition. It catches mistakes in queries. It is not a permission check: a query that names the wrong value gets the wrong rows.
+
+Declare the lists and which columns they are compared with. The schema, table, column and list names are lower case letters, digits and `_`, not starting with a digit, at most 63 characters and 57 for a list:
+
+```ts
+import { defineNamedRows, namedModes } from "@thresholdkit/postgres";
+
+export const boardRows = defineNamedRows({
+  inTransaction: namedModes.replace,
+  names: {
+    board_ids: "uuid",
+    member_subjects: "varchar",
+    public_cards: "flag",
+    token_hashes: "bytea",
+    workspace_ids: "uuid"
+  },
+  schema: BOARDS_SCHEMA,
+  tables: {
+    boards: [
+      { column: "id", named: "board_ids", writesAlsoMatch: [{ column: "workspace_id", named: "workspace_ids" }] }
+    ],
+    cards: [
+      { column: "board_id", named: "board_ids" },
+      { named: "public_cards", whereNull: "board_id" }
+    ],
+    members: [
+      { column: "board_id", named: "board_ids" },
+      { column: "subject", command: "select", named: "member_subjects" }
+    ],
+    tokens: [{ column: "hash", named: "token_hashes" }],
+    webhooks: []
+  }
+});
+```
+
+- A row is visible when one policy of its table matches. A policy with `command: "select"` only reads.
+- `writesAlsoMatch` adds what a written row must match too, here the workspace of a board. Its list (`workspace_ids`) does not open the table by itself.
+- A `flag` is named with `true` or left out. `whereNull` limits it to the rows where that column is null.
+- A table with `[]` never shows the server a row.
+
+Protect each table in the migration that creates it, and give the track the policies. `prepareStorage` then compares every table of the schema with them on each start. A missing, extra or changed policy, row level security switched off, a table or view that is not listed and a listed table that does not exist are refused with `row_security_mismatch`. It repairs nothing, and it does not check a database that is ahead of the code:
+
+```ts
+for (const [table, policies] of Object.entries(boardRows.policies.tables)) {
+  await protectNamedRows({ db, policies, schema: BOARDS_SCHEMA, table });
+}
+
+export const boardsTrack = defineComponentDescriptor({
+  name: "boards",
+  namedRows: boardRows.policies,
+  provider,
+  schema: BOARDS_SCHEMA,
+  tenancy: componentTenancies.instance
+});
+```
+
+Read with `readNamed`, which names and reads in one statement, and write inside `withNamed`, which runs a transaction, or joins the one that `db` already is. `readNamedOrThrow` is for a query that always answers one row:
+
+```ts
+const cards = await boardRows.readNamed({
+  db,
+  named: { board_ids: [boardId] },
+  query: (db) => db.$extendTables<BoardsDb>().withSchema(BOARDS_SCHEMA).selectFrom("cards").select("title")
+});
+
+await boardRows.withNamed({
+  db,
+  named: { board_ids: [boardId] },
+  run: (tx) => tx.$extendTables<BoardsDb>().withSchema(BOARDS_SCHEMA).deleteFrom("cards").execute()
+});
+```
+
+An update or delete skips an existing row that the call did not name, without an error. Check the number of changed rows when it matters:
+
+```ts
+const { numDeletedRows } = await boardRows.withNamed({
+  db,
+  named: { board_ids: [boardId] },
+  run: (tx) =>
+    tx
+      .$extendTables<BoardsDb>()
+      .withSchema(BOARDS_SCHEMA)
+      .deleteFrom("cards")
+      .where("board_id", "=", boardId)
+      .executeTakeFirstOrThrow()
+});
+```
+
+When a query only learns the names from another read, use `nameFound` inside the `query` of `readNamed`. It reads `found` once, names the listed columns of its rows, and then runs what `read` returns, all in the same statement. The found rows are only reachable through the argument of `read`:
+
+```ts
+const titles = await boardRows.readNamed({
+  db,
+  named: { token_hashes: [hash] },
+  query: (db) => {
+    const boards = db.$extendTables<BoardsDb>().withSchema(BOARDS_SCHEMA);
+
+    return boardRows.nameFound({
+      as: "invite",
+      db,
+      found: boards.selectFrom("tokens").select("board_id as boardId").where("hash", "=", hash),
+      named: { board_ids: "boardId" },
+      read: (invite) =>
+        boards.selectFrom(invite.as("i")).innerJoin("cards", "cards.board_id", "i.boardId").select("cards.title")
+    });
+  }
+});
+```
+
+`as` is the name of the found rows in the statement, so do not use the name of a table that the query reads. `threshold_named_rows` is refused. Calls of `nameFound` nest.
+
+What a table shows depends on what the call named:
+
+| List                                        | Reading its table |
+| ------------------------------------------- | ----------------- |
+| Named                                       | Shows its rows    |
+| Not named, but another list of its table is | Adds no rows      |
+| Of a table with no list named               | The query fails   |
+
+- A forgotten table fails with SQLSTATE `22P02`, or `42704` for a query that named nothing on a new connection. It fails when there is a row to hide: if the query's own conditions already exclude every row, it returns nothing.
+- A forgotten second list of a table does not fail. The query gets fewer rows.
+- A list that several tables use opens all of them: naming another list of one table can leave a second table empty instead of failing.
+- An insert of a row that was not named, or an update that changes a named row into one, fails with `42501`. An update or delete of a row that was not named changes nothing.
+- A read that locks rows (`for update`, `for share`) gets none that only a `select` policy shows.
+
+Inside a transaction, `inTransaction` decides what happens to earlier names. With `namedModes.replace` each call replaces them all, so a query never sees rows because of an earlier one. With `namedModes.add` they stay until the transaction ends. With `replace`, never run two calls at once in one transaction, with `Promise.all` or otherwise: the second replaces the names of the first, which then finds nothing.
+
+To [prepare](#prepared-statements) a named read, mark what the `query` callback returns: `query: (db) => prepared(...)`. The mark then stands for the whole statement of `readNamed`, so its text must not vary: always name the same lists.
+
+Row level security applies to a login that does not own the tables and has no `BYPASSRLS`. If your server connects as the owner of the tables, or as a superuser, named rows do nothing. Migrate with the owner, and run the server with a second login that may only read and write rows.
 
 ## Requirements
 

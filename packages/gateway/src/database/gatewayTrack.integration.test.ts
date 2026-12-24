@@ -94,6 +94,34 @@ const createMigrator = ({ db }: Database) => {
   });
 };
 
+const readRowSecurity = async ({ db }: Database) =>
+  db
+    .withSchema(PG_CATALOG)
+    .$extendTables<{
+      pg_class: { relname: string; relnamespace: number; relrowsecurity: boolean };
+      pg_namespace: { nspname: string; oid: number };
+      pg_policies: { policyname: string; schemaname: string };
+    }>()
+    .selectNoFrom((eb) => [
+      eb
+        .selectFrom("pg_policies")
+        .select((policies) => policies.cast<number>(policies.fn.countAll(), "integer").as("count"))
+        .where("schemaname", "=", GATEWAY_SCHEMA)
+        .$asScalar()
+        .$notNull()
+        .as("policies"),
+      eb
+        .selectFrom("pg_class")
+        .innerJoin("pg_namespace", "pg_namespace.oid", "pg_class.relnamespace")
+        .select((tables) => tables.cast<number>(tables.fn.countAll(), "integer").as("count"))
+        .where("nspname", "=", GATEWAY_SCHEMA)
+        .where("relrowsecurity", "=", true)
+        .$asScalar()
+        .$notNull()
+        .as("protectedTables")
+    ])
+    .executeTakeFirstOrThrow();
+
 const readRolesAndBindings = async ({ db }: Database) => ({
   bindings: await gatewayTables(db)
     .selectFrom("role_bindings")
@@ -114,15 +142,21 @@ const readRoleSchema = async ({ db }: Database) => {
     pg_class: { oid: number; relname: string };
     pg_constraint: { conname: string; conrelid: number; oid: number };
   }>();
-  const columns = await catalogue
-    .selectFrom("pg_attribute")
-    .innerJoin("pg_class", "pg_class.oid", "pg_attribute.attrelid")
-    .select("attname")
-    .where("relname", "=", "roles")
-    .where("attisdropped", "=", false)
-    .where("attnum", ">", 0)
-    .orderBy("attnum")
-    .execute();
+  const { columns } = await catalogue
+    .selectNoFrom((eb) =>
+      array(
+        eb
+          .selectFrom("pg_attribute")
+          .innerJoin("pg_class", "pg_class.oid", "pg_attribute.attrelid")
+          // A `name`, which an array of does not read as text.
+          .select((attribute) => attribute.cast<string>("attname", "text").as("column"))
+          .where("relname", "=", "roles")
+          .where("attisdropped", "=", false)
+          .where("attnum", ">", 0)
+          .orderBy("attnum")
+      ).as("columns")
+    )
+    .executeTakeFirstOrThrow();
   const constraints = await catalogue
     .selectFrom("pg_constraint")
     .innerJoin("pg_class", "pg_class.oid", "pg_constraint.conrelid")
@@ -212,6 +246,19 @@ describe("gatewayTrack against Postgres", () => {
       seeded("migrator", "catalog:read"),
       seeded("viewer", "catalog:read")
     ]);
+  });
+
+  itWithDatabase("undoes its row security and protects the tables again", async ({ database: { db } }) => {
+    const migrator = createMigrator({ db });
+    await migrator.migrateToLatest();
+
+    await migrator.migrateDown();
+
+    expect(await readRowSecurity({ db })).toStrictEqual({ policies: 0, protectedTables: 0 });
+
+    await migrator.migrateToLatest();
+
+    expect(await readRowSecurity({ db })).toStrictEqual({ policies: 11, protectedTables: 7 });
   });
 
   itWithDatabase("down removes the schema, and up works again", async ({ database: { db } }) => {
@@ -313,9 +360,13 @@ describe("gatewayTrack against Postgres", () => {
 
       expect(await refusedBy(tables.deleteFrom("roles").where("id", "=", viewer))).toBe("role_bindings_role_fk");
       expect(await refusedBy(tables.deleteFrom("roles").where("id", "=", admin))).toBeNull();
-      expect(
-        await tables.selectFrom("role_permissions").select("permission").where("role_id", "=", admin).execute()
-      ).toStrictEqual([]);
+      const granted = await tables
+        .selectNoFrom((eb) =>
+          array(eb.selectFrom("role_permissions").select("permission").where("role_id", "=", admin)).as("permissions")
+        )
+        .executeTakeFirstOrThrow();
+
+      expect(granted).toStrictEqual({ permissions: [] });
     }
   );
 
@@ -394,10 +445,8 @@ describe("gatewayTrack against Postgres", () => {
     const applied = await migrator.migrateToLatest();
     const upgraded = await readRolesAndBindings({ db });
     const owners = await gatewayTables(db)
-      .selectFrom("roles")
-      .select("owner_scope_id as ownerScopeId")
-      .distinct()
-      .execute();
+      .selectNoFrom((eb) => array(eb.selectFrom("roles").select("owner_scope_id").distinct()).as("scopeIds"))
+      .executeTakeFirstOrThrow();
     const reversed = await migrator.migrateTo(BASELINE_MIGRATION);
     const downgraded = await readRolesAndBindings({ db });
     const reapplied = await migrator.migrateToLatest();
@@ -406,7 +455,7 @@ describe("gatewayTrack against Postgres", () => {
     expect(before.roles.map(({ name }) => name)).toStrictEqual(["admin", "migrator", "viewer"]);
     expect(before.bindings).toMatchObject([{ roleId: role_id, subject: "user:1" }]);
     expect([upgraded, downgraded, await readRolesAndBindings({ db })]).toStrictEqual([before, before, before]);
-    expect(owners).toStrictEqual([{ ownerScopeId: null }]);
+    expect(owners).toStrictEqual({ scopeIds: [null] });
   });
 
   itWithGateway("refuses down while a role has an owner, and changes nothing", async ({ database: { db } }) => {
@@ -426,13 +475,13 @@ describe("gatewayTrack against Postgres", () => {
 
     expect(reversed.error).toMatchObject({ constraint: "roles_owner_kind_unused_check" });
     expect(await readRoleSchema({ db })).toStrictEqual(before);
-    expect(
-      await tables
-        .selectFrom("roles")
-        .select("owner_scope_kind as ownerScopeKind")
-        .where("owner_scope_id", "=", SCOPE_ID)
-        .execute()
-    ).toHaveLength(2);
+    const owned = await tables
+      .selectNoFrom((eb) =>
+        array(eb.selectFrom("roles").select("owner_scope_kind").where("owner_scope_id", "=", SCOPE_ID)).as("kinds")
+      )
+      .executeTakeFirstOrThrow();
+
+    expect(owned.kinds).toHaveLength(2);
   });
 
   itWithDatabase("restores the columns and constraints of roles on the way down", async ({ database: { db } }) => {

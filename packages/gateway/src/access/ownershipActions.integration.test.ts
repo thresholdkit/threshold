@@ -142,8 +142,12 @@ describe("ownership transfers against Postgres", () => {
 
   itWithScopes(
     "keeps the key of the new owner whose revocation started during the transfer",
-    async ({ database: { db }, prepared: { alice, bob, owners, pauses, revoke, root, transferOn } }) => {
-      const { held, hold } = holdAfterKeyLock({ db, pauses });
+    async ({
+      database: { db },
+      server: { db: server },
+      prepared: { alice, bob, owners, pauses, revoke, root, transferOn }
+    }) => {
+      const { held, hold } = holdAfterKeyLock({ db: server, pauses });
 
       const answers = await raceWhileHeld({
         db,
@@ -192,8 +196,12 @@ describe("ownership transfers against Postgres", () => {
 
   itWithScopes(
     "refuses to give the old owner a board once the workspace's transfer is under way",
-    async ({ database: { db }, prepared: { alice, bob, carol, owners, pauses, transfer, transferOn } }) => {
-      const { held, hold } = holdAfterKeyLock({ db, pauses });
+    async ({
+      database: { db },
+      server: { db: server },
+      prepared: { alice, bob, carol, owners, pauses, transfer, transferOn }
+    }) => {
+      const { held, hold } = holdAfterKeyLock({ db: server, pauses });
 
       const answers = await raceWhileHeld({
         db,
@@ -226,8 +234,12 @@ describe("ownership transfers against Postgres", () => {
 
   itWithScopes(
     "refuses to create a card for the old owner once the workspace's transfer is under way",
-    async ({ database: { db }, prepared: { alice, bob, carol, createCard, owners, pauses, transferOn } }) => {
-      const { held, hold } = holdAfterKeyLock({ db, pauses });
+    async ({
+      database: { db },
+      server: { db: server },
+      prepared: { alice, bob, carol, createCard, owners, pauses, transferOn }
+    }) => {
+      const { held, hold } = holdAfterKeyLock({ db: server, pauses });
 
       const answers = await raceWhileHeld({
         db,
@@ -328,18 +340,18 @@ describe("ownership transfers against Postgres", () => {
 
   itWithScopes(
     "moves every scope of the old instance owner with the instance",
-    async ({ database: { db }, prepared: { alice, bob, owners, root, transfer } }) => {
+    async ({ database: { db }, server: { db: server }, prepared: { alice, bob, owners, root, transfer } }) => {
       await addMembers({ db, members: [bob], scopeId: null, scopeKind: "instance" });
 
       expect(await transfer({ by: root, target: "instance", to: bob.subject })).toStrictEqual(done);
-      expect(await instanceOwnerStore.ownerOf({ db, scopeId: INSTANCE_KIND })).toBe(bob.subject);
+      expect(await instanceOwnerStore.ownerOf({ db: server, scopeId: INSTANCE_KIND })).toBe(bob.subject);
       expect(await owners()).toMatchObject({ [OTHER_WORKSPACE_ID]: bob.subject, [WORKSPACE_ID]: alice.subject });
     }
   );
 
   itWithScopes(
     "lets one of two transfers of the instance win",
-    async ({ database: { db }, prepared: { alice, bob, pauses, root, transfer } }) => {
+    async ({ database: { db }, server: { db: server }, prepared: { alice, bob, pauses, root, transfer } }) => {
       await addMembers({ db, members: [alice, bob], scopeId: null, scopeKind: "instance" });
       const hold = createHold();
       // Boards move after the instance has its new owner, with nothing committed.
@@ -356,13 +368,13 @@ describe("ownership transfers against Postgres", () => {
       });
 
       expect(answers).toStrictEqual({ first: done, second: failed("owner_changed") });
-      expect(await instanceOwnerStore.ownerOf({ db, scopeId: INSTANCE_KIND })).toBe(alice.subject);
+      expect(await instanceOwnerStore.ownerOf({ db: server, scopeId: INSTANCE_KIND })).toBe(alice.subject);
     }
   );
 
   itWithScopes(
     "gives the instance away through its store from its owner only, and never within a scope",
-    async ({ database: { db }, prepared: { bob, carol, root } }) => {
+    async ({ database: { db }, server: { db: server }, prepared: { bob, carol, root } }) => {
       const move = async ({ from, within }: { from: Key; within: Nullable<{ id: string; kind: string }> }) =>
         db
           .transaction()
@@ -373,7 +385,7 @@ describe("ownership transfers against Postgres", () => {
       expect(await move({ from: root, within: { id: WORKSPACE_ID, kind: "workspace" } })).toStrictEqual([]);
       expect(await move({ from: carol, within: null })).toStrictEqual([]);
       expect(await move({ from: root, within: null })).toStrictEqual(["instance"]);
-      expect(await instanceOwnerStore.ownerOf({ db, scopeId: INSTANCE_KIND })).toBe(bob.subject);
+      expect(await instanceOwnerStore.ownerOf({ db: server, scopeId: INSTANCE_KIND })).toBe(bob.subject);
     }
   );
 

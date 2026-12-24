@@ -1,23 +1,23 @@
 // Only a server shows that the roles leave with the caller's transaction and that Postgres takes the ids made here.
-import { prepareStorage } from "@thresholdkit/postgres";
-import { withTestDatabase } from "@thresholdkit/postgres-testkit";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
 import { gatewayTables } from "../database/gatewayTables";
-import { gatewayTrack } from "../database/gatewayTrack";
+import { createItWithServer } from "../database/itWithServer.testUtils";
+import { array } from "../identity/expressions/array";
 import { createScopeRoles } from "./createScopeRoles";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const scope = { id: SCOPE_ID, kind: "workspace" };
 const roles = [{ name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" }];
 
+const itWithScopeKind = createItWithServer(async ({ database: { db } }) => {
+  await gatewayTables(db).insertInto("scope_kinds").values({ name: "workspace" }).execute();
+});
+
 describe("createScopeRoles against Postgres", () => {
-  it("keeps the roles of a committed transaction and none of a rolled back one", async () => {
-    await withTestDatabase(async ({ db }) => {
-      expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
-        ok: true
-      });
-      await gatewayTables(db).insertInto("scope_kinds").values({ name: "workspace" }).execute();
+  itWithScopeKind(
+    "keeps the roles of a committed transaction and none of a rolled back one",
+    async ({ database: { db }, server: { db: server } }) => {
       const readOwned = () =>
         gatewayTables(db)
           .selectFrom("roles")
@@ -26,7 +26,7 @@ describe("createScopeRoles against Postgres", () => {
           .where("owner_scope_id", "=", SCOPE_ID)
           .execute();
 
-      const rolledBack = db.transaction().execute(async (tx) => {
+      const rolledBack = server.transaction().execute(async (tx) => {
         await createScopeRoles({ roles, scope, tx });
         throw new Error("The scope was not created.");
       });
@@ -34,25 +34,26 @@ describe("createScopeRoles against Postgres", () => {
       await expect(rolledBack).rejects.toThrow("The scope was not created.");
       expect(await readOwned()).toStrictEqual([]);
 
-      await db.transaction().execute((tx) => createScopeRoles({ roles, scope, tx }));
+      await server.transaction().execute((tx) => createScopeRoles({ roles, scope, tx }));
 
       expect(await readOwned()).toStrictEqual([
         { name: "auditor", ownerScopeKind: "workspace", permission: "catalog:read" }
       ]);
 
       // Neither a role without permissions nor no role at all is an error.
-      await db.transaction().execute(async (tx) => {
+      await server.transaction().execute(async (tx) => {
         await createScopeRoles({ roles: [{ name: "empty", permissions: [], scopeKind: "workspace" }], scope, tx });
         await createScopeRoles({ roles: [], scope, tx });
       });
-      const names = await gatewayTables(db)
-        .selectFrom("roles")
-        .select("name")
-        .where("owner_scope_id", "=", SCOPE_ID)
-        .orderBy("name")
-        .execute();
+      const owned = await gatewayTables(db)
+        .selectNoFrom((eb) =>
+          array(eb.selectFrom("roles").select("name").where("owner_scope_id", "=", SCOPE_ID).orderBy("name")).as(
+            "names"
+          )
+        )
+        .executeTakeFirstOrThrow();
 
-      expect(names).toStrictEqual([{ name: "auditor" }, { name: "empty" }]);
-    });
-  });
+      expect(owned).toStrictEqual({ names: ["auditor", "empty"] });
+    }
+  );
 });

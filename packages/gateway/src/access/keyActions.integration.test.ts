@@ -5,8 +5,6 @@ import type { Kysely } from "kysely";
 import type { z } from "zod";
 
 import { defineEngine } from "@thresholdkit/engine";
-import { prepareStorage } from "@thresholdkit/postgres";
-import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Nullable } from "@thresholdkit/utilities";
 import { describe, expect, vi } from "vite-plus/test";
 
@@ -15,7 +13,7 @@ import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { clockTimestamp } from "../database/expressions/columnTypes";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
-import { gatewayTrack } from "../database/gatewayTrack";
+import { createItWithServer } from "../database/itWithServer.testUtils";
 import { findCaller } from "../identity/callerReader";
 import { createKey, isKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
@@ -63,10 +61,7 @@ const insertKey = async (db: Kysely<unknown>) => {
 };
 
 // A caller that owns the instance, and a workspace role.
-const prepare = async (db: Kysely<unknown>) => {
-  expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
-    ok: true
-  });
+const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unknown> }) => {
   const tables = gatewayTables(db);
   await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
   const caller = await insertKey(db);
@@ -77,7 +72,7 @@ const prepare = async (db: Kysely<unknown>) => {
     .returning("id")
     .executeTakeFirstOrThrow();
 
-  const door = defineTestDoor({ db });
+  const door = defineTestDoor({ db: server });
   const act = ({
     action,
     credential = caller.plaintext,
@@ -90,12 +85,23 @@ const prepare = async (db: Kysely<unknown>) => {
     target?: string;
   }) => door.act({ action, credential, input, requestId: "request", target });
   const create = (expiresAt?: string) => act({ action: "keys.create", input: { expiresAt, name: "deploy", roleId } });
-  const written = async () => {
-    const bindings = await tables.selectFrom("role_bindings").select("id").execute();
-    const keys = await tables.selectFrom("keys").select("id").execute();
-
-    return { bindings: bindings.length, keys: keys.length };
-  };
+  const written = async () =>
+    tables
+      .selectNoFrom((eb) => [
+        eb
+          .selectFrom("role_bindings")
+          .select((bindings) => bindings.cast<number>(bindings.fn.countAll(), "integer").as("count"))
+          .$asScalar()
+          .$notNull()
+          .as("bindings"),
+        eb
+          .selectFrom("keys")
+          .select((keys) => keys.cast<number>(keys.fn.countAll(), "integer").as("count"))
+          .$asScalar()
+          .$notNull()
+          .as("keys")
+      ])
+      .executeTakeFirstOrThrow();
 
   return { act, caller, create, roleId, written };
 };
@@ -105,7 +111,7 @@ const done = { result: { ok: true } };
 // The caller's own key only.
 const nothingWritten = { bindings: 0, keys: 1 };
 
-const itWithKeyCaller = createItWithDatabase(({ db }) => prepare(db));
+const itWithKeyCaller = createItWithServer(({ database, server }) => prepare({ db: database.db, server: server.db }));
 
 describe("key actions against Postgres", () => {
   itWithKeyCaller(
@@ -129,7 +135,7 @@ describe("key actions against Postgres", () => {
 
   itWithKeyCaller(
     "stores a key that opens what its role gives at the target, and keeps no plaintext",
-    async ({ database: { db }, prepared }) => {
+    async ({ database: { db }, server: { db: server }, prepared }) => {
       const { act, create, roleId } = prepared;
       const tables = gatewayTables(db);
       await tables.insertInto("role_permissions").values({ permission: "keys:manage", role_id: roleId }).execute();
@@ -144,7 +150,7 @@ describe("key actions against Postgres", () => {
       const scope = { id: WORKSPACE_ID, kind: "workspace" };
 
       expect(isKey(key)).toBe(true);
-      expect(await findCaller({ db, key })).toStrictEqual({
+      expect(await findCaller({ db: server, key })).toStrictEqual({
         boundRoles: [{ ownerScope: scope, permissions: ["keys:manage"], scope }],
         ownsInstance: false,
         subject: `key:${id}`
@@ -525,7 +531,7 @@ describe("key lists and revocations against Postgres", () => {
   // A key can be bound at hundreds of scopes, and asking about all of them at once would fill the pool's queue.
   itWithKeyCaller(
     "resolves the scopes of a key one at a time, each once, and stops at the first refusal",
-    async ({ database: { db }, prepared: { roleId } }) => {
+    async ({ database: { db }, server: { db: server }, prepared: { roleId } }) => {
       const [first, refusing, last] = [
         "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f21",
         "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f22",
@@ -561,7 +567,7 @@ describe("key lists and revocations against Postgres", () => {
 
         return workspaces.resolve(args);
       });
-      const door = defineTestDoor({ db, structure: { ...workspaces, resolve } });
+      const door = defineTestDoor({ db: server, structure: { ...workspaces, resolve } });
 
       const answer = await door.act({
         action: "keys.revoke",

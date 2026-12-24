@@ -2,13 +2,12 @@
 // its parameters.
 import type { Kysely } from "kysely";
 
-import { arrayAgg, prepareStorage } from "@thresholdkit/postgres";
-import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { arrayAgg } from "@thresholdkit/postgres";
 import { describe, expect } from "vite-plus/test";
 
 import { commitWhenBlocking } from "../access/blockedSessions.testUtils";
 import { gatewayTables } from "../database/gatewayTables";
-import { gatewayTrack } from "../database/gatewayTrack";
+import { createItWithServer } from "../database/itWithServer.testUtils";
 import { keySubject } from "./expressions/keySubject";
 import { createKey, hashKey } from "./keyFormat";
 import { lockKeys } from "./lockKeys";
@@ -58,11 +57,10 @@ const readUnlockedIds = async (db: Kysely<unknown>) => {
   return ids;
 };
 
+const itWithKeys = createItWithServer(async () => {});
+
 describe("lockKeys against Postgres", () => {
-  itWithDatabase("locks the keys in the order of their ids", async ({ database: { db } }) => {
-    expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
-      ok: true
-    });
+  itWithKeys("locks the keys in the order of their ids", async ({ database: { db }, server: { db: server } }) => {
     // Stored in an order that is neither ascending nor descending.
     await gatewayTables(db)
       .insertInto("keys")
@@ -85,7 +83,7 @@ describe("lockKeys against Postgres", () => {
       blocker,
       db,
       work: async () =>
-        db.transaction().execute(async (tx) => {
+        server.transaction().execute(async (tx) => {
           // An index scan sorts by id on its own. Without one, rows are read as they are stored.
           await tx
             .selectNoFrom((eb) =>
@@ -102,12 +100,9 @@ describe("lockKeys against Postgres", () => {
     expect(unlocked).toStrictEqual([FOURTH_ID]);
   });
 
-  itWithDatabase(
+  itWithKeys(
     "takes more keys than a statement can have parameters, and leaves out the revoked one",
-    async ({ database: { db } }) => {
-      expect(await prepareStorage({ components: [gatewayTrack], db, mode: "apply", scoping: null })).toMatchObject({
-        ok: true
-      });
+    async ({ database: { db }, server: { db: server } }) => {
       const subjects = await insertKeys(db);
       const [revoked = createKeySubject("none")] = subjects;
       await gatewayTables(db)
@@ -116,7 +111,7 @@ describe("lockKeys against Postgres", () => {
         .where("id", "=", keyIdFrom(revoked))
         .execute();
 
-      const live = await db.transaction().execute(async (tx) => lockKeys({ subjects, tx }));
+      const live = await server.transaction().execute(async (tx) => lockKeys({ subjects, tx }));
 
       expect(live.size).toBe(KEY_COUNT - 1);
       expect(live.has(revoked)).toBe(false);

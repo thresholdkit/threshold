@@ -133,7 +133,7 @@ const listBoards = defineAction({
 
 ### Run a request
 
-`defineDoor` takes the composition, the database that holds the gateway's tables, and the engine from `defineEngine`. Its `db` handle must reach the `gateway` schema that `gatewayTrack` prepared.
+`defineDoor` takes the composition, the database that holds the gateway's tables, and the engine from `defineEngine`. Its `db` handle must reach the `gateway` schema that `gatewayTrack` prepared, with [a login of the server's own](#protect-the-gateway-tables).
 
 ```ts
 import type { Kysely } from "kysely";
@@ -553,7 +553,7 @@ const created = await writeTransaction({
 
 ### Create the first owner
 
-`bootstrapOwner` makes the instance's first owner. Call it at startup, after `prepareStorage`, on a database connection that may write the `gateway` tables:
+`bootstrapOwner` makes the instance's first owner. Call it at startup, after `prepareStorage`, on a connection of the [login that owns the tables](#protect-the-gateway-tables). Postgres refuses the server's login with `42501`, before anything is written or delivered:
 
 ```ts
 const result = await bootstrapOwner({
@@ -596,7 +596,7 @@ Once there is an owner, `seedKeyHash` is ignored: changing it does not move the 
 
 ### Recover ownership
 
-`recoverOwner` is the way back in when the instance owner's key is lost, unusable or has leaked. It asks for no caller: whoever can write to the `gateway` tables and the tables of your owner stores is the authority. Call it on an instance whose tables are up to date, with the servers running or stopped:
+`recoverOwner` is the way back in when the instance owner's key is lost, unusable or has leaked. It asks for no caller: whoever holds the [login that owns the tables](#protect-the-gateway-tables) is the authority. That login must also reach the tables of your owner stores, and no row level security may apply to it there. With the server's login, Postgres refuses with `42501` and nothing changes. Call it on an instance whose tables are up to date, with the servers running or stopped:
 
 ```ts
 const result = await recoverOwner({ composition: app, db, deliver, revokeOthers: true });
@@ -620,6 +620,42 @@ It makes a new key without bindings, makes it the instance owner, and moves to i
 `deliver` is as in [`bootstrapOwner`](#create-the-first-owner): it is called once, with the only copy of the key, as the last step before the commit, and if it throws, nothing has changed. While it runs, the transaction holds the instance owner's row: grants and key creation at the instance wait behind it, and so do transfers of the instance and any transfer or creation whose new owner is bound at it. No timeout applies by default, so give it a time limit of its own. If the commit fails after `deliver`, the recovery may or may not have happened. Keep the delivered key until you have tried it.
 
 Postgres may abort a recovery with a deadlock error (`40P01`) when it meets other writes. Nothing is half done then, and running it again works.
+
+### Protect the gateway tables
+
+`gatewayTrack` turns on row level security for the tables of the `gateway` schema. Each query of the gateway names the rows that it works with, and Postgres shows it no others, so a query that forgets a condition cannot reach the rows of another caller or scope. A query that names no row of a table fails.
+
+Row level security does not apply to the owner of a table, to a superuser or to a login with `BYPASSRLS`. **A server that connects with such a login is not protected, and nothing warns about it.** Use two logins:
+
+- **The owner of the tables** migrates with `prepareStorage`, and runs `bootstrapOwner` and `recoverOwner`.
+- **The server's login** serves requests: `defineDoor`, its actions and `createScopeRoles`.
+
+The server's login needs these rights on the `gateway` schema. Here `threshold_owner` owns the tables and `threshold_server` is the server's login:
+
+```sql
+grant usage on schema gateway to threshold_server;
+grant select, insert, update, delete on all tables in schema gateway to threshold_server;
+alter default privileges for role threshold_owner in schema gateway
+  grant select, insert, update, delete on tables to threshold_server;
+```
+
+It needs rights on the `engine` schema and on your own schemas too. A server that runs `prepareStorage` in `check` mode with its own login also reads the migration ledger:
+
+```sql
+grant usage on schema threshold_migrations to threshold_server;
+grant select on all tables in schema threshold_migrations to threshold_server;
+alter default privileges for role threshold_owner in schema threshold_migrations
+  grant select on tables to threshold_server;
+```
+
+The package exports no way to name rows, so your server reads the gateway tables through its functions and not through queries of its own.
+
+`prepareStorage` compares the row level security of the schema with what this version expects, and refuses with `row_security_mismatch` when a policy is missing, changed or added, when a table has it off, or when the schema has a table of another origin. It repairs nothing.
+
+**When you upgrade** a database that has the gateway tables:
+
+- A server of an earlier version names no rows, so once the migration has run, every one of its requests fails, unless it connects with a login that is not protected. To go back to an earlier version, reverse the migration first: the earlier version starts on the newer database, and then fails.
+- The migration locks the tables, and can deadlock with servers that run beside it. Postgres then cancels it (`40P01`) or a request. A cancelled migration has changed nothing: run it again, or stop the servers first.
 
 ### Add tenants
 
@@ -771,12 +807,12 @@ The load-time messages are:
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 - Zod 4 is a dependency and is installed with this package.
-- PostgreSQL 15 or later for `gatewayTrack`. Prepare it with `prepareStorage` from `@thresholdkit/postgres` before any access table is used. The track also seeds the `instance` scope kind, five permissions and three predefined roles (`admin`, `migrator`, `viewer`).
+- PostgreSQL 15 or later for `gatewayTrack`. Prepare it with `prepareStorage` from `@thresholdkit/postgres` before any access table is used, with [two database logins](#protect-the-gateway-tables). The track also seeds the `instance` scope kind, five permissions and three predefined roles (`admin`, `migrator`, `viewer`).
 - `ok` and `nook` come from `@thresholdkit/utilities`, and tenant types from `@thresholdkit/postgres`. Install both in the app, and `@thresholdkit/engine` to create the engine that the Door uses.
 
 ## Integration tests
 
-The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container.
+The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL, the last two with a login that does not own the tables. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container.
 
 ## Related packages
 

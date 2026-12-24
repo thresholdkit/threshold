@@ -25,3 +25,7 @@ export const transferAllFromOneOwner = defineOwnerStore({
 export const instanceWithin = ({ store, tx }: { store: OwnerStore; tx: Transaction<unknown> }) =>
   // @ts-expect-error the instance is inside no scope; `null` says everywhere
   store.transferAll({ previousOwners: ["key:1"], to: "key:2", tx, within: { kind: "instance" } });
+
+export const readerPassedIn = ({ store, tx }: { store: OwnerStore; tx: Transaction<unknown> }) =>
+  // @ts-expect-error a finished store hands `transferAll` its own `ownedBy`, so a caller has none to give
+  store.transferAll({ ownedBy: store.ownedBy, previousOwners: ["key:1"], to: "key:2", tx, within: null });

@@ -5,7 +5,7 @@ import { expectTypeOf } from "vite-plus/test";
 
 import type { Subject } from "../identity/subject";
 
-import { defineOwnerStore } from "./defineOwnerStore";
+import { type OwnerReader, type OwnerStore, defineOwnerStore } from "./defineOwnerStore";
 
 export const accepted = defineOwnerStore({
   ownedBy: async ({ subjects }) => {
@@ -24,10 +24,18 @@ export const accepted = defineOwnerStore({
 
     return ok();
   },
-  transferAll: async ({ previousOwners, within }) => {
+  transferAll: async ({ ownedBy, previousOwners, tx, within }) => {
+    expectTypeOf(ownedBy).toEqualTypeOf<OwnerReader["ownedBy"]>();
     expectTypeOf(previousOwners).toEqualTypeOf<readonly Subject[]>();
     expectTypeOf(within).toEqualTypeOf<Nullable<{ id: string; kind: string }>>();
 
-    return [];
+    return ownedBy({ db: tx, subjects: previousOwners });
   }
 });
+
+// A finished store is called without `ownedBy`, and is an `OwnerStore` like a hand-written one.
+expectTypeOf(accepted).toEqualTypeOf<OwnerStore>();
+export const transferredAll = ({ tx }: { tx: Transaction<unknown> }) =>
+  accepted.transferAll({ previousOwners: ["key:1"], to: "key:2", tx, within: null });
+
+export const redefined = ({ store }: { store: OwnerStore }) => defineOwnerStore(store);

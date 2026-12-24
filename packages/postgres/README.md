@@ -67,6 +67,7 @@ await db.destroy();
 | Export                                              | What it does                                                                                                    |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `createPool({ connection, limits, password })`      | Creates a `pg` pool. The `password` function runs for each new connection                                       |
+| `prepared(query)`                                   | Marks a select for the pool to [prepare](#prepared-statements)                                                  |
 | `prepareStorage({ components, db, mode, scoping })` | Checks or applies pending migrations for the tracks. `mode` is `reconcileModes.check` or `reconcileModes.apply` |
 | `migrateTracks`, `preflight`                        | Applies the migrations of each track; checks the state of each track's ledger                                   |
 | `createTenantStorage({ binding, pool, schema })`    | Builds the engine's `EngineStorage` port on a pool                                                              |
@@ -78,6 +79,26 @@ await db.destroy();
 | `anyOf(values)`                                     | `any($1)`: matches a column against a list sent as one parameter                                                |
 | `arrayAgg(expression)`                              | A Kysely aggregate: the values in one array, `[]` for no rows                                                   |
 | `jsonObjectAgg({ key, value })`                     | A Kysely aggregate: one object from two columns, `{}` for no rows                                               |
+
+### Prepared statements
+
+A pool from `createPool` prepares the queries that `prepared` marks, so Postgres can keep their plan for the connection. It prepares nothing else:
+
+```ts
+import { prepared } from "@thresholdkit/postgres";
+
+const board = await prepared(db.selectFrom("boards").select("owner").where("id", "=", id)).executeTakeFirst();
+```
+
+Mark a query only when its SQL text never varies, whatever its values. Every text is one more statement on every connection, so do not mark a query with a list that changes length (`in` with a list; `anyOf` is one parameter), with conditions added per call, or with a schema name that changes. Mark the query that you execute with `execute`, `executeTakeFirst` or `executeTakeFirstOrThrow`, not a subquery of it. `pool.query`, callbacks, config objects and cursors are never prepared.
+
+Postgres refuses a prepared statement when a column of its result changed type, when the session no longer has it, or when the session already has its name. It does so before anything runs, so the pool sends the query once more without preparing it, and prepares that SQL no more until you create a new pool. Inside a transaction there is no second try: the transaction fails once with the first error. To log these fallbacks, pass `onPrepareFallback`. It gets the Postgres error and the SQL text, without the parameter values.
+
+Pass `prepareStatements: false` to `createPool` to prepare nothing.
+
+Behind PgBouncer in transaction mode, set `max_prepared_statements` above 0. With 0, switch preparing off, or leave the fallback to take over, at the price of some transactions failing once. After a column of a marked query changes type, run `RECONNECT` on PgBouncer, then restart the app: PgBouncer keeps the old statement until then. Managed poolers are untested.
+
+### Lists and aggregates
 
 Use `anyOf` to match a column against a list. `in` sends one parameter per value, and a statement has at most 65,535:
 

@@ -8,6 +8,8 @@ export * from "./tracks/ledgers";
 export * from "./locks/lockRegistry";
 export * from "./tracks/migrateTracks";
 export * from "./connections/pools";
+export type { PrepareFallback, PrepareFallbackHook } from "./connections/prepareMarked";
+export * from "./expressions/prepared";
 export * from "./tracks/preflight";
 export * from "./tracks/prepareStorage";
 export * from "./tenants/storageHooks";

@@ -67,8 +67,9 @@ const readOwner = async ({ db, id }: { db: Kysely<Tables>; id: number }) =>
   prepared(ownerQuery({ db, id })).executeTakeFirstOrThrow();
 
 const readStatements = async (db: Kysely<Tables>) => {
+  // Only those that the driver prepared, not those of a `prepare` statement.
   const { rows } = await sql<{ name: string; runs: number }>`
-    select name, (generic_plans + custom_plans)::int as runs from pg_prepared_statements
+    select name, (generic_plans + custom_plans)::int as runs from pg_prepared_statements where not from_sql
   `.execute(db);
 
   return rows;
@@ -295,4 +296,74 @@ describe("a pool from createPool", () => {
 
     expect(onPrepareFallback).not.toHaveBeenCalled();
   });
+
+  // Each raises the code and routine of a refusal from a statement that the query's function runs itself.
+  itWithBoards.for([
+    { code: "0A000", nested: "a stale statement", statement: "execute stale" },
+    { code: "26000", nested: "a missing statement", statement: "execute missing" },
+    { code: "42P05", nested: "a taken name", statement: "prepare stale as select 1" }
+  ])("runs a marked query once when its own function fails on $nested", async ({ code, statement }, { database }) => {
+    const onPrepareFallback = vi.fn<PrepareFallbackHook>();
+    await sql`create sequence runs`.execute(database.db);
+    // A sequence keeps its value when the statement fails, so it counts how often the function ran.
+    await sql`
+      create function count_and_fail() returns int language plpgsql as
+      $$ begin perform nextval('runs'); execute ${sql.lit(statement)}; return 1; end $$
+    `.execute(database.db);
+
+    await withPreparingPool({
+      connection: database.connection,
+      onPrepareFallback,
+      run: async ({ db }) => {
+        await sql`prepare stale as select owner from boards`.execute(db);
+        await widenOwner(database.db);
+
+        await expect(
+          prepared(db.selectNoFrom((eb) => eb.fn<number>("count_and_fail", []).as("value"))).execute()
+        ).rejects.toMatchObject({ code });
+        expect(await readStatements(db)).toHaveLength(1);
+      }
+    });
+
+    const { rows } = await sql`select last_value::int as runs from runs`.execute(database.db);
+    expect(rows).toStrictEqual([{ runs: 1 }]);
+    expect(onPrepareFallback).not.toHaveBeenCalled();
+  });
+
+  itWithBoards(
+    "fails a refused query of queued transaction commands, and commits none of them",
+    async ({ database }) => {
+      const onPrepareFallback = vi.fn<PrepareFallbackHook>();
+
+      await withPreparingPool({
+        connection: database.connection,
+        onPrepareFallback,
+        run: async ({ db, pool }) => {
+          const { parameters, sql: text } = prepared(ownerQuery({ db, id: 1 })).compile();
+          const insert = db.insertInto("boards").values({ divisor: 1, id: 4, owner: "alan" }).compile();
+          const client = await pool.connect();
+
+          try {
+            await client.query(text, [...parameters]);
+            await widenOwner(database.db);
+            const outcomes = await Promise.allSettled([
+              client.query("begin"),
+              client.query(insert.sql, [...insert.parameters]),
+              client.query(text, [...parameters]),
+              client.query("commit")
+            ]);
+            const [read, commit] = outcomes.slice(2);
+
+            expect(read).toMatchObject({ reason: { code: "0A000" }, status: "rejected" });
+            expect(commit).toMatchObject({ status: "fulfilled", value: { command: "ROLLBACK" } });
+          } finally {
+            client.release();
+          }
+
+          expect(await ownerQuery({ db, id: 4 }).execute()).toStrictEqual([]);
+          expect(onPrepareFallback).toHaveBeenCalledTimes(1);
+        }
+      });
+    }
+  );
 });

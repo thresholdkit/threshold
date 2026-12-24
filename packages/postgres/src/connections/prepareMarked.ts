@@ -18,18 +18,18 @@ const NAME_REFUSALS: ReadonlySet<string> = new Set([
   "26000:FetchPreparedStatement",
   "42P05:StorePreparedStatement"
 ]);
-const ABORTED_TRANSACTION_CODE = "25P02";
+// pg's transaction status of a session that is in no transaction block.
+const NO_TRANSACTION_STATUS = "I";
 
 // The name comes from the text alone, so a pooler that moves a client to another server session can only meet the same
 // statement under it, and pg never sees one name with two texts.
 const statementName = (text: string) =>
   `${NAME_PREFIX}${createHash("sha256").update(text).digest("hex").slice(0, NAME_HASH_LENGTH)}`;
 
+// A function that the statement calls can raise the same code and routine for a statement of its own, after it has done
+// work. Such an error carries the function as its context, in `where`, and a refusal of the statement itself has none.
 const isNameRefusal = (error: unknown): error is DatabaseError =>
-  error instanceof DatabaseError && NAME_REFUSALS.has(`${error.code}:${error.routine}`);
-
-const isAbortedTransaction = (error: unknown) =>
-  error instanceof DatabaseError && error.code === ABORTED_TRANSACTION_CODE;
+  error instanceof DatabaseError && error.where === undefined && NAME_REFUSALS.has(`${error.code}:${error.routine}`);
 
 export const createStatementPreparer = ({ onFallback }: { onFallback?: PrepareFallbackHook }) => {
   // Shared by the pool's clients. Only marked texts get in, and those are fixed, so it cannot outgrow the marked queries.
@@ -55,12 +55,14 @@ export const createStatementPreparer = ({ onFallback }: { onFallback?: PrepareFa
         unnamed.add(text);
         report({ error, text }).catch(() => undefined);
 
-        try {
-          return await send(text, values);
-        } catch (retryError) {
-          // In a transaction the refusal has already aborted it, so the retry only says that. The first error says why.
-          throw isAbortedTransaction(retryError) ? error : retryError;
+        // Inside a transaction the refusal has aborted it. A second try would fail, or, when a `commit` is already queued,
+        // run after the rollback and hide that the transaction's writes are lost. The status may still be the one from
+        // before this statement, which tells the same: whether it was sent inside a transaction.
+        if (client.getTransactionStatus() !== NO_TRANSACTION_STATUS) {
+          throw error;
         }
+
+        return send(text, values);
       }
     };
 

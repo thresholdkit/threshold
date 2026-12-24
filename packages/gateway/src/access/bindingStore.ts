@@ -7,11 +7,12 @@ import type { GatewayDB } from "../database/gatewayDb";
 import type { Subject } from "../identity/subject";
 import type { ScopeRef } from "../structure/defineStructure";
 
+import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "../identity/expressions/array";
 import { type ScopeWithId, storedScopeIdOf } from "../structure/scopeId";
 import { accessErrorCodes } from "./accessErrorCodes";
-import { BOUND_ROLE_CONSTRAINT, isUnownedOrOwnedBy } from "./roleStore";
+import { BOUND_ROLE_CONSTRAINT, isUnownedOrOwnedBy, namedRolesOf } from "./roleStore";
 
 // Bound at exactly this scope. `is` and `=`, so the index on the scope id is used.
 export const isAt = (scope: ScopeRef) => (eb: ExpressionBuilder<GatewayDB, "role_bindings">) => {
@@ -23,6 +24,13 @@ export const isAt = (scope: ScopeRef) => (eb: ExpressionBuilder<GatewayDB, "role
   ]);
 };
 
+// The list that opens the bindings at exactly this scope.
+export const namedBindingsAt = (scope: ScopeRef) => {
+  const scopeId = storedScopeIdOf(scope);
+
+  return scopeId === null ? ({ binding_instance: true } as const) : { binding_scopes: [scopeId] };
+};
+
 // A role without an owner, or owned by a scope in the chain. Any other role answers like a missing one.
 export const readGrantableRole = async ({
   ownerScopes,
@@ -32,21 +40,38 @@ export const readGrantableRole = async ({
   ownerScopes: readonly ScopeWithId[];
   roleId: string;
   tx: Transaction<unknown>;
-}) =>
-  gatewayTables(tx)
-    .selectFrom("roles")
-    .select((eb) => [
-      "roles.scope_kind as scopeKind",
-      array(
-        eb
-          .selectFrom("role_permissions")
-          .select("role_permissions.permission")
-          .whereRef("role_permissions.role_id", "=", "roles.id")
-      ).as("permissions")
-    ])
-    .where("roles.id", "=", roleId)
-    .where(isUnownedOrOwnedBy(ownerScopes))
-    .executeTakeFirst();
+}) => {
+  // Never the requested id as a list: it would open a role of another scope.
+  const [role] = await gatewayRows.readNamed({
+    db: tx,
+    named: namedRolesOf(ownerScopes),
+    query: (db) =>
+      gatewayRows.nameFound({
+        as: "role",
+        db,
+        found: gatewayTables(db)
+          .selectFrom("roles")
+          .select(["roles.id", "roles.scope_kind as scopeKind"])
+          .where("roles.id", "=", roleId)
+          .where(isUnownedOrOwnedBy(ownerScopes)),
+        named: { granted_roles: "id" },
+        read: (found) =>
+          gatewayTables(db)
+            .selectFrom(found.as("role"))
+            .select((eb) => [
+              "role.scopeKind",
+              array(
+                eb
+                  .selectFrom("role_permissions")
+                  .select("role_permissions.permission")
+                  .whereRef("role_permissions.role_id", "=", "role.id")
+              ).as("permissions")
+            ])
+      })
+  });
+
+  return role;
+};
 
 export const insertBinding = async ({
   roleId,
@@ -60,12 +85,17 @@ export const insertBinding = async ({
   tx: Transaction<unknown>;
 }) => {
   try {
-    const inserted = await gatewayTables(tx)
-      .insertInto("role_bindings")
-      .values({ role_id: roleId, scope_id: storedScopeIdOf(scope), scope_kind: scope.kind, subject })
-      .onConflict((conflict) => conflict.constraint("role_bindings_subject_role_id_scope_id_unique").doNothing())
-      .returning("id")
-      .executeTakeFirst();
+    const inserted = await gatewayRows.withNamed({
+      db: tx,
+      named: namedBindingsAt(scope),
+      run: (named) =>
+        gatewayTables(named)
+          .insertInto("role_bindings")
+          .values({ role_id: roleId, scope_id: storedScopeIdOf(scope), scope_kind: scope.kind, subject })
+          .onConflict((conflict) => conflict.constraint("role_bindings_subject_role_id_scope_id_unique").doNothing())
+          .returning("id")
+          .executeTakeFirst()
+    });
 
     return inserted === undefined ? nook({ code: accessErrorCodes.conflict }) : ok({ id: inserted.id });
   } catch (error) {
@@ -87,20 +117,36 @@ export const readBoundRole = async ({
   bindingId: string;
   scope: ScopeRef;
   tx: Transaction<unknown>;
-}) =>
-  gatewayTables(tx)
-    .selectFrom("role_bindings")
-    .select((eb) =>
-      array(
-        eb
-          .selectFrom("role_permissions")
-          .select("role_permissions.permission")
-          .whereRef("role_permissions.role_id", "=", "role_bindings.role_id")
-      ).as("permissions")
-    )
-    .where("role_bindings.id", "=", bindingId)
-    .where(isAt(scope))
-    .executeTakeFirst();
+}) => {
+  const [role] = await gatewayRows.readNamed({
+    db: tx,
+    named: namedBindingsAt(scope),
+    query: (db) =>
+      gatewayRows.nameFound({
+        as: "binding",
+        db,
+        found: gatewayTables(db)
+          .selectFrom("role_bindings")
+          .select("role_bindings.role_id as roleId")
+          .where("role_bindings.id", "=", bindingId)
+          .where(isAt(scope)),
+        named: { granted_roles: "roleId" },
+        read: (binding) =>
+          gatewayTables(db)
+            .selectFrom(binding.as("binding"))
+            .select((eb) =>
+              array(
+                eb
+                  .selectFrom("role_permissions")
+                  .select("role_permissions.permission")
+                  .whereRef("role_permissions.role_id", "=", "binding.roleId")
+              ).as("permissions")
+            )
+      })
+  });
+
+  return role;
+};
 
 export const deleteBinding = async ({
   bindingId,
@@ -111,12 +157,17 @@ export const deleteBinding = async ({
   scope: ScopeRef;
   tx: Transaction<unknown>;
 }) => {
-  const deleted = await gatewayTables(tx)
-    .deleteFrom("role_bindings")
-    .where("role_bindings.id", "=", bindingId)
-    .where(isAt(scope))
-    .returning("id")
-    .executeTakeFirst();
+  const deleted = await gatewayRows.withNamed({
+    db: tx,
+    named: namedBindingsAt(scope),
+    run: (named) =>
+      gatewayTables(named)
+        .deleteFrom("role_bindings")
+        .where("role_bindings.id", "=", bindingId)
+        .where(isAt(scope))
+        .returning("id")
+        .executeTakeFirst()
+  });
 
   // Another request removed it after it was read.
   return deleted === undefined ? nook({ code: accessErrorCodes.bindingNotFound }) : ok();
@@ -131,22 +182,30 @@ export const hasBindingAt = async ({
   scope: ScopeRef;
   subject: Subject;
 }) => {
-  const binding = await gatewayTables(db)
-    .selectFrom("role_bindings")
-    .select("id")
-    .where("subject", "=", subject)
-    .where(isAt(scope))
-    .limit(1)
-    .executeTakeFirst();
+  const bindings = await gatewayRows.readNamed({
+    db,
+    named: { binding_subjects: [subject] },
+    query: (named) =>
+      gatewayTables(named)
+        .selectFrom("role_bindings")
+        .select("id")
+        .where("subject", "=", subject)
+        .where(isAt(scope))
+        .limit(1)
+  });
 
-  return binding !== undefined;
+  return bindings.length > 0;
 };
 
 export const listBindings = async ({ db, scope }: { db: Kysely<unknown>; scope: ScopeRef }) =>
-  gatewayTables(db)
-    .selectFrom("role_bindings")
-    .select(["id", "role_id as roleId", "subject"])
-    .where(isAt(scope))
-    .orderBy("subject")
-    .orderBy("id")
-    .execute();
+  gatewayRows.readNamed({
+    db,
+    named: namedBindingsAt(scope),
+    query: (named) =>
+      gatewayTables(named)
+        .selectFrom("role_bindings")
+        .select(["id", "role_id as roleId", "subject"])
+        .where(isAt(scope))
+        .orderBy("subject")
+        .orderBy("id")
+  });

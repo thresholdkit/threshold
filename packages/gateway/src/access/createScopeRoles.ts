@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import type { ScopeWithId } from "../structure/scopeId";
 
+import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 
 type NewScopeRole = { name: string; permissions: readonly string[]; scopeKind: string };
@@ -23,29 +24,35 @@ export const createScopeRoles = async ({
     return;
   }
 
-  const tables = gatewayTables(tx);
   // Ids are made here, so the permissions need no lookup of the inserted roles.
   const identified = roles.map((role) => ({ ...role, id: randomUUID() }));
-
-  await tables
-    .insertInto("roles")
-    .values(
-      identified.map(({ id, name, scopeKind }) => ({
-        id,
-        name,
-        owner_scope_id: scope.id,
-        owner_scope_kind: scope.kind,
-        predefined: true,
-        scope_kind: scopeKind
-      }))
-    )
-    .execute();
-
   const rolePermissions = identified.flatMap(({ id, permissions }) =>
     permissions.map((permission) => ({ permission, role_id: id }))
   );
 
-  if (rolePermissions.length > 0) {
-    await tables.insertInto("role_permissions").values(rolePermissions).execute();
-  }
+  await gatewayRows.withNamed({
+    db: tx,
+    named: { granted_roles: identified.map(({ id }) => id), role_owners: [scope.id] },
+    run: async (named) => {
+      const tables = gatewayTables(named);
+
+      await tables
+        .insertInto("roles")
+        .values(
+          identified.map(({ id, name, scopeKind }) => ({
+            id,
+            name,
+            owner_scope_id: scope.id,
+            owner_scope_kind: scope.kind,
+            predefined: true,
+            scope_kind: scopeKind
+          }))
+        )
+        .execute();
+
+      if (rolePermissions.length > 0) {
+        await tables.insertInto("role_permissions").values(rolePermissions).execute();
+      }
+    }
+  });
 };

@@ -7,6 +7,7 @@ import type { Composition } from "../composition/defineThresholdComposition";
 import type { DeliverRootKey } from "./bootstrapOwner";
 
 import { toOwnerStores } from "../authorization/authorizer";
+import { turnRowSecurityOff } from "../database/turnRowSecurityOff";
 import { createKey } from "../identity/keyFormat";
 import { lockKeys, splitSubjects } from "../identity/lockKeys";
 import { createKeySubject, type Subject } from "../identity/subject";
@@ -52,7 +53,8 @@ const ownsAny = async ({
 // The way back in when no key that can act owns the instance, or when one that does has leaked. It makes a new key the
 // instance owner and moves to it every scope that the old owner held; with `revokeOthers`, also those of every live key
 // bound at the instance, and it revokes them and the old owner's key. Database access is the authority: there is no
-// caller. Postgres may end it with a deadlock error, having changed nothing, and it can then be run again.
+// caller, and `db` logs in as the owner of the tables. Postgres may end it with a deadlock error, having changed
+// nothing, and it can then be run again.
 export const recoverOwner = async ({
   composition: { modules, structure },
   db,
@@ -72,6 +74,8 @@ export const recoverOwner = async ({
   return writeTransaction<RecoverOutput>({
     db,
     run: async (tx) => {
+      // Before anything: the server's login would find no key to revoke and report success.
+      await turnRowSecurityOff({ tx });
       // First in the lock order: until the commit, nothing gives access at the instance, or makes a key that has such
       // access an owner.
       await lockInstance({ tx });

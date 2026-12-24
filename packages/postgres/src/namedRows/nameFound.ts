@@ -5,7 +5,7 @@ import type { NamedType, namedTypes } from "./namedRowPolicy";
 
 import { columnValues, cteRows } from "./expressions/namedSettings";
 import { type ListDefinition, nameLists, namingStyles } from "./listSettings";
-import { ROWS, readAfterNaming } from "./readAfterNaming";
+import { NAMED, ROWS, readAfterNaming } from "./readAfterNaming";
 
 type ColumnValue = { bytea: Buffer; uuid: string; varchar: string };
 
@@ -52,6 +52,11 @@ export const defineNameFound =
     named: FoundColumns<Names, NoInfer<Found>>;
     read: (found: AliasableExpression<Found>) => SelectQueryBuilder<DB, TB, Row>;
   }): SelectQueryBuilder<{ [ROWS]: Row }, typeof ROWS, Row> => {
+    // Postgres refuses two CTEs of one name.
+    if (as === NAMED) {
+      throw new TypeError(`nameFound cannot call its found rows ${NAMED}, the name of the step that names them`);
+    }
+
     const columns: Readonly<Record<string, string | undefined>> = named;
     const values = new Map(
       Object.entries(columns).flatMap(([list, column]) =>

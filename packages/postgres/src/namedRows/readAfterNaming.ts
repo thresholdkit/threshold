@@ -4,7 +4,7 @@ import { noRowsSkippedAfter } from "./expressions/namedSettings";
 
 export const ROWS = "rows";
 // The CTE that names the rows. A query must not read a table of this name, which the CTE would hide.
-const NAMED = "threshold_named_rows";
+export const NAMED = "threshold_named_rows";
 
 // Table names that are only known at run time.
 type Ctes = Record<string, Record<string, unknown>>;

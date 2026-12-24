@@ -158,6 +158,50 @@ describe("nameFound", () => {
     expect(await failureCodeOf(read)).toBe("22P02");
   });
 
+  const titleAs = ({ as, db }: { as: string; db: Kysely<unknown> }) =>
+    boardRows.nameFound({
+      as,
+      db,
+      found: invitesOf({ db, token: IDEAS_TOKEN }),
+      named: { board_ids: "boardId" },
+      read: () => boardsOf(db).selectFrom("boards").select("title")
+    });
+
+  itWithBoards("can call its found rows as it calls its own subquery", async ({ runtime }) => {
+    const titles = await boardRows.readNamed({
+      db: runtime,
+      named: { token_hashes: [IDEAS_TOKEN] },
+      query: (db) => titleAs({ as: "rows", db })
+    });
+
+    expect(titles).toStrictEqual([{ title: "ideas" }]);
+  });
+
+  itWithBoards.for([
+    ["a call", false],
+    ["a nested call", true]
+  ] as const)(
+    "refuses the name of its own naming step for the found rows of %s",
+    async ([_case, nested], { runtime }) => {
+      const read = boardRows.readNamed({
+        db: runtime,
+        named: { token_hashes: [IDEAS_TOKEN] },
+        query: (db) =>
+          nested
+            ? boardRows.nameFound({
+                as: "invite",
+                db,
+                found: invitesOf({ db, token: IDEAS_TOKEN }),
+                named: { board_ids: "boardId" },
+                read: () => titleAs({ as: "threshold_named_rows", db })
+              })
+            : titleAs({ as: "threshold_named_rows", db })
+      });
+
+      await expect(read).rejects.toThrow(TypeError);
+    }
+  );
+
   itWithBoards.for([
     ["outside a transaction", false],
     ["inside a transaction", true]

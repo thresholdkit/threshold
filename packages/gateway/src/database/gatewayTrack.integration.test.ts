@@ -94,12 +94,12 @@ const createMigrator = ({ db }: Database) => {
 const readRolesAndBindings = async ({ db }: Database) => ({
   bindings: await gatewayTables(db)
     .selectFrom("role_bindings")
-    .select(["id", "role_id", "scope_id", "scope_kind", "subject"])
+    .select(["id", "role_id as roleId", "scope_id as scopeId", "scope_kind as scopeKind", "subject"])
     .orderBy("subject")
     .execute(),
   roles: await gatewayTables(db)
     .selectFrom("roles")
-    .select(["id", "name", "predefined", "scope_kind"])
+    .select(["id", "name", "predefined", "scope_kind as scopeKind"])
     .orderBy("name")
     .execute()
 });
@@ -189,7 +189,7 @@ describe("gatewayTrack against Postgres", () => {
     const rows = await gatewayTables(db)
       .selectFrom("roles")
       .innerJoin("role_permissions", "role_permissions.role_id", "roles.id")
-      .select(["name", "permission", "predefined", "scope_kind"])
+      .select(["name", "permission", "predefined", "scope_kind as scopeKind"])
       .orderBy("name")
       .orderBy("permission")
       .execute();
@@ -197,7 +197,7 @@ describe("gatewayTrack against Postgres", () => {
       name,
       permission,
       predefined: true,
-      scope_kind: "instance"
+      scopeKind: "instance"
     });
 
     expect(rows).toStrictEqual([
@@ -390,16 +390,20 @@ describe("gatewayTrack against Postgres", () => {
 
     const applied = await migrator.migrateToLatest();
     const upgraded = await readRolesAndBindings({ db });
-    const owners = await gatewayTables(db).selectFrom("roles").select("owner_scope_id").distinct().execute();
+    const owners = await gatewayTables(db)
+      .selectFrom("roles")
+      .select("owner_scope_id as ownerScopeId")
+      .distinct()
+      .execute();
     const reversed = await migrator.migrateTo(BASELINE_MIGRATION);
     const downgraded = await readRolesAndBindings({ db });
     const reapplied = await migrator.migrateToLatest();
 
     expect([baseline.error, applied.error, reversed.error, reapplied.error]).toStrictEqual(Array.from({ length: 4 }));
     expect(before.roles.map(({ name }) => name)).toStrictEqual(["admin", "migrator", "viewer"]);
-    expect(before.bindings).toMatchObject([{ role_id, subject: "user:1" }]);
+    expect(before.bindings).toMatchObject([{ roleId: role_id, subject: "user:1" }]);
     expect([upgraded, downgraded, await readRolesAndBindings({ db })]).toStrictEqual([before, before, before]);
-    expect(owners).toStrictEqual([{ owner_scope_id: null }]);
+    expect(owners).toStrictEqual([{ ownerScopeId: null }]);
   });
 
   itWithGateway("refuses down while a role has an owner, and changes nothing", async ({ database: { db } }) => {
@@ -420,7 +424,11 @@ describe("gatewayTrack against Postgres", () => {
     expect(reversed.error).toMatchObject({ constraint: "roles_owner_kind_unused_check" });
     expect(await readRoleSchema({ db })).toStrictEqual(before);
     expect(
-      await tables.selectFrom("roles").select("owner_scope_kind").where("owner_scope_id", "=", SCOPE_ID).execute()
+      await tables
+        .selectFrom("roles")
+        .select("owner_scope_kind as ownerScopeKind")
+        .where("owner_scope_id", "=", SCOPE_ID)
+        .execute()
     ).toHaveLength(2);
   });
 

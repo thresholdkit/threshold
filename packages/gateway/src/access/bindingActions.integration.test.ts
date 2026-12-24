@@ -12,12 +12,11 @@ import { describe, expect, vi } from "vite-plus/test";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { clockTimestamp } from "../database/expressions/columnTypes";
+import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { array } from "../identity/expressions/array";
 import { createKey } from "../identity/keyFormat";
-// Only a server shows what a grant waits for, what it sees once a concurrent write commits, that the unique constraint
-// refuses the same binding twice, and which rows a list or a revocation reaches.
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
 import { defineDoor } from "../requests/defineDoor";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
@@ -270,7 +269,7 @@ describe("binding grants against Postgres", () => {
       const granted = await commitWhenBlocking({
         blocker,
         db,
-        statement: `select "subject" from "gateway"."instance_owner"`,
+        statement: `select "subject" from "${GATEWAY_SCHEMA}"."instance_owner"`,
         work: () => grant({ roleId: viewer, target: "instance" })
       });
 
@@ -312,7 +311,7 @@ describe("binding grants against Postgres", () => {
     const granted = await commitWhenBlocking({
       blocker,
       db,
-      statement: `insert into "gateway"."role_bindings"`,
+      statement: `insert into "${GATEWAY_SCHEMA}"."role_bindings"`,
       work: () => grant({ roleId: workspaceRoleId, target: atWorkspace })
     });
 

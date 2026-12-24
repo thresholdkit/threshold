@@ -1,7 +1,7 @@
 // Only a server shows what a tenant's transaction is: its isolation and access mode, the reach of its statement
 // timeout, its constraint checks, what a rollback removes and who waits for its catalog lock. A real authentication
 // calls the password callback.
-import { engineTrack, tenantAccessModes, tenantIsolationLevels } from "@thresholdkit/engine";
+import { ENGINE_SCHEMA, engineTrack, tenantAccessModes, tenantIsolationLevels } from "@thresholdkit/engine";
 import { type TestDatabase, withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { describe, expect, it } from "vite-plus/test";
@@ -12,6 +12,8 @@ import { prepareStorage } from "../tracks/prepareStorage";
 import { createTenantStorage } from "./createTenantStorage";
 import { type TenantBinding, reconcileModes } from "./storageHooks";
 import { passthroughBinding } from "./storageHooks.testUtils";
+
+const PUBLIC_SCHEMA = "public";
 
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
@@ -38,7 +40,7 @@ describe("createTenantStorage against Postgres", () => {
       pool.on("error", () => undefined);
 
       try {
-        const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: "public" });
+        const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: PUBLIC_SCHEMA });
         const acquiredByFirst = createDeferred();
         const releaseFirst = createDeferred();
 
@@ -117,7 +119,7 @@ describe("a tenant's transaction against Postgres", () => {
         return tx;
       }
     } as const satisfies TenantBinding<null>;
-    const storage = createTenantStorage({ binding, pool, schema: "engine" });
+    const storage = createTenantStorage({ binding, pool, schema: ENGINE_SCHEMA });
 
     try {
       const asked = await storage.tenantScoped({
@@ -140,7 +142,7 @@ describe("a tenant's transaction against Postgres", () => {
 
   itWithEngineTrack("checks deferred constraints when it is told to", async ({ database }) => {
     const pool = createSingleConnectionPool(database);
-    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: "engine" });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: ENGINE_SCHEMA });
     const steps: string[] = [];
 
     try {
@@ -175,7 +177,7 @@ describe("a tenant's transaction against Postgres", () => {
 
   itWithEngineTrack("rolls back what failing work wrote, and rethrows its error", async ({ database }) => {
     const pool = createSingleConnectionPool(database);
-    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: "engine" });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: ENGINE_SCHEMA });
     const failure = new Error("The work failed.");
 
     try {
@@ -215,7 +217,7 @@ describe("a tenant's transaction against Postgres", () => {
         return key.key;
       }
     } as const satisfies TenantBinding<number>;
-    const storage = createTenantStorage({ binding, pool, schema: "engine" });
+    const storage = createTenantStorage({ binding, pool, schema: ENGINE_SCHEMA });
     const tryLock = (tenant: number) => storage.tenantScoped({ tenant, work: (tx) => tx.tryCatalogLock() });
 
     try {

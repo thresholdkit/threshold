@@ -6,6 +6,8 @@ import { z } from "zod";
 import { composition } from "./composition";
 import { tenancy } from "./tenancy";
 
+const WORKSPACE_FIXTURE_SCHEMA = "workspace_fixture";
+
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
 
 // A tenancy with tenants, so its tenant reference is not the app's null.
@@ -18,7 +20,7 @@ const workspaceTenancy = defineTenancy({
       track: {
         name: "workspace_fixture",
         provider: { getMigrations: async () => ({}) },
-        schema: "workspace_fixture",
+        schema: WORKSPACE_FIXTURE_SCHEMA,
         tenancy: "instance"
       },
       wrapMigrations: (provider) => provider

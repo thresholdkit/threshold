@@ -3,10 +3,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { tracks, tracksOf } from "./tracks";
 
+const QUOTA_SCHEMA = "quota";
+
 const quotaTrack = {
   name: "quota",
   provider: { getMigrations: async () => ({}) },
-  schema: "quota",
+  schema: QUOTA_SCHEMA,
   tenancy: "instance"
 } as const;
 

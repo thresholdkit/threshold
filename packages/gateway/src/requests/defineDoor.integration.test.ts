@@ -1,7 +1,7 @@
 // Only a server shows that a revocation committed while an apply is under way rolls that apply back.
 import type { ApplyRequest } from "@thresholdkit/migration-protocol";
 
-import { catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
+import { ENGINE_SCHEMA, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
 import { createPool, createTenantStorage, instanceGate, prepareStorage } from "@thresholdkit/postgres";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import { describe, expect, it } from "vite-plus/test";
@@ -77,7 +77,7 @@ describe("defineDoor against Postgres", () => {
       pool.on("error", () => undefined);
 
       try {
-        const storage = createTenantStorage({ binding: noTenancy.binding, pool, schema: "engine" });
+        const storage = createTenantStorage({ binding: noTenancy.binding, pool, schema: ENGINE_SCHEMA });
         const door = defineDoor({
           composition: { modules: [], structure: instanceOnly, tenancy: noTenancy },
           db,

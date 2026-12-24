@@ -2,6 +2,8 @@ import type { Kysely } from "kysely";
 
 import { expect, vi } from "vite-plus/test";
 
+const PG_CATALOG = "pg_catalog";
+
 // Longer than the default, for a slow machine, and shorter than the timeout of an integration test.
 export const BLOCKED_TIMEOUT_MS = 20_000;
 
@@ -16,7 +18,7 @@ export const sessionIdOf = async (session: Kysely<unknown>) => {
 // Sessions of this database that wait for `pid`, in a statement that starts like `statement`, if one is given.
 const readBlocked = ({ db, pid, statement = "" }: { db: Kysely<unknown>; pid: number; statement?: string }) =>
   db
-    .withSchema("pg_catalog")
+    .withSchema(PG_CATALOG)
     .$extendTables<{ pg_stat_activity: { datname: string; pid: number; query: string } }>()
     .selectFrom("pg_stat_activity")
     .select("pid")

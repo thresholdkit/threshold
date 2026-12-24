@@ -18,8 +18,11 @@ import { accessPermissions } from "../authorization/permissions";
 import { array } from "../identity/expressions/array";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { acceptedSubjects, refusedSubjects } from "../testing/subject.testUtils";
+import { GATEWAY_SCHEMA } from "./gatewaySchema";
 import { gatewayTables } from "./gatewayTables";
 import { gatewayTrack } from "./gatewayTrack";
+
+const PG_CATALOG = "pg_catalog";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const OTHER_SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
@@ -46,7 +49,7 @@ const createModuleTrack = ({ kind, name, permission }: { kind: string; name: str
       getMigrations: async () => ({
         "1_seed": {
           up: async (db: Kysely<unknown>) => {
-            const gateway = db.$extendTables<SeededTables>().withSchema("gateway");
+            const gateway = db.$extendTables<SeededTables>().withSchema(GATEWAY_SCHEMA);
 
             await gateway.insertInto("scope_kinds").values({ name: kind }).execute();
             await gateway.insertInto("permissions").values({ name: permission }).execute();
@@ -106,7 +109,7 @@ const readRolesAndBindings = async ({ db }: Database) => ({
 
 // The columns and constraints of the roles table, as Postgres states them.
 const readRoleSchema = async ({ db }: Database) => {
-  const catalogue = db.withSchema("pg_catalog").$extendTables<{
+  const catalogue = db.withSchema(PG_CATALOG).$extendTables<{
     pg_attribute: { attisdropped: boolean; attname: string; attnum: number; attrelid: number };
     pg_class: { oid: number; relname: string };
     pg_constraint: { conname: string; conrelid: number; oid: number };
@@ -220,7 +223,7 @@ describe("gatewayTrack against Postgres", () => {
     const reapplied = await migrator.migrateToLatest();
 
     expect([applied.error, reversed.error, reapplied.error]).toStrictEqual([undefined, undefined, undefined]);
-    expect(schemas.map(({ name }) => name)).not.toContain("gateway");
+    expect(schemas.map(({ name }) => name)).not.toContain(GATEWAY_SCHEMA);
     expect(await readNames({ db, table: "scope_kinds" })).toStrictEqual(["instance"]);
   });
 

@@ -1,5 +1,5 @@
 // Only a server shows that Postgres accepts this DDL, what the catalog then holds, that down reverses it, and how a check evaluates NULL: a check that yields NULL accepts the row, and only Postgres runs that three-valued logic.
-import { type EngineDB, engineTrack } from "@thresholdkit/engine";
+import { type EngineDB, ENGINE_SCHEMA, engineTrack } from "@thresholdkit/engine";
 import { createItWithDatabase, itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Insertable, Kysely, PostgresDialect } from "kysely";
 import { Migrator, NO_MIGRATIONS } from "kysely/migration";
@@ -14,7 +14,6 @@ import { reconcileModes } from "../tenants/storageHooks";
 import { LEDGER_SCHEMA, ledgerTableNames, readLedgers } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
 
-const ENGINE_SCHEMA = "engine";
 const ID_COLUMN_COUNT = 16;
 const MIGRATION_COUNT = 5;
 const TABLE_COUNT = 38;
@@ -117,14 +116,10 @@ const NAME_TOO_LONG = "42622";
 const RELATION_KIND_TABLE = "r";
 
 const NEW_INDEX_DEFINITIONS = {
-  grant_rule_enum_selections_option_idx:
-    "CREATE INDEX grant_rule_enum_selections_option_idx ON engine.grant_rule_enum_selections USING btree (grant_def_revision_id, option_id)",
-  grant_rule_values_option_idx:
-    "CREATE INDEX grant_rule_values_option_idx ON engine.grant_rule_values USING btree (grant_def_revision_id, enum_option_id)",
-  grant_rule_values_plan_grant_idx:
-    "CREATE INDEX grant_rule_values_plan_grant_idx ON engine.grant_rule_values USING btree (plan_def_revision_id, grant_def_id)",
-  plan_revision_grants_grant_revision_idx:
-    "CREATE INDEX plan_revision_grants_grant_revision_idx ON engine.plan_revision_grants USING btree (grant_def_id, grant_def_revision_id)"
+  grant_rule_enum_selections_option_idx: `CREATE INDEX grant_rule_enum_selections_option_idx ON ${ENGINE_SCHEMA}.grant_rule_enum_selections USING btree (grant_def_revision_id, option_id)`,
+  grant_rule_values_option_idx: `CREATE INDEX grant_rule_values_option_idx ON ${ENGINE_SCHEMA}.grant_rule_values USING btree (grant_def_revision_id, enum_option_id)`,
+  grant_rule_values_plan_grant_idx: `CREATE INDEX grant_rule_values_plan_grant_idx ON ${ENGINE_SCHEMA}.grant_rule_values USING btree (plan_def_revision_id, grant_def_id)`,
+  plan_revision_grants_grant_revision_idx: `CREATE INDEX plan_revision_grants_grant_revision_idx ON ${ENGINE_SCHEMA}.plan_revision_grants USING btree (grant_def_id, grant_def_revision_id)`
 } as const;
 
 const NOT_NULL_COLUMNS = [

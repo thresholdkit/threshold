@@ -9,11 +9,13 @@ import { itWithDatabase } from "../itWithDatabase";
 import { createDatabase } from "./createDatabase";
 import { dropDatabase } from "./dropDatabase";
 
+const PG_CATALOG = "pg_catalog";
+
 const UNIQUE_CHARACTERS = 8;
 
 const hasDatabase = async ({ db, name }: { db: Kysely<unknown>; name: string }) => {
   const rows = await db
-    .withSchema("pg_catalog")
+    .withSchema(PG_CATALOG)
     .$extendTables<{ pg_database: { datname: string } }>()
     .selectFrom("pg_database")
     .select("datname")

@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/postgres",
-  "version": "0.1.0-alpha.8",
+  "version": "0.1.0-alpha.9",
   "description": "PostgreSQL storage for Threshold: tenant-scoped transactions, migration tracks, advisory locks and connection pools.",
   "keywords": [
     "kysely",

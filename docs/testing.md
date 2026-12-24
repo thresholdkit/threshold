@@ -27,6 +27,7 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 ## Doubles
 
 - A fake of a port that the code under test owns is an ordinary unit test.
+- A fake database never matches on SQL text or answers per statement. A test that needs rows from the database is an integration test.
 - A fake of the other side of a wire (a stand-in server for a client, or the reverse) must be proven against the real side, or it only proves that two fakes agree.
 
 ## Writing tests

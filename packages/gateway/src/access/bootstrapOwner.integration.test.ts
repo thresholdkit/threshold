@@ -114,7 +114,16 @@ const raceForOwner = async <First, Second>({
   });
 
 const storedKeys = async (db: Kysely<unknown>) =>
-  gatewayTables(db).selectFrom("keys").select(["expires_at", "key_hash", "last_four", "name", "revoked_at"]).execute();
+  gatewayTables(db)
+    .selectFrom("keys")
+    .select([
+      "expires_at as expiresAt",
+      "key_hash as keyHash",
+      "last_four as lastFour",
+      "name",
+      "revoked_at as revokedAt"
+    ])
+    .execute();
 
 const insertStoredKey = async ({
   db,
@@ -194,7 +203,7 @@ describe("bootstrapOwner against Postgres", () => {
       expect(keys).toHaveLength(1);
       expect(owners).toStrictEqual([{ subject: `key:${keys[0]?.id}` }]);
       expect(await storedKeys(db)).toStrictEqual([
-        { expires_at: null, key_hash: firstKeyHash, last_four: null, name: "seed", revoked_at: null }
+        { expiresAt: null, keyHash: firstKeyHash, lastFour: null, name: "seed", revokedAt: null }
       ]);
     }
   );
@@ -243,11 +252,11 @@ describe("bootstrapOwner against Postgres", () => {
       expect(isKey(plaintext)).toBe(true);
       expect(await storedKeys(db)).toStrictEqual([
         {
-          expires_at: null,
-          key_hash: hashKey(plaintext),
-          last_four: plaintext.slice(-LAST_CHARACTERS),
+          expiresAt: null,
+          keyHash: hashKey(plaintext),
+          lastFour: plaintext.slice(-LAST_CHARACTERS),
           name: "root",
-          revoked_at: null
+          revokedAt: null
         }
       ]);
     }
@@ -282,7 +291,7 @@ describe("bootstrapOwner against Postgres", () => {
     });
     expect(delivered).toStrictEqual([]);
     expect(await storedKeys(db)).toStrictEqual([
-      { expires_at: null, key_hash: seedKeyHash, last_four: null, name: "seed", revoked_at: null }
+      { expiresAt: null, keyHash: seedKeyHash, lastFour: null, name: "seed", revokedAt: null }
     ]);
   });
 

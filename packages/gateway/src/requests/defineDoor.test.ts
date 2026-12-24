@@ -43,7 +43,7 @@ const createFixture = ({
   admits = true,
   boundRoles = [member]
 }: { admits?: boolean; boundRoles?: BoundRole[] } = {}) => {
-  const callerRow = { boundRoles, ownsInstance: false, subject: "key:k1" };
+  const callerRow = { boundRoles, live: ["key:k1"], lockedIds: ["k1"], ownsInstance: false, subject: "key:k1" };
   // The database answers with these rows at the time of each statement, so a test can change them between two.
   const rows: object[] = [callerRow];
   const { db, queries } = createTestDb({ rows });

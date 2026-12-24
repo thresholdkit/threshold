@@ -10,6 +10,7 @@ import { noTenancy } from "../composition/composition.testUtils";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { createKey } from "../identity/keyFormat";
+import { createKeySubject } from "../identity/subject";
 import { instanceOnly } from "../structure/instanceOnly";
 import { defineDoor } from "./defineDoor";
 
@@ -59,7 +60,7 @@ describe("defineDoor against Postgres", () => {
 
         await tables
           .insertInto("role_bindings")
-          .values({ role_id: role.id, scope_id: null, scope_kind: "instance", subject: `key:${id}` })
+          .values({ role_id: role.id, scope_id: null, scope_kind: "instance", subject: createKeySubject(id) })
           .execute();
 
         return { id, plaintext };

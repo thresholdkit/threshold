@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { ScopeAccess } from "../authorization/rules";
 import type { Visibility } from "../authorization/visibility";
 import type { ActionContext } from "../composition/defineAction";
-import type { Subject } from "../identity/subject";
 import type { OwnerReader } from "../ownership/defineOwnerStore";
 import type { ScopeChain, ScopeRef } from "../structure/defineStructure";
 
 import { hashKey, isKey } from "../identity/keyFormat";
+import { createKeySubject, type Subject } from "../identity/subject";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineBindingActions } from "./bindingActions";
 import { defineKeyActions } from "./keyActions";
@@ -90,13 +90,14 @@ const contextWith = ({
     stored = [{ id: KEY_ID }]
   } = rows;
   const answers = [
-    ['select $1 || cast("id" as text)', live.map((subject) => ({ subject }))],
+    ['select coalesce(array_agg($1 || cast("id" as text))', [{ live }]],
     ['select "gateway"."roles"', role === null ? [] : [role]],
     ['insert into "gateway"."keys"', [{ id: KEY_ID, live: notExpired }]],
     ['insert into "gateway"."role_bindings"', [{ id: BINDING_ID }]],
     ['select "gateway"."keys"', keys],
     ["select json_strip_nulls", bindings],
     ["update", revoked],
+    ['with "locked" as', [{ lockedIds: stored.map(() => KEY_ID) }]],
     ['select "id" from "gateway"."keys"', stored],
     ['select "subject" from "gateway"."instance_owner" where', instanceOwned]
   ] as const;
@@ -185,7 +186,11 @@ describe("keys.create", () => {
         throw Object.assign(new Error("violates foreign key"), { constraint: "role_bindings_role_fk" });
       }
 
-      return { rows: [{ id: KEY_ID, live: true, permissions: [], scopeKind: "workspace", subject: caller }] };
+      if (sql.startsWith('select coalesce(array_agg($1 || cast("id" as text))')) {
+        return { rows: [{ live: [caller] }] };
+      }
+
+      return { rows: [{ id: KEY_ID, live: true, lockedIds: [KEY_ID], permissions: [], scopeKind: "workspace" }] };
     });
 
     expect(await create.run({ context: { ...context, db }, input })).toStrictEqual({
@@ -392,7 +397,7 @@ describe("keys.revoke", () => {
   });
 
   it.each([
-    { instanceOwned: [{ subject: `key:${KEY_ID}` }], owned: [], what: "the instance" },
+    { instanceOwned: [{ subject: createKeySubject(KEY_ID) }], owned: [], what: "the instance" },
     { instanceOwned: [], owned: [OTHER_ID], what: "a workspace" }
   ])("answers owner_key and rolls back for a key that owns $what", async ({ instanceOwned, owned }) => {
     const store = { ownedBy: async () => owned, ownerOf: async () => null };

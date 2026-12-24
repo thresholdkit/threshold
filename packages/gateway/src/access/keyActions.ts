@@ -3,7 +3,6 @@ import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
-import type { Subject } from "../identity/subject";
 import type { OwnerReader } from "../ownership/defineOwnerStore";
 
 import { accessPermissions } from "../authorization/permissions";
@@ -12,7 +11,7 @@ import { type ActionContext, actionClasses, defineAction } from "../composition/
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { createKey } from "../identity/keyFormat";
-import { KEY_PREFIX } from "../identity/lockKeys";
+import { createKeySubject, type Subject } from "../identity/subject";
 import { withInstanceStore } from "../ownership/ownerStoreOf";
 import { defineNameSchema } from "../shared/defineNameSchema";
 import { writeTransaction } from "../shared/writeTransaction";
@@ -145,7 +144,7 @@ export const defineKeyActions = ({
               const bound = await insertBinding({
                 roleId: input.roleId,
                 scope: target,
-                subject: `${KEY_PREFIX}${key.id}`,
+                subject: createKeySubject(key.id),
                 tx
               });
 
@@ -181,7 +180,7 @@ export const defineKeyActions = ({
         // Open, because every caller may revoke its own key. The rules for other keys are below.
         policy: { list: true },
         run: async ({ context, input }) => {
-          const subject: Subject = `${KEY_PREFIX}${input.keyId}`;
+          const subject = createKeySubject(input.keyId);
 
           if (subject !== context.principal) {
             const visibility = await context.visibility();

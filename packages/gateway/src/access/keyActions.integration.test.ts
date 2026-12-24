@@ -15,6 +15,7 @@ import { clockTimestamp } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { createKey } from "../identity/keyFormat";
+import { createKeySubject } from "../identity/subject";
 import { defineDoor } from "../requests/defineDoor";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
 
@@ -54,7 +55,7 @@ const insertKey = async (db: Kysely<unknown>) => {
     .returning("id")
     .executeTakeFirstOrThrow();
 
-  return { id, plaintext, subject: `key:${id}` };
+  return { id, plaintext, subject: createKeySubject(id) };
 };
 
 // A caller that owns the instance, and a workspace role.
@@ -196,8 +197,8 @@ describe("key actions against Postgres", () => {
 
       expect(revoked).toStrictEqual(failed("owner_key"));
       expect(
-        await gatewayTables(db).selectFrom("keys").select("revoked_at").where("id", "=", id).execute()
-      ).toStrictEqual([{ revoked_at: null }]);
+        await gatewayTables(db).selectFrom("keys").select("revoked_at as revokedAt").where("id", "=", id).execute()
+      ).toStrictEqual([{ revokedAt: null }]);
     }
   );
 });
@@ -246,9 +247,13 @@ const bind = ({
     .execute();
 
 const revokedAtOf = async ({ db, id }: { db: Kysely<unknown>; id: string }) => {
-  const key = await gatewayTables(db).selectFrom("keys").select("revoked_at").where("id", "=", id).executeTakeFirst();
+  const key = await gatewayTables(db)
+    .selectFrom("keys")
+    .select("revoked_at as revokedAt")
+    .where("id", "=", id)
+    .executeTakeFirst();
 
-  return key?.revoked_at;
+  return key?.revokedAt;
 };
 
 const revoked = { notices: [], ok: true, result: { ok: true, output: {} } };

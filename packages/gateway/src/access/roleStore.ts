@@ -1,6 +1,7 @@
 import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
 import { getErrorConstraint } from "@thresholdkit/engine";
+import { anyOf } from "@thresholdkit/postgres";
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 
 import type { GatewayDB } from "../database/gatewayDb";
@@ -119,7 +120,7 @@ export const listRoles = async ({
           .orderBy("role_permissions.permission")
       ).as("permissions")
     ])
-    .where("roles.scope_kind", "in", scopeKinds)
+    .where("roles.scope_kind", "=", anyOf(scopeKinds))
     .$if(!withInstanceRoles, (query) => query.where("roles.scope_kind", "<>", INSTANCE_KIND))
     .where(isUnownedOrOwnedBy(ownerScopes))
     .orderBy("roles.scope_kind")

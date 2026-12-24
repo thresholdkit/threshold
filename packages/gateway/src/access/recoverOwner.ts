@@ -4,12 +4,12 @@ import type { Transaction } from "kysely";
 import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { Composition } from "../composition/defineThresholdComposition";
-import type { Subject } from "../identity/subject";
 import type { DeliverRootKey } from "./bootstrapOwner";
 
 import { toOwnerStores } from "../authorization/authorizer";
 import { createKey } from "../identity/keyFormat";
-import { KEY_PREFIX, keyIdsOf, lockKeys } from "../identity/lockKeys";
+import { lockKeys, splitSubjects } from "../identity/lockKeys";
+import { createKeySubject, type Subject } from "../identity/subject";
 import { ownershipErrorCodes } from "../ownership/defineOwnerStore";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { lockInstance } from "../ownership/lockInstance";
@@ -89,7 +89,7 @@ export const recoverOwner = async ({
         throw new Error(`The recovery key was not stored: ${inserted.code}.`);
       }
 
-      const owner: Subject = `${KEY_PREFIX}${inserted.id}`;
+      const owner = createKeySubject(inserted.id);
       const claimed = await instanceOwnerStore.transfer({ from: previous, scopeId: INSTANCE_KIND, to: owner, tx });
 
       if (!claimed.ok) {
@@ -111,7 +111,7 @@ export const recoverOwner = async ({
       // change of the instance owner waits for what its key is doing. A user, a revoked key or a missing one has no row
       // to lock, and does not stop the recovery.
       const mayAct = await lockKeys({ subjects: previousOwners, tx });
-      const revoked = revokeOthers ? await revokeLockedKeys({ keyIds: keyIdsOf(mayAct), tx }) : [];
+      const revoked = revokeOthers ? await revokeLockedKeys({ keyIds: splitSubjects(mayAct).keyIds, tx }) : [];
 
       // The last look. Anything found means that a write got past the locks.
       const stillBound = revokeOthers ? await readLiveInstanceKeys({ tx }) : [];

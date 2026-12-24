@@ -2,16 +2,20 @@
 // runs: what waits for it, what it waits for, and what is left afterwards.
 import type { Kysely } from "kysely";
 
+import { arrayAgg } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { describe, expect, vi } from "vite-plus/test";
+import { assert, describe, expect, vi } from "vite-plus/test";
 
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
+import { array } from "../identity/expressions/array";
+import { keySubject } from "../identity/expressions/keySubject";
 import { createKey, hashKey, isKey } from "../identity/keyFormat";
-import { type Subject, subjectSchema } from "../identity/subject";
+import { createKeySubject, isKeySubject, keyIdFrom, type Subject, subjectSchema } from "../identity/subject";
 import { sessionIdOf, waitForBlocked } from "./blockedSessions.testUtils";
 import {
   BOARD_ID,
+  CARD_ID,
   CAROLS_BOARD_ID,
   NEW_WORKSPACE_ID,
   OTHER_WORKSPACE_ID,
@@ -53,19 +57,24 @@ const compositionWith = (pauses: Pauses) => {
 // `count` live keys bound at the instance, without a plaintext.
 const insertInstanceKeys = async ({ count, db }: { count: number; db: Kysely<unknown> }) => {
   const tables = gatewayTables(db);
-  const keys = await tables
-    .insertInto("keys")
-    .columns(["key_hash", "name"])
-    .expression((eb) =>
-      eb
-        .selectFrom(eb.fn<{ n: number }>("generate_series", [eb.lit(1), eb.lit(count)]).as("n"))
-        .select((series) => [
-          series.fn<Buffer>("sha256", [series.fn("int4send", ["n.n"])]).as("key_hash"),
-          series.val("bulk").as("name")
-        ])
+  const { subjects } = await tables
+    .with("added", (qb) =>
+      qb
+        .insertInto("keys")
+        .columns(["key_hash", "name"])
+        .expression((eb) =>
+          eb
+            .selectFrom(eb.fn<{ n: number }>("generate_series", [eb.lit(1), eb.lit(count)]).as("n"))
+            .select((series) => [
+              series.fn<Buffer>("sha256", [series.fn("int4send", ["n.n"])]).as("key_hash"),
+              series.val("bulk").as("name")
+            ])
+        )
+        .returning("id")
     )
-    .returning("id")
-    .execute();
+    .selectFrom("added")
+    .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("subjects"))
+    .executeTakeFirstOrThrow();
   const roleId = await adminRoleId(db);
   await tables
     .insertInto("role_bindings")
@@ -76,13 +85,13 @@ const insertInstanceKeys = async ({ count, db }: { count: number; db: Kysely<unk
         .select((key) => [
           key.val(roleId).as("role_id"),
           key.val("instance").as("scope_kind"),
-          key(key.val("key:"), "||", key.cast<string>("id", "text")).as("subject")
+          keySubject(key.ref("id")).as("subject")
         ])
         .where("name", "=", "bulk")
     )
     .execute();
 
-  return keys.map(({ id }) => subjectSchema.parse(`key:${id}`));
+  return subjects;
 };
 
 // The stores of a composition, with their bulk calls counted.
@@ -128,9 +137,13 @@ const instanceOwner = async (db: Kysely<unknown>) => {
 };
 
 const revokedIds = async (db: Kysely<unknown>) => {
-  const keys = await gatewayTables(db).selectFrom("keys").select("id").where("revoked_at", "is not", null).execute();
+  const { ids } = await gatewayTables(db)
+    .selectNoFrom((eb) =>
+      array(eb.selectFrom("keys").select("id").where("revoked_at", "is not", null).orderBy("id")).as("ids")
+    )
+    .executeTakeFirstOrThrow();
 
-  return keys.map(({ id }) => id).toSorted();
+  return ids;
 };
 
 const keyCount = async (db: Kysely<unknown>) => {
@@ -198,7 +211,7 @@ describe("recoverOwner against Postgres", () => {
         .executeTakeFirstOrThrow();
       await addMembers({
         db,
-        members: [{ id: expiredId, plaintext: "", subject: `key:${expiredId}` }],
+        members: [{ id: expiredId, plaintext: "", subject: createKeySubject(expiredId) }],
         scopeId: null,
         scopeKind: "instance"
       });
@@ -223,18 +236,31 @@ describe("recoverOwner against Postgres", () => {
       const [plaintext = ""] = delivered;
       expect(delivered).toHaveLength(1);
       expect(isKey(plaintext)).toBe(true);
+      assert(isKeySubject(owner));
       const stored = await gatewayTables(db)
         .selectFrom("keys")
-        .select(["expires_at", "key_hash", "last_four"])
-        .where("id", "=", owner.slice("key:".length))
+        .select(["expires_at as expiresAt", "key_hash as keyHash", "last_four as lastFour"])
+        .where("id", "=", keyIdFrom(owner))
         .execute();
       expect(stored).toStrictEqual([
-        { expires_at: null, key_hash: hashKey(plaintext), last_four: plaintext.slice(-LAST_CHARACTERS) }
+        { expiresAt: null, keyHash: hashKey(plaintext), lastFour: plaintext.slice(-LAST_CHARACTERS) }
       ]);
-      const recovered = { id: owner.slice("key:".length), plaintext, subject: owner };
+      const recovered = { id: keyIdFrom(owner), plaintext, subject: owner };
       expect(await transfer({ by: recovered, to: bob.subject })).toStrictEqual(done);
     }
   );
+
+  itWithScopes("reports a card that it moved", async ({ database: { db }, prepared: { owners, root } }) => {
+    await scopesOf(db)
+      .insertInto("cards")
+      .values({ board_id: BOARD_ID, id: CARD_ID, owner: root.subject, workspace_id: WORKSPACE_ID })
+      .execute();
+
+    const { result } = await recover({ db, revokeOthers: false });
+
+    expect(result).toMatchObject({ transferred: expect.arrayContaining([{ id: CARD_ID, kind: "card" }]) });
+    expect(await owners()).toMatchObject({ [CARD_ID]: await instanceOwner(db) });
+  });
 
   itWithLeak(
     "without revokeOthers, moves only what the old owner held and revokes nothing",
@@ -421,7 +447,7 @@ describe("recoverOwner against Postgres", () => {
         .executeTakeFirstOrThrow();
       await addMembers({
         db,
-        members: [{ id, plaintext: "", subject: `key:${id}` }],
+        members: [{ id, plaintext: "", subject: createKeySubject(id) }],
         scopeId: null,
         scopeKind: "instance"
       });
@@ -676,17 +702,22 @@ describe("recoverOwner against Postgres", () => {
 
     const owner = await instanceOwner(db);
     const tables = gatewayTables(db);
-    const bound = await tables
+    const { bound } = await tables
       .selectFrom("role_bindings")
-      .select("subject")
+      .select((eb) => arrayAgg(eb.ref("subject")).as("bound"))
       .where("scope_kind", "=", "instance")
-      .execute();
-    const ids = await revokedIds(db);
-    const revoked = new Set(ids.map((id) => `key:${id}`));
+      .executeTakeFirstOrThrow();
+    const { revoked } = await tables
+      .selectFrom("keys")
+      .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("revoked"))
+      .where("revoked_at", "is not", null)
+      .executeTakeFirstOrThrow();
     const owning = Object.values(await owners());
 
     // Every key that is still bound at the instance is revoked, and nothing revoked owns anything.
-    expect(bound.filter(({ subject }) => !revoked.has(subject))).toStrictEqual([]);
-    expect([owner, ...owning].filter((subject) => revoked.has(subject))).toStrictEqual([]);
+    const revokedSubjects: readonly string[] = revoked;
+    expect(bound).not.toStrictEqual([]);
+    expect(bound.filter((subject) => !revokedSubjects.includes(subject))).toStrictEqual([]);
+    expect([owner, ...owning].filter((subject) => revokedSubjects.includes(subject))).toStrictEqual([]);
   });
 });

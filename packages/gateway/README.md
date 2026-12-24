@@ -108,7 +108,7 @@ The `context` that `run` receives holds these:
 - `db`: the Kysely database that the action reads and writes through.
 - `instanceAccess({ tx })`: what the caller holds at the instance, read again inside `tx`.
 - `now`: the time at which the request began.
-- `principal`: the subject of the caller's key, such as `key:<id>`.
+- `principal`: the subject of the caller's key, such as `key:<id>`. `createKeySubject(id)` builds such a subject.
 - `resolution`: the chain and the target of the request.
 - `visibility()`: what a list may show the caller.
 
@@ -393,7 +393,7 @@ A binding gives a subject a role at one scope. The Door's `act` runs three bindi
 
 `bindings.grant` takes a role of the target's kind that has no owner, or that the target or a scope containing it owns. The caller must hold every permission of the role at the target. Owning a scope gives the permissions that apply there and inside it, and no more. A role that holds a permission which no module declares any more cannot be granted.
 
-`subject` is `key:<id>` or `user:<id>`. A key must exist and be neither revoked nor expired. The gateway does not check that a user exists.
+`subject` is `key:<id>` or `user:<id>`. A key must exist and be neither revoked nor expired. The gateway does not check that a user exists. `createKeySubject` and `createUserSubject` build the two kinds, and `isKeySubject` and `isUserSubject` tell them apart.
 
 `bindings.revoke` needs the same permissions as granting the role, except that a permission which no module declares any more, or which does not apply at the target's kind, does not count.
 
@@ -473,20 +473,20 @@ A module's owner store does the writing, in the gateway's transaction:
 import type { Kysely } from "kysely";
 
 import { defineOwnerStore } from "@thresholdkit/gateway";
-import { type Nullable, ok } from "@thresholdkit/utilities";
+import { anyOf, arrayAgg } from "@thresholdkit/postgres";
+import { ok } from "@thresholdkit/utilities";
 
 const scoped = (db: Kysely<unknown>) => db.$extendTables<{ workspaces: { id: string; owner: string } }>();
 
 const workspaceOwners = defineOwnerStore({
   ownedBy: async ({ db, subjects }) => {
-    const row = await scoped(db)
+    const { workspaceIds } = await scoped(db)
       .selectFrom("workspaces")
-      .select((eb) => eb.fn.agg<Nullable<string[]>>("array_agg", ["id"]).as("workspaceIds"))
-      .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
+      .select((eb) => arrayAgg(eb.ref("id")).as("workspaceIds"))
+      .where("owner", "=", anyOf(subjects))
       .executeTakeFirstOrThrow();
 
-    // Null when nothing is owned.
-    return row.workspaceIds ?? [];
+    return workspaceIds;
   },
   // Stubs for the example.
   ownerOf: async () => null,
@@ -498,25 +498,25 @@ const workspaceOwners = defineOwnerStore({
     }
 
     const ids = await ownedBy({ db: tx, subjects: previousOwners });
-    const row = await scoped(tx)
+    const { workspaceIds } = await scoped(tx)
       .with("moved", (db) =>
         db
           .updateTable("workspaces")
           .set({ owner: to })
-          .where((eb) => eb("id", "=", eb.fn.any(eb.val(ids))))
-          .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))))
+          .where("id", "=", anyOf(ids))
+          .where("owner", "=", anyOf(previousOwners))
           .returning("id")
       )
       .selectFrom("moved")
-      .select((eb) => eb.fn.agg<Nullable<string[]>>("array_agg", ["id"]).as("workspaceIds"))
+      .select((eb) => arrayAgg(eb.ref("id")).as("workspaceIds"))
       .executeTakeFirstOrThrow();
 
-    return row.workspaceIds ?? [];
+    return workspaceIds;
   }
 });
 ```
 
-`subjects` and `previousOwners` are lists, and an empty one matches nothing. A recovery passes every owner it takes over from, which can be more than the 65,535 parameters that a PostgreSQL statement can have. So send the list as one array parameter, in Kysely `eb("owner", "=", eb.fn.any(eb.val(previousOwners)))`, and not as `eb("owner", "in", previousOwners)`. `.where("owner", "=", previousOwners)` also compiles, but it works for one owner only, so test a store with several.
+`subjects` and `previousOwners` are lists, and an empty one matches nothing. A recovery passes every owner it takes over from, which can be more than the 65,535 parameters that a PostgreSQL statement can have. So send the list as one array parameter, in Kysely `.where("owner", "=", anyOf(previousOwners))` with `import { anyOf } from "@thresholdkit/postgres";`, and not as `.where("owner", "in", previousOwners)`. `.where("owner", "=", previousOwners)` also compiles, but it works for one owner only, so test a store with several.
 
 List `scopeKinds` from the outermost kind to the innermost: a transfer moves the kinds listed after the target's.
 

@@ -4,12 +4,11 @@ import type { Kysely, Transaction } from "kysely";
 import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 
-import type { Subject } from "../identity/subject";
-
 import { gatewayTables } from "../database/gatewayTables";
 import { isExpiringKey } from "../identity/isExpiringKey";
 import { KEY_HASH_BYTES, createKey } from "../identity/keyFormat";
-import { KEY_PREFIX, lockKeys } from "../identity/lockKeys";
+import { lockKeys } from "../identity/lockKeys";
+import { createKeySubject, type Subject } from "../identity/subject";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
@@ -72,7 +71,7 @@ const seedOwner = async ({ seedKeyHash, tx }: { seedKeyHash: Buffer; tx: Transac
   }
 
   const id = inserted.ok ? inserted.id : await readKeyId({ keyHash: seedKeyHash, tx });
-  const subject: Subject = `${KEY_PREFIX}${id}`;
+  const subject = createKeySubject(id);
   const live = await lockKeys({ subjects: [subject], tx });
 
   if (!live.has(subject) || (await isExpiringKey({ subject, tx }))) {
@@ -92,7 +91,7 @@ const mintOwner = async ({ deliver, tx }: { deliver: DeliverRootKey; tx: Transac
     throw new Error(`The root key was not stored: ${inserted.code}.`);
   }
 
-  if (!(await claimInstance({ subject: `${KEY_PREFIX}${inserted.id}`, tx }))) {
+  if (!(await claimInstance({ subject: createKeySubject(inserted.id), tx }))) {
     return nook({ code: lost });
   }
 
@@ -112,7 +111,7 @@ const isSeedKeyIgnored = async ({ db, seedKeyHash }: { db: Kysely<unknown>; seed
   const owner = await instanceOwnerStore.ownerOf({ db, scopeId: INSTANCE_KIND });
   const keyId = await findKeyId({ db, keyHash: seedKeyHash });
 
-  return keyId === null || owner !== `${KEY_PREFIX}${keyId}`;
+  return keyId === null || owner !== createKeySubject(keyId);
 };
 
 // Read outside the transaction, so that it judges the owner that won, also when this call lost the race.

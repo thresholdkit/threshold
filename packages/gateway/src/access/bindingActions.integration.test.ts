@@ -4,7 +4,7 @@ import type { Kysely } from "kysely";
 import type { z } from "zod";
 
 import { defineEngine } from "@thresholdkit/engine";
-import { prepareStorage } from "@thresholdkit/postgres";
+import { anyOf, arrayAgg, prepareStorage } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect, vi } from "vite-plus/test";
@@ -14,7 +14,10 @@ import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { clockTimestamp } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
+import { array } from "../identity/expressions/array";
 import { createKey } from "../identity/keyFormat";
+// Only a server shows what a grant waits for, what it sees once a concurrent write commits, that the unique constraint
+// refuses the same binding twice, and which rows a list or a revocation reaches.
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
 import { defineDoor } from "../requests/defineDoor";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
@@ -103,7 +106,11 @@ const prepare = async (db: Kysely<unknown>) => {
   const grant = ({ roleId, target }: { roleId: string; target: string }) =>
     act({ action: "bindings.grant", input: { roleId, subject: receiver.subject }, target });
   const receiverBindings = () =>
-    tables.selectFrom("role_bindings").select("scope_kind").where("subject", "=", receiver.subject).execute();
+    tables
+      .selectFrom("role_bindings")
+      .select("scope_kind as scopeKind")
+      .where("subject", "=", receiver.subject)
+      .execute();
 
   return { act, caller, grant, receiver, receiverBindings, workspaceRoleId };
 };
@@ -184,7 +191,7 @@ describe("binding grants against Postgres", () => {
     await gatewayTables(db)
       .updateTable("keys")
       .set({ expires_at: new Date(Date.now() + DAY_MS) })
-      .where("id", "in", [prepared.caller.id, prepared.receiver.id])
+      .where("id", "=", anyOf([prepared.caller.id, prepared.receiver.id]))
       .execute();
 
     const granted = await prepared.grant({ roleId: prepared.workspaceRoleId, target: atWorkspace });
@@ -221,10 +228,10 @@ describe("binding grants against Postgres", () => {
       expect(
         await gatewayTables(db)
           .selectFrom("roles")
-          .select("owner_scope_id")
+          .select("owner_scope_id as ownerScopeId")
           .where("id", "=", workspaceRoleId)
           .executeTakeFirst()
-      ).toStrictEqual({ owner_scope_id: WORKSPACE_ID });
+      ).toStrictEqual({ ownerScopeId: WORKSPACE_ID });
     }
   );
 
@@ -270,7 +277,7 @@ describe("binding grants against Postgres", () => {
         await Promise.allSettled([granted]);
       }
 
-      expect(await receiverBindings()).toStrictEqual([{ scope_kind: "workspace" }]);
+      expect(await receiverBindings()).toStrictEqual([{ scopeKind: "workspace" }]);
     }
   );
 
@@ -312,15 +319,20 @@ describe("binding grants against Postgres", () => {
 const prepareBindings = async ({ db, prepared }: { db: Kysely<unknown>; prepared: Prepared }) => {
   const tables = gatewayTables(db);
   await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
-  const roles = await tables
-    .insertInto("roles")
-    .values([
-      { name: "reader", scope_kind: "workspace" },
-      { name: "boarder", scope_kind: "board" }
-    ])
-    .returning("id")
-    .execute();
-  const [readerId = "", boarderId = ""] = roles.map(({ id }) => id);
+  const { roleIds } = await tables
+    .with("added", (qb) =>
+      qb
+        .insertInto("roles")
+        .values([
+          { name: "reader", scope_kind: "workspace" },
+          { name: "boarder", scope_kind: "board" }
+        ])
+        .returning("id")
+    )
+    .selectFrom("added")
+    .select((eb) => arrayAgg(eb.ref("id")).as("roleIds"))
+    .executeTakeFirstOrThrow();
+  const [readerId = "", boarderId = ""] = roleIds;
   await tables.insertInto("role_permissions").values({ permission: "catalog:read", role_id: readerId }).execute();
   const bind = async (binding: { role_id: string; scope_id: string; scope_kind: string; subject: string }) => {
     const { id } = await tables.insertInto("role_bindings").values(binding).returning("id").executeTakeFirstOrThrow();
@@ -349,9 +361,11 @@ const prepareBindings = async ({ db, prepared }: { db: Kysely<unknown>; prepared
     .where("subject", "=", prepared.caller.subject)
     .executeTakeFirstOrThrow();
   const remaining = async () => {
-    const rows = await tables.selectFrom("role_bindings").select("id").execute();
+    const { ids } = await tables
+      .selectNoFrom((eb) => array(eb.selectFrom("role_bindings").select("id").orderBy("id")).as("ids"))
+      .executeTakeFirstOrThrow();
 
-    return rows.map(({ id }) => id).toSorted();
+    return ids;
   };
 
   return { otherKind, own, plain, readerId, reading, remaining, sibling };
@@ -380,6 +394,7 @@ describe("binding lists and revocations against Postgres", () => {
   itWithGrant("revokes the one binding named and leaves the others", async ({ database: { db }, prepared }) => {
     const { reading, remaining } = await prepareBindings({ db, prepared });
     const before = await remaining();
+    expect(before).toContain(reading);
     const revoke = () =>
       prepared.act({ action: "bindings.revoke", input: { bindingId: reading }, target: atWorkspace });
 

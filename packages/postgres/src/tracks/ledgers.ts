@@ -1,5 +1,7 @@
 import type { MaintenanceDb } from "../connections/pools";
 
+import { arrayAgg } from "../expressions/arrayAgg";
+
 export const LEDGER_SCHEMA = "threshold_migrations";
 
 const LEDGER_TABLE_SUFFIX = "_migrations";
@@ -34,9 +36,12 @@ export const readLedgers = async ({ db }: { db: MaintenanceDb }): Promise<TrackL
   const entries: [string, readonly string[]][] = [];
 
   for (const { tablename, track } of ledgerTables) {
-    const rows = await ledgers.selectFrom(tablename).select("name").execute();
+    const { names } = await ledgers
+      .selectFrom(tablename)
+      .select((eb) => arrayAgg(eb.ref("name")).as("names"))
+      .executeTakeFirstOrThrow();
 
-    entries.push([track, rows.map(({ name }) => name)]);
+    entries.push([track, names]);
   }
 
   return new Map(entries);

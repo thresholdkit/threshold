@@ -15,6 +15,7 @@ import {
 import { type Migration, type MigrationProvider } from "kysely/migration";
 import { describe, expect, it } from "vite-plus/test";
 
+import { arrayAgg } from "../expressions/arrayAgg";
 import { reconcileModes, type TrackScoping } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { prepareStorage } from "./prepareStorage";
@@ -96,11 +97,11 @@ describe("prepareStorage against Postgres", () => {
         mode: reconcileModes.apply,
         scoping: guardingScoping
       });
-      const ledger = await db
+      const { applied } = await db
         .withTables<LedgerTables>()
         .selectFrom("threshold_migrations.engine_migrations")
-        .select("name")
-        .execute();
+        .select((eb) => arrayAgg(eb.ref("name")).as("applied"))
+        .executeTakeFirstOrThrow();
       const second = await prepareStorage({
         components: [engine],
         db,
@@ -109,7 +110,7 @@ describe("prepareStorage against Postgres", () => {
       });
 
       expect(first).toMatchObject({ ok: true, state: "codeAhead" });
-      expect(ledger.map(({ name }) => name)).toStrictEqual([ENGINE_MIGRATION]);
+      expect(applied).toStrictEqual([ENGINE_MIGRATION]);
       expect(second).toMatchObject({ ok: true, state: "current" });
     });
   });

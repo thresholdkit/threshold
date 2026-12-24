@@ -10,6 +10,7 @@ import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { createKey } from "../identity/keyFormat";
+import { createKeySubject } from "../identity/subject";
 import { defineGate } from "./gate";
 
 const BOUND_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
@@ -54,7 +55,12 @@ describe("defineGate against Postgres", () => {
       await tables.insertInto("role_permissions").values({ permission: "catalog:read", role_id: role.id }).execute();
       await tables
         .insertInto("role_bindings")
-        .values({ role_id: role.id, scope_id: BOUND_ID, scope_kind: "workspace", subject: `key:${id}` })
+        .values({
+          role_id: role.id,
+          scope_id: BOUND_ID,
+          scope_kind: "workspace",
+          subject: createKeySubject(id)
+        })
         .execute();
       const composition = { modules: [pages], structure: workspaces };
       const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });

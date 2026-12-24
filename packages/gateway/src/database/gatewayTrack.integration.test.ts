@@ -15,6 +15,7 @@ import { describe, expect } from "vite-plus/test";
 import { z } from "zod";
 
 import { accessPermissions } from "../authorization/permissions";
+import { array } from "../identity/expressions/array";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { acceptedSubjects, refusedSubjects } from "../testing/subject.testUtils";
 import { gatewayTables } from "./gatewayTables";
@@ -131,9 +132,19 @@ const readRoleSchema = async ({ db }: Database) => {
 };
 
 const readNames = async ({ db, table }: Database & { table: "permissions" | "scope_kinds" }) => {
-  const rows = await gatewayTables(db).selectFrom(table).select("name").execute();
+  const { names } = await gatewayTables(db)
+    .selectNoFrom((eb) =>
+      // By code units, as `toSorted` orders what the code declares.
+      array(
+        eb
+          .selectFrom(table)
+          .select("name")
+          .orderBy("name", (order) => order.collate("C"))
+      ).as("names")
+    )
+    .executeTakeFirstOrThrow();
 
-  return rows.map(({ name }) => name).toSorted();
+  return names;
 };
 
 const roleIdOf = async ({ db, kind, name }: Database & { kind: string; name: string }) => {

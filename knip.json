@@ -8,6 +8,7 @@
     "apps/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/engine": { "entry": ["kysely.config.ts"] },
+    "packages/postgres": { "entry": ["src/**/*.misuse.ts", "src/**/*.typetest.ts", "src/**/*.integration.test.ts"] },
     "packages/gateway": {
       "entry": ["kysely.config.ts", "src/**/*.misuse.ts", "src/**/*.typetest.ts", "src/**/*.integration.test.ts"]
     }

@@ -1,8 +1,8 @@
 import { defineEngine } from "@thresholdkit/engine";
-import { prepareStorage } from "@thresholdkit/postgres";
+import { arrayAgg, prepareStorage, anyOf, jsonObjectAgg } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
-import { type Kysely, type KyselyPlugin, SelectQueryNode, type Transaction } from "kysely";
+import { type Kysely, type KyselyPlugin, type OperationNode, SelectQueryNode, type Transaction } from "kysely";
 import { expect } from "vite-plus/test";
 import { z } from "zod";
 
@@ -71,13 +71,13 @@ const toSubject = (row: { owner: string } | undefined) => (row === undefined ? n
 const defineWorkspaceOwners = () =>
   defineOwnerStore({
     ownedBy: async ({ db, subjects }) => {
-      const rows = await scopesOf(db)
+      const { ids } = await scopesOf(db)
         .selectFrom("workspaces")
-        .select("id")
-        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
-        .execute();
+        .select((eb) => arrayAgg(eb.ref("id")).as("ids"))
+        .where("owner", "=", anyOf(subjects))
+        .executeTakeFirstOrThrow();
 
-      return rows.map(({ id }) => id);
+      return ids;
     },
     ownerOf: async ({ db, scopeId }) =>
       toSubject(
@@ -99,14 +99,15 @@ const defineWorkspaceOwners = () =>
         return [];
       }
 
-      const rows = await scopesOf(tx)
-        .updateTable("workspaces")
-        .set({ owner: to })
-        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))))
-        .returning("id")
-        .execute();
+      const { ids } = await scopesOf(tx)
+        .with("moved", (qb) =>
+          qb.updateTable("workspaces").set({ owner: to }).where("owner", "=", anyOf(previousOwners)).returning("id")
+        )
+        .selectFrom("moved")
+        .select((eb) => arrayAgg(eb.ref("id")).as("ids"))
+        .executeTakeFirstOrThrow();
 
-      return rows.map(({ id }) => id);
+      return ids;
     }
   });
 
@@ -118,13 +119,13 @@ const defineBoardOwners = (pauses: Pauses) =>
         await pauses.ownedBy?.(db as Transaction<unknown>);
       }
 
-      const rows = await scopesOf(db)
+      const { ids } = await scopesOf(db)
         .selectFrom("boards")
-        .select("id")
-        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
-        .execute();
+        .select((eb) => arrayAgg(eb.ref("id")).as("ids"))
+        .where("owner", "=", anyOf(subjects))
+        .executeTakeFirstOrThrow();
 
-      return rows.map(({ id }) => id);
+      return ids;
     },
     ownerOf: async ({ db, scopeId }) =>
       toSubject(await scopesOf(db).selectFrom("boards").select("owner").where("id", "=", scopeId).executeTakeFirst()),
@@ -143,10 +144,7 @@ const defineBoardOwners = (pauses: Pauses) =>
     },
     transferAll: async ({ previousOwners, to, tx, within }) => {
       await pauses.transferAll?.(tx);
-      let move = scopesOf(tx)
-        .updateTable("boards")
-        .set({ owner: to })
-        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))));
+      let move = scopesOf(tx).updateTable("boards").set({ owner: to }).where("owner", "=", anyOf(previousOwners));
 
       if (within !== null) {
         // Only a workspace contains boards, and another scope may have the same id.
@@ -157,9 +155,13 @@ const defineBoardOwners = (pauses: Pauses) =>
         move = move.where("workspace_id", "=", within.id);
       }
 
-      const rows = await move.returning("id").execute();
+      const { ids } = await scopesOf(tx)
+        .with("moved", () => move.returning("id"))
+        .selectFrom("moved")
+        .select((eb) => arrayAgg(eb.ref("id")).as("ids"))
+        .executeTakeFirstOrThrow();
 
-      return rows.map(({ id }) => id);
+      return ids;
     }
   });
 
@@ -168,13 +170,13 @@ type TenantRef = z.output<typeof workspaceTenancy.schema>;
 const defineCardOwners = () =>
   defineOwnerStore({
     ownedBy: async ({ db, subjects }) => {
-      const rows = await scopesOf(db)
+      const { ids } = await scopesOf(db)
         .selectFrom("cards")
-        .select("id")
-        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(subjects))))
-        .execute();
+        .select((eb) => arrayAgg(eb.ref("id")).as("ids"))
+        .where("owner", "=", anyOf(subjects))
+        .executeTakeFirstOrThrow();
 
-      return rows.map(({ id }) => id);
+      return ids;
     },
     ownerOf: async ({ db, scopeId }) =>
       toSubject(await scopesOf(db).selectFrom("cards").select("owner").where("id", "=", scopeId).executeTakeFirst()),
@@ -189,10 +191,7 @@ const defineCardOwners = () =>
           .execute()
       ),
     transferAll: async ({ previousOwners, to, tx, within }) => {
-      let move = scopesOf(tx)
-        .updateTable("cards")
-        .set({ owner: to })
-        .where((eb) => eb("owner", "=", eb.fn.any(eb.val(previousOwners))));
+      let move = scopesOf(tx).updateTable("cards").set({ owner: to }).where("owner", "=", anyOf(previousOwners));
 
       if (within !== null) {
         const column = CARD_SCOPE_COLUMNS.get(within.kind);
@@ -204,9 +203,13 @@ const defineCardOwners = () =>
         move = move.where(column, "=", within.id);
       }
 
-      const rows = await move.returning("id").execute();
+      const { ids } = await scopesOf(tx)
+        .with("moved", () => move.returning("id"))
+        .selectFrom("moved")
+        .select((eb) => arrayAgg(eb.ref("id")).as("ids"))
+        .executeTakeFirstOrThrow();
 
-      return rows.map(({ id }) => id);
+      return ids;
     }
   });
 
@@ -232,13 +235,13 @@ const structure = defineStructure<TenantRef, (typeof SCOPE_KINDS)[number]>({
 
     const board = await scopesOf(db)
       .selectFrom("boards")
-      .select("workspace_id")
+      .select("workspace_id as workspaceId")
       .where("id", "=", "id" in scope ? scope.id : "")
       .executeTakeFirst();
 
     return board === undefined
       ? nook({ code: "scope_unavailable" })
-      : ok({ resolution: { chain: [scope, { id: board.workspace_id, kind: "workspace" }, instance], target } });
+      : ok({ resolution: { chain: [scope, { id: board.workspaceId, kind: "workspace" }, instance], target } });
   },
   scopeKinds: SCOPE_KINDS
 });
@@ -424,12 +427,21 @@ export const prepare = async (db: Kysely<unknown>) => {
   const transfer = transferOn(db);
   const revoke = async ({ by, key }: { by: Key; key: Key }) =>
     act({ action: "keys.revoke", by, input: { keyId: key.id }, target: "instance" });
+  // The owner of every scope, by the scope's id.
   const owners = async () => {
-    const workspaces = await scopesOf(db).selectFrom("workspaces").select(["id", "owner"]).execute();
-    const boards = await scopesOf(db).selectFrom("boards").select(["id", "owner"]).execute();
-    const cards = await scopesOf(db).selectFrom("cards").select(["id", "owner"]).execute();
+    const { byScope } = await scopesOf(db)
+      .selectFrom((eb) =>
+        eb
+          .selectFrom("workspaces")
+          .select(["id", "owner"])
+          .unionAll(eb.selectFrom("boards").select(["id", "owner"]))
+          .unionAll(eb.selectFrom("cards").select(["id", "owner"]))
+          .as("scopes")
+      )
+      .select((eb) => jsonObjectAgg({ key: eb.ref("id"), value: eb.ref("owner") }).as("byScope"))
+      .executeTakeFirstOrThrow();
 
-    return Object.fromEntries([...workspaces, ...boards, ...cards].map(({ id, owner }) => [id, owner]));
+    return byScope;
   };
   // What an action at carol's board does to give a new card to `owner`. `beforeCommit` runs after the insert.
   const createCard = async ({ beforeCommit, by, owner }: { beforeCommit?: Pause; by: Key; owner: Subject }) =>
@@ -530,6 +542,9 @@ export const raceWhileHeld = async <First, Second>({
   }
 };
 
+const locksRows = (node: OperationNode) =>
+  SelectQueryNode.is(node) && node.endModifiers?.some(({ modifier }) => modifier === "ForNoKeyUpdate") === true;
+
 // Holds a transfer once it has locked both keys: everything is written and nothing is committed. The session is learned
 // from a store, which is given the transaction before the keys are locked.
 export const holdAfterKeyLock = ({ db, pauses }: { db: Kysely<unknown>; pauses: Pauses }) => {
@@ -543,7 +558,7 @@ export const holdAfterKeyLock = ({ db, pauses }: { db: Kysely<unknown>; pauses: 
   pauses.transferAll = learn;
   const plugin: KyselyPlugin = {
     transformQuery: ({ node, queryId }) => {
-      if (SelectQueryNode.is(node) && node.endModifiers?.some(({ modifier }) => modifier === "ForNoKeyUpdate")) {
+      if (SelectQueryNode.is(node) && node.with?.expressions.some(({ expression }) => locksRows(expression))) {
         keyLocks.add(queryId);
       }
 

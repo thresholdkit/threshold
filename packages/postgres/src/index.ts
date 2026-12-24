@@ -1,4 +1,7 @@
 export * from "./locks/advisoryLocks";
+export * from "./expressions/anyOf";
+export * from "./expressions/arrayAgg";
+export * from "./expressions/jsonObjectAgg";
 export * from "./tracks/componentDescriptor";
 export * from "./locks/instanceGate";
 export * from "./tracks/ledgers";

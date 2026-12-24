@@ -75,6 +75,39 @@ await db.destroy();
 | `defineComponentDescriptor(descriptor)`             | Declares a migration track: its name, schema, tenancy and migration provider                                    |
 | `ComponentDescriptor`, `componentTenancies`         | The type of a migration track, and the tenancies it can have                                                    |
 | `catalogLockKey`, `createLockKey`, `lockClasses`    | Advisory lock keys and lock classes                                                                             |
+| `anyOf(values)`                                     | `any($1)`: matches a column against a list sent as one parameter                                                |
+| `arrayAgg(expression)`                              | A Kysely aggregate: the values in one array, `[]` for no rows                                                   |
+| `jsonObjectAgg({ key, value })`                     | A Kysely aggregate: one object from two columns, `{}` for no rows                                               |
+
+Use `anyOf` to match a column against a list. `in` sends one parameter per value, and a statement has at most 65,535:
+
+```ts
+import { anyOf } from "@thresholdkit/postgres";
+
+await db.updateTable("boards").set({ owner: to }).where("owner", "=", anyOf(previousOwners)).execute();
+```
+
+Use `arrayAgg` when a query only needs to yield a list. An enum or `name` column arrives as text like `{a,b}`, so cast it to text first. An array column fails when a row is null or the lengths differ.
+
+```ts
+import { arrayAgg } from "@thresholdkit/postgres";
+
+const { workspaceIds } = await db
+  .selectFrom("boards")
+  .select((eb) => arrayAgg(eb.ref("workspace_id")).as("workspaceIds"))
+  .executeTakeFirstOrThrow();
+```
+
+Use `jsonObjectAgg` for an object from two columns. Its values are those JSON holds, so not a date or a bigint:
+
+```ts
+import { jsonObjectAgg } from "@thresholdkit/postgres";
+
+const { owners } = await db
+  .selectFrom("boards")
+  .select((eb) => jsonObjectAgg({ key: eb.ref("id"), value: eb.ref("owner") }).as("owners"))
+  .executeTakeFirstOrThrow();
+```
 
 ## Requirements
 

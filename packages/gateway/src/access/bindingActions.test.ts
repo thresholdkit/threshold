@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ScopeAccess } from "../authorization/rules";
 import type { ActionContext } from "../composition/defineAction";
-import type { Subject } from "../identity/subject";
 import type { ScopeChain } from "../structure/defineStructure";
 
+import { isKeySubject, keyIdFrom, type Subject } from "../identity/subject";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineBindingActions } from "./bindingActions";
 
@@ -67,8 +67,12 @@ const contextWith = ({
   const some = (row: Nullable<object> | undefined) => ({ rows: row ? [row] : [] });
   // Each statement is told apart by how it starts.
   const { db, queries, transactions } = createTestDb(({ sql }) => {
-    if (sql.includes(`from "gateway"."keys"`)) {
-      return { rows: live.map((subject) => ({ id: subject.slice("key:".length), subject })) };
+    if (sql.startsWith('select coalesce(array_agg($1 || cast("id" as text))')) {
+      return { rows: [{ live }] };
+    }
+
+    if (sql.startsWith(`with "locked" as`)) {
+      return { rows: [{ lockedIds: live.flatMap((subject) => (isKeySubject(subject) ? [keyIdFrom(subject)] : [])) }] };
     }
 
     if (sql.startsWith(`select "roles"`) || sql.startsWith(`select "gateway"."roles"`)) {
@@ -109,8 +113,8 @@ describe("bindings.grant", () => {
     expect(await grant.run({ context, input })).toStrictEqual({ ok: true, output: { id: BINDING_ID } });
     // Both keys locked, then judged, then the role of the chain, then the binding at the target.
     expect(queries.map(({ parameters }) => parameters)).toStrictEqual([
-      [[CALLER_ID, RECEIVER_ID]],
-      ["key:", [CALLER_ID, RECEIVER_ID]],
+      [[CALLER_ID, RECEIVER_ID], []],
+      ["key:", [], [CALLER_ID, RECEIVER_ID]],
       [ROLE_ID, "board", BOARD_ID, "workspace", WORKSPACE_ID],
       [ROLE_ID, BOARD_ID, "board", receiver]
     ]);

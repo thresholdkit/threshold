@@ -8,6 +8,8 @@ import { describe, expect } from "vite-plus/test";
 
 import type { ComponentDescriptor } from "./componentDescriptor";
 
+import { anyOf } from "../expressions/anyOf";
+import { jsonObjectAgg } from "../expressions/jsonObjectAgg";
 import { reconcileModes } from "../tenants/storageHooks";
 import { LEDGER_SCHEMA, ledgerTableNames, readLedgers } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
@@ -283,21 +285,35 @@ const prepare = ({ db }: { db: Kysely<unknown> }) =>
 const itWithEngine = createItWithDatabase(({ db }) => prepare({ db }));
 
 const listTables = async ({ db }: { db: Kysely<unknown> }) => {
-  const rows = await db
+  const { tables } = await db
     .withTables<CatalogTables>()
-    .selectFrom("pg_catalog.pg_tables")
-    .select("tablename")
-    .where("schemaname", "=", ENGINE_SCHEMA)
-    .execute();
+    .selectNoFrom((eb) =>
+      eb
+        .fn<string[]>("array", [
+          eb
+            .selectFrom("pg_catalog.pg_tables")
+            // The driver does not parse an array of the catalog's name type.
+            .select((table) => table.cast<string>("tablename", "text").as("table"))
+            .where("schemaname", "=", ENGINE_SCHEMA)
+            .orderBy("tablename")
+        ])
+        .as("tables")
+    )
+    .executeTakeFirstOrThrow();
 
-  return rows.map(({ tablename }) => tablename).toSorted();
+  return tables;
 };
 
 const engineColumns = ({ db }: { db: Kysely<unknown> }) =>
   db
     .withTables<CatalogTables>()
     .selectFrom("information_schema.columns")
-    .select(["column_default", "column_name", "data_type", "table_name"])
+    .select([
+      "column_default as columnDefault",
+      "column_name as columnName",
+      "data_type as dataType",
+      "table_name as tableName"
+    ])
     .where("table_schema", "=", ENGINE_SCHEMA);
 
 const engineOf = ({ db }: { db: Kysely<unknown> }): Engine => db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>();
@@ -467,6 +483,33 @@ const latestMigrationName = async () =>
 const previousMigrationName = async () =>
   Object.keys(await engineTrack.provider.getMigrations()).at(PREVIOUS_INDEX) ?? NO_MIGRATIONS;
 
+// The definition of each of these indexes, by its name.
+const readIndexDefinitions = async ({ db, names }: { db: Kysely<unknown>; names: string[] }) => {
+  const { definitions } = await db
+    .withTables<CatalogTables>()
+    .selectFrom("pg_catalog.pg_indexes")
+    .select((eb) => jsonObjectAgg({ key: eb.ref("indexname"), value: eb.ref("indexdef") }).as("definitions"))
+    .where("schemaname", "=", ENGINE_SCHEMA)
+    .where("indexname", "=", anyOf(names))
+    .executeTakeFirstOrThrow();
+
+  return definitions;
+};
+
+// What a delete does through each of these foreign keys, by its name.
+const readDeleteActions = async ({ db, names }: { db: Kysely<unknown>; names: string[] }) => {
+  const { actions } = await db
+    .withTables<CatalogTables>()
+    .selectFrom("pg_catalog.pg_constraint as k")
+    .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "k.connamespace")
+    .select((eb) => jsonObjectAgg({ key: eb.ref("k.conname"), value: eb.ref("k.confdeltype") }).as("actions"))
+    .where("n.nspname", "=", ENGINE_SCHEMA)
+    .where("k.conname", "=", anyOf(names))
+    .executeTakeFirstOrThrow();
+
+  return actions;
+};
+
 // Catalog rows that a round trip must reproduce exactly.
 const catalogSnapshot = async ({ db }: { db: Kysely<unknown> }) => {
   const catalog = db.withTables<CatalogTables>();
@@ -558,16 +601,30 @@ describe("engineTrack against Postgres", () => {
   itWithEngine("gives every id column a uuid type and a gen_random_uuid() default", async ({ database: { db } }) => {
     const idColumns = await engineColumns({ db }).where("column_name", "=", "id").execute();
     const wrong = idColumns.filter(
-      ({ column_default, data_type }) => data_type !== UUID_TYPE || column_default !== UUID_DEFAULT
+      ({ columnDefault, dataType }) => dataType !== UUID_TYPE || columnDefault !== UUID_DEFAULT
     );
 
     expect(wrong).toStrictEqual([]);
     expect(idColumns).toHaveLength(ID_COLUMN_COUNT);
-    expect(idColumns.map(({ table_name }) => table_name).toSorted()).toStrictEqual(idTables);
+    expect(idColumns.map(({ tableName }) => tableName).toSorted()).toStrictEqual(idTables);
   });
 
   itWithEngine("keeps the ledger in one table", async ({ database: { db } }) => {
-    const ledgerColumns = await engineColumns({ db }).where("table_name", "=", "catalog_versions").execute();
+    const { ledgerColumns } = await db
+      .withTables<CatalogTables>()
+      .selectNoFrom((eb) =>
+        eb
+          .fn<string[]>("array", [
+            eb
+              .selectFrom("information_schema.columns")
+              .select((column) => column.cast<string>("column_name", "text").as("name"))
+              .where("table_schema", "=", ENGINE_SCHEMA)
+              .where("table_name", "=", "catalog_versions")
+              .orderBy("column_name")
+          ])
+          .as("ledgerColumns")
+      )
+      .executeTakeFirstOrThrow();
     const staleTables = await db
       .withTables<CatalogTables>()
       .selectFrom("pg_catalog.pg_tables")
@@ -585,11 +642,7 @@ describe("engineTrack against Postgres", () => {
       .where((eb) => eb.or([eb("t.typname", "like", "%direction%"), eb("t.typname", "like", "%spending%")]))
       .execute();
 
-    expect(ledgerColumns.map(({ column_name }) => column_name).toSorted()).toStrictEqual([
-      "checksum",
-      "migration_name",
-      "version"
-    ]);
+    expect(ledgerColumns).toStrictEqual(["checksum", "migration_name", "version"]);
     expect(staleTables).toStrictEqual([]);
     expect(staleEnums).toStrictEqual([]);
   });
@@ -802,17 +855,8 @@ describe("engineTrack against Postgres", () => {
       const migrator = createMigrator({ db });
       expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
       const snapshot = await catalogSnapshot({ db });
-
-      const indexDefinitions = Object.fromEntries(
-        snapshot.indexes.flatMap(({ indexName, definition }) =>
-          Object.hasOwn(NEW_INDEX_DEFINITIONS, indexName) ? [[indexName, definition]] : []
-        )
-      );
-      const deleteActions = Object.fromEntries(
-        snapshot.constraints.flatMap(({ constraintName, deleteAction }) =>
-          Object.hasOwn(FOREIGN_KEY_DELETE_ACTIONS, constraintName) ? [[constraintName, deleteAction]] : []
-        )
-      );
+      const indexDefinitions = await readIndexDefinitions({ db, names: Object.keys(NEW_INDEX_DEFINITIONS) });
+      const deleteActions = await readDeleteActions({ db, names: Object.keys(FOREIGN_KEY_DELETE_ACTIONS) });
       const nullableColumns = NOT_NULL_COLUMNS.filter(
         ([table, column]) =>
           !snapshot.columns.some(

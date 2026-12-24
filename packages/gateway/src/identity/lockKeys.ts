@@ -1,15 +1,29 @@
 import type { Transaction } from "kysely";
 
-import type { Subject } from "./subject";
+import { arrayAgg, anyOf } from "@thresholdkit/postgres";
+import { match } from "ts-pattern";
 
 import { gatewayTables } from "../database/gatewayTables";
+import { keySubject } from "./expressions/keySubject";
 import { isStillLiveKey } from "./isLiveKey";
+import { isKeySubject, isUserSubject, keyIdFrom, type Subject } from "./subject";
 
-export const KEY_PREFIX = "key:";
+type SplitSubjects = { keyIds: string[]; users: Subject[] };
 
-// The ids of the keys among `subjects`. A user has none.
-export const keyIdsOf = (subjects: Iterable<Subject>) =>
-  [...subjects].flatMap((subject) => (subject.startsWith(KEY_PREFIX) ? [subject.slice(KEY_PREFIX.length)] : []));
+// A match, so that a new kind of subject does not compile until it is placed here.
+const splitSubject = (subject: Subject) =>
+  match(subject)
+    .returnType<SplitSubjects>()
+    .when(isKeySubject, (key) => ({ keyIds: [keyIdFrom(key)], users: [] }))
+    .when(isUserSubject, (user) => ({ keyIds: [], users: [user] }))
+    .exhaustive();
+
+// The ids of the keys among `subjects`, and the users, who have no key.
+export const splitSubjects = (subjects: Iterable<Subject>): SplitSubjects => {
+  const split = [...subjects].map(splitSubject);
+
+  return { keyIds: split.flatMap(({ keyIds }) => keyIds), users: split.flatMap(({ users }) => users) };
+};
 
 // Locks the rows of the keys among `subjects`, all in one statement and by id, so writes that name the same keys cannot
 // deadlock, and a revocation waits or is seen. Returns the subjects that may still act: the live ones among those keys,
@@ -22,32 +36,31 @@ export const lockKeys = async ({
   subjects: readonly Subject[];
   tx: Transaction<unknown>;
 }): Promise<ReadonlySet<Subject>> => {
-  const keyIds = keyIdsOf(subjects);
-  const users = subjects.filter((subject) => !subject.startsWith(KEY_PREFIX));
+  const { keyIds, users } = splitSubjects(subjects);
 
   if (keyIds.length === 0) {
     return new Set(users);
   }
 
-  const locked = await gatewayTables(tx)
-    .selectFrom("keys")
-    .select("id")
-    .where((eb) => eb("id", "=", eb.fn.any(eb.val(keyIds))))
-    .orderBy("id")
-    .forNoKeyUpdate()
-    .execute();
+  // The lock is in a CTE because Postgres refuses it beside an aggregate.
+  const { lockedIds } = await gatewayTables(tx)
+    .with("locked", (qb) =>
+      qb.selectFrom("keys").select("id").where("id", "=", anyOf(keyIds)).orderBy("id").forNoKeyUpdate()
+    )
+    .selectFrom("locked")
+    .select((eb) => arrayAgg(eb.ref("id")).as("lockedIds"))
+    .executeTakeFirstOrThrow();
 
-  if (locked.length === 0) {
+  if (lockedIds.length === 0) {
     return new Set(users);
   }
 
-  const lockedIds = locked.map(({ id }) => id);
-  const live = await gatewayTables(tx)
+  const { live } = await gatewayTables(tx)
     .selectFrom("keys")
-    .select((eb) => eb(eb.val(KEY_PREFIX), "||", eb.cast<string>("id", "text")).$castTo<Subject>().as("subject"))
-    .where((eb) => eb("id", "=", eb.fn.any(eb.val(lockedIds))))
+    .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("live"))
+    .where("id", "=", anyOf(lockedIds))
     .where(isStillLiveKey)
-    .execute();
+    .executeTakeFirstOrThrow();
 
-  return new Set([...users, ...live.map(({ subject }) => subject)]);
+  return new Set([...users, ...live]);
 };

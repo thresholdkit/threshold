@@ -109,13 +109,13 @@ describe("role actions against Postgres", () => {
     const missing = await actions["roles.delete"].run({ context: fromSibling, input: { roleId: MISSING_ID } });
     const stillOwned = await gatewayTables(db)
       .selectFrom("roles")
-      .select("owner_scope_id")
+      .select("owner_scope_id as ownerScopeId")
       .where("id", "=", roleId)
       .executeTakeFirst();
 
     expect(deleted).toStrictEqual({ code: "role_not_found", ok: false });
     expect(missing).toStrictEqual(deleted);
-    expect(stillOwned).toStrictEqual({ owner_scope_id: WORKSPACE_ID });
+    expect(stillOwned).toStrictEqual({ ownerScopeId: WORKSPACE_ID });
   });
 
   itWithRole("lists instance roles only to a caller related to the instance", async ({ database: { db } }) => {

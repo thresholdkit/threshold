@@ -97,15 +97,59 @@ it("runs a query against a fresh database", async () => {
 });
 ```
 
+### Row level security: a login like the server's
+
+The `database` handle logs in as the user that creates the tables, and row level security does not apply to a table's owner, or to a superuser. A test that reads through it passes although a policy is missing or wrong. `createItWithServerLogin` adds a `server` handle on the same database: a login of its own that is not the owner, not a superuser and has no `BYPASSRLS`. Write fixtures with `database`, and give `server` to the code under test:
+
+```ts
+import { createItWithServerLogin } from "@thresholdkit/postgres-testkit/vitest";
+import { sql } from "kysely";
+import { expect } from "vitest";
+
+const LIBRARY_SCHEMA = "library";
+
+const itWithLibrary = createItWithServerLogin({
+  prepare: async ({ db }) => {
+    const books = sql.id(LIBRARY_SCHEMA, "books");
+
+    await db.schema.createSchema(LIBRARY_SCHEMA).execute();
+    await sql`create table ${books} (title text, shelf text)`.execute(db);
+    await sql`insert into ${books} values ('Atlas', 'open'), ('Ledger', 'closed')`.execute(db);
+    await sql`alter table ${books} enable row level security`.execute(db);
+    await sql`create policy open_shelf on ${books} using (shelf = 'open')`.execute(db);
+  },
+  schemas: [LIBRARY_SCHEMA]
+});
+
+itWithLibrary("shows the server only the open shelf", async ({ server }) => {
+  const books = sql.id(LIBRARY_SCHEMA, "books");
+  const { rows } = await sql`select title from ${books}`.execute(server.db);
+
+  expect(rows).toStrictEqual([{ title: "Atlas" }]);
+});
+```
+
+A test must destructure `server` in its arguments, or no login is created. Without Vitest's fixtures, call `withServerLogin({ database, schemas, work })` inside `withTestDatabase`, after the schemas exist. `work` receives a `TestDatabase` of its own: `server.db`, and `server.connection` for a test that opens its own pool. It must close such a pool before it returns.
+
+In each of `schemas`, the login may select, insert, update and delete rows and use sequences. It gets no privilege to create, alter, drop or truncate a table. It does keep what `PUBLIC` has, so it can create tables in a schema that grants `CREATE` to `PUBLIC`, as the `public` schema of a cluster upgraded from before PostgreSQL 15 can. Functions keep what PostgreSQL grants to every role. Tables and sequences that the owner creates later are covered too, through default privileges, so a migration can run after the login was created. A schema must exist when the login is created.
+
+The role is named `server_<random>`, so tests that run in parallel do not clash, and it is dropped after the test. A role belongs to the whole PostgreSQL server, not to one database, so use a server that is only for tests. A test process that is killed can leave its role behind: such a role can log in and its name is `server_` and 32 hexadecimal digits.
+
+For a test user that is `NOINHERIT` and not a superuser, the cleanup takes back only what the helper granted. If a test grants the role more, drops one of `schemas`, or the role owns something, such as a temporary table, dropping it can fail.
+
+If a test fails and the cleanup fails too, the test's error is the one you get, and the cleanup's is a Node.js warning.
+
 ## Exports
 
-| Export                                            | What it does                                                                                                                 |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `withTestDatabase(work)`                          | Creates a database named `t_<random>`, runs `work` with `{ connection, db }`, then drops the database, even if `work` throws |
-| `TestDatabase`                                    | Type of the object that `work` receives                                                                                      |
-| `itWithDatabase` (from `./vitest`)                | Vitest `it` with a `database` fixture of type `TestDatabase`, made with `withTestDatabase`                                   |
-| `createItWithDatabase(prepare)` (from `./vitest`) | Like `itWithDatabase`, plus a `prepared` fixture: `prepare(database)` runs before each test, and its result is `prepared`    |
-| `readTestConnection()`, `TestConnection`          | Reads the connection settings from the environment; throws if one is missing                                                 |
+| Export                                                            | What it does                                                                                                                 |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `withTestDatabase(work)`                                          | Creates a database named `t_<random>`, runs `work` with `{ connection, db }`, then drops the database, even if `work` throws |
+| `TestDatabase`                                                    | Type of the object that `work` receives                                                                                      |
+| `itWithDatabase` (from `./vitest`)                                | Vitest `it` with a `database` fixture of type `TestDatabase`, made with `withTestDatabase`                                   |
+| `createItWithDatabase(prepare)` (from `./vitest`)                 | Like `itWithDatabase`, plus a `prepared` fixture: `prepare(database)` runs before each test, and its result is `prepared`    |
+| `withServerLogin({ database, schemas, work })`                    | Runs `work` with a handle that logs in as a new role that owns nothing, then drops the role                                  |
+| `createItWithServerLogin({ prepare, schemas })` (from `./vitest`) | Like `createItWithDatabase`, plus a `server` fixture, made with `withServerLogin`                                            |
+| `readTestConnection()`, `TestConnection`                          | Reads the connection settings from the environment; throws if one is missing                                                 |
 
 `work` must return every connection it takes. If `work` resolves while a transaction or an unawaited query still holds a connection, `withTestDatabase` closes that connection, drops the database and rejects with an error that names the number of leaked connections. A query still running on a closed connection rejects with its own error. If `work` throws, its own error is the one that rejects, even when cleanup also fails.
 
@@ -113,7 +157,7 @@ it("runs a query against a fresh database", async () => {
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 - Connection settings come from the environment variables `INTEGRATION_POSTGRES_HOST`, `INTEGRATION_POSTGRES_PORT`, `INTEGRATION_POSTGRES_USER` and `INTEGRATION_POSTGRES_PASSWORD`.
-- The user needs the `CREATEDB` privilege, because each test creates and drops a database.
+- The user needs the `CREATEDB` privilege, because each test creates and drops a database. The server login also needs `CREATEROLE`.
 - PostgreSQL 15 or later.
 
 ## Related packages

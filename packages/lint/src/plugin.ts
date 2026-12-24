@@ -10,6 +10,7 @@ import noInternalConstantsInTests from "./rules/noInternalConstantsInTests";
 import { noMatchSubjectInHandler } from "./rules/noMatchSubjectInHandler";
 import noRawKyselySql from "./rules/noRawKyselySql";
 import noReexport from "./rules/noReexport";
+import { noSchemaLiterals } from "./rules/noSchemaLiterals";
 import { noSelectAll } from "./rules/noSelectAll";
 import { noUselessArrayCopy } from "./rules/noUselessArrayCopy";
 import { preferDestructuredMockIds } from "./rules/preferDestructuredMockIds";
@@ -40,6 +41,7 @@ export default definePlugin({
     "no-raw-kysely-sql": noRawKyselySql,
     "no-reexport": noReexport,
     "no-repeated-test-setup": noRepeatedTestSetup,
+    "no-schema-literals": noSchemaLiterals,
     "no-select-all": noSelectAll,
     "no-useless-array-copy": noUselessArrayCopy,
     "prefer-const-for-literal-types": preferConstForLiteralTypes,

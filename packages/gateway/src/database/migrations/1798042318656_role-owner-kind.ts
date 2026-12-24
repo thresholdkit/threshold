@@ -1,11 +1,12 @@
 import type { Kysely } from "kysely";
 
 import { buildCheckExpression } from "../expressions/checkExpression";
+import { GATEWAY_SCHEMA } from "../gatewaySchema";
 
 const INSTANCE_KIND = "instance";
 
 export const up = async (db: Kysely<unknown>) => {
-  const gateway = db.withSchema("gateway");
+  const gateway = db.withSchema(GATEWAY_SCHEMA);
 
   await gateway.schema.alterTable("roles").addColumn("owner_scope_kind", "varchar(32)").execute();
   await gateway.schema
@@ -43,7 +44,7 @@ export const up = async (db: Kysely<unknown>) => {
 };
 
 export const down = async (db: Kysely<unknown>) => {
-  const gateway = db.withSchema("gateway");
+  const gateway = db.withSchema(GATEWAY_SCHEMA);
 
   // Fails while a role has an owner: without the kind, scopes that share an id would share their roles.
   await gateway.schema

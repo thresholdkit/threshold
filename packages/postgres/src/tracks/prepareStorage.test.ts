@@ -1,5 +1,6 @@
 import type { MigrationProvider } from "kysely/migration";
 
+import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { Kysely, PostgresDialect } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -112,7 +113,7 @@ describe("prepareStorage", () => {
     const result = await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping });
 
     expect(events).toStrictEqual(["migrateTracks", "reconcile:apply"]);
-    expect(reconcileCalls[0]).toMatchObject({ mode: "apply", schemas: ["engine"] });
+    expect(reconcileCalls[0]).toMatchObject({ mode: "apply", schemas: [ENGINE_SCHEMA] });
     expect((reconcileCalls[0] as { db: unknown }).db).toBe(db);
     expect(result).toMatchObject({ ok: true, state: "codeAhead" });
   });

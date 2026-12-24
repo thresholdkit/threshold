@@ -2,11 +2,13 @@ import { type TrackScoping, catalogLockKey } from "@thresholdkit/postgres";
 
 import type { TenantSeparation } from "../tenancy/defineTenancy";
 
+const TENANCY_SCHEMA = "tenancy_fixture";
+
 const scoping = {
   track: {
     name: "tenancy_fixture",
     provider: { getMigrations: async () => ({}) },
-    schema: "tenancy_fixture",
+    schema: TENANCY_SCHEMA,
     tenancy: "instance"
   },
   wrapMigrations: (provider) => provider

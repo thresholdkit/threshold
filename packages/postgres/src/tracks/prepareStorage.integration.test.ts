@@ -1,4 +1,5 @@
 // Kysely's Migrator adds its own schema plugin to its ledger queries; only a real run proves the policy's wrapper never touches the ledger tables.
+import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
 import {
   type Kysely,
@@ -18,9 +19,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { arrayAgg } from "../expressions/arrayAgg";
 import { reconcileModes, type TrackScoping } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
+import { LEDGER_SCHEMA } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
 
-const ENGINE_SCHEMA = "engine";
 const ENGINE_MIGRATION = "1796855800165_widgets";
 const POLICY_SCHEMA = "tenancy_alpha";
 const POLICY_MIGRATION = "1796855800166_schema";
@@ -64,7 +65,7 @@ const guardProvider = ({ provider }: { provider: MigrationProvider }): Migration
 });
 
 const engine: ComponentDescriptor = {
-  name: ENGINE_SCHEMA,
+  name: "engine",
   provider: { getMigrations: async () => ({ [ENGINE_MIGRATION]: engineMigration }) },
   schema: ENGINE_SCHEMA,
   tenancy: componentTenancies.scoped
@@ -86,7 +87,7 @@ const guardingScoping: TrackScoping = {
   wrapMigrations: (provider) => guardProvider({ provider })
 };
 
-type LedgerTables = { "threshold_migrations.engine_migrations": { name: string } };
+type LedgerTables = Record<`${typeof LEDGER_SCHEMA}.engine_migrations`, { name: string }>;
 
 describe("prepareStorage against Postgres", () => {
   it("a wrapper that throws outside the engine schema still migrates the ledger", async () => {
@@ -99,7 +100,7 @@ describe("prepareStorage against Postgres", () => {
       });
       const { applied } = await db
         .withTables<LedgerTables>()
-        .selectFrom("threshold_migrations.engine_migrations")
+        .selectFrom(`${LEDGER_SCHEMA}.engine_migrations`)
         .select((eb) => arrayAgg(eb.ref("name")).as("applied"))
         .executeTakeFirstOrThrow();
       const second = await prepareStorage({

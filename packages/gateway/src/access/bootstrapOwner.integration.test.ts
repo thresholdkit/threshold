@@ -5,6 +5,7 @@ import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { InsertQueryNode, type Kysely, type KyselyPlugin } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
+import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { createKey, hashKey, isKey } from "../identity/keyFormat";
@@ -145,8 +146,8 @@ const insertStoredKey = async ({
 };
 
 // Where the second call waits: a second seed to insert the same key, the others to insert the owner row.
-const ownerInsert = `insert into "gateway"."instance_owner"`;
-const keyInsert = `insert into "gateway"."keys"`;
+const ownerInsert = `insert into "${GATEWAY_SCHEMA}"."instance_owner"`;
+const keyInsert = `insert into "${GATEWAY_SCHEMA}"."keys"`;
 
 const answered = (outcome: string) => ({ status: "fulfilled", value: { ok: true, outcome } });
 const alreadyBootstrapped = (seedKeyIgnored: boolean) => ({

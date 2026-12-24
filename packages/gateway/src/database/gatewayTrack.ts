@@ -1,5 +1,7 @@
 import { componentTenancies, defineComponentDescriptor } from "@thresholdkit/postgres";
 
+import { GATEWAY_SCHEMA } from "./gatewaySchema";
+
 export const gatewayTrack = defineComponentDescriptor({
   name: "gateway",
   // Names are the ledger ids of applied migrations: renaming one makes databases and backups treat it as unapplied.
@@ -10,6 +12,6 @@ export const gatewayTrack = defineComponentDescriptor({
       "1798042318656_role-owner-kind": await import("./migrations/1798042318656_role-owner-kind")
     })
   },
-  schema: "gateway",
+  schema: GATEWAY_SCHEMA,
   tenancy: componentTenancies.instance
 });

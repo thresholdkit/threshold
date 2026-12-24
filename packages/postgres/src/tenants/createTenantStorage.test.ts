@@ -1,7 +1,7 @@
 // What a binding is given and what the work receives. What the transaction does is proven against PostgreSQL.
 import type { KyselyPlugin } from "kysely";
 
-import { type EngineStorage } from "@thresholdkit/engine";
+import { type EngineStorage, ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
 import type { TenantBinding } from "./storageHooks";
@@ -11,7 +11,6 @@ import { createIdlePool } from "../testing/idlePool.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
 import { passthroughBinding } from "./storageHooks.testUtils";
 
-const SCHEMA = "engine";
 const TENANT_REF = { id: "tenant-1" };
 
 describe("createTenantStorage", () => {
@@ -28,7 +27,7 @@ describe("createTenantStorage", () => {
       },
       catalogLock: () => catalogLockKey
     } as const satisfies TenantBinding<typeof TENANT_REF>;
-    const storage = createTenantStorage({ binding, pool: createIdlePool(), schema: SCHEMA });
+    const storage = createTenantStorage({ binding, pool: createIdlePool(), schema: ENGINE_SCHEMA });
 
     await storage.tenantScoped({
       tenant: TENANT_REF,
@@ -55,7 +54,7 @@ describe("createTenantStorage", () => {
       ...passthroughBinding,
       bind: async ({ tx }) => tx.withPlugin(marker)
     } as const satisfies TenantBinding<null>;
-    const storage = createTenantStorage({ binding, pool: createIdlePool(), schema: SCHEMA });
+    const storage = createTenantStorage({ binding, pool: createIdlePool(), schema: ENGINE_SCHEMA });
 
     await storage.tenantScoped({
       tenant: null,
@@ -68,7 +67,7 @@ describe("createTenantStorage", () => {
   });
 
   it("exposes only the port's members", async () => {
-    const storage = createTenantStorage({ binding: passthroughBinding, pool: createIdlePool(), schema: SCHEMA });
+    const storage = createTenantStorage({ binding: passthroughBinding, pool: createIdlePool(), schema: ENGINE_SCHEMA });
 
     const keys = await storage.tenantScoped({ tenant: null, work: async (tx) => Object.keys(tx).toSorted() });
 
@@ -86,7 +85,7 @@ describe("createTenantStorage", () => {
 
   it("is an engine storage for the binding's tenant reference", () => {
     expectTypeOf(
-      createTenantStorage({ binding: passthroughBinding, pool: createIdlePool(), schema: SCHEMA })
+      createTenantStorage({ binding: passthroughBinding, pool: createIdlePool(), schema: ENGINE_SCHEMA })
     ).toEqualTypeOf<EngineStorage<null>>();
   });
 });

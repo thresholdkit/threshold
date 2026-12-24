@@ -2,6 +2,7 @@ import type { ColumnDefinitionBuilder, ForeignKeyConstraintBuilder, Generated, K
 
 import { buildCheckExpression } from "../expressions/checkExpression";
 import { now, randomUuid } from "../expressions/columnTypes";
+import { GATEWAY_SCHEMA } from "../gatewaySchema";
 
 const INSTANCE_KIND = "instance";
 const KEY_HASH_BYTES = 32;
@@ -33,7 +34,7 @@ const restrict = (constraint: ForeignKeyConstraintBuilder) => constraint.onDelet
 const subjectCheck = buildCheckExpression(({ eb, literal }) => eb("subject", "~", literal(SUBJECT_PATTERN)));
 
 const seed = async (db: Kysely<unknown>) => {
-  const gateway = db.$extendTables<SeededTables>().withSchema("gateway");
+  const gateway = db.$extendTables<SeededTables>().withSchema(GATEWAY_SCHEMA);
 
   await gateway.insertInto("scope_kinds").values({ name: INSTANCE_KIND }).execute();
   await gateway
@@ -56,24 +57,24 @@ const seed = async (db: Kysely<unknown>) => {
 };
 
 export const up = async (db: Kysely<unknown>) => {
-  await db.withSchema("gateway").schema.createSchema("gateway").ifNotExists().execute();
+  await db.withSchema(GATEWAY_SCHEMA).schema.createSchema(GATEWAY_SCHEMA).ifNotExists().execute();
 
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createTable("scope_kinds")
     .addColumn("name", KIND_TYPE, notNull)
     .addPrimaryKeyConstraint("scope_kinds_pkey", ["name"])
     .execute();
 
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createTable("permissions")
     .addColumn("name", PERMISSION_TYPE, notNull)
     .addPrimaryKeyConstraint("permissions_pkey", ["name"])
     .execute();
 
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createTable("roles")
     .addColumn("id", "uuid", generatedId)
     .addColumn("name", "varchar(64)", notNull)
@@ -86,7 +87,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createTable("role_permissions")
     .addColumn("role_id", "uuid", notNull)
     .addColumn("permission", PERMISSION_TYPE, notNull)
@@ -96,7 +97,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createTable("role_bindings")
     .addColumn("id", "uuid", generatedId)
     .addColumn("subject", SUBJECT_TYPE, notNull)
@@ -125,14 +126,14 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createIndex("role_bindings_role_id_idx")
     .on("role_bindings")
     .column("role_id")
     .execute();
 
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createTable("keys")
     .addColumn("id", "uuid", generatedId)
     .addColumn("name", "varchar(100)", notNull)
@@ -154,7 +155,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("gateway")
+    .withSchema(GATEWAY_SCHEMA)
     .schema.createTable("instance_owner")
     .addColumn("singleton", "boolean", (column) => column.notNull().defaultTo(true))
     .addColumn("subject", SUBJECT_TYPE, notNull)
@@ -170,5 +171,5 @@ export const up = async (db: Kysely<unknown>) => {
 };
 
 export const down = async (db: Kysely<unknown>) => {
-  await db.withSchema("gateway").schema.dropSchema("gateway").ifExists().cascade().execute();
+  await db.withSchema(GATEWAY_SCHEMA).schema.dropSchema(GATEWAY_SCHEMA).ifExists().cascade().execute();
 };

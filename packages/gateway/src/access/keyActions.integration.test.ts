@@ -13,6 +13,7 @@ import { describe, expect, vi } from "vite-plus/test";
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { clockTimestamp } from "../database/expressions/columnTypes";
+import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
 import { findCaller } from "../identity/callerReader";
@@ -117,7 +118,7 @@ describe("key actions against Postgres", () => {
       const created = await commitWhenBlocking({
         blocker,
         db,
-        statement: `insert into "gateway"."role_bindings"`,
+        statement: `insert into "${GATEWAY_SCHEMA}"."role_bindings"`,
         work: () => create()
       });
 
@@ -245,7 +246,7 @@ describe("key actions against Postgres", () => {
       const revoked = await commitWhenBlocking({
         blocker,
         db,
-        statement: `update "gateway"."keys"`,
+        statement: `update "${GATEWAY_SCHEMA}"."keys"`,
         work: () => act({ action: "keys.revoke", input: { keyId: id } })
       });
 

@@ -15,7 +15,7 @@ import {
 import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
-const RULE_SOURCE_FILE_COUNT = 25;
+const RULE_SOURCE_FILE_COUNT = 26;
 
 const registeredRuleNames = [
   "camel-case-selects",
@@ -28,6 +28,7 @@ const registeredRuleNames = [
   "no-match-subject-in-handler",
   "no-raw-kysely-sql",
   "no-reexport",
+  "no-schema-literals",
   "no-repeated-test-setup",
   "no-select-all",
   "no-useless-array-copy",

@@ -1,6 +1,13 @@
 // Only a server shows that an abort removes rows already written, that a retry sees the committed ledger, what the
 // catalog reads answer and which held locks refuse an apply.
-import { type ApplyCommand, type EngineDB, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
+import {
+  type ApplyCommand,
+  type EngineDB,
+  ENGINE_SCHEMA,
+  catalogCommands,
+  defineEngine,
+  engineTrack
+} from "@thresholdkit/engine";
 import { type TestDatabase } from "@thresholdkit/postgres-testkit";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Nullable } from "@thresholdkit/utilities";
@@ -56,9 +63,9 @@ const setUp = async ({ connection: { database, host, password, port, user }, db 
 
   pool.on("error", () => undefined);
 
-  const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: "engine" });
+  const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: ENGINE_SCHEMA });
   const { engine, issue } = defineEngine({ instanceGate, storage });
-  const engineDb = db.withSchema("engine").withTables<EngineDB>();
+  const engineDb = db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>();
   const applyCall = () =>
     issue({
       actor: "actor",

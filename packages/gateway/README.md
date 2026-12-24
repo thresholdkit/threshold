@@ -138,7 +138,7 @@ const listBoards = defineAction({
 ```ts
 import type { Kysely } from "kysely";
 
-import { catalogCommands, defineEngine } from "@thresholdkit/engine";
+import { ENGINE_SCHEMA, catalogCommands, defineEngine } from "@thresholdkit/engine";
 import { defineDoor, defineTenancy, defineThresholdComposition, instanceOnly } from "@thresholdkit/gateway";
 import { createTenantStorage, instanceGate } from "@thresholdkit/postgres";
 import { randomUUID } from "node:crypto";
@@ -154,7 +154,7 @@ const composition = defineThresholdComposition({ modules: [], structure: instanc
 
 const { engine, issue } = defineEngine({
   instanceGate,
-  storage: createTenantStorage({ binding: tenancy.binding, pool, schema: "engine" })
+  storage: createTenantStorage({ binding: tenancy.binding, pool, schema: ENGINE_SCHEMA })
 });
 
 const door = defineDoor({ composition, db, engine, issue });
@@ -274,6 +274,8 @@ The gateway's own names live in `gatewayTrack`, the migration track to pass to `
 ```ts
 import type { Generated, Kysely } from "kysely";
 
+import { GATEWAY_SCHEMA } from "@thresholdkit/gateway";
+
 // Frozen with the migration: only the columns it writes.
 type GatewayTables = {
   permissions: { name: string };
@@ -283,7 +285,7 @@ type GatewayTables = {
 };
 
 export const up = async (db: Kysely<unknown>) => {
-  const gateway = db.$extendTables<GatewayTables>().withSchema("gateway");
+  const gateway = db.$extendTables<GatewayTables>().withSchema(GATEWAY_SCHEMA);
 
   // No conflict clause: a name another module already took must stop the migration.
   await gateway.insertInto("scope_kinds").values({ name: "workspace" }).execute();

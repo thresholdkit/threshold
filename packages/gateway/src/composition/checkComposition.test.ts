@@ -2,10 +2,13 @@ import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { type ThresholdModule, defineThresholdModule } from "./defineThresholdModule";
+
+const FIXTURE_SCHEMA = "a";
 
 const scopeKinds = ["instance", "workspace"];
 const provider = { getMigrations: async () => ({}) };
@@ -14,7 +17,7 @@ const shared = {
   owners: { workspace: ownerStore },
   permissions: { "a:do": ["instance"] },
   scopeKinds: ["instance", "workspace"],
-  track: { name: "a", provider, schema: "a", tenancy: "instance" }
+  track: { name: "a", provider, schema: FIXTURE_SCHEMA, tenancy: "instance" }
 } as const;
 
 describe("checkComposition", () => {
@@ -36,7 +39,7 @@ describe("checkComposition", () => {
       'more than one module declares the owner of scope kind "workspace"',
       'more than one permission is named "a:do"',
       'more than one migration track is named "a"',
-      'more than one migration track uses the database schema "a"'
+      `more than one migration track uses the database schema "${FIXTURE_SCHEMA}"`
     ]);
   });
 
@@ -73,12 +76,12 @@ describe("checkComposition", () => {
     const module = defineThresholdModule({
       name: "a",
       scopeKinds: ["instance"],
-      track: { name: "gateway", provider, schema: "gateway", tenancy: "instance" }
+      track: { name: "gateway", provider, schema: GATEWAY_SCHEMA, tenancy: "instance" }
     });
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'more than one migration track is named "gateway"',
-      'more than one migration track uses the database schema "gateway"'
+      `more than one migration track uses the database schema "${GATEWAY_SCHEMA}"`
     ]);
   });
 

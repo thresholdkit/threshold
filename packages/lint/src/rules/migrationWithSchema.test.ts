@@ -20,10 +20,15 @@ ruleTester.run("migration-with-schema", migrationWithSchema, {
       code: `db.withSchema(schemaName).schema.createTable("plans").execute();`,
       errors: [{ messageId: "missingWithSchema" }],
       filename: migrationFile
+    },
+    {
+      code: `db.withSchema("threshold").schema.createTable("plans").execute();`,
+      errors: [{ messageId: "missingWithSchema" }],
+      filename: migrationFile
     }
   ],
   valid: [
-    { code: `db.withSchema("threshold").schema.createTable("plans").execute();`, filename: migrationFile },
+    { code: `db.withSchema(THRESHOLD_SCHEMA).schema.createTable("plans").execute();`, filename: migrationFile },
     { code: `db.schema.createTable("plans").execute();`, filename: otherFile },
     { code: `other.schema.createTable("plans").execute();`, filename: migrationFile }
   ]

@@ -1,5 +1,6 @@
 import type { ColumnDefinitionBuilder, ForeignKeyConstraintBuilder, Kysely } from "kysely";
 
+import { ENGINE_SCHEMA } from "../engineSchema";
 import { buildCheckExpression } from "../expressions/checkExpression";
 import { now } from "../expressions/columnTypes";
 
@@ -10,7 +11,7 @@ const deferred = (constraint: ForeignKeyConstraintBuilder) => constraint.deferra
 
 export const up = async (db: Kysely<unknown>) => {
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("entity_dimension_values")
     .addColumn("entity_id", "uuid", notNull)
     .addColumn("dimension_id", "uuid", notNull)
@@ -26,14 +27,14 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("entity_dimension_values_value_idx")
     .on("entity_dimension_values")
     .columns(["dimension_id", "dimension_value_id"])
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("entity_memberships")
     .addColumn("grouping_entity_id", "uuid", notNull)
     .addColumn("member_entity_id", "uuid", notNull)
@@ -48,14 +49,14 @@ export const up = async (db: Kysely<unknown>) => {
     .addForeignKeyConstraint("entity_memberships_member_entity_fk", ["member_entity_id"], "entities", ["id"], cascade)
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("entity_memberships_member_idx")
     .on("entity_memberships")
     .column("member_entity_id")
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("context_plans")
     .addColumn("entity_id", "uuid", notNull)
     .addColumn("plan_def_id", "uuid", notNull)
@@ -78,26 +79,26 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("context_plans_cycle_ends_at_idx")
     .on("context_plans")
     .column("cycle_ends_at")
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("context_plans_plan_def_idx")
     .on("context_plans")
     .column("plan_def_id")
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("context_plans_plan_revision_idx")
     .on("context_plans")
     .column("plan_def_revision_id")
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("context_scheduled_changes")
     .addColumn("entity_id", "uuid", notNull)
     .addColumn("plan_def_id", "uuid", notNull)
@@ -119,7 +120,7 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("context_scheduled_changes_plan_revision_idx")
     .on("context_scheduled_changes")
     .column("plan_def_revision_id")
@@ -128,6 +129,6 @@ export const up = async (db: Kysely<unknown>) => {
 
 export const down = async (db: Kysely<unknown>) => {
   for (const table of ["context_scheduled_changes", "context_plans", "entity_memberships", "entity_dimension_values"]) {
-    await db.withSchema("engine").schema.dropTable(table).execute();
+    await db.withSchema(ENGINE_SCHEMA).schema.dropTable(table).execute();
   }
 };

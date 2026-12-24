@@ -1,5 +1,6 @@
 import type { ColumnDefinitionBuilder, ForeignKeyConstraintBuilder, Kysely } from "kysely";
 
+import { ENGINE_SCHEMA } from "../engineSchema";
 import { buildCheckExpression } from "../expressions/checkExpression";
 import { engineEnum, now, randomUuid } from "../expressions/columnTypes";
 
@@ -150,7 +151,7 @@ const parentNotSelfCheck = buildCheckExpression(({ eb }) => eb("parent_pool_id",
 
 export const up = async (db: Kysely<unknown>) => {
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("revision_entitlements")
     .addColumn("id", "uuid", identifier)
     .addColumn("plan_def_revision_id", "uuid", notNull)
@@ -196,20 +197,20 @@ export const up = async (db: Kysely<unknown>) => {
     .addCheckConstraint("revision_entitlements_source_check", sourceCheck)
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("revision_entitlements_grant_revision_idx")
     .on("revision_entitlements")
     .columns(["grant_def_id", "grant_def_revision_id"])
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("revision_entitlements_limit_revision_idx")
     .on("revision_entitlements")
     .columns(["limit_def_id", "limit_def_revision_id"])
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("plan_revision_limit_removals")
     .addColumn("plan_def_revision_id", "uuid", notNull)
     .addColumn("limit_def_id", "uuid", notNull)
@@ -224,14 +225,14 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("plan_revision_limit_removals_limit_idx")
     .on("plan_revision_limit_removals")
     .column("limit_def_id")
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("grant_rules")
     .addColumn("id", "uuid", identifier)
     .addColumn("plan_def_revision_id", "uuid", notNull)
@@ -254,7 +255,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("grant_rule_conditions")
     .addColumn("grant_rule_id", "uuid", notNull)
     .addColumn("dimension_id", "uuid", notNull)
@@ -270,14 +271,14 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("grant_rule_conditions_value_idx")
     .on("grant_rule_conditions")
     .column("dimension_value_id")
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("grant_rule_values")
     .addColumn("grant_rule_id", "uuid", notNull)
     .addColumn("plan_def_revision_id", "uuid", notNull)
@@ -318,14 +319,14 @@ export const up = async (db: Kysely<unknown>) => {
     .addCheckConstraint("grant_rule_values_integer_safe_range_check", integerSafeRangeCheck)
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("grant_rule_values_entitlement_idx")
     .on("grant_rule_values")
     .column("entitlement_id")
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("grant_rule_enum_selections")
     .addColumn("grant_rule_id", "uuid", notNull)
     .addColumn("entitlement_id", "uuid", notNull)
@@ -348,14 +349,14 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("grant_rule_enum_selections_option_idx")
     .on("grant_rule_enum_selections")
     .columns(["grant_def_revision_id", "option_id"])
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("limit_individual_layers")
     .addColumn("entitlement_id", "uuid", notNull)
     .addColumn("limit_def_revision_id", "uuid", notNull)
@@ -381,7 +382,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("pools")
     .addColumn("id", "uuid", identifier)
     .addColumn("entitlement_id", "uuid", notNull)
@@ -425,10 +426,15 @@ export const up = async (db: Kysely<unknown>) => {
     .addCheckConstraint("pools_soft_cap_root_check", softCapRootCheck)
     .addCheckConstraint("pools_parent_not_self_check", parentNotSelfCheck)
     .execute();
-  await db.withSchema("engine").schema.createIndex("pools_parent_idx").on("pools").column("parent_pool_id").execute();
+  await db
+    .withSchema(ENGINE_SCHEMA)
+    .schema.createIndex("pools_parent_idx")
+    .on("pools")
+    .column("parent_pool_id")
+    .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("pool_conditions")
     .addColumn("pool_id", "uuid", notNull)
     .addColumn("dimension_id", "uuid", notNull)
@@ -444,14 +450,14 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("pool_conditions_value_idx")
     .on("pool_conditions")
     .column("dimension_value_id")
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("pool_layers")
     .addColumn("pool_id", "uuid", notNull)
     .addColumn("ordinal", "smallint", notNull)
@@ -477,7 +483,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("individual_pool_caps")
     .addColumn("pool_id", "uuid", notNull)
     .addColumn("layer_key", "varchar(50)", notNull)
@@ -507,6 +513,6 @@ export const down = async (db: Kysely<unknown>) => {
     "plan_revision_limit_removals",
     "revision_entitlements"
   ]) {
-    await db.withSchema("engine").schema.dropTable(table).execute();
+    await db.withSchema(ENGINE_SCHEMA).schema.dropTable(table).execute();
   }
 };

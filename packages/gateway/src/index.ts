@@ -17,6 +17,7 @@ export * from "./composition/defineAction";
 export * from "./composition/defineThresholdComposition";
 export type { DefinedModule } from "./composition/definedModule";
 export * from "./composition/defineThresholdModule";
+export * from "./database/gatewaySchema";
 export * from "./database/gatewayTrack";
 export * from "./structure/instanceOnly";
 export * from "./structure/defineStructure";

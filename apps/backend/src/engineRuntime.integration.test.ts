@@ -1,5 +1,6 @@
 // Only a server shows the app's tenancy, the real storage and the engine working together.
-import { type ApplyCommand, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
+import { type ApplyCommand, ENGINE_SCHEMA, catalogCommands, defineEngine, engineTrack } from "@thresholdkit/engine";
+import { GATEWAY_SCHEMA } from "@thresholdkit/gateway";
 import {
   createTenantStorage,
   instanceGate,
@@ -41,7 +42,7 @@ describe("the engine runtime through the backend tenancy", () => {
       const pool = createTestPool(connection);
 
       try {
-        const storage = createTenantStorage({ binding: tenancy.binding, pool, schema: "engine" });
+        const storage = createTenantStorage({ binding: tenancy.binding, pool, schema: ENGINE_SCHEMA });
         const { engine, issue } = defineEngine({ instanceGate, storage });
         const messages = await collect(
           engine.apply({
@@ -114,7 +115,7 @@ describe("the backend tracks against PostgreSQL", () => {
 
       const { roleNames } = await db
         .withTables<{ roles: { name: string } }>()
-        .withSchema("gateway")
+        .withSchema(GATEWAY_SCHEMA)
         .selectNoFrom((eb) =>
           eb.fn<string[]>("array", [eb.selectFrom("roles").select("name").orderBy("name")]).as("roleNames")
         )

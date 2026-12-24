@@ -86,6 +86,7 @@ export const defineNamedRows = <const Names extends ListTypes>({
       specs.flatMap((spec) => [spec, ...(spec.writesAlsoMatch ?? [])].flatMap(conditionColumns))
     ),
     lists: Object.keys(names),
+    schemas: [schema],
     tables: Object.keys(tables)
   });
   assertOneListPerTable(tables);

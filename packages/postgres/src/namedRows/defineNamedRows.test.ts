@@ -54,6 +54,13 @@ describe("defineNamedRows names", () => {
     expect(defineWith(names)).toThrow(TypeError);
   });
 
+  it.each(["Boards", "tenant-a", "a".repeat(LONGEST_NAME + 1)])("refuses the schema %s", (schema) => {
+    const define = () =>
+      defineNamedRows({ inTransaction: namedModes.replace, names: { cards: "uuid" }, schema, tables: {} });
+
+    expect(define).toThrow(TypeError);
+  });
+
   it("accepts lower case letters, digits and _", () => {
     expect(defineWith({ column: "_id2", list: "cards_2", table: "card_drafts" })).not.toThrow();
   });

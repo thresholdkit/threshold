@@ -1,6 +1,7 @@
 import { namedPolicyName } from "./expressions/namedRowPolicy";
 
 // A name of these characters is printed as it is, or in quotes when it is a keyword. The start check handles both.
+// The schema and a list also name a setting. Postgres compares those without case and refuses a `-` in them.
 const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
 
 // Postgres cuts a longer name, so two names could become one. These characters take one byte each.
@@ -10,13 +11,12 @@ const LONGEST_NAME = 63;
 const longestNames = {
   columns: LONGEST_NAME,
   lists: LONGEST_NAME - namedPolicyName({ named: "" }).length,
+  schemas: LONGEST_NAME,
   tables: LONGEST_NAME
 };
 
-export const assertNamedRowNames = (
-  namesByKind: Readonly<Record<"columns" | "lists" | "tables", readonly string[]>>
-) => {
-  for (const kind of ["columns", "lists", "tables"] as const) {
+export const assertNamedRowNames = (namesByKind: Readonly<Record<keyof typeof longestNames, readonly string[]>>) => {
+  for (const kind of ["schemas", "columns", "lists", "tables"] as const) {
     const names = namesByKind[kind];
     const refused = names.find((name) => !PLAIN_NAME.test(name));
 

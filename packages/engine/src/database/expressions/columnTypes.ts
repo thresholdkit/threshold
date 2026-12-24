@@ -1,5 +1,7 @@
 import { type Expression, expressionBuilder, sql } from "kysely";
 
+import { ENGINE_SCHEMA } from "../engineSchema";
+
 const builder = expressionBuilder<never>();
 
 // The first migration creates the types from this list, so after a release it must not change.
@@ -25,4 +27,4 @@ export const now = builder.fn<Date>("now", []);
 export const randomUuid = builder.fn<string>("gen_random_uuid", []);
 
 // addColumn knows a fixed list of type names, so an enum column needs its schema-qualified name as an expression.
-export const engineEnum = (name: EngineEnumName): Expression<unknown> => sql.id("engine", name);
+export const engineEnum = (name: EngineEnumName): Expression<unknown> => sql.id(ENGINE_SCHEMA, name);

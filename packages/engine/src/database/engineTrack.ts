@@ -1,5 +1,7 @@
 import type { MigrationProvider } from "kysely/migration";
 
+import { ENGINE_SCHEMA } from "./engineSchema";
+
 // Structural: the engine cannot import ComponentDescriptor from the postgres package.
 export const engineTrack = {
   name: "engine",
@@ -13,6 +15,6 @@ export const engineTrack = {
       "1797698835127_plan-grants": await import("./migrations/1797698835127_plan-grants")
     })
   } satisfies MigrationProvider,
-  schema: "engine",
+  schema: ENGINE_SCHEMA,
   tenancy: "scoped"
 } as const;

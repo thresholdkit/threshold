@@ -1,11 +1,12 @@
 import type { Kysely } from "kysely";
 
 import { buildCheckExpression } from "../expressions/checkExpression";
+import { GATEWAY_SCHEMA } from "../gatewaySchema";
 
 const INSTANCE_KIND = "instance";
 
 export const up = async (db: Kysely<unknown>) => {
-  const gateway = db.withSchema("gateway");
+  const gateway = db.withSchema(GATEWAY_SCHEMA);
 
   // The bindings index comes first here and in down, so both take the two table locks in the same order.
   await gateway.schema.createIndex("role_bindings_scope_id_idx").on("role_bindings").column("scope_id").execute();
@@ -33,7 +34,7 @@ export const up = async (db: Kysely<unknown>) => {
 };
 
 export const down = async (db: Kysely<unknown>) => {
-  const gateway = db.withSchema("gateway");
+  const gateway = db.withSchema(GATEWAY_SCHEMA);
 
   await gateway.schema.dropIndex("role_bindings_scope_id_idx").execute();
 

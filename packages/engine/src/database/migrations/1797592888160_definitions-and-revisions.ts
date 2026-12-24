@@ -1,5 +1,6 @@
 import type { ColumnDefinitionBuilder, ForeignKeyConstraintBuilder, Kysely } from "kysely";
 
+import { ENGINE_SCHEMA } from "../engineSchema";
 import { buildCheckExpression } from "../expressions/checkExpression";
 import { engineEnum, engineEnums, now, randomUuid } from "../expressions/columnTypes";
 
@@ -84,18 +85,18 @@ const allowanceSafeRangeCheck = buildCheckExpression(({ eb, literal }) => {
 });
 
 export const up = async (db: Kysely<unknown>) => {
-  await db.withSchema("engine").schema.createSchema("engine").ifNotExists().execute();
+  await db.withSchema(ENGINE_SCHEMA).schema.createSchema(ENGINE_SCHEMA).ifNotExists().execute();
 
   for (const [name, values] of Object.entries(engineEnums)) {
     await db
-      .withSchema("engine")
+      .withSchema(ENGINE_SCHEMA)
       .schema.createType(name)
       .asEnum([...values])
       .execute();
   }
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("grant_defs")
     .addColumn("id", "uuid", identifier)
     .addColumn("key", "varchar(255)", notNull)
@@ -104,10 +105,10 @@ export const up = async (db: Kysely<unknown>) => {
     .addPrimaryKeyConstraint("grant_defs_pkey", ["id"])
     .execute();
   // Definition keys are not unique: removed definitions and repeated keys stay in the table, and renames pass through temporary duplicates, so a unique constraint would break both.
-  await db.withSchema("engine").schema.createIndex("grant_defs_key_idx").on("grant_defs").column("key").execute();
+  await db.withSchema(ENGINE_SCHEMA).schema.createIndex("grant_defs_key_idx").on("grant_defs").column("key").execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("limit_defs")
     .addColumn("id", "uuid", identifier)
     .addColumn("key", "varchar(255)", notNull)
@@ -115,10 +116,10 @@ export const up = async (db: Kysely<unknown>) => {
     .addColumn("created_at", "timestamptz", nowDefault)
     .addPrimaryKeyConstraint("limit_defs_pkey", ["id"])
     .execute();
-  await db.withSchema("engine").schema.createIndex("limit_defs_key_idx").on("limit_defs").column("key").execute();
+  await db.withSchema(ENGINE_SCHEMA).schema.createIndex("limit_defs_key_idx").on("limit_defs").column("key").execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("plan_defs")
     .addColumn("id", "uuid", identifier)
     .addColumn("key", "varchar(30)", notNull)
@@ -126,10 +127,10 @@ export const up = async (db: Kysely<unknown>) => {
     .addColumn("created_at", "timestamptz", nowDefault)
     .addPrimaryKeyConstraint("plan_defs_pkey", ["id"])
     .execute();
-  await db.withSchema("engine").schema.createIndex("plan_defs_key_idx").on("plan_defs").column("key").execute();
+  await db.withSchema(ENGINE_SCHEMA).schema.createIndex("plan_defs_key_idx").on("plan_defs").column("key").execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("namespaces")
     .addColumn("id", "uuid", identifier)
     .addColumn("key", "varchar(50)", notNull)
@@ -137,10 +138,10 @@ export const up = async (db: Kysely<unknown>) => {
     .addPrimaryKeyConstraint("namespaces_pkey", ["id"])
     .addCheckConstraint("namespaces_key_pattern_check", keyCheck)
     .execute();
-  await db.withSchema("engine").schema.createIndex("namespaces_key_idx").on("namespaces").column("key").execute();
+  await db.withSchema(ENGINE_SCHEMA).schema.createIndex("namespaces_key_idx").on("namespaces").column("key").execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("entities")
     .addColumn("id", "uuid", identifier)
     .addColumn("type", engineEnum("entity_type"), notNull)
@@ -151,7 +152,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("entitlements_tags")
     .addColumn("id", "uuid", identifier)
     .addColumn("name", "varchar(100)", notNull)
@@ -162,7 +163,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("catalog_versions")
     .addColumn("version", "integer", notNull)
     .addColumn("migration_name", "varchar(255)", notNull)
@@ -176,7 +177,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("grant_def_revisions")
     .addColumn("id", "uuid", identifier)
     .addColumn("revision", "integer", notNull)
@@ -198,7 +199,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("grant_def_enum_values")
     .addColumn("id", "uuid", identifier)
     .addColumn("grant_def_revision_id", "uuid", notNull)
@@ -217,7 +218,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("limit_def_revisions")
     .addColumn("id", "uuid", identifier)
     .addColumn("revision", "integer", notNull)
@@ -237,7 +238,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("plan_def_revisions")
     .addColumn("id", "uuid", identifier)
     .addColumn("revision", "integer", notNull)
@@ -253,7 +254,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("namespace_revisions")
     .addColumn("id", "uuid", identifier)
     .addColumn("namespace_id", "uuid", notNull)
@@ -266,7 +267,7 @@ export const up = async (db: Kysely<unknown>) => {
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("dimensions")
     .addColumn("id", "uuid", identifier)
     .addColumn("namespace_id", "uuid", notNull)
@@ -278,14 +279,14 @@ export const up = async (db: Kysely<unknown>) => {
     .addCheckConstraint("dimensions_key_pattern_check", keyCheck)
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("dimensions_namespace_id_key_idx")
     .on("dimensions")
     .columns(["namespace_id", "key"])
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("dimension_values")
     .addColumn("id", "uuid", identifier)
     .addColumn("dimension_id", "uuid", notNull)
@@ -297,14 +298,14 @@ export const up = async (db: Kysely<unknown>) => {
     .addCheckConstraint("dimension_values_key_pattern_check", keyCheck)
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("dimension_values_dimension_id_key_idx")
     .on("dimension_values")
     .columns(["dimension_id", "key"])
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("namespace_revision_dimensions")
     .addColumn("namespace_revision_id", "uuid", notNull)
     .addColumn("namespace_id", "uuid", notNull)
@@ -326,14 +327,14 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("namespace_revision_dimensions_dimension_idx")
     .on("namespace_revision_dimensions")
     .columns(["namespace_id", "dimension_id"])
     .execute();
 
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createTable("namespace_revision_values")
     .addColumn("namespace_revision_id", "uuid", notNull)
     .addColumn("dimension_id", "uuid", notNull)
@@ -355,7 +356,7 @@ export const up = async (db: Kysely<unknown>) => {
     )
     .execute();
   await db
-    .withSchema("engine")
+    .withSchema(ENGINE_SCHEMA)
     .schema.createIndex("namespace_revision_values_value_idx")
     .on("namespace_revision_values")
     .columns(["dimension_id", "dimension_value_id"])
@@ -363,5 +364,5 @@ export const up = async (db: Kysely<unknown>) => {
 };
 
 export const down = async (db: Kysely<unknown>) => {
-  await db.withSchema("engine").schema.dropSchema("engine").ifExists().cascade().execute();
+  await db.withSchema(ENGINE_SCHEMA).schema.dropSchema(ENGINE_SCHEMA).ifExists().cascade().execute();
 };

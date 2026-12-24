@@ -1,5 +1,6 @@
 import type { ColumnDefinitionBuilder, ForeignKeyConstraintBuilder, Kysely } from "kysely";
 
+import { ENGINE_SCHEMA } from "../engineSchema";
 import { buildCheckExpression } from "../expressions/checkExpression";
 import { engineEnum, engineEnums, grantTypeValues } from "../expressions/columnTypes";
 
@@ -60,7 +61,7 @@ const integerSafeRangeCheck = buildCheckExpression(({ eb, literal }) => {
 });
 
 export const up = async (db: Kysely<unknown>) => {
-  const { schema } = db.withSchema("engine");
+  const { schema } = db.withSchema(ENGINE_SCHEMA);
 
   await schema
     .createType("grant_type")
@@ -277,7 +278,7 @@ const previousScalarCheck = buildCheckExpression(({ eb, literal }) => {
 });
 
 export const down = async (db: Kysely<unknown>) => {
-  const { schema } = db.withSchema("engine");
+  const { schema } = db.withSchema(ENGINE_SCHEMA);
 
   for (const name of ["grant_def_type", "number_value_type"] as const) {
     await schema

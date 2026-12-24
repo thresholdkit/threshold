@@ -10,8 +10,9 @@ const isDbWithSchemaCall = (node: ESTree.Node): node is ESTree.CallExpression =>
   node.callee.object.name === "db" &&
   calleeName(node) === "withSchema";
 
-const hasLiteralSchema = (call: ESTree.CallExpression): boolean =>
-  call.arguments[0]?.type === "Literal" && typeof call.arguments[0].value === "string";
+// A schema's name constant, such as `ENGINE_SCHEMA`: it names the target as surely as a string does.
+const hasConstantSchema = (call: ESTree.CallExpression): boolean =>
+  call.arguments[0]?.type === "Identifier" && /^[A-Z][A-Z0-9_]*$/.test(call.arguments[0].name);
 
 export const migrationWithSchema = defineRule({
   create(context) {
@@ -26,9 +27,9 @@ export const migrationWithSchema = defineRule({
         }
         const { object } = node;
         const isDbRoot = object.type === "Identifier" && object.name === "db";
-        const hasNonLiteralSchema = isDbWithSchemaCall(object) && !hasLiteralSchema(object);
+        const hasUnnamedSchema = isDbWithSchemaCall(object) && !hasConstantSchema(object);
 
-        if (isDbRoot || hasNonLiteralSchema) {
+        if (isDbRoot || hasUnnamedSchema) {
           context.report({ messageId: "missingWithSchema", node });
         }
       }
@@ -37,7 +38,7 @@ export const migrationWithSchema = defineRule({
   meta: {
     messages: {
       missingWithSchema:
-        'Start migration schema statements with db.withSchema("<name>") so the target schema is explicit.'
+        "Start migration schema statements with db.withSchema(<SCHEMA constant>) so the target schema is explicit."
     },
     schema: [],
     type: "problem"

@@ -2,6 +2,7 @@ export * from "./runtime/createCommands";
 export * from "./runtime/defineEngine";
 export * from "./runtime/engine";
 export * from "./runtime/engineCommand";
+export * from "./database/engineSchema";
 export * from "./database/engineTrack";
 export * from "./database/pgErrors";
 export * from "./runtime/storagePort";

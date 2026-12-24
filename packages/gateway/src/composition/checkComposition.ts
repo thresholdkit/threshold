@@ -1,12 +1,15 @@
+import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { unique } from "@thresholdkit/utilities";
 
 import type { ThresholdModule } from "./defineThresholdModule";
 
 import { accessPermissions } from "../authorization/permissions";
+import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { reservedNames } from "./reservedNames";
 
 const builtInTracks = ["engine", "gateway"];
+const builtInSchemas = [ENGINE_SCHEMA, GATEWAY_SCHEMA];
 const builtInPermissions: ReadonlySet<string> = new Set(Object.values(accessPermissions));
 
 const repeated = (names: readonly string[]) => unique(names.filter((name, index) => names.indexOf(name) !== index));
@@ -129,7 +132,7 @@ export const checkComposition = ({
     }),
     ...duplicatesOf({
       messageOf: (schema) => `more than one migration track uses the database schema "${schema}"`,
-      names: [...builtInTracks, ...modules.flatMap(({ track }) => track?.schema ?? [])]
+      names: [...builtInSchemas, ...modules.flatMap(({ track }) => track?.schema ?? [])]
     })
   ];
   const unowned = scopeKinds.filter((kind) => kind !== INSTANCE_KIND && !ownedKinds.includes(kind));

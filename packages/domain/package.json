@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/domain",
-  "version": "0.1.0-alpha.7",
+  "version": "0.1.0-alpha.8",
   "description": "Shared constants and types for Threshold: catalog path kinds, catalog ops, apply messages and error codes.",
   "keywords": [
     "catalog",

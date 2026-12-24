@@ -17,6 +17,10 @@ const RELATION_KINDS = [ORDINARY_TABLE, "p", "f", "v", "m"];
 const PERMISSIVE = "PERMISSIVE";
 const EVERY_ROLE = "{public}";
 
+// Postgres prints a policy after these settings of the session, so the check reads with its own. The functions that
+// change them are qualified, because the session's search_path may hide them.
+const PRINTING_SETTINGS = { quote_all_identifiers: "off", search_path: "pg_catalog" };
+
 const printedCommands: Readonly<Record<keyof typeof policyCommands, string>> = { all: "ALL", select: "SELECT" };
 
 type Catalog = {
@@ -113,13 +117,59 @@ const expectedPolicies = ({
 const byName = <Policy extends { name: string }>(policies: readonly Policy[]) =>
   policies.toSorted((left, right) => left.name.localeCompare(right.name));
 
+const setForTransaction = ({ db, settings }: { db: MaintenanceDb; settings: Readonly<Record<string, string>> }) =>
+  db
+    .selectNoFrom((eb) =>
+      Object.entries(settings).map(([name, value]) =>
+        eb.fn<string>("pg_catalog.set_config", [eb.val(name), eb.val(value), eb.val(true)]).as(name)
+      )
+    )
+    .execute();
+
+// Runs `read` under the printing settings, in a transaction of its own or in the one that `db` already is, which gets
+// its settings back.
+const withPrintingSettings = async <Result>({
+  db,
+  read
+}: {
+  db: MaintenanceDb;
+  read: (tx: MaintenanceDb) => Promise<Result>;
+}): Promise<Result> => {
+  const setAndRead = async (tx: MaintenanceDb) => {
+    const before = await tx
+      .selectNoFrom((eb) =>
+        Object.keys(PRINTING_SETTINGS).map((name) =>
+          eb.fn<string>("pg_catalog.current_setting", [eb.val(name)]).as(name)
+        )
+      )
+      .executeTakeFirstOrThrow();
+
+    await setForTransaction({ db: tx, settings: PRINTING_SETTINGS });
+    const result = await read(tx);
+
+    await setForTransaction({ db: tx, settings: before });
+
+    return result;
+  };
+
+  return db.isTransaction ? setAndRead(db) : db.transaction().execute(setAndRead);
+};
+
+const readCatalog = async ({ db, namedRows }: { db: MaintenanceDb; namedRows: NamedRows }) => {
+  const relations = await readRelations({ db, schema: namedRows.schema });
+  const policies = await readPolicies({ db, schema: namedRows.schema });
+
+  return { columnNames: await readColumnNames({ db, namedRows }), policies, relations };
+};
+
 // Whether every table of the schema is listed, exists, has row level security on and has its listed policies and no
 // others: one more permissive policy opens a table as surely as a missing one. It changes nothing.
 export const matchesNamedRows = async ({ db, namedRows }: { db: MaintenanceDb; namedRows: NamedRows }) => {
-  const { schema, tables } = namedRows;
-  const relations = await readRelations({ db, schema });
-  const policies = await readPolicies({ db, schema });
-  const columnNames = await readColumnNames({ db, namedRows });
+  const { tables } = namedRows;
+  const { columnNames, policies, relations } = await withPrintingSettings({
+    db,
+    read: (tx) => readCatalog({ db: tx, namedRows })
+  });
   const allListedExist = Object.keys(tables).every((table) => relations.some((relation) => relation.table === table));
 
   return (

@@ -63,13 +63,16 @@ const tracksWithOtherRowSecurity = async ({
   db: MaintenanceDb;
   tracks: readonly ComponentDescriptor[];
 }) => {
-  const checked = await Promise.all(
-    tracks.map(async ({ name, namedRows }) =>
-      namedRows === undefined || (await matchesNamedRows({ db, namedRows })) ? [] : [name]
-    )
-  );
+  const mismatched: string[] = [];
 
-  return checked.flat();
+  // One after the other: when `db` is a transaction, two checks would change its settings at once.
+  for (const { name, namedRows } of tracks) {
+    if (namedRows !== undefined && !(await matchesNamedRows({ db, namedRows }))) {
+      mismatched.push(name);
+    }
+  }
+
+  return mismatched;
 };
 
 export const prepareStorage = async ({
@@ -120,17 +123,7 @@ export const prepareStorage = async ({
     }
   }
 
-  const mismatched = await tracksWithOtherRowSecurity({ db, tracks });
-
-  if (mismatched.length > 0) {
-    return nook({ code: storageRefusals.rowSecurityMismatch, tracks: mismatched });
-  }
-
-  if (scoping === null) {
-    return ok({ state, tracks: reports });
-  }
-
-  const reconciled = await scoping.reconcile?.({
+  const reconciled = await scoping?.reconcile?.({
     db,
     mode,
     schemas: tracks.flatMap(({ tenancy, schema }) => (tenancy === componentTenancies.scoped ? [schema] : []))
@@ -140,5 +133,10 @@ export const prepareStorage = async ({
     return nook({ code: reconciled.code, tracks: [] });
   }
 
-  return ok({ state, tracks: reports });
+  // Last, so that it sees what the reconcile left behind.
+  const mismatched = await tracksWithOtherRowSecurity({ db, tracks });
+
+  return mismatched.length > 0
+    ? nook({ code: storageRefusals.rowSecurityMismatch, tracks: mismatched })
+    : ok({ state, tracks: reports });
 };

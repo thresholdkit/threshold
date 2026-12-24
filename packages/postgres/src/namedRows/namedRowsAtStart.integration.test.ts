@@ -1,6 +1,7 @@
 // A start compares the policies as Postgres prints them with what the track declares, and refuses any difference.
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { type Kysely, type RawBuilder, sql } from "kysely";
+import { Kysely, PostgresDialect, type RawBuilder, sql } from "kysely";
+import { Pool } from "pg";
 import { describe, expect } from "vite-plus/test";
 
 import { reconcileModes } from "../tenants/storageHooks";
@@ -56,6 +57,25 @@ const keywordTrack = defineComponentDescriptor({
   tenancy: componentTenancies.instance
 });
 
+// `session` opens a login's new session with these statements run first, as a setting of its database or role would.
+const itWithDatabaseSettings = itWithBoards.extend<{
+  session: (settings: readonly RawBuilder<unknown>[]) => Promise<Kysely<unknown>>;
+}>({
+  session: async ({ database }, use) => {
+    const pool = new Pool({ ...database.connection, max: 1 });
+    const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+
+    await use(async (settings) => {
+      for (const setting of settings) {
+        await setting.execute(db);
+      }
+
+      return db;
+    });
+    await db.destroy();
+  }
+});
+
 describe("a start of a track with named rows", () => {
   itWithBoards("accepts the tables as its migration protected them", async ({ owner }) => {
     const results = [await startBoards({ db: owner, mode: "apply" }), await startBoards({ db: owner, mode: "check" })];
@@ -98,6 +118,74 @@ describe("a start of a track with named rows", () => {
     const refusal = { code: "row_security_mismatch", ok: false, tracks: [BOARDS_TRACK] };
 
     expect(results).toStrictEqual([refusal, refusal]);
+  });
+
+  // Postgres prints a policy after the settings of the session that asks.
+  itWithDatabaseSettings.for<[string, RawBuilder<unknown>[]]>([
+    ["quote_all_identifiers", [sql`set quote_all_identifiers = on`]],
+    [
+      "a search_path that hides a function of the policies",
+      [
+        sql`create function public.current_setting(text) returns text language sql as 'select $1'`,
+        sql`set search_path = public, pg_catalog`
+      ]
+    ]
+  ])(
+    "accepts its tables, and still refuses a changed policy, with %s",
+    async ([_case, settings], { owner, session }) => {
+      const db = await session(settings);
+      const accepted = await startBoards({ db, mode: "check" });
+
+      await sql`alter policy named_board_ids on ${table("boards")} using (true)`.execute(owner);
+
+      expect({ accepted: accepted.ok, altered: await startBoards({ db, mode: "check" }) }).toMatchObject({
+        accepted: true,
+        altered: { code: "row_security_mismatch", ok: false }
+      });
+    }
+  );
+
+  itWithBoards("leaves the settings of a transaction that it starts in as they were", async ({ owner }) => {
+    const seen = await owner.transaction().execute(async (tx) => {
+      // In this order: quote_all_identifiers also quotes the value of a later search_path.
+      await sql`set local search_path = public`.execute(tx);
+      await sql`set local quote_all_identifiers = on`.execute(tx);
+      const result = await startBoards({ db: tx, mode: "check" });
+      const after = await tx
+        .selectNoFrom((eb) => [
+          eb.fn<string>("current_setting", [eb.val("quote_all_identifiers")]).as("quoteAll"),
+          eb.fn<string>("current_setting", [eb.val("search_path")]).as("searchPath")
+        ])
+        .executeTakeFirstOrThrow();
+
+      return { after, ok: result.ok };
+    });
+
+    expect(seen).toStrictEqual({ after: { quoteAll: "on", searchPath: "public" }, ok: true });
+  });
+
+  itWithBoards("checks the policies after the reconcile of its scoping", async ({ owner }) => {
+    const result = await prepareStorage({
+      components: [boardsTrack],
+      db: owner,
+      mode: reconcileModes.apply,
+      scoping: {
+        reconcile: async ({ db }) => {
+          await sql`alter policy named_board_ids on ${table("boards")} using (true)`.execute(db);
+
+          return { ok: true };
+        },
+        track: defineComponentDescriptor({
+          name: "tenancy_fixture",
+          provider: { getMigrations: async () => ({}) },
+          schema: "tenancy_fixture",
+          tenancy: componentTenancies.instance
+        }),
+        wrapMigrations: (provider) => provider
+      }
+    });
+
+    expect(result).toStrictEqual({ code: "row_security_mismatch", ok: false, tracks: [BOARDS_TRACK] });
   });
 
   itWithBoards("is not checked when the database is ahead of the code", async ({ owner }) => {

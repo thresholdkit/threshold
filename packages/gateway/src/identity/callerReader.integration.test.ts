@@ -91,37 +91,52 @@ describe("findCaller against Postgres", () => {
     }
   );
 
-  itWithGatewayTrack("reads only the caller's bindings and instance ownership", async ({ database: { db } }) => {
-    const owner = await insertKey({ db });
-    const bound = await insertKey({ db });
-    await seedBindings({ db, subject: bound.subject });
-    await gatewayTables(db).insertInto("instance_owner").values({ subject: owner.subject }).execute();
+  itWithGatewayTrack(
+    "reads only the caller's bindings and instance ownership, in one query",
+    async ({ database: { db } }) => {
+      const owner = await insertKey({ db });
+      const bound = await insertKey({ db });
+      await seedBindings({ db, subject: bound.subject });
+      await gatewayTables(db).insertInto("instance_owner").values({ subject: owner.subject }).execute();
 
-    const caller = await findCaller({ db, key: bound.plaintext });
+      // A request pays one round trip to learn who is calling.
+      const queries: unknown[] = [];
+      const counted = db.withPlugin({
+        transformQuery: ({ node }) => {
+          queries.push(node);
 
-    expect(caller?.ownsInstance).toBe(false);
-    expect(caller?.boundRoles).toHaveLength(2);
-    // The query promises no order of permissions.
-    const boundRoles = caller?.boundRoles.map(({ ownerScope, permissions, scope }) => ({
-      ownerScope,
-      permissions: permissions.toSorted(),
-      scope
-    }));
+          return node;
+        },
+        transformResult: async ({ result }) => result
+      });
 
-    expect(boundRoles).toContainEqual({
-      ownerScope: null,
-      permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
-      scope: { kind: "instance" }
-    });
-    expect(boundRoles).toContainEqual({
-      ownerScope: { id: SCOPE_ID, kind: "workspace" },
-      permissions: [],
-      scope: { id: SCOPE_ID, kind: "workspace" }
-    });
-    expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
-      boundRoles: [],
-      ownsInstance: true,
-      subject: owner.subject
-    });
-  });
+      const caller = await findCaller({ db: counted, key: bound.plaintext });
+
+      expect(queries).toHaveLength(1);
+      expect(caller?.ownsInstance).toBe(false);
+      expect(caller?.boundRoles).toHaveLength(2);
+      // The query promises no order of permissions.
+      const boundRoles = caller?.boundRoles.map(({ ownerScope, permissions, scope }) => ({
+        ownerScope,
+        permissions: permissions.toSorted(),
+        scope
+      }));
+
+      expect(boundRoles).toContainEqual({
+        ownerScope: null,
+        permissions: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
+        scope: { kind: "instance" }
+      });
+      expect(boundRoles).toContainEqual({
+        ownerScope: { id: SCOPE_ID, kind: "workspace" },
+        permissions: [],
+        scope: { id: SCOPE_ID, kind: "workspace" }
+      });
+      expect(await findCaller({ db, key: owner.plaintext })).toStrictEqual({
+        boundRoles: [],
+        ownsInstance: true,
+        subject: owner.subject
+      });
+    }
+  );
 });

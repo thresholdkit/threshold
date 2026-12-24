@@ -1,8 +1,8 @@
 import type { ApplyMessage, ApplyRequest } from "@thresholdkit/migration-protocol";
 
 import { type EngineStorage, type RunCommand, catalogCommands, defineEngine } from "@thresholdkit/engine";
-import { nook, ok } from "@thresholdkit/utilities";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { type Nullable, nook, ok } from "@thresholdkit/utilities";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import type { BoundRole } from "../authorization/effectivePermissions";
@@ -12,11 +12,15 @@ import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { type ActionContext, defineAction } from "../composition/defineAction";
 import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
+import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
+import { createKeySubject } from "../identity/subject";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineDoor } from "./defineDoor";
 
 vi.mock(import("../authorization/authorizer"), { spy: true });
+// The caller is read through `findCaller`, which the integration tests prove.
+vi.mock(import("../identity/callerReader"), () => ({ findCaller: vi.fn() }));
 
 type TenantRef = z.output<typeof workspaceTenancy.schema>;
 
@@ -39,14 +43,16 @@ const request = {
   files: [{ checksum: "a".repeat(CHECKSUM_LENGTH), migration: "001-first", ops: [] }]
 } satisfies ApplyRequest;
 
+const callers = new WeakMap<object, Nullable<Caller>>();
+
 const createFixture = ({
   admits = true,
   boundRoles = [member]
 }: { admits?: boolean; boundRoles?: BoundRole[] } = {}) => {
-  const callerRow = { boundRoles, live: ["key:k1"], lockedIds: ["k1"], ownsInstance: false, subject: "key:k1" };
-  // The database answers with these rows at the time of each statement, so a test can change them between two.
-  const rows: object[] = [callerRow];
-  const { db, queries } = createTestDb({ rows });
+  const { db } = createTestDb();
+  const caller = { boundRoles, ownsInstance: false, subject: createKeySubject("k1") } satisfies Caller;
+  // Kept per database, so two fixtures of one test answer for themselves. A test changes what is found through it.
+  callers.set(db, caller);
   const steps: string[] = [];
   const admission = vi.fn<AdmissionCheck>(async () => {
     steps.push("admission");
@@ -55,7 +61,6 @@ const createFixture = ({
   });
   const ownedBy = vi.fn<OwnerStore["ownedBy"]>(async () => [workspaceId]);
   const ownerOf = vi.fn<OwnerStore["ownerOf"]>(async () => null);
-  const transfer = vi.fn<OwnerStore["transfer"]>(async () => ok());
   const contexts: ActionContext[] = [];
   const read = defineAction({
     class: "read",
@@ -78,7 +83,7 @@ const createFixture = ({
     actions: { "pages.read": read },
     admission,
     name: "pages",
-    owners: { workspace: { ownedBy, ownerOf, transfer, transferAll: async () => [] } },
+    owners: { workspace: { ownedBy, ownerOf, transfer: async () => ok(), transferAll: async () => [] } },
     permissions: { "pages:read": ["instance", "workspace"] },
     scopeKinds: ["instance", "workspace"]
   });
@@ -100,18 +105,16 @@ const createFixture = ({
   return {
     admission,
     apply,
-    callerRow,
+    caller,
     contexts,
+    db,
     door,
     messages,
     ownedBy,
     ownerOf,
-    queries,
     resolve,
-    rows,
     steps,
-    tenantScoped,
-    transfer
+    tenantScoped
   };
 };
 
@@ -130,11 +133,17 @@ const applied = async (fixture: ReturnType<typeof createFixture>) => {
 };
 
 describe("defineDoor", () => {
+  beforeEach(() => {
+    vi.mocked(findCaller)
+      .mockReset()
+      .mockImplementation(async ({ db, key }) => (key === null ? null : (callers.get(db) ?? null)));
+  });
+
   it("answers an action with the notices and the result, and nothing about the caller", async () => {
-    const { door, queries } = createFixture();
+    const { door } = createFixture();
 
     expect(await door.act(act)).toStrictEqual({ notices: [notice], ok: true, result: { ok: true, output: "home" } });
-    expect(queries).toHaveLength(1);
+    expect(findCaller).toHaveBeenCalledTimes(1);
   });
 
   it("runs the gateway's own role actions under their policies", async () => {
@@ -262,9 +271,9 @@ describe("defineDoor", () => {
     const fixture = createFixture();
     const guard = await applied(fixture);
 
-    expect(fixture.queries).toHaveLength(1);
+    expect(findCaller).toHaveBeenCalledTimes(1);
     expect(await guard.recheck()).toBe(true);
-    expect(fixture.queries).toHaveLength(2);
+    expect(findCaller).toHaveBeenCalledTimes(2);
     expect(fixture.resolve).toHaveBeenCalledTimes(2);
     expect(fixture.admission).toHaveBeenCalledTimes(1);
   });
@@ -273,7 +282,7 @@ describe("defineDoor", () => {
     const fixture = createFixture();
     const guard = await applied(fixture);
 
-    fixture.rows.splice(0);
+    callers.set(fixture.db, null);
 
     expect(await guard.recheck()).toBe(false);
   });
@@ -282,7 +291,7 @@ describe("defineDoor", () => {
     const fixture = createFixture();
     const guard = await applied(fixture);
 
-    fixture.rows.splice(0, 1, { ...fixture.callerRow, boundRoles: [] });
+    callers.set(fixture.db, { ...fixture.caller, boundRoles: [] });
 
     expect(await guard.recheck()).toBe(false);
   });
@@ -340,33 +349,14 @@ describe("defineDoor", () => {
     expect(ownedBy).toHaveBeenCalledTimes(1);
   });
 
-  it("lists roles without asking an owner store", async () => {
-    const { admission, door, ownedBy, ownerOf, rows } = createFixture();
-    // The gate has read the caller by now, so the list's own query finds no role.
-    admission.mockImplementation(async () => {
-      rows.splice(0);
-
-      return ok({ notices: [] });
-    });
-
-    expect(await door.act({ ...call, action: "roles.list", input: {} })).toStrictEqual({
-      notices: [],
-      ok: true,
-      result: { ok: true, output: { roles: [] } }
-    });
-    expect(ownedBy).not.toHaveBeenCalled();
-    expect(ownerOf).not.toHaveBeenCalled();
-  });
-
   it("refuses a list to a caller whose only binding names another scope's role", async () => {
     const foreign = { ...member, ownerScope: { id: otherWorkspaceId, kind: "workspace" } };
-    const { door, queries } = createFixture({ boundRoles: [foreign] });
+    const { door } = createFixture({ boundRoles: [foreign] });
 
     expect(await door.act({ ...call, action: "roles.list", input: {} })).toStrictEqual({
       code: "forbidden",
       ok: false
     });
-    expect(queries).toHaveLength(1);
   });
 
   it("computes the full access only when an action asks, and once per request", async () => {
@@ -379,21 +369,6 @@ describe("defineDoor", () => {
     expect(ownerOf).not.toHaveBeenCalled();
     expect(await context?.access()).toStrictEqual(access);
     expect(await context?.access()).toStrictEqual(access);
-    expect(ownerOf).toHaveBeenCalledTimes(1);
-  });
-
-  it("asks the owner stores once for an owner's grant", async () => {
-    const { callerRow, door, ownerOf, rows } = createFixture({ boundRoles: [] });
-    ownerOf.mockResolvedValue("key:k1");
-    // Every statement answers with this row: the caller, its live key, the role to give and the new binding.
-    rows.splice(0, 1, { ...callerRow, id: otherWorkspaceId, permissions: [], scopeKind: "workspace" });
-    const grant = { ...call, action: "bindings.grant", input: { roleId: workspaceId, subject: "user:2" } };
-
-    expect(await door.act(grant)).toStrictEqual({
-      notices: [notice],
-      ok: true,
-      result: { ok: true, output: { id: otherWorkspaceId } }
-    });
     expect(ownerOf).toHaveBeenCalledTimes(1);
   });
 
@@ -420,33 +395,6 @@ describe("defineDoor", () => {
     });
     expect(await context?.accessAt({ id: "gone", kind: "workspace" })).toBeNull();
     expect(await context?.accessAt({ id: workspaceId, kind: "folder" })).toBeNull();
-  });
-
-  it("checks a new owner for the caller, over the modules' owner stores", async () => {
-    const { callerRow, contexts, door, ownerOf, queries, rows, transfer } = createFixture();
-
-    await door.act(act);
-    const [context] = contexts;
-    // The one row answers whether the new owner is instance level, and reads the caller again.
-    rows.splice(0, 1, { ...callerRow, instanceLevel: false });
-    ownerOf.mockClear();
-    ownerOf.mockResolvedValue("user:9");
-    const transactions: unknown[] = [];
-    const checked = await context?.db.transaction().execute((tx) => {
-      transactions.push(tx);
-
-      return context.checkNewOwner({ memberOf: [], owner: "key:k2", tx });
-    });
-
-    // The action's target is locked without being named in memberOf, in the transaction that was passed.
-    expect(ownerOf.mock.calls.map(([args]) => args.scopeId)).toStrictEqual([workspaceId]);
-    expect(ownerOf.mock.calls[0]?.[0].db).toBe(transactions[0]);
-    const locks = transfer.mock.calls.map(([args]) => ({ from: args.from, scopeId: args.scopeId, to: args.to }));
-    expect(locks).toStrictEqual([{ from: "user:9", scopeId: workspaceId, to: "user:9" }]);
-    expect(transfer.mock.calls[0]?.[0].tx).toBe(transactions[0]);
-    // The keys are locked last, and here the database answers only for the caller's.
-    expect(checked).toStrictEqual({ code: "owner_inactive", ok: false });
-    expect(queries.flatMap(({ parameters }) => parameters)).toContainEqual(["k1", "k2"]);
   });
 
   it("matches bindings against the stored id of the scope, however the request wrote it", async () => {

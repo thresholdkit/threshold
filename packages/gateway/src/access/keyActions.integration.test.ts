@@ -7,6 +7,7 @@ import type { z } from "zod";
 import { defineEngine } from "@thresholdkit/engine";
 import { prepareStorage } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { type Nullable } from "@thresholdkit/utilities";
 import { describe, expect, vi } from "vite-plus/test";
 
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
@@ -14,7 +15,8 @@ import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { clockTimestamp } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { gatewayTrack } from "../database/gatewayTrack";
-import { createKey } from "../identity/keyFormat";
+import { findCaller } from "../identity/callerReader";
+import { createKey, isKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
 import { defineDoor } from "../requests/defineDoor";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
@@ -23,6 +25,7 @@ const WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 // Long enough for the create to begin its transaction before the expiry passes.
 const EXPIRES_IN_MS = 2000;
 const atWorkspace = `workspace:${WORKSPACE_ID}`;
+const SHOWN_CHARACTERS = 4;
 
 const pages = defineThresholdModule({
   name: "pages",
@@ -33,9 +36,9 @@ const pages = defineThresholdModule({
 type TenantRef = z.output<typeof workspaceTenancy.schema>;
 
 // No key action reaches the engine.
-const defineTestDoor = (db: Kysely<unknown>) =>
+const defineTestDoor = ({ db, structure = workspaces }: { db: Kysely<unknown>; structure?: typeof workspaces }) =>
   defineDoor({
-    composition: { modules: [pages], structure: workspaces, tenancy: workspaceTenancy },
+    composition: { modules: [pages], structure, tenancy: workspaceTenancy },
     db,
     ...defineEngine<TenantRef>({
       instanceGate: { tryShared: async () => true },
@@ -73,7 +76,7 @@ const prepare = async (db: Kysely<unknown>) => {
     .returning("id")
     .executeTakeFirstOrThrow();
 
-  const door = defineTestDoor(db);
+  const door = defineTestDoor({ db });
   const act = ({
     action,
     credential = caller.plaintext,
@@ -122,6 +125,57 @@ describe("key actions against Postgres", () => {
       expect(await written()).toStrictEqual(nothingWritten);
     }
   );
+
+  itWithKeyCaller(
+    "stores a key that opens what its role gives at the target, and keeps no plaintext",
+    async ({ database: { db }, prepared }) => {
+      const { act, create, roleId } = prepared;
+      const tables = gatewayTables(db);
+      await tables.insertInto("role_permissions").values({ permission: "keys:manage", role_id: roleId }).execute();
+
+      const created = await create();
+
+      if (!created.ok || !created.result.ok) {
+        throw new Error("The key was not created.");
+      }
+
+      const { id, key } = created.result.output as { id: string; key: string };
+      const scope = { id: WORKSPACE_ID, kind: "workspace" };
+
+      expect(isKey(key)).toBe(true);
+      expect(await findCaller({ db, key })).toStrictEqual({
+        boundRoles: [{ ownerScope: scope, permissions: ["keys:manage"], scope }],
+        ownsInstance: false,
+        subject: `key:${id}`
+      });
+      expect(await act({ action: "keys.list", input: {} })).toMatchObject({
+        result: { output: { keys: [{ id, lastFour: key.slice(-SHOWN_CHARACTERS), name: "deploy" }] } }
+      });
+      const stored = await tables.selectFrom("keys").select(["name", "last_four as lastFour"]).execute();
+
+      expect(JSON.stringify(stored)).not.toContain(key);
+    }
+  );
+
+  itWithKeyCaller("creates a key only for a caller that may grant the role", async ({ database: { db }, prepared }) => {
+    const { act, roleId, written } = prepared;
+    await gatewayTables(db)
+      .insertInto("role_permissions")
+      .values({ permission: "catalog:read", role_id: roleId })
+      .execute();
+    const createBy = async (permissions: readonly string[]) => {
+      const manager = await insertKey(db);
+      const held = await insertRole({ db, name: permissions.join(","), permissions, scopeKind: "workspace" });
+      await bind({ db, roleId: held, scope: atTarget, subject: manager.subject });
+
+      return act({ action: "keys.create", credential: manager.plaintext, input: { name: "deploy", roleId } });
+    };
+
+    expect(await createBy(["catalog:read", "keys:manage"])).toStrictEqual(failed("forbidden"));
+    expect(await createBy(["bindings:manage", "keys:manage"])).toStrictEqual(failed("escalation"));
+    // The caller's key and the two managers, with their one binding each.
+    expect(await written()).toStrictEqual({ bindings: 2, keys: 3 });
+  });
 
   itWithKeyCaller("judges the expiry on the database's clock, and leaves neither row behind", async ({ prepared }) => {
     const { act, create, written } = prepared;
@@ -212,12 +266,12 @@ const atInstance = { scope_id: null, scope_kind: "instance" };
 const insertRole = async ({
   db,
   name,
-  permission,
+  permissions,
   scopeKind
 }: {
   db: Kysely<unknown>;
   name: string;
-  permission: string;
+  permissions: readonly string[];
   scopeKind: string;
 }) => {
   const { id } = await gatewayTables(db)
@@ -225,7 +279,10 @@ const insertRole = async ({
     .values({ name, scope_kind: scopeKind })
     .returning("id")
     .executeTakeFirstOrThrow();
-  await gatewayTables(db).insertInto("role_permissions").values({ permission, role_id: id }).execute();
+  await gatewayTables(db)
+    .insertInto("role_permissions")
+    .values(permissions.map((permission) => ({ permission, role_id: id })))
+    .execute();
 
   return id;
 };
@@ -238,7 +295,7 @@ const bind = ({
 }: {
   db: Kysely<unknown>;
   roleId: string;
-  scope: { scope_id: string | null; scope_kind: string };
+  scope: { scope_id: Nullable<string>; scope_kind: string };
   subject: string;
 }) =>
   gatewayTables(db)
@@ -261,7 +318,7 @@ const revoked = { notices: [], ok: true, result: { ok: true, output: {} } };
 describe("key lists and revocations against Postgres", () => {
   itWithKeyCaller("lists only the keys bound at exactly the target", async ({ database: { db }, prepared }) => {
     const { act, roleId } = prepared;
-    const parentRole = await insertRole({ db, name: "reader", permission: "catalog:read", scopeKind: "instance" });
+    const parentRole = await insertRole({ db, name: "reader", permissions: ["catalog:read"], scopeKind: "instance" });
     const here = await insertKey(db);
     const above = await insertKey(db);
     const beside = await insertKey(db);
@@ -289,6 +346,13 @@ describe("key lists and revocations against Postgres", () => {
         }
       }
     });
+
+    expect(await act({ action: "keys.revoke", input: { keyId: here.id } })).toStrictEqual(revoked);
+    const revokedAt = await revokedAtOf({ db, id: here.id });
+
+    expect(await act({ action: "keys.list", input: {} })).toMatchObject({
+      result: { output: { keys: [{ id: here.id, revokedAt: revokedAt?.toISOString() }] } }
+    });
   });
 
   itWithKeyCaller(
@@ -315,7 +379,9 @@ describe("key lists and revocations against Postgres", () => {
     const { act, roleId } = prepared;
     const own = await insertKey(db);
     await bind({ db, roleId, scope: atTarget, subject: own.subject });
-    const revoke = () => act({ action: "keys.revoke", credential: own.plaintext, input: { keyId: own.id } });
+    // Written in capitals, it is still the caller's own, for which it needs no permission.
+    const keyId = own.id.toUpperCase();
+    const revoke = () => act({ action: "keys.revoke", credential: own.plaintext, input: { keyId } });
 
     expect(await revoke()).toStrictEqual(revoked);
     expect(await revokedAtOf({ db, id: own.id })).toBeInstanceOf(Date);
@@ -331,23 +397,182 @@ describe("key lists and revocations against Postgres", () => {
         .select("id")
         .where("name", "=", "admin")
         .executeTakeFirstOrThrow();
-      const stronger = await insertRole({ db, name: "roler", permission: "roles:manage", scopeKind: "instance" });
+      const stronger = await insertRole({ db, name: "roler", permissions: ["roles:manage"], scopeKind: "instance" });
+      const binderAt = (scopeKind: string) =>
+        insertRole({ db, name: `${scopeKind} binder`, permissions: ["bindings:manage"], scopeKind });
       const manager = await insertKey(db);
       const weak = await insertKey(db);
       const strong = await insertKey(db);
       const elsewhere = await insertKey(db);
+      const unbound = await insertKey(db);
+      const withoutKeys = await insertKey(db);
+      await bind({ db, roleId: await binderAt("workspace"), scope: atTarget, subject: withoutKeys.subject });
+      await bind({ db, roleId: await binderAt("instance"), scope: atInstance, subject: withoutKeys.subject });
       await bind({ db, roleId: admin.id, scope: atInstance, subject: manager.subject });
       await bind({ db, roleId, scope: atTarget, subject: weak.subject });
       await bind({ db, roleId, scope: atTarget, subject: strong.subject });
       await bind({ db, roleId: stronger, scope: atInstance, subject: strong.subject });
       await bind({ db, roleId, scope: atSibling, subject: elsewhere.subject });
-      const revoke = (keyId: string) => act({ action: "keys.revoke", credential: manager.plaintext, input: { keyId } });
+      const revoke = (keyId: string, target?: string) =>
+        act({ action: "keys.revoke", credential: manager.plaintext, input: { keyId }, target });
 
       expect(await revoke(elsewhere.id)).toStrictEqual(failed("key_not_found"));
+      expect(await revoke(MISSING_ID)).toStrictEqual(failed("key_not_found"));
+      expect(await revoke(unbound.id)).toStrictEqual(failed("key_not_found"));
       expect(await revoke(strong.id)).toStrictEqual(failed("escalation"));
-      expect(await revoke(weak.id)).toStrictEqual(revoked);
+      // The id is found as the database spells it, however the request wrote it.
+      expect(await revoke(weak.id.toUpperCase())).toStrictEqual(revoked);
       expect(await revokedAtOf({ db, id: elsewhere.id })).toBeNull();
       expect(await revokedAtOf({ db, id: strong.id })).toBeNull();
+      expect(await revoke(unbound.id, "instance")).toStrictEqual(revoked);
+
+      // Without keys:manage a caller learns nothing: a missing key answers as any other.
+      for (const target of [atWorkspace, "instance"]) {
+        const asked = {
+          action: "keys.revoke",
+          credential: withoutKeys.plaintext,
+          input: { keyId: MISSING_ID },
+          target
+        };
+
+        expect(await act(asked)).toStrictEqual(failed("forbidden"));
+      }
+    }
+  );
+
+  itWithKeyCaller(
+    "lets a manager revoke a key only where it may take away every binding of it",
+    async ({ database: { db }, prepared }) => {
+      const { act } = prepared;
+      const tables = gatewayTables(db);
+      await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
+      const roleWith = async (permissions: readonly string[]) =>
+        insertRole({ db, name: permissions.join(","), permissions, scopeKind: "workspace" });
+      const manage = await roleWith(["bindings:manage", "keys:manage"]);
+      const onlyBindings = await roleWith(["bindings:manage"]);
+      const onlyKeys = await roleWith(["keys:manage"]);
+      const reader = await roleWith(["catalog:read"]);
+      const manager = await insertKey(db);
+      await bind({ db, roleId: manage, scope: atTarget, subject: manager.subject });
+      const revoke = (keyId: string) => act({ action: "keys.revoke", credential: manager.plaintext, input: { keyId } });
+      // A key bound at the target and at one other scope, where the manager holds `held`.
+      const keyAlsoBoundAt = async ({
+        held = null,
+        id,
+        kind = "workspace",
+        roleId = manage
+      }: {
+        held?: Nullable<string>;
+        id: string;
+        kind?: string;
+        roleId?: string;
+      }) => {
+        const key = await insertKey(db);
+        const scope = { scope_id: id, scope_kind: kind };
+        await bind({ db, roleId: manage, scope: atTarget, subject: key.subject });
+        await bind({ db, roleId, scope, subject: key.subject });
+
+        if (held !== null) {
+          await bind({ db, roleId: held, scope, subject: manager.subject });
+        }
+
+        return key;
+      };
+      const noKeys = await keyAlsoBoundAt({ held: onlyBindings, id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f11" });
+      const noBindings = await keyAlsoBoundAt({ held: onlyKeys, id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f12" });
+      const stronger = await keyAlsoBoundAt({
+        held: manage,
+        id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f13",
+        roleId: reader
+      });
+      const boarder = await insertRole({ db, name: "boarder", permissions: ["catalog:read"], scopeKind: "board" });
+      const unresolved = await keyAlsoBoundAt({
+        id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f14",
+        kind: "board",
+        roleId: boarder
+      });
+      const unrelated = await keyAlsoBoundAt({ id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f15" });
+
+      for (const { code, key } of [
+        { code: "forbidden", key: noKeys },
+        { code: "forbidden", key: noBindings },
+        { code: "escalation", key: stronger },
+        { code: "forbidden", key: unresolved },
+        { code: "forbidden", key: unrelated }
+      ]) {
+        expect(await revoke(key.id)).toStrictEqual(failed(code));
+        expect(await revokedAtOf({ db, id: key.id })).toBeNull();
+      }
+
+      // The instance owner may, also where no scope resolves any more.
+      expect(await act({ action: "keys.revoke", input: { keyId: unresolved.id } })).toStrictEqual(revoked);
+
+      // The refused manager can still end the key's access at its own scope, after which the key is none of its concern.
+      const { id: bindingId } = await tables
+        .selectFrom("role_bindings")
+        .select("id")
+        .where("subject", "=", unrelated.subject)
+        .where("scope_id", "=", WORKSPACE_ID)
+        .executeTakeFirstOrThrow();
+      const removed = await act({ action: "bindings.revoke", credential: manager.plaintext, input: { bindingId } });
+
+      expect(removed).toStrictEqual(revoked);
+      expect(await revoke(unrelated.id)).toStrictEqual(failed("key_not_found"));
+    }
+  );
+
+  // A key can be bound at hundreds of scopes, and asking about all of them at once would fill the pool's queue.
+  itWithKeyCaller(
+    "resolves the scopes of a key one at a time, each once, and stops at the first refusal",
+    async ({ database: { db }, prepared: { roleId } }) => {
+      const [first, refusing, last] = [
+        "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f21",
+        "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f22",
+        "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f23"
+      ] as const;
+      const manage = await insertRole({
+        db,
+        name: "manage",
+        permissions: ["bindings:manage", "keys:manage"],
+        scopeKind: "workspace"
+      });
+      const manager = await insertKey(db);
+      const key = await insertKey(db);
+      const at = (id: string) => ({ scope_id: id, scope_kind: "workspace" });
+
+      for (const id of [WORKSPACE_ID, first, last]) {
+        await bind({ db, roleId: manage, scope: at(id), subject: manager.subject });
+      }
+
+      for (const id of [WORKSPACE_ID, first, refusing, last]) {
+        await bind({ db, roleId, scope: at(id), subject: key.subject });
+      }
+
+      // A second binding at one scope, which is not asked about again.
+      await bind({ db, roleId: manage, scope: at(first), subject: key.subject });
+      let open = 0;
+      const openAtOnce: number[] = [];
+      const resolve = vi.fn<(typeof workspaces)["resolve"]>(async (args) => {
+        open += 1;
+        openAtOnce.push(open);
+        await new Promise((done) => setImmediate(done));
+        open -= 1;
+
+        return workspaces.resolve(args);
+      });
+      const door = defineTestDoor({ db, structure: { ...workspaces, resolve } });
+
+      const answer = await door.act({
+        action: "keys.revoke",
+        credential: manager.plaintext,
+        input: { keyId: key.id },
+        requestId: "request",
+        target: atWorkspace
+      });
+
+      expect(answer).toStrictEqual(failed("forbidden"));
+      // The target, the first scope and the refusing one.
+      expect(openAtOnce).toStrictEqual([1, 1, 1]);
     }
   );
 

@@ -1,5 +1,6 @@
 import { definePlugin } from "vite-plus/lint/plugins";
 
+import { camelCaseSelects } from "./rules/camelCaseSelects";
 import { noLiteralUnionType, preferConstForLiteralTypes } from "./rules/literalTypeRules";
 import { migrationWithSchema } from "./rules/migrationWithSchema";
 import { namedTableConstraints } from "./rules/namedTableConstraints";
@@ -28,6 +29,7 @@ import { uuidIds } from "./rules/uuidIds";
 export default definePlugin({
   meta: { name: "@thresholdkit/lint" },
   rules: {
+    "camel-case-selects": camelCaseSelects,
     "migration-with-schema": migrationWithSchema,
     "named-table-constraints": namedTableConstraints,
     "no-deep-relative-imports": noDeepRelativeImports,

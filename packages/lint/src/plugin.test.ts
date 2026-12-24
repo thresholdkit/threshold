@@ -15,9 +15,10 @@ import {
 import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
-const RULE_SOURCE_FILE_COUNT = 24;
+const RULE_SOURCE_FILE_COUNT = 25;
 
 const registeredRuleNames = [
+  "camel-case-selects",
   "migration-with-schema",
   "named-table-constraints",
   "no-deep-relative-imports",

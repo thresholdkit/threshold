@@ -21,7 +21,7 @@ Read this before database work.
 
 A reader returns its rows as they are. If code after `.execute()` renames, unwraps, joins text or replaces nulls, move that step into the query.
 
-- Alias every column that TypeScript reads to camelCase, in `select` and in `returning`.
+- Alias every column that TypeScript reads to camelCase, in `select` and in `returning`; lint checks this.
 - When a query only yields a list of values, let PostgreSQL collect it: `arrayAgg` from `@thresholdkit/postgres` answers `[]` for no rows. Where the order matters or the list is correlated, use `array(subquery)`.
 - Match a column against a list with `anyOf(list)`: it is one array parameter, so any number of values fits.
 - `returning` and row locks take no aggregate beside them, so put the write or the locking select in a CTE and collect from that.

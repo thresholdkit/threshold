@@ -182,6 +182,7 @@ export const thresholdLintRules = {
   "threshold/no-raw-kysely-sql": "error",
   "threshold/no-reexport": "error",
   "threshold/no-repeated-test-setup": "warn",
+  "threshold/no-schema-literals": "error",
   "threshold/no-useless-array-copy": "error",
   "threshold/prefer-const-for-literal-types": "error",
   "threshold/prefer-destructured-mock-ids": "error",

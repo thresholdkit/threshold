@@ -7,8 +7,7 @@
 - Use OpenAPI 3.1.0 with `@hono/zod-openapi`. Prefer `z.strictObject`, and mark fields `readOnly` or `writeOnly`.
 - Reuse existing shared constants and schemas before writing new ones.
 - Change the database only through migrations: see [database.md](database.md).
-- Build a gateway module's actions with `createCommands` and `defineActions`, and write each `defineAction` directly inside it, not in a variable first.
-- A module's permissions come from `createPermissions`, never typed as strings. Migrations keep their literals.
+- Actions, permissions and other names are declared once and never typed again as strings: see [names-in-code.md](names-in-code.md).
 
 ## Stores, ports and composition
 

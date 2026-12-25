@@ -267,6 +267,23 @@ describe("defineDoor", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  // A short text can hold a body that is too deep to copy, and JSON.parse reads it without trouble.
+  it("refuses an apply with an op body nested too deeply as invalid input", async () => {
+    const { apply, door } = createFixture();
+    const { signal } = new AbortController();
+    const levels = 20_000;
+    const body: unknown = JSON.parse(`${"[".repeat(levels)}${"]".repeat(levels)}`);
+    const op = { id: 1, op: { body, definition: "plan", op: "create" }, path: "plans/pro" };
+    const input = { ...request, files: [{ ...request.files[0], ops: [op] }] };
+
+    expect(await door.apply({ ...call, input, signal })).toStrictEqual({
+      notices: [notice],
+      ok: true,
+      result: { code: "invalid_input", ok: false }
+    });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("rechecks an apply from the credential on", async () => {
     const fixture = createFixture();
     const guard = await applied(fixture);

@@ -33,13 +33,13 @@ console.log(code, MAX_KEY_LENGTH);
 
 ## Exports
 
-| Export                                                                       | What it does                                                                                       |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `pathSegmentKinds`, `opDefinitions`, `opNames`                               | Catalog path segment kinds, the definitions that have ops, and their op names                      |
-| `applyMessageTypes`, `doneStatuses`                                          | Message types and done statuses of an apply stream                                                 |
-| `applyErrorCodes`, `ApplyErrorCode`                                          | Error codes that an apply can report                                                               |
-| `compareMigrationNames`                                                      | Sort comparator for migration names; compares by code unit, so the order does not depend on locale |
-| `MIN_KEY_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MIGRATION_NAME_LENGTH`, `MIN_OP_ID` | Limits for keys, migration names and op ids                                                        |
+| Export                                                                                       | What it does                                                                                       |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `pathSegmentKinds`, `opDefinitions`, `opNames`                                               | Catalog path segment kinds, the definitions that have ops, and their op names                      |
+| `applyMessageTypes`, `doneStatuses`                                                          | Message types and done statuses of an apply stream                                                 |
+| `applyErrorCodes`, `ApplyErrorCode`                                                          | Error codes that an apply can report                                                               |
+| `compareMigrationNames`                                                                      | Sort comparator for migration names; compares by code unit, so the order does not depend on locale |
+| `MIN_KEY_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MIGRATION_NAME_LENGTH`, `MIN_OP_ID`, `MAX_OP_DEPTH` | Limits for keys, migration names, op ids and how deeply an op nests                                |
 
 ## Requirements
 

@@ -8,6 +8,7 @@
 - Reuse existing shared constants and schemas before writing new ones.
 - Change the database only through migrations: see [database.md](database.md).
 - Build a gateway module's actions with `createCommands` and `defineActions`, and write each `defineAction` directly inside it, not in a variable first.
+- A module's permissions come from `createPermissions`, never typed as strings. Migrations keep their literals.
 
 ## Stores, ports and composition
 

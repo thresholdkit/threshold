@@ -5,6 +5,7 @@ export * from "./access/recoverOwner";
 export type { NewOwnerErrorCode } from "./access/checkNewOwner";
 export * from "./shared/writeTransaction";
 export * from "./shared/defineNameSchema";
+export * from "./authorization/createPermissions";
 export * from "./authorization/permissions";
 export {
   createKeySubject,
@@ -23,6 +24,7 @@ export * from "./composition/defineThresholdModule";
 export * from "./database/gatewaySchema";
 export * from "./database/gatewayTrack";
 export * from "./structure/instanceOnly";
+export * from "./structure/createScopeKinds";
 export * from "./structure/defineStructure";
 export * from "./tenancy/defineTenancy";
 export type { Visibility } from "./authorization/visibility";

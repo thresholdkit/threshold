@@ -88,6 +88,7 @@ tester.run("no-raw-kysely-sql", noRawKyselySql, {
       filename: "/repo/packages/engine/src/plans/read.integration.test.ts",
       name: "integration test file"
     },
+    { code: rawQuery, filename: "/repo/packages/engine/src/plans/read.benchmark.ts", name: "benchmark file" },
     {
       code: rawQuery,
       filename: "/repo/apps/backend/src/database/migrations/123_example.ts",

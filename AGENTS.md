@@ -24,6 +24,7 @@ vp install               # install dependencies
 vp check --fix           # format, lint and type check
 vp test                  # unit and type tests
 vp run test:integration  # integration tests; setup in the README
+vp run test:benchmark    # how long things take; see docs/testing.md
 vp run knip              # unused files, exports and dependencies
 vp run check:all         # check, tests and Knip together
 vp run gen:db            # regenerate database types

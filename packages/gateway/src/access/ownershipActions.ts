@@ -5,7 +5,7 @@ import { z } from "zod";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
-import { subjectSchema } from "../identity/subject";
+import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";
 import { ownershipErrorCodes } from "../ownership/defineOwnerStore";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { isInstanceLevel, lockOwnerRows, readOwnerRows } from "../ownership/lockOwnerRows";
@@ -19,7 +19,12 @@ import { checkMembership, checkOwnerKeys } from "./checkNewOwner";
 
 const ownershipCommands = createCommands(reservedName.ownership, ["transfer"]);
 
-const transferInput = z.strictObject({ to: subjectSchema });
+const transferInput = z.strictObject({
+  to: subjectSchema.meta({
+    description: "The new owner: an API key or a user.",
+    examples: [EXAMPLE_SUBJECT]
+  })
+});
 const transferOutput = z.object({});
 
 export const defineOwnershipActions = ({
@@ -110,7 +115,8 @@ export const defineOwnershipActions = ({
           });
 
           return transferred.ok ? ok({ output: {} }) : transferred;
-        }
+        },
+        summary: "Transfers the ownership of a scope to another subject."
       })
     },
     commands: ownershipCommands

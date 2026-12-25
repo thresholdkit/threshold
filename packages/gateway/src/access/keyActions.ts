@@ -34,20 +34,27 @@ const createInput = z.strictObject({
     .datetime()
     .regex(/^(?!0000)/)
     .transform((time) => new Date(time).toISOString())
-    .optional(),
+    .optional()
+    .meta({
+      description: "When the key stops working, in UTC. Without it the key does not expire.",
+      examples: ["2030-01-01T00:00:00Z"]
+    }),
   name: defineNameSchema(KEY_NAME_LENGTH),
-  roleId: z.guid()
+  roleId: z.guid().meta({ description: "The role that the key gets at the scope of the request." })
 });
 // `key` is the plaintext. It is given here once and stored nowhere.
-const createOutput = z.object({ id: z.string(), key: z.string() });
+const createOutput = z.object({
+  id: z.string(),
+  key: z.string().meta({ description: "The secret of the key. No later answer has it.", examples: ["th_sk_EXAMPLE"] })
+});
 const listInput = z.strictObject({});
 const listedKey = z.object({
   createdAt: z.iso.datetime(),
-  expiresAt: z.iso.datetime().nullable(),
+  expiresAt: z.iso.datetime().nullable().meta({ description: "Null when the key does not expire." }),
   id: z.string(),
-  lastFour: z.string().nullable(),
+  lastFour: z.string().nullable().meta({ description: "The end of the secret, to tell keys apart, or null." }),
   name: z.string(),
-  revokedAt: z.iso.datetime().nullable()
+  revokedAt: z.iso.datetime().nullable().meta({ description: "Null while the key is not revoked." })
 });
 const listOutput = z.object({ keys: z.array(listedKey) });
 // In the database's spelling: the key is also compared as text, with the caller and with the subjects of bindings.
@@ -153,7 +160,8 @@ export const defineKeyActions = ({
           });
 
           return created.ok ? ok({ output: { id: created.id, key: created.key } }) : created;
-        }
+        },
+        summary: "Creates an API key with a role at a scope. Its secret is in this answer only."
       }),
       list: defineAction({
         class: actionClasses.read,
@@ -171,7 +179,8 @@ export const defineKeyActions = ({
           }));
 
           return ok({ output: { keys } });
-        }
+        },
+        summary: "Lists the API keys bound at a scope."
       }),
       revoke: defineAction({
         class: actionClasses.security,
@@ -219,7 +228,8 @@ export const defineKeyActions = ({
           });
 
           return revoked.ok ? ok({ output: {} }) : revoked;
-        }
+        },
+        summary: "Revokes an API key. Every caller may revoke its own."
       })
     },
     commands: keyCommands

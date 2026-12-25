@@ -20,7 +20,8 @@ const actions = defineActions({
       input: z.object({}),
       output: z.object({}),
       policy: { permission: pagePermissions.create },
-      run: async () => ok({ output: {} })
+      run: async () => ok({ output: {} }),
+      summary: "A test action."
     })
   },
   commands: createCommands("pages", ["create"])

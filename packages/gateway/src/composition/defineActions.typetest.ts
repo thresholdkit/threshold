@@ -18,7 +18,8 @@ const createPage = defineAction({
   input: z.object({}),
   output: z.object({}),
   policy: { permission: "pages:create" },
-  run: async () => ok({ output: {} })
+  run: async () => ok({ output: {} }),
+  summary: "A test action."
 });
 
 const actions = defineActions({ actions: { create: createPage, list: listPages }, commands: pageCommands });
@@ -53,7 +54,8 @@ const inPlaceActions = defineActions({
       input: z.object({}),
       output: z.object({}),
       policy: { permission: "pages:create" },
-      run: async () => ok({ output: {} })
+      run: async () => ok({ output: {} }),
+      summary: "A test action."
     }),
     list: listPages
   },
@@ -78,14 +80,16 @@ const withoutPermission = defineActions({
       input: z.object({}),
       output: z.object({}),
       policy: { owner: true },
-      run: async () => ok({ output: {} })
+      run: async () => ok({ output: {} }),
+      summary: "A test action."
     }),
     list: defineAction({
       class: "read",
       input: z.object({}),
       output: z.object({}),
       policy: { list: true },
-      run: async () => ok({ output: {} })
+      run: async () => ok({ output: {} }),
+      summary: "A test action."
     })
   },
   commands: pageCommands

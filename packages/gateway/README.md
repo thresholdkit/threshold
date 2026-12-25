@@ -86,7 +86,8 @@ const workspaceActions = defineActions({
       input: z.object({ name: workspaceName }),
       output: z.object({ name: z.string() }),
       policy: { permission: workspacePermissions.create },
-      run: async ({ input }) => ok({ output: { name: input.name } })
+      run: async ({ input }) => ok({ output: { name: input.name } }),
+      summary: "Creates a workspace."
     })
   },
   commands: workspaceCommands
@@ -114,6 +115,10 @@ A module takes one set of actions, with one command prefix. Actions for another 
 `createPermissions("workspaces", ["create"])` names the module's permissions: it returns `{ create: "workspaces:create" }`. A policy and the module's `permissions` use these names, so a misspelled or undeclared one does not compile. A migration writes the names as literals, because an applied migration never changes.
 
 `defineNameSchema(maxLength)` is the gateway's own schema for a name: 1 to `maxLength` characters, with no control or format character, no half of a surrogate pair and no space at either end.
+
+`summary` is one line saying what the action does, for people who read an API document. It cannot be blank. Every schema that such a document shows needs a JSON Schema form, which the [checks at load time](#when-a-composition-is-refused) test on the routes, so take a date as `z.iso.datetime()`, not `z.date()`.
+
+Describe a field where the name does not say it all with `.meta`, such as `z.string().meta({ description: "Shown above the page.", examples: ["Roadmap"] })`. The same checks refuse an example that its own schema does not accept.
 
 `defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
@@ -154,7 +159,8 @@ const boardActions = defineActions({
         const scopes = visibility.everything ? null : [...visibility.bound, ...(await visibility.owned())];
 
         return ok({ output: { boards: await readBoards({ db: context.db, scopes }) } });
-      }
+      },
+      summary: "Lists the boards that the caller may see."
     })
   },
   commands: createCommands("boards", ["list"])
@@ -190,14 +196,16 @@ const pageActions = defineActions({
       input: z.strictObject({ title: z.string() }),
       output: z.object({ id: z.string() }),
       policy: { permission: pagePermissions.create },
-      run: async ({ input }) => ok({ output: { id: input.title } })
+      run: async ({ input }) => ok({ output: { id: input.title } }),
+      summary: "Creates a page on a board."
     }),
     list: defineAction({
       class: "read",
       input: z.strictObject({ boardId: z.string(), limit: z.number() }),
       output: z.object({ titles: z.array(z.string()) }),
       policy: { list: true },
-      run: async () => ok({ output: { titles: [] } })
+      run: async () => ok({ output: { titles: [] } }),
+      summary: "Lists the pages of a board."
     })
   },
   commands: createCommands("pages", ["create", "list"])
@@ -946,7 +954,10 @@ The load-time messages are:
 - `permission "x:do" applies at scope kind "workspace", which module "x" does not list`
 - `module name "keys" is reserved for the gateway`
 - `action "keys.list" uses a name reserved for the gateway`
+- `action "pages.list" has a blank summary`
+- `route "GET /v1/pages" has a query with an example that its schema refuses at "limit": Invalid input: expected number, received string`
 - `action "pages.list" of module "pages" has no route`
+- `route "GET /v1/pages" has an action output that JSON Schema cannot express: Date cannot be represented in JSON Schema`, and the same for `a query`, `a body`, `an action input` and `a response`
 - `route "GET /v1/pages" runs action "boards.list", which module "pages" does not declare`
 - `route "GET /v1/pages/All" has a path outside the path grammar`
 - `module "pages" groups routes at "/"`

@@ -9,7 +9,7 @@ import { checkRevoke } from "../authorization/rules";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
-import { subjectSchema } from "../identity/subject";
+import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";
 import { writeTransaction } from "../shared/writeTransaction";
 import { accessErrorCodes } from "./accessErrorCodes";
 import { deleteBinding, insertBinding, listBindings, readBoundRole } from "./bindingStore";
@@ -17,7 +17,13 @@ import { writeGrant } from "./writeGrant";
 
 const bindingCommands = createCommands(reservedName.bindings, ["grant", "list", "revoke"]);
 
-const grantInput = z.strictObject({ roleId: z.guid(), subject: subjectSchema });
+const grantInput = z.strictObject({
+  roleId: z.guid(),
+  subject: subjectSchema.meta({
+    description: "Who gets the role: an API key or a user.",
+    examples: [EXAMPLE_SUBJECT]
+  })
+});
 const grantOutput = z.object({ id: z.string() });
 const listInput = z.strictObject({});
 const listedBinding = z.object({ id: z.string(), roleId: z.string(), subject: z.string() });
@@ -51,7 +57,8 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
           });
 
           return granted.ok ? ok({ output: { id: granted.id } }) : granted;
-        }
+        },
+        summary: "Grants a role to a user or an API key at a scope."
       }),
       list: defineAction({
         class: actionClasses.read,
@@ -62,7 +69,8 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
           const [target] = context.resolution.chain;
 
           return ok({ output: { bindings: await listBindings({ db: context.db, scope: target }) } });
-        }
+        },
+        summary: "Lists the role bindings at a scope."
       }),
       revoke: defineAction({
         class: actionClasses.security,
@@ -88,7 +96,8 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
           });
 
           return revoked.ok ? ok({ output: {} }) : revoked;
-        }
+        },
+        summary: "Removes a role binding from a scope."
       })
     },
     commands: bindingCommands

@@ -215,7 +215,8 @@ describe("checkComposition", () => {
       input: z.null(),
       output: z.null(),
       policy: { permission: "keys:manage" },
-      run: async () => ok({ output: null })
+      run: async () => ok({ output: null }),
+      summary: "A test action."
     });
     const own = defineActions({
       actions: { keys: keysAction, list: listPages },
@@ -229,6 +230,23 @@ describe("checkComposition", () => {
     } as const satisfies ThresholdModule;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([]);
+  });
+
+  it("reports an action with a blank summary", () => {
+    const own = defineActions({
+      actions: { list: { ...listPages, summary: " " } },
+      commands: createCommands("pages", ["list"])
+    });
+    const module = {
+      actions: own,
+      name: "pages",
+      router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
+      scopeKinds: ["instance"]
+    } as const satisfies ThresholdModule;
+
+    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
+      'action "pages.list" has a blank summary'
+    ]);
   });
 
   it("reports a module scope kind that the structure does not have", () => {

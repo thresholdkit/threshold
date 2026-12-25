@@ -88,7 +88,8 @@ describe("defineThresholdComposition", () => {
       input: z.null(),
       output: z.null(),
       policy: { permission: "keys:manage" },
-      run: async () => ok({ output: null })
+      run: async () => ok({ output: null }),
+      summary: "A test action."
     });
 
     const declared = defineActions({ actions: { keys: action }, commands: createCommands("x", ["keys"]) });

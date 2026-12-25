@@ -13,7 +13,8 @@ const createNamed = () =>
     input: z.strictObject({ name: z.string() }),
     output: z.object({ id: z.string() }),
     policy: { list: true },
-    run: async ({ input }) => ok({ output: { id: input.name } })
+    run: async ({ input }) => ok({ output: { id: input.name } }),
+    summary: "A test action."
   });
 
 const listPageIds = defineAction({
@@ -21,7 +22,8 @@ const listPageIds = defineAction({
   input: z.strictObject({ page: z.number() }),
   output: listed,
   policy: { list: true },
-  run: async () => ok({ output: { ids: [] } })
+  run: async () => ok({ output: { ids: [] } }),
+  summary: "A test action."
 });
 
 export const pageActions = defineActions({

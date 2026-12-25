@@ -83,7 +83,8 @@ export const createWorkspace = defineAction({
   input: z.object({ name: z.string() }),
   output: z.object({ id: z.string() }),
   policy: { permission: "workspaces:create" },
-  run: async ({ context, input }) => ok({ output: { id: `${input.name}-${context.principal}` } })
+  run: async ({ context, input }) => ok({ output: { id: `${input.name}-${context.principal}` } }),
+  summary: "A test action."
 });
 
 export const listPages = defineAction({
@@ -91,7 +92,8 @@ export const listPages = defineAction({
   input: z.object({ page: z.number() }),
   output: z.array(z.string()),
   policy: { list: true },
-  run: async ({ input }) => ok({ output: [String(input.page)] })
+  run: async ({ input }) => ok({ output: [String(input.page)] }),
+  summary: "A test action."
 });
 
 const workspaceActions = defineActions({

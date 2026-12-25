@@ -425,7 +425,7 @@ export const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kys
       defineTestDoor({ db: handle, pauses }).act({
         action,
         credential: by.plaintext,
-        input,
+        input: async () => ok({ input }),
         requestId: "request",
         target
       });

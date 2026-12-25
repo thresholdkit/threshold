@@ -16,7 +16,7 @@ import type { OwnerStore } from "../ownership/defineOwnerStore";
 
 import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
-import { type ActionContext, defineAction } from "../composition/defineAction";
+import { type ActionContext, actionErrorCodes, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
 import { type Caller, findCaller } from "../identity/callerReader";
@@ -130,7 +130,8 @@ const createFixture = ({
 
 type Fixture = ReturnType<typeof createFixture>;
 
-const act = { ...call, action: "pages.read", input: { name: "home" } };
+const given = (input: unknown) => async () => ok({ input });
+const act = { ...call, action: "pages.read", input: given({ name: "home" }) };
 const ledger = { ...call, command: { type: catalogCommands.ledger } };
 
 const sendApply = ({ door }: Fixture) => door.apply({ ...call, input: request, signal: new AbortController().signal });
@@ -139,7 +140,7 @@ const sendApply = ({ door }: Fixture) => door.apply({ ...call, input: request, s
 const askAsOwner = (action: string) => async (fixture: Fixture) => {
   callers.set(fixture.db, { ...fixture.caller, ownsInstance: true });
 
-  return fixture.door.act({ ...call, action, input: null });
+  return fixture.door.act({ ...call, action, input: given(null) });
 };
 
 const applied = async (fixture: ReturnType<typeof createFixture>) => {
@@ -169,7 +170,7 @@ describe("defineDoor", () => {
 
   it("runs the gateway's own role actions under their policies", async () => {
     const manager = { ...atInstance, permissions: ["roles:manage"] };
-    const remove = { ...call, action: "roles.delete", input: {}, target: "instance" };
+    const remove = { ...call, action: "roles.delete", input: given({}), target: "instance" };
 
     expect(await createFixture().door.act(remove)).toStrictEqual({ code: "forbidden", ok: false });
     expect(await createFixture({ boundRoles: [manager] }).door.act(remove)).toStrictEqual({
@@ -237,7 +238,7 @@ describe("defineDoor", () => {
 
     await admitted.door.act(act);
 
-    expect(await refused.door.act({ ...act, input: "nonsense" })).toStrictEqual({
+    expect(await refused.door.act({ ...act, input: given("nonsense") })).toStrictEqual({
       code: "admission_denied",
       notices: [notice],
       ok: false,
@@ -248,12 +249,46 @@ describe("defineDoor", () => {
   });
 
   it.each([
+    { code: "unauthenticated", refuse: { credential: null } },
+    { code: "unknown_action", refuse: { action: "pages.write" } },
+    { code: "target_invalid", refuse: { target: "nonsense" } },
+    { code: "forbidden", refuse: { target: "instance" } },
+    { code: "admission_denied", refuse: {} }
+  ])("never reads the input of a caller refused with $code", async ({ code, refuse }) => {
+    const { door } = createFixture({ admits: code !== "admission_denied" });
+    const input = vi.fn(given({ name: "home" }));
+
+    expect(await door.act({ ...act, input, ...refuse })).toMatchObject({ code, ok: false });
+    expect(input).not.toHaveBeenCalled();
+  });
+
+  it("answers invalid input, with the notices, when the request has none, and runs no action", async () => {
+    const { contexts, door } = createFixture();
+    const input = async () => nook({ code: actionErrorCodes.invalidInput });
+
+    expect(await door.act({ ...act, input })).toStrictEqual({
+      notices: [notice],
+      ok: true,
+      result: { code: "invalid_input", ok: false }
+    });
+    expect(contexts).toStrictEqual([]);
+  });
+
+  it("throws what reading the input throws, and runs no action", async () => {
+    const { contexts, door } = createFixture();
+    const failure = new Error("The request could not be read.");
+
+    await expect(door.act({ ...act, input: async () => Promise.reject(failure) })).rejects.toBe(failure);
+    expect(contexts).toStrictEqual([]);
+  });
+
+  it.each([
     { code: "invalid_input", input: {} },
     { code: "conflict", input: { name: "taken" } }
   ])("keeps the notices when an action fails with $code", async ({ code, input }) => {
     const { door } = createFixture();
 
-    expect(await door.act({ ...act, input })).toStrictEqual({
+    expect(await door.act({ ...act, input: given(input) })).toStrictEqual({
       notices: [notice],
       ok: true,
       result: { code, ok: false }
@@ -419,7 +454,7 @@ describe("defineDoor", () => {
     const foreign = { ...member, ownerScope: { id: otherWorkspaceId, kind: "workspace" } };
     const { door } = createFixture({ boundRoles: [foreign] });
 
-    expect(await door.act({ ...call, action: "roles.list", input: {} })).toStrictEqual({
+    expect(await door.act({ ...call, action: "roles.list", input: given({}) })).toStrictEqual({
       code: "forbidden",
       ok: false
     });

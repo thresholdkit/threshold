@@ -76,7 +76,7 @@ const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unk
 
   const door = defineTestDoor(server);
   const act = ({ action, input, target }: { action: string; input: unknown; target: string }) =>
-    door.act({ action, credential: caller.plaintext, input, requestId: "request", target });
+    door.act({ action, credential: caller.plaintext, input: async () => ok({ input }), requestId: "request", target });
   const grant = ({ roleId, target }: { roleId: string; target: string }) =>
     act({ action: "bindings.grant", input: { roleId, subject: receiver.subject }, target });
   const receiverBindings = () =>

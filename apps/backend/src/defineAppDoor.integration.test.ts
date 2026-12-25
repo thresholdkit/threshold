@@ -41,7 +41,7 @@ const startApp = async ({
   const [ownerKey = ""] = delivered;
 
   const act = ({ action, credential, input }: { action: string; credential: string; input: unknown }) =>
-    door.act({ action, credential, input, requestId: "request", target: null });
+    door.act({ action, credential, input: async () => ({ input, ok: true }), requestId: "request", target: null });
 
   const createViewerKey = async () => {
     const listed = await act({ action: "roles.list", credential: ownerKey, input: {} });

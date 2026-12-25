@@ -20,7 +20,7 @@ export const defineAccessActions = ({
   scopeKinds: readonly string[];
 }) => [
   ...Object.values(defineBindingActions({ catalog })),
-  ...Object.values(defineKeyActions({ catalog, owners })),
+  ...Object.values(defineKeyActions({ catalog, owners, scopeKinds })),
   ...Object.values(defineOwnershipActions({ membershipKind, owners, scopeKinds })),
   ...Object.values(defineRoleActions({ catalog, membershipKind, scopeKinds }))
 ];

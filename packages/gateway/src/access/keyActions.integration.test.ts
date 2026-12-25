@@ -18,7 +18,7 @@ import {
   failed,
   itWithKeyCaller,
   nothingWritten,
-  revoked
+  keyRevoked
 } from "./keyScenario.testUtils";
 
 // Long enough for the create to begin its transaction before the expiry passes.
@@ -182,7 +182,7 @@ describe("key actions against Postgres", () => {
       }
     });
 
-    expect(await act({ action: "keys.revoke", input: { keyId: here.id } })).toStrictEqual(revoked);
+    expect(await act({ action: "keys.revoke", input: { keyId: here.id } })).toStrictEqual(keyRevoked);
     const revokedAt = await revokedAtOf({ db, id: here.id });
 
     expect(await act({ action: "keys.list", input: {} })).toMatchObject({

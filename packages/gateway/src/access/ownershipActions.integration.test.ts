@@ -14,6 +14,7 @@ import { lockInstance } from "../ownership/lockInstance";
 import { moveScopes } from "../ownership/moveOwnedScopes";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { commitWhenBlocking } from "./blockedSessions.testUtils";
+import { keyRevoked } from "./keyScenario.testUtils";
 import {
   type prepare,
   WORKSPACE_ID,
@@ -128,7 +129,7 @@ describe("ownership transfers against Postgres", () => {
         second: async () => transfer({ by: alice, to: bob.subject })
       });
 
-      expect(answers).toStrictEqual({ first: done, second: failed("owner_inactive") });
+      expect(answers).toStrictEqual({ first: keyRevoked, second: failed("owner_inactive") });
       expect(await owners()).toMatchObject({ [BOARD_ID]: alice.subject, [WORKSPACE_ID]: alice.subject });
     }
   );

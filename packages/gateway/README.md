@@ -570,7 +570,7 @@ The Door's `act` runs three key actions, which no module declares.
 | ------------- | ------------------------------ | --------------------------------------------- | ---------------------------------------------- |
 | `keys.create` | `{ name, roleId, expiresAt? }` | holder of `keys:manage` and `bindings:manage` | adds a key with one role at the target         |
 | `keys.list`   | `{}`                           | holder of `keys:manage`                       | returns the `keys` bound at exactly the target |
-| `keys.revoke` | `{ keyId }`                    | open, with the rules below                    | revokes a key                                  |
+| `keys.revoke` | `{ keyId, takeOver? }`         | open, with the rules below                    | revokes a key                                  |
 
 `keys.create` returns the key's `id` and the `key` itself. This is the only time the key can be read: the gateway stores its hash and its last four characters. Do not log the output. The role and the caller's permissions are checked as in [`bindings.grant`](#manage-role-bindings), and the key and its binding are written together, or not at all. A name has 1 to 100 characters, with no control or format character, no unpaired surrogate and no space at either end. `expiresAt` is a UTC time such as `2030-01-01T00:00:00Z`, judged on the database's clock. Without it the key does not expire. A key that expires can make a key that lives longer.
 
@@ -582,21 +582,26 @@ Every caller may revoke its own key. Below the instance, the [open policy](#add-
 - below the instance, a binding of the key at exactly the target; at the instance, any key will do;
 - for every binding of the key, at the scope of that binding: `keys:manage`, and what [`bindings.revoke`](#manage-role-bindings) asks for. A scope that no longer resolves gives `forbidden`.
 
-A key without bindings can therefore be revoked only at the instance. A key that owns a scope is never revoked: give the scope another owner first. Revoking a revoked key succeeds.
+A key without bindings can therefore be revoked only at the instance. A key that owns a scope is not revoked: give the scope another owner first, or have the instance owner take over. Revoking a revoked key succeeds.
+
+`takeOver: true` is for a key that has to stop at once, such as a leaked one. Only the instance owner may send it: anyone else gets `forbidden`, also for their own key. Every scope that the key owns, of every kind, moves to the instance owner and the key is revoked, in one transaction: all of it happens, or nothing. It also moves the scopes of a key that is revoked already. The instance owner's own key is still not revoked: replace it with [`recoverOwner`](#recover-ownership).
+
+A successful `keys.revoke` answers `{ transferred }`, the scopes that moved, each as `{ kind, id }`. Without `takeOver` it is empty. Postgres may end a `takeOver` with a deadlock error when other writes move the same scopes. Nothing has changed then, so run it again.
 
 A key can be bound at a scope that its own scope's managers have no say in, and they are then refused. They remove the key's bindings at their scope with `bindings.revoke`, which ends its access there.
 
-A binding added at the very moment of a revocation does not stop it: the key is revoked. A revoked key, a removed binding or lost ownership does not stop a `keys.revoke` that has already passed its checks.
+A binding added at the very moment of a revocation does not stop it: the key is revoked. A revoked key, a removed binding or lost ownership does not stop a `keys.revoke` that has already passed its checks. With `takeOver`, the instance owner and its key are checked again under the locks.
 
 The actions fail with these codes, besides `invalid_input`, and `keys.create` also with `role_not_found`, `kind_mismatch` and `escalation` as `bindings.grant` does:
 
-| Code             | Why                                                                           |
-| ---------------- | ----------------------------------------------------------------------------- |
-| `forbidden`      | the caller lacks a permission, or its key was revoked while a creation waited |
-| `escalation`     | the key holds a permission that the caller does not                           |
-| `expiry_in_past` | `expiresAt` is not ahead of the database's clock                              |
-| `key_not_found`  | there is no such key, or it is not bound at the target                        |
-| `owner_key`      | the key owns a scope                                                          |
+| Code             | Why                                                                          |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `forbidden`      | the caller lacks a permission, or its key was revoked while a write waited   |
+| `escalation`     | the key holds a permission that the caller does not                          |
+| `expiry_in_past` | `expiresAt` is not ahead of the database's clock                             |
+| `key_not_found`  | there is no such key, or it is not bound at the target                       |
+| `owner_key`      | the key owns a scope, or `takeOver` names the instance owner's own key       |
+| `ownership_busy` | a write got past the locks of a `takeOver`. Nothing changed, so run it again |
 
 ### Transfer ownership
 
@@ -760,7 +765,7 @@ It makes a new key without bindings, makes it the instance owner, and moves to i
 **What stays alive after a leak:**
 
 - Keys bound below the instance are kept, also those that a leaked key created, and so is what they own. Review them with `keys.list` at each scope and revoke the ones you did not make.
-- A key can own a scope without having any binding, so `keys.list` does not show it. Check the owner of every scope in your owner tables, move any that you do not expect with [`ownership.transfer`](#transfer-ownership), then revoke that key with `keys.revoke` and its id.
+- A key can own a scope without having any binding, so `keys.list` does not show it. Check the owner of every scope in your owner tables, move any that you do not expect with [`ownership.transfer`](#transfer-ownership), then revoke that key with `keys.revoke` and its id. With `takeOver: true` one call does both, and moves the scopes to the instance owner.
 - Without `revokeOthers`, nothing is revoked. The old owner's key keeps working with the roles it is bound to, and so does every other key.
 - Role bindings of users are not changed.
 

@@ -1,3 +1,4 @@
+import { createCommands } from "@thresholdkit/engine";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import {
   workspaces
 } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
+import { defineActions } from "./defineActions";
 import { type Composition, defineThresholdComposition } from "./defineThresholdComposition";
 import { defineThresholdModule } from "./defineThresholdModule";
 
@@ -88,9 +90,10 @@ describe("defineThresholdComposition", () => {
       run: async () => ok({ output: null })
     });
 
-    const { actions } = defineThresholdModule({ actions: { "x.keys": action }, name: "x", scopeKinds: ["instance"] });
+    const declared = defineActions({ actions: { keys: action }, commands: createCommands("x", ["keys"]) });
+    const { actions } = defineThresholdModule({ actions: declared, name: "x", scopeKinds: ["instance"] });
 
-    expect(actions).toStrictEqual({ "x.keys": action });
+    expect(actions).toStrictEqual({ keys: { ...action, name: "x.keys" } });
   });
 
   it("refuses a spread copy of a module whose route leaves the module's path", () => {

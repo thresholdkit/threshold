@@ -1,3 +1,4 @@
+import { createCommands } from "@thresholdkit/engine";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
@@ -6,6 +7,7 @@ import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
+import { defineActions } from "./defineActions";
 import { type ThresholdModule, defineThresholdModule } from "./defineThresholdModule";
 
 const FIXTURE_SCHEMA = "a";
@@ -13,7 +15,7 @@ const FIXTURE_SCHEMA = "a";
 const scopeKinds = ["instance", "workspace"];
 const provider = { getMigrations: async () => ({}) };
 const shared = {
-  actions: { "a.list": listPages },
+  actions: defineActions({ actions: { list: listPages }, commands: createCommands("a", ["list"]) }),
   owners: { workspace: ownerStore },
   permissions: { "a:do": ["instance"] },
   scopeKinds: ["instance", "workspace"],
@@ -48,6 +50,32 @@ describe("checkComposition", () => {
       'more than one permission is named "a:do"',
       'more than one migration track is named "a"',
       `more than one migration track uses the database schema "${FIXTURE_SCHEMA}"`
+    ]);
+  });
+
+  it("accepts two modules whose actions have the same short name", () => {
+    const moduleOf = (name: string) =>
+      defineThresholdModule({
+        actions: defineActions({ actions: { list: listPages }, commands: createCommands(name, ["list"]) }),
+        name,
+        scopeKinds: ["instance"]
+      });
+
+    expect(checkComposition({ modules: [moduleOf("a"), moduleOf("b")], scopeKinds: ["instance"] })).toStrictEqual([]);
+  });
+
+  it("reports one full name under two keys of a module", () => {
+    const module = defineThresholdModule({
+      actions: defineActions({
+        actions: { again: listPages, list: listPages },
+        commands: { again: "a.list", list: "a.list" }
+      }),
+      name: "a",
+      scopeKinds: ["instance"]
+    });
+
+    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
+      'more than one action is named "a.list"'
     ]);
   });
 
@@ -116,7 +144,7 @@ describe("checkComposition", () => {
 
   it("reports an action whose prefix is reserved for the gateway", () => {
     const module = {
-      actions: { "keys.list": listPages },
+      actions: defineActions({ actions: { list: listPages }, commands: createCommands("keys", ["list"]) }),
       name: "a",
       scopeKinds: ["instance"]
     } as const satisfies ThresholdModule;
@@ -128,7 +156,7 @@ describe("checkComposition", () => {
 
   it("reports a route outside the module's own path, including a path that only starts the same way", () => {
     const module = {
-      actions: { "workspaces.list": listPages },
+      actions: defineActions({ actions: { list: listPages }, commands: createCommands("workspaces", ["list"]) }),
       name: "workspaces",
       routes: [
         { action: "workspaces.list", method: "GET", path: "/v1/migrations" },
@@ -157,7 +185,10 @@ describe("checkComposition", () => {
 
   it("reports an action whose permission is neither built in nor declared by its module", () => {
     const module = {
-      actions: { "workspaces.create": createWorkspace },
+      actions: defineActions({
+        actions: { create: createWorkspace },
+        commands: createCommands("workspaces", ["create"])
+      }),
       name: "workspaces",
       scopeKinds: ["instance"]
     } as const satisfies ThresholdModule;
@@ -176,7 +207,10 @@ describe("checkComposition", () => {
       run: async () => ok({ output: null })
     });
     const module = {
-      actions: { "constructor.keys": keysAction, "constructor.list": listPages },
+      actions: defineActions({
+        actions: { keys: keysAction, list: listPages },
+        commands: createCommands("constructor", ["keys", "list"])
+      }),
       name: "constructor",
       routes: [{ action: "constructor.list", method: "GET", path: "/v1/constructor" }],
       scopeKinds: ["instance"]

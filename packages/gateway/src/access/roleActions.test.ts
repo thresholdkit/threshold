@@ -54,7 +54,7 @@ const contextWith = ({
 const newRole = { name: "auditor", permissions: ["catalog:read", "catalog:read"], scopeKind: "board" };
 
 describe("roles.create", () => {
-  const create = actions["roles.create"];
+  const { create } = actions;
 
   it.each([
     { chain: atWorkspace, scopeKind: "instance", what: "an instance role at a workspace" },
@@ -92,7 +92,7 @@ describe("roles.create", () => {
 });
 
 describe("roles.delete", () => {
-  const remove = actions["roles.delete"];
+  const remove = actions.delete;
 
   it("rethrows a database error that is no refusal", async () => {
     const failure = Object.assign(new Error("The connection was lost."), { constraint: "other_fk" });

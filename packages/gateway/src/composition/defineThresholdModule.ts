@@ -5,7 +5,7 @@ import type { AccessPermission } from "../authorization/permissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { Refused } from "../shared/refused";
 import type { InstanceKind, ScopeChain } from "../structure/defineStructure";
-import type { ActionClass, ActionDef } from "./defineAction";
+import type { ActionClass, NamedAction } from "./defineAction";
 import type { ReservedName } from "./reservedNames";
 
 import { brandModule, type DefinedModule } from "./definedModule";
@@ -42,7 +42,8 @@ export type ThresholdModule<
   Permission extends string = string,
   Action extends string = string
 > = {
-  actions?: Record<Action, ActionDef<NoInfer<Permission> | AccessPermission>>;
+  // Keyed by short name. An action's full name is its `name`.
+  actions?: Readonly<Record<string, NamedAction<Action, NoInfer<Permission> | AccessPermission>>>;
   admission?: AdmissionCheck;
   bootCheck?: BootCheck;
   name: Name;

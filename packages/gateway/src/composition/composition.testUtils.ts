@@ -1,3 +1,4 @@
+import { createCommands } from "@thresholdkit/engine";
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
@@ -6,6 +7,7 @@ import { defineStructure } from "../structure/defineStructure";
 import { defineTenancy } from "../tenancy/defineTenancy";
 import { separationOf } from "../testing/separation.testUtils";
 import { defineAction } from "./defineAction";
+import { defineActions } from "./defineActions";
 import { defineThresholdModule } from "./defineThresholdModule";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
@@ -92,7 +94,10 @@ export const listPages = defineAction({
 });
 
 export const workspaceModule = defineThresholdModule({
-  actions: { "workspaces.create": createWorkspace, "workspaces.list": listPages },
+  actions: defineActions({
+    actions: { create: createWorkspace, list: listPages },
+    commands: createCommands("workspaces", ["create", "list"])
+  }),
   name: "workspaces",
   owners: { workspace: ownerStore },
   permissions: { "workspaces:create": ["instance"] },

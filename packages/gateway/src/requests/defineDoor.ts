@@ -75,17 +75,17 @@ export const defineDoor = <TenantRef, Kind extends string>({
   const authorizer = defineComposedAuthorizer({ catalog, composition, db });
   const gate = defineGate({ authorizer, composition, db });
   const owners = toOwnerStores(composition.modules);
-  const actions = new Map<string, ActionDef>([
-    ...composition.modules.flatMap(({ actions: declared = {} }) => Object.entries(declared)),
-    ...Object.entries(
-      defineAccessActions({
+  const actions = new Map<string, ActionDef>(
+    [
+      ...composition.modules.flatMap(({ actions: declared = {} }) => Object.values(declared)),
+      ...defineAccessActions({
         catalog,
         membershipKind: composition.structure.membershipKind,
         owners,
         scopeKinds: composition.structure.scopeKinds
       })
-    )
-  ]);
+    ].map((action) => [action.name, action])
+  );
 
   // Null for a scope that the structure no longer has or finds.
   const accessAtScope = async ({ caller, scope }: { caller: Caller; scope: ScopeRef }) => {

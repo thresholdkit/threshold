@@ -52,12 +52,23 @@ export type ActionOutput<Output> = SuccessOutput<{ output: Output }> | FailureOu
 
 export const actionErrorCodes = { invalidInput: "invalid_input" } as const;
 
-export type ActionDef<Permission extends string = string> = {
+// Keeps the types of the input and the output, for whoever maps a request to an action. `run` still takes anything,
+// since it parses what it gets.
+export type ActionDef<
+  Permission extends string = string,
+  Input extends z.core.$ZodType = z.core.$ZodType,
+  Output extends z.core.$ZodType = z.core.$ZodType
+> = {
   class: ActionClass;
-  input: z.core.$ZodType;
-  output: z.core.$ZodType;
+  input: Input;
+  output: Output;
   policy: Policy<Permission>;
   run: (a: { context: ActionContext; input: unknown }) => Promise<ActionOutput<unknown>>;
+};
+
+// An action under its full name, which `defineActions` takes from the command.
+export type NamedAction<Name extends string = string, Permission extends string = string> = ActionDef<Permission> & {
+  name: Name;
 };
 
 // Types `run` from the schemas and parses the input and the output in one place: the caller passes the raw input, and
@@ -74,7 +85,7 @@ export const defineAction = <
   input: Input;
   output: Output;
   run: (a: { context: ActionContext; input: z.output<Input> }) => Promise<ActionOutput<z.input<Output>>>;
-}): ActionDef<NoInfer<Permission>> => ({
+}): ActionDef<NoInfer<Permission>, NoInfer<Input>, NoInfer<Output>> => ({
   ...action,
   run: async ({ context, input }) => {
     const parsed = await z.safeParseAsync(action.input, input);

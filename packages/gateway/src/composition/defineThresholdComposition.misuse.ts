@@ -1,6 +1,6 @@
-// Every case here must fail to compile. An unused directive fails `vp check`, so a check that stops refusing is noticed.
 import type { Kysely, Transaction } from "kysely";
 
+import { createCommands } from "@thresholdkit/engine";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
@@ -21,6 +21,8 @@ import {
   workspaces
 } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
+// Every case here must fail to compile. An unused directive fails `vp check`, so a check that stops refusing is noticed.
+import { defineActions } from "./defineActions";
 import { defineThresholdComposition } from "./defineThresholdComposition";
 import { defineThresholdModule } from "./defineThresholdModule";
 
@@ -77,7 +79,11 @@ defineStructure({
 // @ts-expect-error a reserved name
 defineThresholdModule({ name: "keys", scopeKinds: ["instance"] });
 // @ts-expect-error a reserved action prefix
-defineThresholdModule({ actions: { "catalog.drop": listPages }, name: "x", scopeKinds: ["instance"] });
+defineThresholdModule({
+  actions: defineActions({ actions: { drop: listPages }, commands: createCommands("catalog", ["drop"]) }),
+  name: "x",
+  scopeKinds: ["instance"]
+});
 defineThresholdModule({
   name: "x",
   // @ts-expect-error a permission kind outside the module
@@ -90,20 +96,20 @@ defineThresholdModule({ name: "x", owners: { workspace: ownerStore }, scopeKinds
 defineThresholdModule({ name: "x", owners: { instance: ownerStore }, scopeKinds: ["instance"] });
 defineThresholdModule({
   // @ts-expect-error a policy permission the module misspells
-  actions: { "x.create": createWorkspace },
+  actions: defineActions({ actions: { create: createWorkspace }, commands: createCommands("x", ["create"]) }),
   name: "x",
   permissions: { "workspaces:craete": ["instance"] },
   scopeKinds: ["instance"]
 });
 defineThresholdModule({
-  actions: { "x.list": listPages },
+  actions: defineActions({ actions: { list: listPages }, commands: createCommands("x", ["list"]) }),
   name: "x",
   // @ts-expect-error a route outside the module's path
   routes: [{ action: "x.list", method: "GET", path: "/v1/migrations/x" }],
   scopeKinds: ["instance"]
 });
 defineThresholdModule({
-  actions: { "x.list": listPages },
+  actions: defineActions({ actions: { list: listPages }, commands: createCommands("x", ["list"]) }),
   name: "x",
   // @ts-expect-error a route to an unknown action
   routes: [{ action: "x.lst", method: "GET", path: "/v1/x/list" }],

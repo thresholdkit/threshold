@@ -1,4 +1,4 @@
-import { defineEngine } from "@thresholdkit/engine";
+import { createCommands, defineEngine } from "@thresholdkit/engine";
 import { arrayAgg, anyOf, jsonObjectAgg } from "@thresholdkit/postgres";
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { type Kysely, type KyselyPlugin, type OperationNode, SelectQueryNode, type Transaction } from "kysely";
@@ -7,6 +7,7 @@ import { z } from "zod";
 import { accessPermissions } from "../authorization/permissions";
 import { workspaceTenancy } from "../composition/composition.testUtils";
 import { type Policy, defineAction } from "../composition/defineAction";
+import { defineActions } from "../composition/defineActions";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
@@ -283,16 +284,22 @@ const defineCreate = ({ pauses, policy }: { pauses: Pauses; policy: Policy<typeo
     }
   });
 
+const defineScopeActions = (pauses: Pauses) =>
+  defineActions({
+    actions: {
+      createAsManager: defineCreate({ pauses, policy: { permission: accessPermissions.keysManage } }),
+      createAsOwner: defineCreate({ pauses, policy: { owner: true } })
+    },
+    commands: createCommands("scopes", ["createAsManager", "createAsOwner"])
+  });
+
 // No ownership action reaches the engine.
 const defineTestDoor = ({ db, pauses }: { db: Kysely<unknown>; pauses: Pauses }) =>
   defineDoor({
     composition: {
       modules: [
         defineThresholdModule({
-          actions: {
-            "scopes.createAsManager": defineCreate({ pauses, policy: { permission: accessPermissions.keysManage } }),
-            "scopes.createAsOwner": defineCreate({ pauses, policy: { owner: true } })
-          },
+          actions: defineScopeActions(pauses),
           name: "pages",
           owners: defineScopeOwners(pauses),
           scopeKinds: SCOPE_KINDS

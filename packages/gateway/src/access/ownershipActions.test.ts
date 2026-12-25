@@ -15,7 +15,7 @@ const heir = createKeySubject(HEIR_ID);
 // What the action answers before it opens a transaction. The rest is proven against PostgreSQL.
 const transferWith = (owners: Record<string, Subject>) => {
   const { db, transactions } = createTestDb();
-  const { "ownership.transfer": transfer } = defineOwnershipActions({
+  const { transfer } = defineOwnershipActions({
     membershipKind: "workspace",
     owners: { board: createMemoryOwnerStore({ kind: "board", owners, steps: [] }) },
     scopeKinds: ["instance", "workspace", "board"]

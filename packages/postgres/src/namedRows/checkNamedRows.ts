@@ -1,13 +1,14 @@
 import type { Nullable } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
+import { jsonBuildObject } from "kysely/helpers/postgres";
 import { isDeepStrictEqual } from "node:util";
 
 import type { MaintenanceDb } from "../connections/pools";
 
 import { anyOf } from "../expressions/anyOf";
 import { jsonObjectAgg } from "../expressions/jsonObjectAgg";
-import { namedPolicyName, printedNamedRowPolicy } from "./expressions/namedRowPolicy";
+import { type PrintedColumns, namedPolicyName, printedNamedRowPolicy } from "./expressions/namedRowPolicy";
 import { type NamedRows, namedTypes, type policyCommands } from "./namedRowPolicy";
 
 const ORDINARY_TABLE = "r";
@@ -24,7 +25,7 @@ const PRINTING_SETTINGS = { quote_all_identifiers: "off", search_path: "pg_catal
 const printedCommands: Readonly<Record<keyof typeof policyCommands, string>> = { all: "ALL", select: "SELECT" };
 
 type Catalog = {
-  "pg_catalog.pg_attribute": { attname: string; attrelid: number };
+  "pg_catalog.pg_attribute": { attname: string; attrelid: number; atttypid: number };
   "pg_catalog.pg_class": {
     oid: number;
     relkind: string;
@@ -79,28 +80,37 @@ const columnsOf = ({ tables }: NamedRows) =>
     .map((condition) => (condition.type === namedTypes.flag ? condition.whereNull : condition.column))
     .filter((column) => column !== null);
 
-// Asked of the database, because which words are keywords differs between versions of Postgres.
-const readColumnNames = async ({ db, namedRows }: { db: MaintenanceDb; namedRows: NamedRows }) => {
-  const { names } = await catalogOf(db)
+// Each table's columns as Postgres prints them. Asked of the database, because which words are keywords differs between
+// versions of Postgres.
+const readColumns = async ({ db, namedRows }: { db: MaintenanceDb; namedRows: NamedRows }) => {
+  const tables = await catalogOf(db)
     .selectFrom("pg_catalog.pg_attribute as a")
     .innerJoin("pg_catalog.pg_class as c", "c.oid", "a.attrelid")
     .innerJoin("pg_catalog.pg_namespace as n", "n.oid", "c.relnamespace")
-    .select((eb) =>
-      jsonObjectAgg({ key: eb.ref("a.attname"), value: eb.fn<string>("quote_ident", ["a.attname"]) }).as("names")
-    )
+    .select((eb) => {
+      const noTypeModifier = eb.val(null);
+      const type = eb.fn<string>("pg_catalog.format_type", ["a.atttypid", noTypeModifier]);
+      const column = jsonBuildObject({
+        isText: eb(type, "=", "text"),
+        name: eb.fn<string>("quote_ident", ["a.attname"])
+      });
+
+      return ["c.relname as table", jsonObjectAgg({ key: eb.ref("a.attname"), value: column }).as("columns")];
+    })
     .where("n.nspname", "=", namedRows.schema)
     .where("a.attname", "=", anyOf(columnsOf(namedRows)))
-    .executeTakeFirstOrThrow();
+    .groupBy("c.relname")
+    .execute();
 
-  return new Map(Object.entries(names));
+  return new Map(tables.map(({ columns, table }) => [table, new Map(Object.entries(columns))]));
 };
 
 const expectedPolicies = ({
-  columnNames,
+  columns,
   schema,
   tables,
   table
-}: NamedRows & { columnNames: ReadonlyMap<string, string>; table: string }) => {
+}: NamedRows & { columns: PrintedColumns; table: string }) => {
   // Own keys only: a table called `constructor` must not find what every object inherits.
   const policies = Object.hasOwn(tables, table) ? tables[table] : undefined;
 
@@ -110,7 +120,7 @@ const expectedPolicies = ({
     permissive: PERMISSIVE,
     roles: EVERY_ROLE,
     table,
-    ...printedNamedRowPolicy({ columnNames, policy, schema })
+    ...printedNamedRowPolicy({ columns, policy, schema })
   }));
 };
 
@@ -159,14 +169,14 @@ const readCatalog = async ({ db, namedRows }: { db: MaintenanceDb; namedRows: Na
   const relations = await readRelations({ db, schema: namedRows.schema });
   const policies = await readPolicies({ db, schema: namedRows.schema });
 
-  return { columnNames: await readColumnNames({ db, namedRows }), policies, relations };
+  return { columns: await readColumns({ db, namedRows }), policies, relations };
 };
 
 // Whether every table of the schema is listed, exists, has row level security on and has its listed policies and no
 // others: one more permissive policy opens a table as surely as a missing one. It changes nothing.
 export const matchesNamedRows = async ({ db, namedRows }: { db: MaintenanceDb; namedRows: NamedRows }) => {
   const { tables } = namedRows;
-  const { columnNames, policies, relations } = await withPrintingSettings({
+  const { columns, policies, relations } = await withPrintingSettings({
     db,
     read: (tx) => readCatalog({ db: tx, namedRows })
   });
@@ -175,7 +185,7 @@ export const matchesNamedRows = async ({ db, namedRows }: { db: MaintenanceDb; n
   return (
     allListedExist &&
     relations.every(({ enabled, kind, table }) => {
-      const expected = expectedPolicies({ ...namedRows, columnNames, table });
+      const expected = expectedPolicies({ ...namedRows, columns: columns.get(table) ?? new Map(), table });
 
       return (
         kind === ORDINARY_TABLE &&

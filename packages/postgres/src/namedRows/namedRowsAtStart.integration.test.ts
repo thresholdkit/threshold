@@ -57,6 +57,47 @@ const keywordTrack = defineComponentDescriptor({
   tenancy: componentTenancies.instance
 });
 
+const PEOPLE_SCHEMA = "people";
+
+const peopleRows = defineNamedRows({
+  inTransaction: namedModes.replace,
+  names: { subjects: "varchar" },
+  schema: PEOPLE_SCHEMA,
+  tables: {
+    contacts: [{ column: "subject", named: "subjects" }],
+    members: [{ column: "subject", named: "subjects" }]
+  }
+});
+
+// One list protects a `text` column and a `varchar` column of the same name, which Postgres prints differently.
+const peopleTrack = defineComponentDescriptor({
+  name: "people",
+  namedRows: peopleRows.policies,
+  provider: {
+    getMigrations: async () => ({
+      "1798000000000_people": {
+        up: async (db: Kysely<unknown>) => {
+          await db.schema.createSchema(PEOPLE_SCHEMA).execute();
+
+          const { schema } = db.withSchema(PEOPLE_SCHEMA);
+
+          await schema.createTable("contacts").addColumn("subject", "text").execute();
+          await schema.createTable("members").addColumn("subject", "varchar(64)").execute();
+
+          for (const [name, policies] of Object.entries(peopleRows.policies.tables)) {
+            await protectNamedRows({ db, policies, schema: PEOPLE_SCHEMA, table: name });
+          }
+        }
+      }
+    })
+  },
+  schema: PEOPLE_SCHEMA,
+  tenancy: componentTenancies.instance
+});
+
+const startPeople = ({ db, mode }: { db: Kysely<unknown>; mode: "apply" | "check" }) =>
+  prepareStorage({ components: [peopleTrack], db, mode: reconcileModes[mode], scoping: null });
+
 // `session` opens a login's new session with these statements run first, as a setting of its database or role would.
 const itWithDatabaseSettings = itWithBoards.extend<{
   session: (settings: readonly RawBuilder<unknown>[]) => Promise<Kysely<unknown>>;
@@ -99,6 +140,19 @@ describe("a start of a track with named rows", () => {
       });
     }
   );
+
+  itWithDatabase("accepts a list of text values on a text column", async ({ database: { db } }) => {
+    const results = [await startPeople({ db, mode: "apply" }), await startPeople({ db, mode: "check" })];
+
+    expect(results.map((result) => result.ok)).toStrictEqual([true, true]);
+  });
+
+  itWithDatabase("refuses a changed policy on a text column", async ({ database: { db } }) => {
+    await startPeople({ db, mode: "apply" });
+    await sql`alter policy named_subjects on ${sql.id(PEOPLE_SCHEMA, "contacts")} using (subject <> '')`.execute(db);
+
+    expect(await startPeople({ db, mode: "check" })).toMatchObject({ code: "row_security_mismatch", ok: false });
+  });
 
   itWithBoards.for<[string, RawBuilder<unknown>]>([
     ["row level security is off", sql`alter table ${table("boards")} disable row level security`],

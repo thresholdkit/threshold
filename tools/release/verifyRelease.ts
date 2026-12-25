@@ -27,7 +27,11 @@ const isPublished = (name: string): boolean => {
 
 const main = () => {
   const rootManifest = readManifest(rootManifestPath);
-  const rawManifests = [rootManifest, ...packageManifestPaths().map((path) => readManifest(path))];
+  // A private package is never published and `release:bump` leaves it alone, so it does not take part.
+  const publicManifests = packageManifestPaths()
+    .map((path) => readManifest(path))
+    .filter((manifest) => manifest.private !== true);
+  const rawManifests = [rootManifest, ...publicManifests];
   const tag = resolveReleaseTag({
     args: process.argv.slice(argsStart),
     rootVersion: rootManifest.version

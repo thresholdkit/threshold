@@ -4,11 +4,11 @@ import { type ApplyErrorCode, applyErrorCodes, applyMessageTypes, doneStatuses }
 import { MINUTE, type Nullable, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 
 import type { EngineDB } from "../database/engineDb";
-import type { ApplyGuard, Authorized, Engine } from "../runtime/engine";
 import type { ApplyCommand } from "../runtime/engineCommand";
 import type { ApplyFile, ApplyStore } from "./applyStore";
 
 import { dbErrorCodes, getErrorCode } from "../database/pgErrors";
+import { type ApplyGuard, type Authorized, type Engine, MAX_ACTIVE_APPLIES } from "../runtime/engine";
 import {
   type EngineStorage,
   type TenantTransaction,
@@ -24,7 +24,6 @@ import { skeletonApply } from "./skeletonApply";
 const APPLY_TIMEOUT_MINUTES = 10;
 
 export const APPLY_TIMEOUT_MS = APPLY_TIMEOUT_MINUTES * MINUTE;
-export const MAX_ACTIVE_APPLIES = 3;
 
 const VERSION_INCREMENT = 1;
 

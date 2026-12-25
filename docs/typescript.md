@@ -33,7 +33,7 @@ The compiler proves coverage, not a reviewer.
 - A function that puts parts together is `define*`. `create*` is for making something new, such as a key or a pool. See [define-or-create.md](define-or-create.md).
 - `async`/`await`, `Promise.all` for concurrency. Prefer immutability, destructuring, template literals and arrow functions; avoid classes.
 - No nested ternaries. Early returns, easiest first.
-- No hard-coded values or magic numbers; use constants.
+- No hard-coded values or magic numbers; use constants. Names such as actions and permissions follow [names-in-code.md](names-in-code.md).
 - camelCase file names.
 - Functions with 2+ params take one destructured object; a second param is only for config or options. Exempt: signatures forced by a framework, library or idiom.
 - Validate inputs with Zod. Use try/catch for sync errors, with proper error types and messages.

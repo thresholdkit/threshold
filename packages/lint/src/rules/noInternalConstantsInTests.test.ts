@@ -24,7 +24,8 @@ tester.run("no-internal-constants-in-tests", noInternalConstantsInTests, {
       "/repo/packages/node/src/harness.testUtils.ts",
       "/repo/apps/server/src/a.typetest.ts",
       "/repo/packages/node/src/migration/types/a.misuse.ts",
-      "/repo/apps/server/src/a.testUtils.ts"
+      "/repo/apps/server/src/a.testUtils.ts",
+      "/repo/apps/server/src/a.benchmark.ts"
     ].map((filename) => ({ code: invalidCases[0] ?? "", errors: [{ messageId: "inlineLiteral" }], filename }))
   ],
   valid: [

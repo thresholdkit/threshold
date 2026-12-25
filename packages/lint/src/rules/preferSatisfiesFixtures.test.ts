@@ -58,6 +58,21 @@ ruleTester.run("fixtures use satisfies", preferSatisfiesFixtures, {
         }
       ],
       filename: "/repo/src/testing/hubFixtures.testUtils.ts"
+    },
+    {
+      code: `export const hubRows: HubRow[] = [{ id: "h" }];`,
+      errors: [
+        {
+          messageId: "useSatisfies",
+          suggestions: [
+            {
+              messageId: "applySatisfies",
+              output: `export const hubRows = [{ id: "h" }] as const satisfies HubRow[];`
+            }
+          ]
+        }
+      ],
+      filename: "/repo/src/hubs/hubs.benchmark.ts"
     }
   ],
   valid: [

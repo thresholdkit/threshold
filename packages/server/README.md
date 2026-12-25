@@ -1,6 +1,6 @@
 # @thresholdkit/server
 
-The server side of one Threshold instance: it reads the settings of an instance. It does not serve HTTP yet.
+The server side of one Threshold instance: it reads the settings of an instance and its secrets. It does not serve HTTP yet.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
 
@@ -47,6 +47,32 @@ Percent-encode the user, the password and the database. `sslmode` is the only pa
 | `require`, `verify-full` | Encrypted, the certificate and the host name are checked |
 
 Other clients may not check the certificate with `require`; this server always does. For a private certificate authority set `NODE_EXTRA_CA_CERTS`, or choose `no-verify`. `allow`, `prefer` and `verify-ca` are refused, because `pg` and `libpq` read them differently.
+
+## Secrets
+
+`createSecrets` takes the place of each secret from the configuration and gives its value when asked.
+
+```ts
+import { createSecrets, readConfig, settingNames } from "@thresholdkit/server";
+
+const settings = readConfig(process.env);
+
+if (settings.ok) {
+  const result = await createSecrets({
+    locations: { [settingNames.databasePassword]: settings.config.database.password },
+    onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
+  });
+
+  if (result.ok) {
+    const password = await result.secrets.get(settingNames.databasePassword);
+  }
+}
+```
+
+- It reads every secret once at the start. A file that is missing or empty stops this first read, and the result names each key and setting.
+- After that, a file is read on each `get`, so a changed file is in use with the next one. Nothing polls or watches it. One final newline is not part of the secret.
+- A value from the environment or from a URL is never read again.
+- When a later read fails or finds the file empty, the last value stays in use and `onReadError` is told.
 
 ## Tests
 

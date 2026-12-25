@@ -1,25 +1,79 @@
 # @thresholdkit/server
 
-The server side of one Threshold instance: it reads the settings of an instance and its secrets, and makes the instance that authenticates, authorizes and runs requests. It does not serve HTTP yet.
+The server side of one Threshold instance. This package is responsible for:
+
+- reading the settings of an instance and saying everything that is wrong with them,
+- reading its secrets, and picking up a changed secret file,
+- wiring one instance from your composition, the settings and the secrets, and closing it.
+
+It leaves the rest to others:
+
+- [`gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): what your app is made of, and who may run a request.
+- [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
+- [`postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): connections, transactions and migrations.
+
+It does not serve HTTP, and it migrates nothing.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
+
+## Start an instance
+
+Three steps: settings, secrets, instance. Before that, the database must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner).
+
+```ts
+import { catalogCommands } from "@thresholdkit/engine";
+import { defineTenancy, defineThresholdComposition, instanceOnly } from "@thresholdkit/gateway";
+import { createSecrets, defineThreshold, readConfig, settingNames } from "@thresholdkit/server";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+
+const composition = defineThresholdComposition({
+  modules: [],
+  structure: instanceOnly,
+  tenancy: defineTenancy({ schema: z.null() })
+});
+
+// 1. Settings. A refused configuration names every setting that is wrong.
+const settings = readConfig(process.env);
+
+if (!settings.ok) {
+  settings.problems.forEach(({ message, setting }) => console.error(`${setting}: ${message}`));
+  process.exit(1);
+}
+
+// 2. Secrets. A refused read names every secret that is missing.
+const read = await createSecrets({
+  locations: { [settingNames.databasePassword]: settings.config.database.password },
+  onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
+});
+
+if (!read.ok) {
+  read.missing.forEach(({ error, key, setting }) => console.error(`${key} from ${setting}: ${error.message}`));
+  process.exit(1);
+}
+
+// 3. The instance.
+const threshold = defineThreshold({
+  composition,
+  config: settings.config,
+  onPoolError: (error) => console.error(error.message),
+  secrets: read.secrets
+});
+
+const answer = await threshold.run({
+  command: { type: catalogCommands.ledger },
+  credential: process.argv[2] ?? null,
+  requestId: randomUUID(),
+  target: null
+});
+
+console.log(answer);
+await threshold.close();
+```
 
 ## Settings
 
 `readConfig(env)` takes a record of settings and reads nothing else, so pass it `process.env` or your own object. It returns either the configuration or every problem at once, each with the name of its setting and never with a value.
-
-```ts
-import { readConfig } from "@thresholdkit/server";
-
-const result = readConfig({
-  DATABASE_PASSWORD_FILE: "/run/secrets/database",
-  DATABASE_URL: "postgres://app@db:5432/threshold"
-});
-
-if (!result.ok) {
-  result.problems.forEach(({ message, setting }) => console.error(`${setting}: ${message}`));
-}
-```
 
 | Setting                                                               | Meaning                                               | Default                         |
 | --------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------- |
@@ -52,51 +106,16 @@ Other clients may not check the certificate with `require`; this server always d
 
 `createSecrets` takes the place of each secret from the configuration and gives its value when asked.
 
-```ts
-import { createSecrets, readConfig, settingNames } from "@thresholdkit/server";
-
-const settings = readConfig(process.env);
-
-if (settings.ok) {
-  const result = await createSecrets({
-    locations: { [settingNames.databasePassword]: settings.config.database.password },
-    onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
-  });
-
-  if (result.ok) {
-    const password = await result.secrets.get(settingNames.databasePassword);
-  }
-}
-```
-
 - It reads every secret once at the start. A file that is missing or empty stops this first read, and the result names each key and setting.
 - After that, a file is read on each `get`, so a changed file is in use with the next one. Nothing polls or watches it. One final newline is not part of the secret.
 - A value from the environment or from a URL is never read again.
 - When a later read fails or finds the file empty, the last value stays in use and `onReadError` is told.
 
-## Start an instance
+## The instance
 
-`defineThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request) from your composition, the configuration and the secrets. The composition's tenancy is the one it uses.
+`defineThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request). The composition's tenancy is the one it uses.
 
-```ts
-const threshold = defineThreshold({
-  composition,
-  config: settings.config,
-  onPoolError: (error) => console.error(error.message),
-  secrets: result.secrets
-});
-
-const answer = await threshold.run({
-  command: { type: catalogCommands.ledger },
-  credential: apiKey,
-  requestId: randomUUID(),
-  target: null
-});
-
-await threshold.close();
-```
-
-- It returns the Door's `act`, `apply` and `run`, and `close`. It migrates nothing: prepare the database and make the first owner before.
+- It returns the Door's `act`, `apply` and `run`, and `close`.
 - It serves with the `DATABASE_URL` connection. Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables).
 - No connection is opened until a call needs one.
 - The password is read when a connection is opened. A password that changed in the database and in its file is in use with the next connection. Until the file holds it, a new connection fails with `28P01`; no restart is needed after.
@@ -110,11 +129,6 @@ vp run test:integration
 ```
 
 The integration tests need Docker: they start their own PostgreSQL.
-
-## Related packages
-
-- [`@thresholdkit/gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): the composition that an instance serves.
-- [`@thresholdkit/postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): the pools that these settings configure.
 
 ## License
 

@@ -81,6 +81,16 @@ const publishedViolations = ({
       : []
   );
 
+// A private package is never published and `release:bump` leaves it alone, so it takes no part. The root does: its
+// version names the release.
+export const releaseManifests = ({
+  packages,
+  root
+}: {
+  packages: readonly Manifest[];
+  root: Manifest;
+}): readonly Manifest[] => [root, ...packages.filter((manifest) => !manifest.private)];
+
 export const findReleaseViolations = ({
   manifests,
   onMain,

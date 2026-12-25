@@ -1,0 +1,43 @@
+{
+  "name": "@thresholdkit/server",
+  "version": "0.1.0-alpha.13",
+  "private": true,
+  "description": "Threshold server: configuration, secrets and the wiring of one instance.",
+  "keywords": [
+    "entitlements",
+    "server",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/server#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/server"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/engine": "workspace:*",
+    "@thresholdkit/postgres": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*",
+    "zod": "catalog:"
+  }
+}

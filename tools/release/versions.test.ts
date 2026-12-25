@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type Manifest, findReleaseViolations, isSemver, nextPatch, resolveReleaseTag, setVersions } from "./versions";
+import {
+  type Manifest,
+  findReleaseViolations,
+  isSemver,
+  nextPatch,
+  releaseManifests,
+  resolveReleaseTag,
+  setVersions
+} from "./versions";
 
 const publicPackage = { name: "@thresholdkit/lint", private: false, version: "0.0.0" } as const satisfies Manifest;
 const otherPublicPackage = {
@@ -76,6 +84,30 @@ describe("resolveReleaseTag", () => {
 
   it("returns an empty tag when --tag has no value so it fails as invalid", () => {
     expect(resolveReleaseTag({ args: ["--tag"], rootVersion: "0.1.0" })).toBe("");
+  });
+});
+
+describe("releaseManifests", () => {
+  it("lets a private package stay at another version", () => {
+    const manifests = releaseManifests({
+      packages: [
+        { ...publicPackage, version: "0.1.0" },
+        { name: "@thresholdkit/server", private: true, version: "0.0.9" }
+      ],
+      root: { ...rootManifest, version: "0.1.0" }
+    });
+
+    expect(
+      findReleaseViolations({ manifests, onMain: true, publishedNames: new Set([publicPackage.name]), tag: "v0.1.0" })
+    ).toEqual([]);
+  });
+
+  it("still holds the root to the version of the release", () => {
+    const manifests = releaseManifests({ packages: [], root: rootManifest });
+
+    expect(findReleaseViolations({ manifests, onMain: true, publishedNames: new Set(), tag: "v0.1.0" })).toEqual([
+      { code: "version_mismatch", packageName: "threshold" }
+    ]);
   });
 });
 

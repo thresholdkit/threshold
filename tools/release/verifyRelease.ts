@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 
 import { packageManifestPaths, readManifest, rootManifestPath, toManifest } from "./manifests";
-import { findReleaseViolations, resolveReleaseTag } from "./versions";
+import { findReleaseViolations, releaseManifests, resolveReleaseTag } from "./versions";
 
 const argsStart = 2;
 const mainRef = "origin/main";
@@ -27,12 +27,14 @@ const isPublished = (name: string): boolean => {
 
 const main = () => {
   const rootManifest = readManifest(rootManifestPath);
-  const rawManifests = [rootManifest, ...packageManifestPaths().map((path) => readManifest(path))];
   const tag = resolveReleaseTag({
     args: process.argv.slice(argsStart),
     rootVersion: rootManifest.version
   });
-  const manifests = rawManifests.map(toManifest);
+  const manifests = releaseManifests({
+    packages: packageManifestPaths().map((path) => toManifest(readManifest(path))),
+    root: toManifest(rootManifest)
+  });
   const publishedNames = new Set(
     manifests.flatMap((manifest) => (!manifest.private && isPublished(manifest.name) ? [manifest.name] : []))
   );

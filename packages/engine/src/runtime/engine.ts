@@ -10,6 +10,9 @@ export type Authorized<Command extends EngineCommand, TenantRef> = Readonly<{
   tenant: TenantRef;
 }>;
 
+// Applies that one engine runs at the same time. A caller sizes its connection pool by it.
+export const MAX_ACTIVE_APPLIES = 3;
+
 export const engineErrorCodes = {
   unauthorizedCall: "unauthorized_call"
 } as const;

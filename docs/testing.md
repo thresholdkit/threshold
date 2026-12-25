@@ -2,11 +2,26 @@
 
 Read this before adding, moving or deleting a test.
 
-## One proof per behaviour
+## Test every case
 
-Prove each behaviour once, at the lowest layer that can. A second test at a higher layer is a duplicate: delete it, or make it check something the lower layer cannot (wiring, a real constraint, a real process).
+- Every case gets its own test: each rule, each refusal and its code, each boundary, each order in which two transactions can race. The name of a failing test says which case broke.
+- Do not bundle cases into one test. Several assertions belong together only when they describe one outcome, such as a refusal and the row that stayed unchanged.
+- Use `it.each` when the cases differ only in their data, with a title that names the case.
+- Run time is no reason to skip, merge or drop a test, integration tests included.
+- Look for the awkward cases on purpose:
+  - empty, one, many, and the largest allowed
+  - exactly at a limit, and one step to either side
+  - missing, null, malformed, duplicated, and different only in letter case
+  - expired, revoked, already done, and done twice
+  - the right row in the wrong scope
+  - both orders of a race, a retry, an abort halfway, and a failure in the last step
+  - after a refusal or a rollback: nothing was written, and the next call works
 
-Before keeping a test that looks like another, name the lower-layer test that proves the behaviour. If one exists, delete the higher one. If only the wiring differs, assert only the wiring.
+## Which layer proves a case
+
+- A decision made in TypeScript alone is proven by a unit test.
+- When the result also depends on a query, a constraint, a lock or row level security, prove the case on PostgreSQL. A unit test with a fake does not replace that proof.
+- The same case may be tested in both layers when each can fail on its own. Delete a test only if it cannot fail without another one failing for the same reason.
 
 ## Layers
 
@@ -42,7 +57,7 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 
 - Every Kysely query runs against PostgreSQL in at least one integration test, through the business behaviour that uses it. A query written wrong fails there.
 - Assert on business outcomes, not SQL text or database mechanics.
-- Rollback, locking and concurrency, constraints and cascades, migration up and down on a disposable database, and index behaviour also belong in integration tests when a behaviour depends on them. Keep each scope narrow.
+- Rollback, locking and concurrency, constraints and cascades, migration up and down on a disposable database, and index behaviour also belong in integration tests when a behaviour depends on them. Keep each test narrow, and write as many as there are cases.
 - Open each file with a short comment on the business or database behaviour it proves against PostgreSQL.
 - Each test creates its own database and drops it, with the `itWithDatabase` fixture or `withTestDatabase` from [`@thresholdkit/postgres-testkit`](../packages/postgres-testkit/README.md). No compose file.
 - Setup that several tests repeat goes in `createItWithDatabase`, which runs it on each test's own database.

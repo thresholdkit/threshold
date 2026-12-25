@@ -1,6 +1,12 @@
 import type { ApplyMessage, ApplyRequest } from "@thresholdkit/migration-protocol";
 
-import { type EngineStorage, type RunCommand, catalogCommands, defineEngine } from "@thresholdkit/engine";
+import {
+  type EngineStorage,
+  type RunCommand,
+  catalogCommands,
+  createCommands,
+  defineEngine
+} from "@thresholdkit/engine";
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -11,6 +17,7 @@ import type { OwnerStore } from "../ownership/defineOwnerStore";
 import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { type ActionContext, defineAction } from "../composition/defineAction";
+import { defineActions } from "../composition/defineActions";
 import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
@@ -80,7 +87,7 @@ const createFixture = ({
     }
   });
   const pages = defineThresholdModule({
-    actions: { "pages.read": read },
+    actions: defineActions({ actions: { read }, commands: createCommands("pages", ["read"]) }),
     admission,
     name: "pages",
     owners: { workspace: { ownedBy, ownerOf, transfer: async () => ok(), transferAll: async () => [] } },

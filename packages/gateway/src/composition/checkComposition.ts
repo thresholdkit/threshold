@@ -24,6 +24,8 @@ const isWithinModulePath = ({ name, path }: { name: string; path: string }) =>
 const isPermissionDeclared = ({ module, permission }: { module: ThresholdModule; permission: string }) =>
   builtInPermissions.has(permission) || Object.hasOwn(module.permissions ?? {}, permission);
 
+const actionsOf = ({ actions = {} }: ThresholdModule) => Object.values(actions);
+
 const scopeKindProblems = ({ module, scopeKinds }: { module: ThresholdModule; scopeKinds: readonly string[] }) =>
   module.scopeKinds.flatMap((kind) =>
     !scopeKinds.includes(kind)
@@ -55,13 +57,14 @@ const moduleProblems = ({
   module: ThresholdModule;
   scopeKinds: readonly string[];
 }): readonly string[] => {
-  const { actions = {}, name, routes = [] } = module;
-  const actionEntries = Object.entries(actions);
+  const { name, routes = [] } = module;
+  const actions = actionsOf(module);
+  const actionNames: ReadonlySet<string> = new Set(actions.map((action) => action.name));
 
   return [
     ...(reservedNames.has(name) ? [`module name "${name}" is reserved for the gateway`] : []),
-    ...actionEntries.flatMap(([action]) =>
-      isReservedActionName(action) ? [`action "${action}" uses a name reserved for the gateway`] : []
+    ...actions.flatMap((action) =>
+      isReservedActionName(action.name) ? [`action "${action.name}" uses a name reserved for the gateway`] : []
     ),
     ...routes.flatMap(({ method, path }) =>
       isWithinModulePath({ name, path })
@@ -69,11 +72,11 @@ const moduleProblems = ({
         : [`route "${method} ${path}" of module "${name}" is outside "/v1/${name}"`]
     ),
     ...routes.flatMap(({ action, method, path }) =>
-      Object.hasOwn(actions, action)
+      actionNames.has(action)
         ? []
         : [`route "${method} ${path}" uses action "${action}", which module "${name}" does not declare`]
     ),
-    ...actionEntries.flatMap(([action, { policy }]) =>
+    ...actions.flatMap(({ name: action, policy }) =>
       "permission" in policy && !isPermissionDeclared({ module, permission: policy.permission })
         ? [`action "${action}" needs permission "${policy.permission}", which module "${name}" does not declare`]
         : []
@@ -105,7 +108,7 @@ export const checkComposition = ({
   const duplicates = [
     ...duplicatesOf({
       messageOf: (name) => `more than one action is named "${name}"`,
-      names: modules.flatMap(({ actions = {} }) => Object.keys(actions))
+      names: modules.flatMap((module) => actionsOf(module).map(({ name }) => name))
     }),
     ...duplicatesOf({
       messageOf: (name) => `more than one module is named "${name}"`,

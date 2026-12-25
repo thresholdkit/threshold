@@ -23,7 +23,7 @@ describe("bindings.grant", () => {
   ])("answers invalid_input for %j", async (invalid) => {
     const context = { db: createTestDb().db } as ActionContext;
 
-    expect(await actions["bindings.grant"].run({ context, input: invalid })).toStrictEqual({
+    expect(await actions.grant.run({ context, input: invalid })).toStrictEqual({
       code: "invalid_input",
       ok: false
     });

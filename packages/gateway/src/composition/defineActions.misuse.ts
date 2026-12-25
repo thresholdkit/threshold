@@ -21,7 +21,7 @@ export const extra = defineActions({
 const pages = defineActions({ actions: { create: createWorkspace, list: listPages }, commands: pageCommands });
 
 // @ts-expect-error there is no such action
-export const unknown = pages["pages.delete"];
+export const unknown = pages.delete;
 
 const archive = defineAction({
   class: "management",

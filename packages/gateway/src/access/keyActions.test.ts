@@ -28,7 +28,7 @@ describe("key actions", () => {
   ])("creates nothing and answers invalid_input for %j", async (invalid) => {
     const context = { db: createTestDb().db } as ActionContext;
 
-    expect(await actions["keys.create"].run({ context, input: invalid })).toStrictEqual({
+    expect(await actions.create.run({ context, input: invalid })).toStrictEqual({
       code: "invalid_input",
       ok: false
     });

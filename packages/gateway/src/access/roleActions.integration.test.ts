@@ -70,8 +70,8 @@ describe("role actions against Postgres", () => {
         .where("name", "=", "moderator")
         .executeTakeFirstOrThrow();
 
-      const listed = await actions["roles.list"].run({ context: contextFor(server), input: {} });
-      const deleted = await actions["roles.delete"].run({ context: contextFor(server), input: { roleId } });
+      const listed = await actions.list.run({ context: contextFor(server), input: {} });
+      const deleted = await actions.delete.run({ context: contextFor(server), input: { roleId } });
 
       expect(listed).toMatchObject({
         output: {
@@ -102,8 +102,8 @@ describe("role actions against Postgres", () => {
         resolution: { chain: atOtherWorkspace, target: { kind: "instance" } }
       } as const satisfies ActionContext;
 
-      const deleted = await actions["roles.delete"].run({ context: fromSibling, input: { roleId } });
-      const missing = await actions["roles.delete"].run({ context: fromSibling, input: { roleId: MISSING_ID } });
+      const deleted = await actions.delete.run({ context: fromSibling, input: { roleId } });
+      const missing = await actions.delete.run({ context: fromSibling, input: { roleId: MISSING_ID } });
       const stillOwned = await gatewayTables(db)
         .selectFrom("roles")
         .select("owner_scope_id as ownerScopeId")
@@ -128,7 +128,7 @@ describe("role actions against Postgres", () => {
           resolution: { chain, target: { kind: "instance" } },
           visibility: async () => visibility
         } satisfies ActionContext;
-        const listed = await actions["roles.list"].run({ context, input: {} });
+        const listed = await actions.list.run({ context, input: {} });
 
         return listed.ok ? (listed.output as { roles: { name: string }[] }).roles.map(({ name }) => name) : [];
       };
@@ -170,7 +170,7 @@ describe("role actions against Postgres", () => {
         return role?.id ?? "";
       };
       const remove = async ({ chain, name }: { chain: ScopeChain; name: string }) =>
-        actions["roles.delete"].run({
+        actions.delete.run({
           context: { ...contextFor(server), resolution: { chain, target: { kind: "instance" } } },
           input: { roleId: await roleId(name) }
         });
@@ -190,10 +190,10 @@ describe("role actions against Postgres", () => {
     // A permission named twice is stored once.
     const twice = { ...input, permissions: ["catalog:read", "catalog:read"] };
 
-    expect(await actions["roles.create"].run({ context: contextFor(server), input: twice })).toMatchObject({
+    expect(await actions.create.run({ context: contextFor(server), input: twice })).toMatchObject({
       ok: true
     });
-    expect(await actions["roles.list"].run({ context: contextFor(server), input: {} })).toMatchObject({
+    expect(await actions.list.run({ context: contextFor(server), input: {} })).toMatchObject({
       output: {
         roles: expect.arrayContaining([
           expect.objectContaining({ ...input, ownerScope: { id: WORKSPACE_ID, kind: "workspace" } })
@@ -205,8 +205,8 @@ describe("role actions against Postgres", () => {
   itWithRole("creates a role without permissions, which only makes a member", async ({ server: { db: server } }) => {
     const input = { name: "member", permissions: [], scopeKind: "workspace" };
 
-    expect(await actions["roles.create"].run({ context: contextFor(server), input })).toMatchObject({ ok: true });
-    expect(await actions["roles.list"].run({ context: contextFor(server), input: {} })).toMatchObject({
+    expect(await actions.create.run({ context: contextFor(server), input })).toMatchObject({ ok: true });
+    expect(await actions.list.run({ context: contextFor(server), input: {} })).toMatchObject({
       output: { roles: expect.arrayContaining([expect.objectContaining({ name: "member", permissions: [] })]) }
     });
   });
@@ -218,8 +218,8 @@ describe("role actions against Postgres", () => {
       resolution: { chain: atOtherWorkspace, target: { kind: "instance" } }
     } as const satisfies ActionContext;
 
-    expect(await actions["roles.create"].run({ context: contextFor(server), input })).toMatchObject({ ok: true });
-    expect(await actions["roles.create"].run({ context: atSibling, input })).toMatchObject({ ok: true });
+    expect(await actions.create.run({ context: contextFor(server), input })).toMatchObject({ ok: true });
+    expect(await actions.create.run({ context: atSibling, input })).toMatchObject({ ok: true });
   });
 
   itWithRole("creates roles without an owner at the instance", async ({ server: { db: server } }) => {
@@ -235,10 +235,10 @@ describe("role actions against Postgres", () => {
     });
     const permissions = ["catalog:read"];
 
-    await actions["roles.create"].run({ context, input: { name: "clerk", permissions, scopeKind: "instance" } });
-    await atMembership["roles.create"].run({ context, input: { name: "porter", permissions, scopeKind: "workspace" } });
+    await actions.create.run({ context, input: { name: "clerk", permissions, scopeKind: "instance" } });
+    await atMembership.create.run({ context, input: { name: "porter", permissions, scopeKind: "workspace" } });
 
-    expect(await actions["roles.list"].run({ context, input: {} })).toMatchObject({
+    expect(await actions.list.run({ context, input: {} })).toMatchObject({
       output: {
         roles: expect.arrayContaining([
           expect.objectContaining({ name: "clerk", ownerScope: null, scopeKind: "instance" }),
@@ -251,7 +251,7 @@ describe("role actions against Postgres", () => {
   itWithRole("answers conflict for a name the scope already has", async ({ server: { db: server } }) => {
     const input = { name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" };
 
-    expect(await actions["roles.create"].run({ context: contextFor(server), input })).toStrictEqual({
+    expect(await actions.create.run({ context: contextFor(server), input })).toStrictEqual({
       code: "conflict",
       ok: false
     });
@@ -275,7 +275,7 @@ describe("role actions against Postgres", () => {
         blocker: grant,
         db,
         statement: "delete from",
-        work: () => actions["roles.delete"].run({ context: contextFor(server), input: { roleId } })
+        work: () => actions.delete.run({ context: contextFor(server), input: { roleId } })
       });
 
       expect(deleted).toStrictEqual({ code: "role_in_use", ok: false });

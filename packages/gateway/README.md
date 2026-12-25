@@ -103,7 +103,9 @@ export const app = defineThresholdComposition({
 });
 ```
 
-`defineActions` puts each action under its command's full name, here `workspaces.create`. A command without an action, and an action without a command, do not compile. The module keeps the literal names, so it refuses a route to an action that the set does not have.
+`defineActions` keeps each action under its command's short name, here `workspaceActions.create`, and gives it the command's full name as `name`, here `workspaces.create`. The gateway knows an action by its full name. A command without an action, and an action without a command, do not compile. The module keeps the literal names, so it refuses a route to an action that the set does not have.
+
+A module takes one set of actions, with one command prefix. Actions for another resource, such as `cards` beside `pages`, belong to a module of their own. Never spread two sets into one object: both can have a `create`, and the later one would replace the earlier.
 
 `defineNameSchema(maxLength)` is the gateway's own schema for a name: 1 to `maxLength` characters, with no control or format character, no half of a surrogate pair and no space at either end.
 

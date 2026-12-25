@@ -22,13 +22,18 @@ const createPage = defineAction({
 
 const actions = defineActions({ actions: { create: createPage, list: listPages }, commands: pageCommands });
 
-expectTypeOf<keyof typeof actions>().toEqualTypeOf<"pages.create" | "pages.list">();
+expectTypeOf<keyof typeof actions>().toEqualTypeOf<"create" | "list">();
+expectTypeOf(actions.create.name).toEqualTypeOf<"pages.create">();
+
+// An action keeps the types of its input and output.
+expectTypeOf<z.input<typeof actions.list.input>>().toEqualTypeOf<{ page: number }>();
+expectTypeOf<z.output<typeof actions.list.output>>().toEqualTypeOf<string[]>();
 
 export const pages = defineThresholdModule({
   actions,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
-  routes: [{ action: "pages.create", method: "POST", path: "/v1/pages" }],
+  routes: [{ action: pageCommands.create, method: "POST", path: "/v1/pages" }],
   scopeKinds: ["instance"]
 });
 

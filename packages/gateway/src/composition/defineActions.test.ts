@@ -10,12 +10,15 @@ describe("defineActions", () => {
     commands: createCommands("pages", ["create", "list"])
   });
 
-  it("puts each action under the name of its command", () => {
-    expect(actions).toStrictEqual({ "pages.create": createWorkspace, "pages.list": listPages });
+  it("keeps each action under its short name, with the full name of its command", () => {
+    expect(actions).toStrictEqual({
+      create: { ...createWorkspace, name: "pages.create" },
+      list: { ...listPages, name: "pages.list" }
+    });
   });
 
   it("keeps the type of each action", () => {
-    expectTypeOf(actions["pages.create"]).toEqualTypeOf(createWorkspace);
-    expectTypeOf(actions["pages.list"]).toEqualTypeOf(listPages);
+    expectTypeOf(actions.create).toEqualTypeOf<typeof createWorkspace & { readonly name: "pages.create" }>();
+    expectTypeOf(actions.list.name).toEqualTypeOf<"pages.list">();
   });
 });

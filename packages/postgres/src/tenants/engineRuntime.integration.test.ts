@@ -26,6 +26,11 @@ const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
 const MIGRATION = "001-first";
 const MISSING_VERSION = 7;
+// The lowest and highest numbers the version column holds, one past each, and a fraction.
+const HIGHEST_STORABLE = 2_147_483_647;
+const ABOVE_STORABLE = 2_147_483_648;
+const BELOW_STORABLE = -2_147_483_649;
+const FRACTION = 1.5;
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
 const request = {
@@ -186,6 +191,28 @@ describe("the engine runtime against Postgres", () => {
         { catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION },
         { catalogVersion: 2, checksum: CHECKSUM, name: "002-second" }
       ]);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  itWithEngineTrack.for([
+    0,
+    HIGHEST_STORABLE,
+    ABOVE_STORABLE,
+    BELOW_STORABLE,
+    FRACTION,
+    Number.NaN,
+    Number.POSITIVE_INFINITY
+  ])("answers versionNotFound for version %s", async (version, { database }) => {
+    const { pool, read } = await setUp(database);
+
+    try {
+      expect(await read(version)).toStrictEqual({
+        code: "versionNotFound",
+        message: "The catalog version was not found",
+        ok: false
+      });
     } finally {
       await pool.end();
     }

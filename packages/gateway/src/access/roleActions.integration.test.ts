@@ -202,6 +202,26 @@ describe("role actions against Postgres", () => {
     });
   });
 
+  itWithRole("creates a role without permissions, which only makes a member", async ({ server: { db: server } }) => {
+    const input = { name: "member", permissions: [], scopeKind: "workspace" };
+
+    expect(await actions["roles.create"].run({ context: contextFor(server), input })).toMatchObject({ ok: true });
+    expect(await actions["roles.list"].run({ context: contextFor(server), input: {} })).toMatchObject({
+      output: { roles: expect.arrayContaining([expect.objectContaining({ name: "member", permissions: [] })]) }
+    });
+  });
+
+  itWithRole("lets two workspaces use the same role name", async ({ server: { db: server } }) => {
+    const input = { name: "editor", permissions: [], scopeKind: "workspace" };
+    const atSibling = {
+      ...contextFor(server),
+      resolution: { chain: atOtherWorkspace, target: { kind: "instance" } }
+    } as const satisfies ActionContext;
+
+    expect(await actions["roles.create"].run({ context: contextFor(server), input })).toMatchObject({ ok: true });
+    expect(await actions["roles.create"].run({ context: atSibling, input })).toMatchObject({ ok: true });
+  });
+
   itWithRole("creates roles without an owner at the instance", async ({ server: { db: server } }) => {
     const context = {
       ...contextFor(server),

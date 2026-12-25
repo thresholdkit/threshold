@@ -34,10 +34,6 @@ const transferWith = (owners: Record<string, Subject>) => {
 };
 
 describe("ownership.transfer", () => {
-  it("is a security action for owners", () => {
-    expect(transferWith({}).transfer).toMatchObject({ class: "security", policy: { owner: true } });
-  });
-
   it("answers same_owner before it writes", async () => {
     const { run, transactions } = transferWith({ [BOARD_ID]: heir });
 

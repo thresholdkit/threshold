@@ -15,10 +15,11 @@ import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { array } from "../identity/expressions/array";
-import { createKey } from "../identity/keyFormat";
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
 import { defineDoor } from "../requests/defineDoor";
+import { bindRole, insertKey, insertRole, instanceRoleId } from "../testing/accessRows.testUtils";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
+import { BOARD_ID, itWithScopes } from "./ownershipScenario.testUtils";
 
 const WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const OTHER_WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
@@ -55,35 +56,13 @@ const defineTestDoor = (db: Kysely<unknown>) =>
     })
   });
 
-const insertKey = async (db: Kysely<unknown>) => {
-  const { keyHash, plaintext } = createKey();
-  const { id } = await gatewayTables(db)
-    .insertInto("keys")
-    .values({ key_hash: keyHash, name: "ci" })
-    .returning("id")
-    .executeTakeFirstOrThrow();
-
-  return { id, plaintext, subject: `key:${id}` };
-};
-
-const instanceRoleId = async ({ db, name }: { db: Kysely<unknown>; name: string }) => {
-  const { id } = await gatewayTables(db)
-    .selectFrom("roles")
-    .select("id")
-    .where("name", "=", name)
-    .where("scope_kind", "=", "instance")
-    .executeTakeFirstOrThrow();
-
-  return id;
-};
-
 // An instance owner, a caller bound as admin at the instance, a receiver without a role, and a workspace role.
 const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unknown> }) => {
   const tables = gatewayTables(db);
   await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
-  const owner = await insertKey(db);
-  const caller = await insertKey(db);
-  const receiver = await insertKey(db);
+  const owner = await insertKey({ db });
+  const caller = await insertKey({ db });
+  const receiver = await insertKey({ db });
   await tables.insertInto("instance_owner").values({ subject: owner.subject }).execute();
   await tables
     .insertInto("role_bindings")
@@ -409,6 +388,17 @@ describe("binding lists and revocations against Postgres", () => {
     );
   });
 
+  itWithGrant("takes a role away at the instance", async ({ database: { db }, prepared }) => {
+    const { act, receiver, receiverBindings } = prepared;
+    const roleId = await instanceRoleId({ db, name: "viewer" });
+    const bindingId = await bindRole({ db, roleId, scope: { kind: "instance" }, subject: receiver.subject });
+
+    const answer = await act({ action: "bindings.revoke", input: { bindingId }, target: "instance" });
+
+    expect(answer).toStrictEqual(done({}));
+    expect(await receiverBindings()).toStrictEqual([]);
+  });
+
   itWithGrant("revokes the one binding named and leaves the others", async ({ database: { db }, prepared }) => {
     const { reading, remaining } = await prepareBindings({ db, prepared });
     const before = await remaining();
@@ -458,6 +448,21 @@ describe("binding lists and revocations against Postgres", () => {
       // Its role holds the same permission. Elsewhere, it must answer like a missing one and tell nothing about it.
       expect(await revoke(sibling)).toStrictEqual(failed("binding_not_found"));
       expect(await remaining()).toStrictEqual(before);
+    }
+  );
+});
+
+describe("a role that a workspace owns against Postgres", () => {
+  itWithScopes(
+    "can be granted at a board of the workspace",
+    async ({ database: { db }, prepared: { act, alice, bob } }) => {
+      const owner = { id: WORKSPACE_ID, kind: "workspace" };
+      const roleId = await insertRole({ db, name: "board editor", owner, scopeKind: "board" });
+      const input = { roleId, subject: bob.subject };
+
+      const answer = await act({ action: "bindings.grant", by: alice, input, target: `board:${BOARD_ID}` });
+
+      expect(answer).toMatchObject({ result: { ok: true } });
     }
   );
 });

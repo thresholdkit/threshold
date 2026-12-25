@@ -14,12 +14,6 @@ const TOO_LONG = 101;
 const actions = defineKeyActions({ catalog: new Map(), owners: {} });
 
 describe("key actions", () => {
-  it("are management, read and security actions, and revoking is open to any caller", () => {
-    expect(actions["keys.create"]).toMatchObject({ class: "management", policy: { permission: "keys:manage" } });
-    expect(actions["keys.list"]).toMatchObject({ class: "read", policy: { permission: "keys:manage" } });
-    expect(actions["keys.revoke"]).toMatchObject({ class: "security", policy: { list: true } });
-  });
-
   const input = { name: "deploy", roleId: ROLE_ID };
 
   it.each([

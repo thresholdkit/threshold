@@ -43,8 +43,8 @@ export type RouteResponse<Body = unknown> =
   | { body: Body; status: Exclude<UnionOf<typeof successStatuses>, typeof successStatuses.noContent> }
   | { body?: never; status: typeof successStatuses.noContent };
 
-// What a route says about HTTP. The gateway only collects it: the server parses `body` and `query`, calls `input`
-// and `respond`, and parses the response body through `response`.
+// What a route says about HTTP. The gateway only collects it: the server parses `body` and `query` after the gate,
+// calls `input` and `respond`, and parses the response body through `response`.
 export type RouteDefinition = {
   action: NamedAction;
   body?: z.core.$ZodType;

@@ -220,7 +220,7 @@ Before you start:
 
 - **Every route runs an action** through the [Door](#run-a-request), so the policy and admission always apply. A router takes no other handler and no middleware, and every action of a module needs a route.
 - **Chain the calls.** A router never changes: each call returns a new one, so a call whose result is dropped adds nothing.
-- **The app's HTTP layer serves the routes.** It reads them from `routes` of the composition.
+- **The app's HTTP layer serves the routes.** It reads them from `routes` of the composition. For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
 
 ### Run a request
 
@@ -266,13 +266,40 @@ if (answer.ok) {
 
 The Door has three methods:
 
-- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings), [key](#manage-keys) or [ownership](#transfer-ownership) action of the gateway, named by `action`, on `input`.
+- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings), [key](#manage-keys) or [ownership](#transfer-ownership) action of the gateway, named by `action`, on what `input` returns. `input` is a function: the Door calls it once, after the request has passed the steps below, so nothing reads a request that is refused.
 - `run` runs an engine command that reads: `catalog.read` or `catalog.ledger`.
 - `apply` runs `catalog.apply`. It parses `input` as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection.
 
 `credential` is the API key, or `null`. `target` is `instance` or `<kind>:<id>`, such as `workspace:<uuid>`. Pass `null` only when the request named no target: the structure's `defaultScope` then applies, and a bad value never falls back to it. The call holds the key, so do not log it.
 
 Every request first looks up the caller. When `db` uses a pool from `createPool`, that lookup is [prepared](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#prepared-statements); read what that needs from a pooler.
+
+`input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, `act` throws. This runs a `pages.create` action:
+
+```ts
+import { type Door, actionErrorCodes } from "@thresholdkit/gateway";
+import { nook, ok } from "@thresholdkit/utilities";
+
+declare const door: Door;
+declare const apiKey: string;
+declare const body: string;
+
+const parseBody = (text: string) => {
+  try {
+    return ok({ input: JSON.parse(text) as unknown });
+  } catch {
+    return nook({ code: actionErrorCodes.invalidInput });
+  }
+};
+
+await door.act({
+  action: "pages.create",
+  credential: apiKey,
+  input: async () => parseBody(body),
+  requestId: "request-1",
+  target: null
+});
+```
 
 A request passes these steps in order, and stops at the first refusal:
 

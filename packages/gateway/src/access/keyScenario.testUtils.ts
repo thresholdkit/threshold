@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import type { z } from "zod";
 
 import { defineEngine } from "@thresholdkit/engine";
+import { ok } from "@thresholdkit/utilities";
 
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
@@ -66,7 +67,7 @@ const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unk
     credential?: string;
     input: unknown;
     target?: string;
-  }) => door.act({ action, credential, input, requestId: "request", target });
+  }) => door.act({ action, credential, input: async () => ok({ input }), requestId: "request", target });
   const create = (expiresAt?: string) => act({ action: "keys.create", input: { expiresAt, name: "deploy", roleId } });
   const written = async () =>
     tables

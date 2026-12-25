@@ -74,7 +74,10 @@ describe("a server with the rights that the README lists", () => {
       await door.act({
         ...call,
         action: "roles.create",
-        input: { name: "auditor", permissions: ["catalog:read"], scopeKind: "instance" }
+        input: async () => ({
+          input: { name: "auditor", permissions: ["catalog:read"], scopeKind: "instance" },
+          ok: true
+        })
       })
     ).toMatchObject({ ok: true, result: { ok: true } });
 

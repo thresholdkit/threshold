@@ -1,7 +1,7 @@
-// Which keys a caller may take access away from, on the rows that the gateway's login can reach.
 import type { Kysely } from "kysely";
 
-import { type Nullable } from "@thresholdkit/utilities";
+// Which keys a caller may take access away from, on the rows that the gateway's login can reach.
+import { type Nullable, ok } from "@thresholdkit/utilities";
 import { describe, expect, vi } from "vite-plus/test";
 
 import type { ScopeRef } from "../structure/defineStructure";
@@ -381,7 +381,7 @@ describe("key revocations against Postgres", () => {
       const answer = await door.act({
         action: "keys.revoke",
         credential: manager.plaintext,
-        input: { keyId: key.id },
+        input: async () => ok({ input: { keyId: key.id } }),
         requestId: "request",
         target: atWorkspace
       });

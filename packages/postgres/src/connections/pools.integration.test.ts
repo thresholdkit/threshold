@@ -1,10 +1,14 @@
-// Mocks cannot prove this: only a backend session that the server really ends shows whether pg's client error
-// listeners let the process survive a connection lost while a client is checked out.
-import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { sql } from "kysely";
-import { describe, expect } from "vite-plus/test";
+// Only a server shows how a pool lives through what happens to its database: a session the server ends and a rotated
+// password.
+import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 
-import { createPool, type PoolLimits } from "./pools";
+import { createItWithServerLogin, itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { sql } from "kysely";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { describe, expect, vi } from "vite-plus/test";
+
+import { createPool, type PoolLimits, type PoolPassword } from "./pools";
 
 const limits = {
   connectionTimeoutMillis: 5000,
@@ -12,6 +16,31 @@ const limits = {
   max: 5,
   maxLifetimeSeconds: 900
 } as const satisfies PoolLimits;
+const SHORT_LIFETIME_SECONDS = 0.2;
+// Longer than a test may run, so that only the lifetime can retire a connection.
+const NEVER_IDLE_MS = 600_000;
+const TERMINATE_TIMEOUT_MS = 5000;
+const ADMIN_SHUTDOWN = "57P01";
+
+// A login of its own, whose password a test can change.
+const itWithLogin = createItWithServerLogin({ prepare: async () => undefined, schemas: [] });
+
+const openPool = ({
+  connection: { database, host, password, port, user },
+  idleTimeoutMillis = limits.idleTimeoutMillis,
+  maxLifetimeSeconds = limits.maxLifetimeSeconds,
+  passwordSource = async () => password
+}: {
+  connection: TestDatabase["connection"];
+  idleTimeoutMillis?: number;
+  maxLifetimeSeconds?: number;
+  passwordSource?: PoolPassword;
+}) =>
+  createPool({
+    connection: { database, host, port, ssl: false, user },
+    limits: { ...limits, idleTimeoutMillis, maxLifetimeSeconds },
+    password: passwordSource
+  });
 
 describe("createPool against Postgres", () => {
   itWithDatabase(
@@ -69,6 +98,60 @@ describe("createPool against Postgres", () => {
         expect(pool.totalCount).toBe(1);
       } finally {
         process.off("uncaughtException", recordUnhandled);
+        await pool.end();
+      }
+    }
+  );
+
+  itWithLogin("uses the new password after it was rotated", async ({ database, server }) => {
+    let current = server.connection.password;
+    const passwordSource = vi.fn(async () => current);
+    const pool = openPool({
+      connection: server.connection,
+      idleTimeoutMillis: NEVER_IDLE_MS,
+      maxLifetimeSeconds: SHORT_LIFETIME_SECONDS,
+      passwordSource
+    });
+
+    pool.on("error", () => undefined);
+
+    try {
+      const retired = once(pool, "remove");
+
+      await expect(pool.query("select 1 as value")).resolves.toMatchObject({ rows: [{ value: 1 }] });
+
+      current = randomUUID();
+      // Kysely has no statement for roles.
+      await sql`alter role ${sql.id(server.connection.user)} password ${sql.lit(current)}`.execute(database.db);
+      await retired;
+
+      await expect(pool.query("select 1 as value")).resolves.toMatchObject({ rows: [{ value: 1 }] });
+      expect(passwordSource).toHaveBeenCalledTimes(2);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  itWithDatabase(
+    "reports an idle connection that the server ended, and answers the next query",
+    async ({ database }) => {
+      const pool = openPool({ connection: database.connection });
+      const reported = once(pool, "error");
+
+      try {
+        const { rows } = await pool.query<{ pid: number }>("select pg_backend_pid() as pid");
+
+        await database.db
+          .selectNoFrom((eb) =>
+            eb
+              .fn<boolean>("pg_terminate_backend", [eb.val(rows[0]?.pid), eb.val(TERMINATE_TIMEOUT_MS)])
+              .as("terminated")
+          )
+          .execute();
+
+        await expect(reported).resolves.toMatchObject([{ code: ADMIN_SHUTDOWN }, expect.anything()]);
+        await expect(pool.query("select 1 as value")).resolves.toMatchObject({ rows: [{ value: 1 }] });
+      } finally {
         await pool.end();
       }
     }

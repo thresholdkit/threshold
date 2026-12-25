@@ -25,10 +25,6 @@
 - [ ] New dependencies: agreed before this PR (or none added)
 - [ ] Package or app READMEs updated where affected
 
-## Public repository
-
-- [ ] Pre-push check from `docs/public-repository.md` done: no private names, secrets, internal URLs or plan contents in the diff, commits, branch name or PR text
-
 ## Stack
 
 <!-- If part of a stack: position (for example "2 of 4") and what the next PR does. Otherwise delete this section. -->

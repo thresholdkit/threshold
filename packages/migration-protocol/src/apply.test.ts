@@ -120,6 +120,23 @@ describe("applyRequestSchema", () => {
     expect(applyRequestSchema.safeParse(longName).success).toBe(false);
   });
 
+  it.each([
+    ["a NUL character", "1796855800165_\u0000init"],
+    ["the first half of a surrogate pair", "1796855800165_\ud800init"],
+    ["the second half of a surrogate pair", "1796855800165_init\udc00"],
+    ["a surrogate pair in the wrong order", "1796855800165_\udc00\ud800"]
+  ])("rejects a migration name with %s, which PostgreSQL cannot store", (_case, migration) => {
+    const result = applyRequestSchema.safeParse({ ...realRequest, files: [{ ...realRequest.files[0], migration }] });
+
+    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "migration"]]);
+  });
+
+  it("accepts a migration name with letters of any script, digits and emoji", () => {
+    const named = { ...realRequest, files: [{ ...realRequest.files[0], migration: "1796855800165_Überプラン_2 🚀" }] };
+
+    expect(applyRequestSchema.parse(named)).toStrictEqual(named);
+  });
+
   it("rejects a file checksum that is not 64 lowercase hex chars", () => {
     const badChecksum = { ...realRequest, files: [{ ...realRequest.files[0], checksum: "B".repeat(CHECKSUM_LENGTH) }] };
 

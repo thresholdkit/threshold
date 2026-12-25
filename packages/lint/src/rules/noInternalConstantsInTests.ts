@@ -1,7 +1,7 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 const CONSTANTS_MODULE = /(?:^|\/)constants(?:\.[cm]?[jt]s)?(?:\/|$)/;
-const TEST_FILE = /(?:\.test\.[cm]?[jt]sx?$|\.typetest\.ts$|\.misuse\.ts$|\.testUtils\.ts$|\/test\/)/;
+const TEST_FILE = /(?:\.test\.[cm]?[jt]sx?$|\.typetest\.ts$|\.benchmark\.ts$|\.misuse\.ts$|\.testUtils\.ts$|\/test\/)/;
 
 // A type-only import has no value to inline, so it stays allowed.
 const isTypeOnly = (node: ESTree.ImportDeclaration): boolean =>

@@ -55,7 +55,7 @@ knowledge_base:
       - files: "docs/database.md"
         applyTo: "apps/**/*.ts,packages/{engine,gateway,postgres,postgres-testkit}/**/*.ts"
       - files: "docs/testing.md"
-        applyTo: "**/*.test.ts,**/*.test.tsx,**/*.typetest.ts,**/*.misuse.ts,**/*.testUtils.ts"
+        applyTo: "**/*.test.ts,**/*.test.tsx,**/*.typetest.ts,**/*.misuse.ts,**/*.testUtils.ts,**/*.benchmark.ts"
       - files: "docs/readmes.md"
         applyTo: "**/README.md"
       - files: "docs/frontend.md"

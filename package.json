@@ -7,6 +7,7 @@
     "prepare": "vp config && vp run -r build",
     "test": "vp test run",
     "test:integration": "vp test run --config vite.integration.config.ts",
+    "test:benchmark": "vp test bench --config vite.benchmark.config.ts --run",
     "check": "vp check",
     "release:bump": "vpx tools/release/bumpVersions.ts",
     "release:verify": "vpx tools/release/verifyRelease.ts",

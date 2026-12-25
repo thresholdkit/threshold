@@ -4,6 +4,7 @@ paths:
   - "**/*.test.ts"
   - "**/*.typetest.ts"
   - "**/*.misuse.ts"
+  - "**/*.benchmark.ts"
 ---
 
 Review against `docs/testing.md`.

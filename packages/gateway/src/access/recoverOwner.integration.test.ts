@@ -8,11 +8,13 @@ import { assert, describe, expect, vi } from "vite-plus/test";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
+import { findCaller } from "../identity/callerReader";
 import { array } from "../identity/expressions/array";
 import { keySubject } from "../identity/expressions/keySubject";
 import { createKey, hashKey, isKey } from "../identity/keyFormat";
 import { createKeySubject, isKeySubject, keyIdFrom, type Subject, subjectSchema } from "../identity/subject";
-import { sessionIdOf, waitForBlocked } from "./blockedSessions.testUtils";
+import { sessionIdOf } from "./blockedSessions.testUtils";
+import { bootstrapOwner } from "./bootstrapOwner";
 import {
   BOARD_ID,
   CARD_ID,
@@ -31,6 +33,7 @@ import {
   failed,
   itWithScopes,
   prepare,
+  raceWhileHeld,
   scopesOf
 } from "./ownershipScenario.testUtils";
 import { recoverOwner } from "./recoverOwner";
@@ -545,28 +548,21 @@ describe("recoverOwner against Postgres", () => {
       await db.connection().execute(async (connection) => {
         // Asked before the recovery: afterwards the connection is busy with its transaction.
         const session = await sessionIdOf(connection);
-        const recovery = recoverOwner({
-          composition: compositionWith({}),
-          db: connection,
-          deliver: async () => hold.stopAt(session),
-          revokeOthers: true
+        const answers = await raceWhileHeld({
+          db,
+          first: async () =>
+            recoverOwner({
+              composition: compositionWith({}),
+              db: connection,
+              deliver: async () => hold.stopAt(session),
+              revokeOthers: true
+            }),
+          hold,
+          second: calls[action].run
         });
-        const running: Promise<unknown>[] = [];
-        running.push(recovery);
 
-        try {
-          const pid = await hold.reached;
-          const answer = calls[action].run();
-          running.push(answer);
-          await waitForBlocked({ db, pid });
-          hold.release();
-
-          expect(await recovery).toMatchObject({ ok: true });
-          expect(await answer).toStrictEqual(failed(calls[action].code));
-        } finally {
-          hold.release();
-          await Promise.allSettled(running);
-        }
+        expect(answers).toMatchObject({ first: { ok: true } });
+        expect(answers.second).toStrictEqual(failed(calls[action].code));
       });
 
       expect(await owners()).toMatchObject({ [CAROLS_BOARD_ID]: carol.subject });
@@ -583,24 +579,15 @@ describe("recoverOwner against Postgres", () => {
         delete pauses.transferAll;
         await hold.stop(tx);
       };
-      const running: Promise<unknown>[] = [];
+      const answers = await raceWhileHeld({
+        db,
+        first: async () => transfer({ by: root, target: "instance", to: alice.subject }),
+        hold,
+        second: async () => recover({ db, revokeOthers: false })
+      });
 
-      try {
-        const given = transfer({ by: root, target: "instance", to: alice.subject });
-        running.push(given);
-        const pid = await hold.reached;
-        const recovery = recover({ db, revokeOthers: false });
-        running.push(recovery);
-        await waitForBlocked({ db, pid });
-        hold.release();
-
-        expect(await given).toStrictEqual(done);
-        const { result } = await recovery;
-        expect(result).toMatchObject({ ok: true });
-      } finally {
-        hold.release();
-        await Promise.allSettled(running);
-      }
+      expect(answers).toMatchObject({ second: { result: { ok: true } } });
+      expect(answers.first).toStrictEqual(done);
     }
   );
 
@@ -613,24 +600,14 @@ describe("recoverOwner against Postgres", () => {
         delete pauses.transfer;
         await hold.stop(tx);
       };
-      const running: Promise<unknown>[] = [];
+      const { first } = await raceWhileHeld({
+        db,
+        first: async () => transfer({ by: carol, target: atCarolsBoard, to: alice.subject }),
+        hold,
+        second: async () => recover({ db, revokeOthers: true })
+      });
 
-      try {
-        const given = transfer({ by: carol, target: atCarolsBoard, to: alice.subject });
-        running.push(given);
-        const pid = await hold.reached;
-        const recovery = recover({ db, revokeOthers: true });
-        running.push(recovery);
-        await waitForBlocked({ db, pid });
-        hold.release();
-
-        expect(await given).toStrictEqual(done);
-        await recovery;
-      } finally {
-        hold.release();
-        await Promise.allSettled(running);
-      }
-
+      expect(first).toStrictEqual(done);
       expect(await owners()).toMatchObject({ [CAROLS_BOARD_ID]: await instanceOwner(db) });
     }
   );
@@ -644,25 +621,58 @@ describe("recoverOwner against Postgres", () => {
         delete pauses.ownedBy;
         await hold.stop(tx);
       };
-      const running: Promise<unknown>[] = [];
+      const { first, second } = await raceWhileHeld({
+        db,
+        first: async () => revoke({ by: root, key: bob }),
+        hold,
+        second: async () => recover({ db, revokeOthers: true })
+      });
 
-      try {
-        const revocation = revoke({ by: root, key: bob });
-        running.push(revocation);
-        const pid = await hold.reached;
-        const recovery = recover({ db, revokeOthers: true });
-        running.push(recovery);
-        await waitForBlocked({ db, pid });
-        hold.release();
+      expect(first).toStrictEqual(done);
+      expect(second.result).toMatchObject({ ok: true });
+      expect(second.result.ok && second.result.revoked).not.toContain(bob.id);
+    }
+  );
 
-        expect(await revocation).toStrictEqual(done);
-        const { result } = await recovery;
-        expect(result).toMatchObject({ ok: true });
-        expect(result.ok && result.revoked).not.toContain(bob.id);
-      } finally {
-        hold.release();
-        await Promise.allSettled(running);
-      }
+  itWithScopes("leaves one working owner key when two recoveries run at once", async ({ database: { db } }) => {
+    const hold = createHold();
+    const firstKeys: string[] = [];
+
+    await db.connection().execute(async (connection) => {
+      const session = await sessionIdOf(connection);
+      const { first, second } = await raceWhileHeld({
+        db,
+        first: async () =>
+          recoverOwner({
+            composition: compositionWith({}),
+            db: connection,
+            deliver: async (plaintext) => {
+              firstKeys.push(plaintext);
+              await hold.stopAt(session);
+            },
+            revokeOthers: true
+          }),
+        hold,
+        second: async () => recover({ db, revokeOthers: true })
+      });
+
+      expect([first.ok, second.result.ok]).toStrictEqual([true, true]);
+      const [replaced = ""] = firstKeys;
+      const [kept = ""] = second.delivered;
+      expect(await findCaller({ db, key: replaced })).toBeNull();
+      expect(await findCaller({ db, key: kept })).toMatchObject({ ownsInstance: true });
+    });
+  });
+
+  itWithScopes(
+    "does not give the instance back to its seed key at the restart after a recovery",
+    async ({ database: { db }, prepared: { root } }) => {
+      await recover({ db, revokeOthers: true });
+
+      const restarted = await bootstrapOwner({ db, deliver: null, seedKeyHash: hashKey(root.plaintext) });
+
+      expect(restarted).toStrictEqual({ ok: true, outcome: "already_bootstrapped", seedKeyIgnored: true });
+      expect(await findCaller({ db, key: root.plaintext })).toBeNull();
     }
   );
 

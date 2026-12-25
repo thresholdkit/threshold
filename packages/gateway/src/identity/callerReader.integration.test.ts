@@ -4,6 +4,7 @@ import { createPool } from "@thresholdkit/postgres";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
+import { now } from "../database/expressions/columnTypes";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { findCaller } from "./callerReader";
@@ -84,6 +85,19 @@ describe("findCaller against Postgres", () => {
       expect(await findCaller({ db: server, key: createKey().plaintext })).toBeNull();
     }
   );
+
+  itWithGatewayTrack("treats a key as expired at the very moment of its expiry", async ({ database: { db } }) => {
+    const { plaintext } = await insertKey({ db });
+
+    // In one transaction `now()` stands still, so the key expires exactly when it is asked for.
+    const caller = await db.transaction().execute(async (tx) => {
+      await gatewayTables(tx).updateTable("keys").set({ expires_at: now }).execute();
+
+      return findCaller({ db: tx, key: plaintext });
+    });
+
+    expect(caller).toBeNull();
+  });
 
   itWithGatewayTrack(
     "reads only the caller's bindings and instance ownership, in one query",

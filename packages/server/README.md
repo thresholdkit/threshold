@@ -1,6 +1,6 @@
 # @thresholdkit/server
 
-The server side of one Threshold instance: it reads the settings of an instance and its secrets. It does not serve HTTP yet.
+The server side of one Threshold instance: it reads the settings of an instance and its secrets, and makes the instance that authenticates, authorizes and runs requests. It does not serve HTTP yet.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
 
@@ -74,14 +74,46 @@ if (settings.ok) {
 - A value from the environment or from a URL is never read again.
 - When a later read fails or finds the file empty, the last value stays in use and `onReadError` is told.
 
+## Start an instance
+
+`defineThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request) from your composition, the configuration and the secrets. The composition's tenancy is the one it uses.
+
+```ts
+const threshold = defineThreshold({
+  composition,
+  config: settings.config,
+  onPoolError: (error) => console.error(error.message),
+  secrets: result.secrets
+});
+
+const answer = await threshold.run({
+  command: { type: catalogCommands.ledger },
+  credential: apiKey,
+  requestId: randomUUID(),
+  target: null
+});
+
+await threshold.close();
+```
+
+- It returns the Door's `act`, `apply` and `run`, and `close`. It migrates nothing: prepare the database and make the first owner before.
+- It serves with the `DATABASE_URL` connection. Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables).
+- No connection is opened until a call needs one.
+- The password is read when a connection is opened. A password that changed in the database and in its file is in use with the next connection. Until the file holds it, a new connection fails with `28P01`; no restart is needed after.
+- `close` waits for the work that holds a connection, then ends every connection.
+
 ## Tests
 
 ```sh
 vp test --project server
+vp run test:integration
 ```
+
+The integration tests need Docker: they start their own PostgreSQL.
 
 ## Related packages
 
+- [`@thresholdkit/gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): the composition that an instance serves.
 - [`@thresholdkit/postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): the pools that these settings configure.
 
 ## License

@@ -23,7 +23,7 @@ Pre-1.0. The packages are published as prereleases under `@thresholdkit/*`. APIs
 | [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol) | Zod schemas and types for the migration apply protocol                           | MIT           |
 | [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks and tenant transactions              | AGPL-3.0-only |
 | [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                   | MIT           |
-| [`@thresholdkit/server`](packages/server#readme)                                                     | The settings of a server instance. Not published yet                             | AGPL-3.0-only |
+| [`@thresholdkit/server`](packages/server#readme)                                                     | One server instance: settings, secrets and wiring. Not published yet             | AGPL-3.0-only |
 | [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                               | MIT           |
 | [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                     | MIT           |
 

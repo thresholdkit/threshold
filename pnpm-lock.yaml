@@ -300,6 +300,9 @@ importers:
       '@thresholdkit/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
+      '@thresholdkit/server':
+        specifier: workspace:*
+        version: link:../../packages/server
       kysely:
         specifier: 'catalog:'
         version: 0.29.10
@@ -437,18 +440,28 @@ importers:
       '@thresholdkit/engine':
         specifier: workspace:*
         version: link:../engine
+      '@thresholdkit/gateway':
+        specifier: workspace:*
+        version: link:../gateway
       '@thresholdkit/postgres':
         specifier: workspace:*
         version: link:../postgres
       '@thresholdkit/utilities':
         specifier: workspace:*
         version: link:../utilities
+      kysely:
+        specifier: 'catalog:'
+        version: 0.29.10
       ts-pattern:
         specifier: 'catalog:'
         version: 5.9.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+    devDependencies:
+      '@thresholdkit/postgres-testkit':
+        specifier: workspace:*
+        version: link:../postgres-testkit
 
   packages/tsconfig: {}
 

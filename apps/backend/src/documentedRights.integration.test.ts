@@ -2,15 +2,14 @@
 // no rights on sequences or on other schemas.
 import { ENGINE_SCHEMA, catalogCommands } from "@thresholdkit/engine";
 import { GATEWAY_SCHEMA, accessPermissions, bootstrapOwner } from "@thresholdkit/gateway";
-import { LEDGER_SCHEMA, type RuntimePool, prepareStorage, reconcileModes } from "@thresholdkit/postgres";
+import { LEDGER_SCHEMA, prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { randomUUID } from "node:crypto";
 import { assert, describe, expect } from "vite-plus/test";
 
 import { composition } from "./composition";
-import { defineAppDoor } from "./defineAppDoor";
-import { applyRequest, createTestPool } from "./runtime.testUtils";
+import { applyRequest, createTestPool, startTestThreshold } from "./runtime.testUtils";
 import { tenancy } from "./tenancy";
 import { tracks } from "./tracks";
 
@@ -22,7 +21,7 @@ const documented = [
   { rights: READ_RIGHTS, schema: LEDGER_SCHEMA }
 ];
 
-type ServerLogin = { db: Kysely<unknown>; pool: RuntimePool };
+type ServerLogin = { db: Kysely<unknown>; door: Awaited<ReturnType<typeof startTestThreshold>> };
 
 const itWithDocumentedLogin = itWithDatabase.extend<{ login: ServerLogin }>({
   login: async ({ database: { connection, db } }, use) => {
@@ -41,11 +40,14 @@ const itWithDocumentedLogin = itWithDatabase.extend<{ login: ServerLogin }>({
       await sql`grant ${rights} on all tables in schema ${sql.id(schema)} to ${sql.id(role)}`.execute(db);
     }
 
-    const pool = createTestPool({ ...connection, password, user: role });
+    const login = { ...connection, password, user: role };
+    const pool = createTestPool(login);
+    const door = await startTestThreshold(login);
 
     try {
-      await use({ db: new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) }), pool });
+      await use({ db: new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) }), door });
     } finally {
+      await door.close();
       await pool.end();
       await sql`drop owned by ${sql.id(role)}`.execute(db);
       await sql`drop role ${sql.id(role)}`.execute(db);
@@ -54,7 +56,7 @@ const itWithDocumentedLogin = itWithDatabase.extend<{ login: ServerLogin }>({
 });
 
 describe("a server with the rights that the README lists", () => {
-  itWithDocumentedLogin("starts and serves", async ({ database, login: { db, pool } }) => {
+  itWithDocumentedLogin("starts and serves", async ({ database, login: { db, door } }) => {
     expect(
       await prepareStorage({ components: tracks, db, mode: reconcileModes.check, scoping: tenancy.scoping })
     ).toMatchObject({ ok: true });
@@ -67,7 +69,6 @@ describe("a server with the rights that the README lists", () => {
       },
       seedKeyHash: null
     });
-    const door = defineAppDoor({ db, pool });
     const [credential = ""] = delivered;
     const call = { credential, requestId: "request", target: null };
 

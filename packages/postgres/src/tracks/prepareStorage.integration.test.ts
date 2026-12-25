@@ -1,6 +1,7 @@
 // Kysely's Migrator adds its own schema plugin to its ledger queries; only a real run proves the policy's wrapper never touches the ledger tables.
 import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import {
   type Kysely,
   type KyselyPlugin,
@@ -11,7 +12,8 @@ import {
   type RootOperationNode,
   type TableNode,
   type UnknownRow,
-  OperationNodeTransformer
+  OperationNodeTransformer,
+  sql
 } from "kysely";
 import { type Migration, type MigrationProvider } from "kysely/migration";
 import { describe, expect, it } from "vite-plus/test";
@@ -21,6 +23,7 @@ import { reconcileModes, type TrackScoping } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { LEDGER_SCHEMA } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
+import { trackOf, untilLockIsAwaited } from "./tracks.testUtils";
 
 const ENGINE_MIGRATION = "1796855800165_widgets";
 const POLICY_SCHEMA = "tenancy_alpha";
@@ -113,6 +116,68 @@ describe("prepareStorage against Postgres", () => {
       expect(first).toMatchObject({ ok: true, state: "codeAhead" });
       expect(applied).toStrictEqual([ENGINE_MIGRATION]);
       expect(second).toMatchObject({ ok: true, state: "current" });
+    });
+  });
+});
+
+const THINGS_SCHEMA = "things";
+
+const createThings: Migration = {
+  up: async (db: Kysely<unknown>) => db.schema.createSchema(THINGS_SCHEMA).execute()
+};
+
+const startThings = ({ db, migrations }: { db: Kysely<unknown>; migrations: Record<string, Migration> }) =>
+  prepareStorage({
+    components: [trackOf({ migrations, name: THINGS_SCHEMA })],
+    db,
+    mode: reconcileModes.apply,
+    scoping: null
+  });
+
+describe("a start beside another one", () => {
+  itWithDatabase("an older server starts when a newer one migrates first", async ({ database: { db } }) => {
+    const reached = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const newer = startThings({
+      db,
+      migrations: {
+        "1_things": createThings,
+        "2_wait": {
+          up: async () => {
+            reached.resolve();
+            await released.promise;
+          }
+        }
+      }
+    });
+
+    await reached.promise;
+    // It reads the ledger before the newer server commits, then waits for the migration lock.
+    const older = startThings({ db, migrations: { "1_things": createThings } });
+
+    await untilLockIsAwaited(db);
+    released.resolve();
+
+    expect(await Promise.all([newer, older])).toMatchObject([
+      { ok: true, state: "codeAhead" },
+      { ok: true, state: "databaseAhead" }
+    ]);
+  });
+
+  itWithDatabase("a migration that fails refuses the start with its cause", async ({ database: { db } }) => {
+    const result = await startThings({
+      db,
+      migrations: {
+        "1_things": createThings,
+        "2_divide": { up: async (tx: Kysely<unknown>) => sql`select 1 / 0`.execute(tx).then(() => undefined) }
+      }
+    });
+
+    expect(result).toMatchObject({
+      cause: { code: "22012" },
+      code: "track_migration_failed",
+      ok: false,
+      tracks: [THINGS_SCHEMA]
     });
   });
 });

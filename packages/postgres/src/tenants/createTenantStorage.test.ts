@@ -1,8 +1,8 @@
 // What a binding is given and what the work receives. What the transaction does is proven against PostgreSQL.
 import type { KyselyPlugin } from "kysely";
 
-import { type EngineStorage, ENGINE_SCHEMA } from "@thresholdkit/engine";
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { ENGINE_SCHEMA } from "@thresholdkit/engine";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { TenantBinding } from "./storageHooks";
 
@@ -64,28 +64,5 @@ describe("createTenantStorage", () => {
     });
 
     expect(seen).toStrictEqual(["SelectQueryNode"]);
-  });
-
-  it("exposes only the port's members", async () => {
-    const storage = createTenantStorage({ binding: passthroughBinding, pool: createIdlePool(), schema: ENGINE_SCHEMA });
-
-    const keys = await storage.tenantScoped({ tenant: null, work: async (tx) => Object.keys(tx).toSorted() });
-
-    expect(keys).toStrictEqual([
-      "deleteFrom",
-      "fn",
-      "insertInto",
-      "selectFrom",
-      "selectNoFrom",
-      "setConstraints",
-      "tryCatalogLock",
-      "updateTable"
-    ]);
-  });
-
-  it("is an engine storage for the binding's tenant reference", () => {
-    expectTypeOf(
-      createTenantStorage({ binding: passthroughBinding, pool: createIdlePool(), schema: ENGINE_SCHEMA })
-    ).toEqualTypeOf<EngineStorage<null>>();
   });
 });

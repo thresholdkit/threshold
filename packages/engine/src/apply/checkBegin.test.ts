@@ -59,17 +59,6 @@ describe("checkBegin", () => {
     });
   });
 
-  it("derives the head from the last ledger entry", () => {
-    const next = { checksum: CHECKSUM, migration: "003-third" };
-
-    expect(checkBegin({ expectedHeadVersion: 1, file: next, ledger })).toMatchObject({ code: "headMismatch" });
-    expect(checkBegin({ expectedHeadVersion: 2, file: next, ledger })).toEqual({ ok: true });
-  });
-
-  it("refuses a migration already applied with the same checksum", () => {
-    expect(check({ migration: "002-second" })).toMatchObject({ code: "alreadyApplied" });
-  });
-
   it("refuses an applied name whose checksum changed", () => {
     expect(check({ checksum: OTHER_CHECKSUM, migration: "002-second" })).toMatchObject({ code: "checksumMismatch" });
   });

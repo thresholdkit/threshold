@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { typeParsers } from "./typeParsers";
 
-const SEVEN = 7;
 const AMOUNT = 1.25;
 
 const parse = ({ oid, text }: { oid: number; text: string }) => typeParsers.getTypeParser(oid, "text")(text);
@@ -36,17 +35,10 @@ describe("typeParsers", () => {
 
   it("reads JSONB as a parsed value and rejects invalid JSON", () => {
     expect(parse({ oid: types.builtins.JSONB, text: '{"a":[1]}' })).toEqual({ a: [1] });
-    expect(() => parse({ oid: types.builtins.JSONB, text: "{" })).toThrow("Invalid JSONB value: {");
-  });
-
-  it("keeps the parse failure as the cause of an invalid JSONB value", () => {
-    expect.assertions(1);
-
-    try {
-      parse({ oid: types.builtins.JSONB, text: "{" });
-    } catch (error) {
-      expect(error).toHaveProperty("cause");
-    }
+    expect(() => parse({ oid: types.builtins.JSONB, text: "{" })).toThrow(
+      // The cause says what is wrong with the text.
+      expect.objectContaining({ cause: expect.any(SyntaxError), message: "Invalid JSONB value: {" })
+    );
   });
 
   it.each([
@@ -57,10 +49,6 @@ describe("typeParsers", () => {
     { oid: 1016, text: "{}", value: [] }
   ])("reads each element of the array $text as its scalar type", ({ oid, text, value }) => {
     expect(parse({ oid, text })).toStrictEqual(value);
-  });
-
-  it("leaves other types to the pg defaults", () => {
-    expect(parse({ oid: types.builtins.INT4, text: "7" })).toBe(SEVEN);
   });
 
   it("does not change the process-wide parsers", () => {

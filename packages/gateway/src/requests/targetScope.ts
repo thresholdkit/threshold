@@ -3,8 +3,12 @@ import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from 
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { gateErrorCodes } from "./gateErrorCodes";
 
-// Exactly one colon and no white space, so that a value has one reading only.
-const NAMED_SCOPE = /^(?<kind>[^\s:]+):(?<id>[^\s:]+)$/;
+// A kind or an id in a target. No colon and no white space, so that a value has one reading only.
+const TARGET_PART = String.raw`[^\s:]+`;
+const NAMED_SCOPE = new RegExp(`^(?<kind>${TARGET_PART}):(?<id>${TARGET_PART})$`);
+const NAMEABLE_KIND = new RegExp(`^${TARGET_PART}$`);
+
+export const isNameableKind = (kind: string) => NAMEABLE_KIND.test(kind);
 
 type TargetScopeOutput<Kind extends string> =
   | SuccessOutput<{ scope: ScopeRef<Kind> }>

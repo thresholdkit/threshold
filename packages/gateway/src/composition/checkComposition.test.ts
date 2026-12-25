@@ -31,6 +31,14 @@ describe("checkComposition", () => {
     ]);
   });
 
+  it.each(["work:space", "work space", ""])("reports the scope kind %j, which no request can name", (kind) => {
+    const module = defineThresholdModule({ name: "a", owners: { [kind]: ownerStore }, scopeKinds: [kind] });
+
+    expect(checkComposition({ modules: [module], scopeKinds: ["instance", kind] })).toStrictEqual([
+      `the structure has scope kind "${kind}", which no request can name`
+    ]);
+  });
+
   it("reports names two modules share", () => {
     const modules = [defineThresholdModule({ ...shared, name: "a" }), defineThresholdModule({ ...shared, name: "b" })];
 

@@ -263,6 +263,7 @@ export const thresholdLintOverrides: Overrides = [
     files: [
       "**/*.test.{ts,tsx}",
       "**/*.testUtils.ts",
+      "**/*.benchmark.ts",
       "**/*.typetest.ts",
       "**/*.misuse.ts",
       "packages/{engine,gateway}/src/database/migrations/**/*.ts"

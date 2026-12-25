@@ -57,6 +57,7 @@ An action belongs to a module. This example adds a `workspaces` module with one 
 ```ts
 import { createCommands } from "@thresholdkit/engine";
 import {
+  createPermissions,
   defineAction,
   defineActions,
   defineNameSchema,
@@ -64,7 +65,8 @@ import {
   defineTenancy,
   defineThresholdComposition,
   defineThresholdModule,
-  instanceOnly
+  instanceOnly,
+  INSTANCE_KIND
 } from "@thresholdkit/gateway";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
@@ -73,8 +75,9 @@ import { z } from "zod";
 const NAME_LENGTH = 100;
 const workspaceName = defineNameSchema(NAME_LENGTH);
 
-// { create: "workspaces.create" }
+// { create: "workspaces.create" } and { create: "workspaces:create" }
 const workspaceCommands = createCommands("workspaces", ["create"]);
+const workspacePermissions = createPermissions("workspaces", ["create"]);
 
 const workspaceActions = defineActions({
   actions: {
@@ -82,7 +85,7 @@ const workspaceActions = defineActions({
       class: "management",
       input: z.object({ name: workspaceName }),
       output: z.object({ name: z.string() }),
-      policy: { permission: "workspaces:create" },
+      policy: { permission: workspacePermissions.create },
       run: async ({ input }) => ok({ output: { name: input.name } })
     })
   },
@@ -92,9 +95,9 @@ const workspaceActions = defineActions({
 const workspaces = defineThresholdModule({
   actions: workspaceActions,
   name: "workspaces",
-  permissions: { "workspaces:create": ["instance"] },
+  permissions: { [workspacePermissions.create]: [INSTANCE_KIND] },
   router: defineRouter((router) => router.post("/", workspaceActions.create)),
-  scopeKinds: ["instance"]
+  scopeKinds: [INSTANCE_KIND]
 });
 
 export const app = defineThresholdComposition({
@@ -108,13 +111,15 @@ export const app = defineThresholdComposition({
 
 A module takes one set of actions, with one command prefix. Actions for another resource, such as `cards` beside `pages`, belong to a module of their own. Never spread two sets into one object: both can have a `create`, and the later one would replace the earlier.
 
+`createPermissions("workspaces", ["create"])` names the module's permissions: it returns `{ create: "workspaces:create" }`. A policy and the module's `permissions` use these names, so a misspelled or undeclared one does not compile. A migration writes the names as literals, because an applied migration never changes.
+
 `defineNameSchema(maxLength)` is the gateway's own schema for a name: 1 to `maxLength` characters, with no control or format character, no half of a surrogate pair and no space at either end.
 
 `defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
 The policy says who may run the action. The [Door](#run-a-request) checks it before the action runs:
 
-- `{ permission: "workspaces:create" }`: the caller must hold that permission at the scope.
+- `{ permission: workspacePermissions.create }`: the caller must hold that permission at the scope.
 - `{ owner: true }`: the caller must own the scope, or a scope that contains it.
 - `{ list: true }`: an open policy. At the instance any caller may run it. Below the instance, the caller needs a role bound on, or ownership of, the scope or a scope that contains it. A binding to [another scope's role](#give-a-scope-its-own-roles) does not count. The action itself decides what each caller sees.
 
@@ -164,9 +169,19 @@ A module's `router` says which HTTP method and path runs each of its actions. Th
 
 ```ts
 import { createCommands } from "@thresholdkit/engine";
-import { defineAction, defineActions, defineRouter, defineThresholdModule } from "@thresholdkit/gateway";
+import {
+  createPermissions,
+  createScopeKinds,
+  defineAction,
+  defineActions,
+  defineRouter,
+  defineThresholdModule
+} from "@thresholdkit/gateway";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
+
+const pagePermissions = createPermissions("pages", ["create"]);
+const scopeKinds = createScopeKinds(["board"]);
 
 const pageActions = defineActions({
   actions: {
@@ -174,7 +189,7 @@ const pageActions = defineActions({
       class: "management",
       input: z.strictObject({ title: z.string() }),
       output: z.object({ id: z.string() }),
-      policy: { permission: "pages:create" },
+      policy: { permission: pagePermissions.create },
       run: async ({ input }) => ok({ output: { id: input.title } })
     }),
     list: defineAction({
@@ -189,7 +204,7 @@ const pageActions = defineActions({
 });
 
 const pageRouter = defineRouter((router) =>
-  router.group("/:boardId", { target: { kind: "board", param: "boardId" } }, (board) =>
+  router.group("/:boardId", { target: { kind: scopeKinds.board, param: "boardId" } }, (board) =>
     board
       .get("/", pageActions.list, {
         query: z.object({ limit: z.coerce.number() }),
@@ -208,9 +223,9 @@ const pageRouter = defineRouter((router) =>
 export const pages = defineThresholdModule({
   actions: pageActions,
   name: "pages",
-  permissions: { "pages:create": ["instance"] },
+  permissions: { [pagePermissions.create]: [scopeKinds.instance] },
   router: pageRouter,
-  scopeKinds: ["instance", "board"]
+  scopeKinds: scopeKinds.all()
 });
 ```
 
@@ -322,12 +337,15 @@ List the scope kinds outermost first, so `instance` comes first. A kind has at l
 
 Let the server make a random UUID for each scope, and never take one from a request.
 
+`createScopeKinds(["workspace"])` names the kinds: `scopeKinds.workspace` is `"workspace"`, `scopeKinds.instance` is always there, and `scopeKinds.all()` gives the instance first, then the names in the order written. That is the order `defineStructure` needs, outermost kind first, since writes lock the owners of scopes in it. The names `instance` and `all`, one name twice, and a list whose names are not written out, such as a `string[]`, do not compile. A migration writes a kind as a literal, because an applied migration never changes.
+
 Here the app has no tenants, so every target has the tenant `null`, as in `instanceOnly`. A workspace that the app does not store cannot be resolved.
 
 ```ts
 import type { Kysely } from "kysely";
 
 import {
+  createScopeKinds,
   defineOwnerStore,
   defineStructure,
   defineTenancy,
@@ -349,10 +367,12 @@ const ownerStore = defineOwnerStore({
   transferAll: async () => []
 });
 
+const scopeKinds = createScopeKinds(["workspace"]);
+
 const workspaces = defineStructure({
-  membershipKind: "instance",
+  membershipKind: scopeKinds.instance,
   resolve: async ({ db, scope }) => {
-    if (scope.kind === "instance") {
+    if (scope.kind === scopeKinds.instance) {
       return ok({ resolution: { chain: [scope], target: { kind: "tenant", tenant: null } } });
     }
 
@@ -362,18 +382,18 @@ const workspaces = defineStructure({
       ? nook({ code: "scope_unavailable" })
       : ok({
           resolution: {
-            chain: [{ id, kind: scope.kind }, { kind: "instance" }],
+            chain: [{ id, kind: scope.kind }, { kind: scopeKinds.instance }],
             target: { kind: "tenant", tenant: null }
           }
         });
   },
-  scopeKinds: ["instance", "workspace"]
+  scopeKinds: scopeKinds.all()
 });
 
 const workspaceOwners = defineThresholdModule({
   name: "workspaces",
-  owners: { workspace: ownerStore },
-  scopeKinds: ["instance", "workspace"]
+  owners: { [scopeKinds.workspace]: ownerStore },
+  scopeKinds: scopeKinds.all()
 });
 
 export const app = defineThresholdComposition({
@@ -442,20 +462,21 @@ A role without an owner can be used at every scope of its kind. A role that a sc
 ```ts
 import type { Kysely } from "kysely";
 
-import { createScopeRoles } from "@thresholdkit/gateway";
+import { accessPermissions, createScopeKinds, createScopeRoles } from "@thresholdkit/gateway";
 import { randomUUID } from "node:crypto";
 
 // Declared, not implemented here: the app's handle and its own insert.
 declare const db: Kysely<unknown>;
 declare const insertWorkspace: (a: { id: string; tx: Kysely<unknown> }) => Promise<void>;
 
+const scopeKinds = createScopeKinds(["workspace"]);
 const id = randomUUID();
 
 await db.transaction().execute(async (tx) => {
   await insertWorkspace({ id, tx });
   await createScopeRoles({
-    roles: [{ name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" }],
-    scope: { id, kind: "workspace" },
+    roles: [{ name: "auditor", permissions: [accessPermissions.catalogRead], scopeKind: scopeKinds.workspace }],
+    scope: { id, kind: scopeKinds.workspace },
     tx
   });
 });
@@ -656,7 +677,7 @@ A create whose `memberOf` names two scopes of one kind can deadlock with a trans
 const created = await writeTransaction({
   db: context.db,
   run: async (tx) => {
-    const checked = await context.checkNewOwner({ memberOf: [{ kind: "instance" }, workspace], owner, tx });
+    const checked = await context.checkNewOwner({ memberOf: [{ kind: INSTANCE_KIND }, workspace], owner, tx });
 
     if (!checked.ok) {
       return checked;
@@ -792,11 +813,13 @@ import type { TenantBinding, TrackScoping } from "@thresholdkit/postgres";
 import type { Kysely } from "kysely";
 
 import {
+  createScopeKinds,
   defineOwnerStore,
   defineStructure,
   defineTenancy,
   defineThresholdComposition,
   defineThresholdModule,
+  targetKinds,
   type TenantSeparation
 } from "@thresholdkit/gateway";
 import { nook, ok } from "@thresholdkit/utilities";
@@ -821,11 +844,13 @@ const ownerStore = defineOwnerStore({
   transferAll: async () => []
 });
 
+const scopeKinds = createScopeKinds(["workspace"]);
+
 const workspaces = defineStructure({
-  membershipKind: "instance",
+  membershipKind: scopeKinds.instance,
   resolve: async ({ db, scope }) => {
-    if (scope.kind === "instance") {
-      return ok({ resolution: { chain: [scope], target: { kind: "instance" } } });
+    if (scope.kind === scopeKinds.instance) {
+      return ok({ resolution: { chain: [scope], target: { kind: targetKinds.instance } } });
     }
 
     const id = await findWorkspaceId({ db, id: scope.id });
@@ -834,19 +859,19 @@ const workspaces = defineStructure({
     return tenant.success
       ? ok({
           resolution: {
-            chain: [{ id: tenant.data.workspaceId, kind: scope.kind }, { kind: "instance" }],
-            target: { kind: "tenant", tenant: tenant.data }
+            chain: [{ id: tenant.data.workspaceId, kind: scope.kind }, { kind: scopeKinds.instance }],
+            target: { kind: targetKinds.tenant, tenant: tenant.data }
           }
         })
       : nook({ code: "scope_unavailable" });
   },
-  scopeKinds: ["instance", "workspace"]
+  scopeKinds: scopeKinds.all()
 });
 
 const workspaceOwners = defineThresholdModule({
   name: "workspaces",
-  owners: { workspace: ownerStore },
-  scopeKinds: ["instance", "workspace"]
+  owners: { [scopeKinds.workspace]: ownerStore },
+  scopeKinds: scopeKinds.all()
 });
 
 export const app = defineThresholdComposition({ modules: [workspaceOwners], structure: workspaces, tenancy });
@@ -862,11 +887,13 @@ The gateway refuses a composition in two places.
 
 ```ts
 import {
+  createScopeKinds,
   defineOwnerStore,
   defineThresholdComposition,
   defineTenancy,
   defineThresholdModule,
-  instanceOnly
+  instanceOnly,
+  INSTANCE_KIND
 } from "@thresholdkit/gateway";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
@@ -879,18 +906,19 @@ const ownerStore = defineOwnerStore({
 });
 
 const tenancy = defineTenancy({ schema: z.null() });
+const scopeKinds = createScopeKinds(["region"]);
 
 const regions = defineThresholdModule({
   name: "regions",
-  owners: { region: ownerStore },
-  scopeKinds: ["instance", "region"]
+  owners: { [scopeKinds.region]: ownerStore },
+  scopeKinds: scopeKinds.all()
 });
 
 // @ts-expect-error: the structure has no `region` kind, so the composition does not compile.
 defineThresholdComposition({ modules: [regions], structure: instanceOnly, tenancy });
 
-const workspaces = defineThresholdModule({ name: "workspaces", scopeKinds: ["instance"] });
-const workspacesCopy = defineThresholdModule({ name: "workspaces", scopeKinds: ["instance"] });
+const workspaces = defineThresholdModule({ name: "workspaces", scopeKinds: [INSTANCE_KIND] });
+const workspacesCopy = defineThresholdModule({ name: "workspaces", scopeKinds: [INSTANCE_KIND] });
 
 try {
   defineThresholdComposition({ modules: [workspaces, workspacesCopy], structure: instanceOnly, tenancy });

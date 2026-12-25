@@ -83,9 +83,12 @@ const duplicatesOf = ({ messageOf, names }: { messageOf: (name: string) => strin
 // module brand while its literal names widen to `string`, and a `string` name passes every type check.
 // Names shared by two modules are checked here too, since the types cannot compare modules with each other.
 export const checkComposition = ({
+  builtIn = [],
   modules,
   scopeKinds
 }: {
+  // The gateway's own sets of actions. Their names are the reserved ones, so only their routes are checked.
+  builtIn?: readonly ThresholdModule[];
   modules: readonly ThresholdModule[];
   scopeKinds: readonly string[];
 }): readonly string[] => {
@@ -117,7 +120,7 @@ export const checkComposition = ({
     }),
     ...duplicatesOf({
       messageOf: (route) => `more than one route is declared for "${route}"`,
-      names: routeNamesOf(modules)
+      names: routeNamesOf([...builtIn, ...modules])
     }),
     ...duplicatesOf({
       messageOf: (name) => `more than one migration track is named "${name}"`,
@@ -140,7 +143,8 @@ export const checkComposition = ({
     ...orderProblems,
     ...unnameable.map((kind) => `the structure has scope kind "${kind}", which no request can name`),
     ...duplicates,
-    ...paramNameProblems(modules),
+    ...paramNameProblems([...builtIn, ...modules]),
+    ...builtIn.flatMap(routingProblems),
     ...unowned.map((kind) => `no module declares the owner of scope kind "${kind}"`),
     ...modules.flatMap((module) => moduleProblems({ module, scopeKinds }))
   ];

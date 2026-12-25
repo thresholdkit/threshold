@@ -17,6 +17,7 @@ import type { OwnerStore } from "../ownership/defineOwnerStore";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { type ActionContext, actionErrorCodes, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
+import { defineThresholdComposition } from "../composition/defineThresholdComposition";
 import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
@@ -105,7 +106,11 @@ const createFixture = ({
   const messages = (async function* messages(): AsyncGenerator<ApplyMessage> {})();
   const engineApply = vi.spyOn(engine, "apply").mockReturnValue(messages);
   const door = defineDoor({
-    composition: { modules: [pages], structure: { ...workspaces, resolve }, tenancy: workspaceTenancy },
+    composition: defineThresholdComposition({
+      modules: [pages],
+      structure: { ...workspaces, resolve },
+      tenancy: workspaceTenancy
+    }),
     db,
     engine,
     issue

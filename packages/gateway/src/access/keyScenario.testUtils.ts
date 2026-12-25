@@ -6,6 +6,7 @@ import { defineEngine } from "@thresholdkit/engine";
 import { ok } from "@thresholdkit/utilities";
 
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
+import { defineThresholdComposition } from "../composition/defineThresholdComposition";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
@@ -32,7 +33,7 @@ export const defineTestDoor = ({
   structure?: typeof workspaces;
 }) =>
   defineDoor({
-    composition: { modules: [pages], structure, tenancy: workspaceTenancy },
+    composition: defineThresholdComposition({ modules: [pages], structure, tenancy: workspaceTenancy }),
     db,
     ...defineEngine<TenantRef>({
       instanceGate: { tryShared: async () => true },

@@ -8,6 +8,7 @@ import { accessPermissions } from "../authorization/permissions";
 import { workspaceTenancy } from "../composition/composition.testUtils";
 import { type Policy, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
+import { defineThresholdComposition } from "../composition/defineThresholdComposition";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
@@ -312,11 +313,11 @@ const defineScopeModule = (pauses: Pauses) => {
 // No ownership action reaches the engine.
 const defineTestDoor = ({ db, pauses }: { db: Kysely<unknown>; pauses: Pauses }) =>
   defineDoor({
-    composition: {
+    composition: defineThresholdComposition({
       modules: [defineScopeModule(pauses)],
       structure,
       tenancy: workspaceTenancy
-    },
+    }),
     db,
     ...defineEngine<TenantRef>({
       instanceGate: { tryShared: async () => true },

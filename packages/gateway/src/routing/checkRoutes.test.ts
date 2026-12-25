@@ -6,6 +6,7 @@ import { createWorkspace, listPages } from "../composition/composition.testUtils
 import { defineActions } from "../composition/defineActions";
 import { type ThresholdModule, defineThresholdModule } from "../composition/defineThresholdModule";
 import { routingProblems } from "./checkRoutes";
+import { apiVersions } from "./composedRoutes";
 import { type CollectedRouter, defineRouter, successStatuses } from "./defineRouter";
 
 const pageQuery = z.object({ page: z.coerce.number() });
@@ -30,7 +31,7 @@ describe("routingProblems", () => {
     const routes = [listRoute, { ...listRoute, action: other.list, path: "/b" }];
 
     expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([
-      'route "GET /v1/a/b" runs action "b.list", which module "a" does not declare'
+      `route "GET /${apiVersions[0]}/a/b" runs action "b.list", which module "a" does not declare`
     ]);
   });
 
@@ -38,7 +39,7 @@ describe("routingProblems", () => {
     "reports the path %j, which is outside the grammar",
     (path) => {
       expect(routingProblems(unchecked({ groups: [], routes: [{ ...listRoute, path }] }))).toContain(
-        `route "GET /v1/a${path}" has a path outside the path grammar`
+        `route "GET /${apiVersions[0]}/a${path}" has a path outside the path grammar`
       );
     }
   );
@@ -60,7 +61,7 @@ describe("routingProblems", () => {
     });
 
     expect(routingProblems(module)).toStrictEqual([
-      'route "GET /v1/a" runs action "a.create", which does more than read'
+      `route "GET /${apiVersions[0]}/a" runs action "a.create", which does more than read`
     ]);
   });
 
@@ -68,7 +69,7 @@ describe("routingProblems", () => {
     const routes = [{ ...listRoute, body: pageQuery }];
 
     expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([
-      'route "GET /v1/a" declares a body, which its method does not take'
+      `route "GET /${apiVersions[0]}/a" declares a body, which its method does not take`
     ]);
   });
 
@@ -76,7 +77,7 @@ describe("routingProblems", () => {
     const routes = [listRoute, { ...listRoute, method: "POST", query: pageQuery } as const];
 
     expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([
-      'route "POST /v1/a" has a query and no "input", so the query would be ignored'
+      `route "POST /${apiVersions[0]}/a" has a query and no "input", so the query would be ignored`
     ]);
   });
 
@@ -84,7 +85,7 @@ describe("routingProblems", () => {
     'reports one of "respond" and "response" without the other',
     (half) => {
       expect(routingProblems(unchecked({ groups: [], routes: [{ ...listRoute, ...half }] }))).toStrictEqual([
-        'route "GET /v1/a" needs both "respond" and "response"'
+        `route "GET /${apiVersions[0]}/a" needs both "respond" and "response"`
       ]);
     }
   );
@@ -94,7 +95,7 @@ describe("routingProblems", () => {
     const module = { ...unchecked({ groups: [], routes }), scopeKinds: ["instance", "workspace"] } as const;
 
     expect(routingProblems(module)).toStrictEqual([
-      'route "GET /v1/a" takes its target from param "workspaceId", which its path does not have'
+      `route "GET /${apiVersions[0]}/a" takes its target from param "workspaceId", which its path does not have`
     ]);
   });
 
@@ -112,7 +113,7 @@ describe("routingProblems", () => {
     });
 
     expect(routingProblems(module)).toStrictEqual([
-      'route "GET /v1/a/:workspaceId/:pageId" does not use param "pageId"'
+      `route "GET /${apiVersions[0]}/a/:workspaceId/:pageId" does not use param "pageId"`
     ]);
   });
 
@@ -130,7 +131,7 @@ describe("routingProblems", () => {
     });
 
     expect(routingProblems(module)).toStrictEqual([
-      `route "GET /v1/a/:id" takes its target from kind "${kind}", ${problem}`
+      `route "GET /${apiVersions[0]}/a/:id" takes its target from kind "${kind}", ${problem}`
     ]);
   });
 
@@ -144,14 +145,16 @@ describe("routingProblems", () => {
       scopeKinds: ["instance"]
     });
 
-    expect(routingProblems(module)).toStrictEqual(['route "GET /v1/a/:id/pages/:id" names param "id" twice']);
+    expect(routingProblems(module)).toStrictEqual([
+      `route "GET /${apiVersions[0]}/a/:id/pages/:id" names param "id" twice`
+    ]);
   });
 
   it("reports a request schema that JSON Schema cannot express", () => {
     const routes = [{ ...listRoute, query: z.object({ since: z.date() }) }];
 
     expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([
-      'route "GET /v1/a" has a query that JSON Schema cannot express: Date cannot be represented in JSON Schema'
+      `route "GET /${apiVersions[0]}/a" has a query that JSON Schema cannot express: Date cannot be represented in JSON Schema`
     ]);
   });
 
@@ -165,7 +168,7 @@ describe("routingProblems", () => {
     ];
 
     expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([
-      'route "GET /v1/a" has a response that JSON Schema cannot express: Transforms cannot be represented in JSON Schema'
+      `route "GET /${apiVersions[0]}/a" has a response that JSON Schema cannot express: Transforms cannot be represented in JSON Schema`
     ]);
   });
 
@@ -182,7 +185,7 @@ describe("routingProblems", () => {
     const query = z.object({ page: z.number().meta({ examples: ["first"] }) });
 
     expect(routingProblems(unchecked({ groups: [], routes: [{ ...listRoute, query }] }))).toStrictEqual([
-      'route "GET /v1/a" has a query with an example that its schema refuses at "page": Invalid input: expected number, received string'
+      `route "GET /${apiVersions[0]}/a" has a query with an example that its schema refuses at "page": Invalid input: expected number, received string`
     ]);
   });
 
@@ -191,7 +194,7 @@ describe("routingProblems", () => {
     const response = z.object({ done: z.stringbool().meta({ example: "yes" }) });
 
     expect(routingProblems(unchecked({ groups: [], routes: [{ ...listRoute, respond, response }] }))).toStrictEqual([
-      'route "GET /v1/a" has a response with an example that its schema refuses at "done": Invalid input: expected boolean, received string'
+      `route "GET /${apiVersions[0]}/a" has a response with an example that its schema refuses at "done": Invalid input: expected boolean, received string`
     ]);
   });
 

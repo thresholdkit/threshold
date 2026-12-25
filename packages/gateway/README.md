@@ -48,7 +48,7 @@ const tenancy = defineTenancy({ schema: z.null() });
 export const app = defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy });
 ```
 
-`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineThresholdComposition` returns what it was given, after it has checked it, with the `routes` of every module under their full paths. With no modules there is nothing more to check.
+`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineThresholdComposition` returns what it was given, after it has checked it, with two more members: [`access`](#routes-of-the-built-in-actions), the gateway's own actions, and `routes`, the routes of those actions and of every module under their full paths.
 
 ### Add an action
 
@@ -237,7 +237,7 @@ export const pages = defineThresholdModule({
 });
 ```
 
-This module serves `GET /v1/pages/:boardId` and `POST /v1/pages/:boardId`.
+This module serves `GET /pages/:boardId` and `POST /pages/:boardId`. A module's routes are under its name, and the gateway puts the API version before that: `routes` of the composition hold the full paths.
 
 Before you start:
 
@@ -493,6 +493,39 @@ await db.transaction().execute(async (tx) => {
 The scope kind `workspace` must be in the database already, as [a module adds it](#adding-scope-kinds-and-permissions). An instance role cannot have an owner. The function is for the roles that the app gives every new scope, and marks them as predefined. It checks no caller, and it does not check that a permission applies at the role's kind. A permission that does not apply there grants nothing.
 
 Write owned roles only after every replica runs a version that knows role owners, because an older one lets such a role grant wherever it is bound. The migration that added owners refuses to be reversed while a role has one.
+
+### Routes of the built-in actions
+
+The actions on keys, roles, role bindings and ownership are the gateway's own, so every composition has their routes, with or without modules. Paths are shown without the API version, which the gateway puts first, as for a module's routes.
+
+| Route                         | Action               |
+| ----------------------------- | -------------------- |
+| `GET /bindings`               | `bindings.list`      |
+| `POST /bindings`              | `bindings.grant`     |
+| `DELETE /bindings/:bindingId` | `bindings.revoke`    |
+| `GET /keys`                   | `keys.list`          |
+| `POST /keys`                  | `keys.create`        |
+| `POST /keys/revoke`           | `keys.revoke`        |
+| `POST /ownership/transfer`    | `ownership.transfer` |
+| `GET /roles`                  | `roles.list`         |
+| `POST /roles`                 | `roles.create`       |
+| `DELETE /roles/:roleId`       | `roles.delete`       |
+
+No path names a scope: the request gives its target beside the path. The body of a `POST` is the action's input, and a `DELETE` takes its input from the path. `keys.revoke` is a `POST` because it takes `takeOver`, and a revoked key stays stored.
+
+`access` of the composition holds the actions, so code takes a name, an input or an output schema from there instead of typing it:
+
+```ts
+await door.act({
+  action: app.access.keys.create.name,
+  credential: apiKey,
+  input: async () => ({ input: { name: "ci", roleId }, ok: true }),
+  requestId: randomUUID(),
+  target: null
+});
+```
+
+The catalog commands are not actions and have no route here.
 
 ### Manage roles
 
@@ -941,14 +974,14 @@ try {
 // The composition is invalid: more than one module is named "workspaces".
 ```
 
-The load-time messages are:
+The load-time messages are below. A message names a route by its full path, under the API version, which this list leaves out.
 
 - `the structure must list scope kind "instance" first`
 - `the structure has scope kind "work:space", which no request can name`
 - `more than one module is named "workspaces"`
 - `more than one action is named "workspaces.create"`
 - `more than one permission is named "workspaces:create"`, also for a built-in permission such as `keys:manage`
-- `more than one route is declared for "POST /v1/workspaces"`
+- `more than one route is declared for "POST /workspaces"`
 - `more than one migration track is named "workspaces"`, also for the built-in tracks `engine` and `gateway`
 - `more than one migration track uses the database schema "workspaces"`
 - `more than one module declares the owner of scope kind "workspace"`
@@ -960,22 +993,22 @@ The load-time messages are:
 - `module name "keys" is reserved for the gateway`
 - `action "keys.list" uses a name reserved for the gateway`
 - `action "pages.list" has a blank summary`
-- `route "GET /v1/pages" has a query with an example that its schema refuses at "limit": Invalid input: expected number, received string`
+- `route "GET /pages" has a query with an example that its schema refuses at "limit": Invalid input: expected number, received string`
 - `action "pages.list" of module "pages" has no route`
-- `route "GET /v1/pages" has an action output that JSON Schema cannot express: Date cannot be represented in JSON Schema`, and the same for `a query`, `a body`, `an action input` and `a response`
-- `route "GET /v1/pages" runs action "boards.list", which module "pages" does not declare`
-- `route "GET /v1/pages/All" has a path outside the path grammar`
+- `route "GET /pages" has an action output that JSON Schema cannot express: Date cannot be represented in JSON Schema`, and the same for `a query`, `a body`, `an action input` and `a response`
+- `route "GET /pages" runs action "boards.list", which module "pages" does not declare`
+- `route "GET /pages/All" has a path outside the path grammar`
 - `module "pages" groups routes at "/"`
-- `the params ":pageId" and ":id" are at one place, after "/v1/pages"`
-- `route "GET /v1/pages" runs action "pages.create", which does more than read`
-- `route "GET /v1/pages" declares a body, which its method does not take`
-- `route "POST /v1/pages" has a query and no "input", so the query would be ignored`
-- `route "GET /v1/pages" needs both "respond" and "response"`
-- `route "GET /v1/pages" takes its target from param "boardId", which its path does not have`
-- `route "GET /v1/pages/:boardId" does not use param "boardId"`
-- `route "GET /v1/pages/:id/cards/:id" names param "id" twice`
-- `route "GET /v1/pages/:boardId" takes its target from kind "board", which module "pages" does not list`
-- `route "GET /v1/pages/:id" takes its target from kind "instance", which has no id`
+- `the params ":pageId" and ":id" are at one place, after "/pages"`
+- `route "GET /pages" runs action "pages.create", which does more than read`
+- `route "GET /pages" declares a body, which its method does not take`
+- `route "POST /pages" has a query and no "input", so the query would be ignored`
+- `route "GET /pages" needs both "respond" and "response"`
+- `route "GET /pages" takes its target from param "boardId", which its path does not have`
+- `route "GET /pages/:boardId" does not use param "boardId"`
+- `route "GET /pages/:id/cards/:id" names param "id" twice`
+- `route "GET /pages/:boardId" takes its target from kind "board", which module "pages" does not list`
+- `route "GET /pages/:id" takes its target from kind "instance", which has no id`
 - `action "workspaces.create" needs permission "workspaces:create", which module "workspaces" does not declare`
 
 ## Requirements

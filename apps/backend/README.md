@@ -7,6 +7,7 @@ This app is private: it is never published to npm, and it does not start a serve
 ## What it does
 
 - `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineThresholdComposition` refuses a combination that does not fit.
+- With no modules, the composition's `routes` are those of the gateway's own actions on [keys, roles, role bindings and ownership](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#routes-of-the-built-in-actions). Nothing serves them yet.
 - `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
 - `src/tracks.ts` builds the migration tracks in the order they run: the engine's, the gateway's, then the track of each module in `modules`.
 - `src/defineAppDoor.ts` makes the app's [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request) from the composition, the tenancy and the engine.
@@ -30,7 +31,7 @@ const answer = await door.run({
 
 `db` is a Kysely handle that reaches the `gateway` schema. Give it and `pool` a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), and migrate and make the first owner with the owner's. `pool` is a pool from `createPool` in `@thresholdkit/postgres`, which the engine uses. The app opens and closes both.
 
-`door.act` runs a gateway action, such as `keys.create`, and `door.apply` applies migrations. Read all messages of an apply: its transaction runs while they are read. Before the commit, `apply` checks the caller again through `db`, so it needs a second connection while the first one holds the apply. If `db` and `pool` share connections, allow at least two.
+`door.act` runs a gateway action, such as `composition.access.keys.create.name`, and `door.apply` applies migrations. Read all messages of an apply: its transaction runs while they are read. Before the commit, `apply` checks the caller again through `db`, so it needs a second connection while the first one holds the apply. If `db` and `pool` share connections, allow at least two.
 
 ### Add a module to the composition
 
@@ -60,6 +61,7 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 apps/backend/
 ├── src/
 │   ├── composition.ts                        # the composition: modules, structure and tenancy
+│   ├── composition.test.ts                   # the routes of the composition
 │   ├── tenancy.ts                            # the tenancy declaration
 │   ├── tenancy.test.ts                       # a call keeps the app's null tenant
 │   ├── tracks.ts                             # the migration tracks, in run order

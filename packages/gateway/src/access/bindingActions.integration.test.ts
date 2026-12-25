@@ -9,6 +9,7 @@ import { ok } from "@thresholdkit/utilities";
 import { describe, expect, vi } from "vite-plus/test";
 
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
+import { defineThresholdComposition } from "../composition/defineThresholdComposition";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { clockTimestamp } from "../database/expressions/columnTypes";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
@@ -44,7 +45,7 @@ type TenantRef = z.output<typeof workspaceTenancy.schema>;
 // No binding action reaches the engine.
 const defineTestDoor = (db: Kysely<unknown>) =>
   defineDoor({
-    composition: { modules: [pages], structure: workspaces, tenancy: workspaceTenancy },
+    composition: defineThresholdComposition({ modules: [pages], structure: workspaces, tenancy: workspaceTenancy }),
     db,
     ...defineEngine<TenantRef>({
       instanceGate: { tryShared: async () => true },

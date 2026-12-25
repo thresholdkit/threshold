@@ -44,13 +44,13 @@ const startApp = async ({
     door.act({ action, credential, input: async () => ({ input, ok: true }), requestId: "request", target: null });
 
   const createViewerKey = async () => {
-    const listed = await act({ action: "roles.list", credential: ownerKey, input: {} });
+    const listed = await act({ action: composition.access.roles.list.name, credential: ownerKey, input: {} });
 
     assert(listed.ok && listed.result.ok);
 
     const { roles } = listedRolesSchema.parse(listed.result.output);
     const created = await act({
-      action: "keys.create",
+      action: composition.access.keys.create.name,
       credential: ownerKey,
       input: { name: "reader", roleId: roles.find(({ name }) => name === "viewer")?.id }
     });
@@ -60,7 +60,11 @@ const startApp = async ({
 
   // No seeded role holds `roles:manage`, so only an owner of the instance may do this.
   const createRole = ({ credential, name }: { credential: string; name: string }) =>
-    act({ action: "roles.create", credential, input: { name, permissions: [], scopeKind: "instance" } });
+    act({
+      action: composition.access.roles.create.name,
+      credential,
+      input: { name, permissions: [], scopeKind: "instance" }
+    });
 
   const readLedger = (credential: string) =>
     door.run({ command: { type: catalogCommands.ledger }, credential, requestId: "request", target: null });
@@ -92,7 +96,7 @@ const startApply = async ({ app, credential }: { app: App; credential: string })
 };
 
 const listedRoleNames = async ({ app, credential }: { app: App; credential: string }) => {
-  const answer = await app.act({ action: "roles.list", credential, input: {} });
+  const answer = await app.act({ action: composition.access.roles.list.name, credential, input: {} });
 
   assert(answer.ok && answer.result.ok);
 
@@ -103,7 +107,7 @@ const listedRoleNames = async ({ app, credential }: { app: App; credential: stri
 };
 
 const revokeBindingsOf = async ({ app, keyId }: { app: App; keyId: string }) => {
-  const answer = await app.act({ action: "bindings.list", credential: app.ownerKey, input: {} });
+  const answer = await app.act({ action: composition.access.bindings.list.name, credential: app.ownerKey, input: {} });
 
   assert(answer.ok && answer.result.ok);
 
@@ -112,7 +116,11 @@ const revokeBindingsOf = async ({ app, keyId }: { app: App; keyId: string }) => 
     .bindings.find(({ subject }) => subject === createKeySubject(keyId));
 
   expect(
-    await app.act({ action: "bindings.revoke", credential: app.ownerKey, input: { bindingId: binding?.id } })
+    await app.act({
+      action: composition.access.bindings.revoke.name,
+      credential: app.ownerKey,
+      input: { bindingId: binding?.id }
+    })
   ).toMatchObject(allowed);
 };
 
@@ -149,7 +157,7 @@ const waysToLoseAccess = [
 
       expect(
         await app.act({
-          action: "ownership.transfer",
+          action: composition.access.ownership.transfer.name,
           credential: app.ownerKey,
           input: { to: createKeySubject(successor.id) }
         })
@@ -217,7 +225,11 @@ describe("the app's Door", () => {
     const viewer = await app.createViewerKey();
 
     expect(
-      await app.act({ action: "keys.revoke", credential: app.ownerKey, input: { keyId: viewer.id } })
+      await app.act({
+        action: composition.access.keys.revoke.name,
+        credential: app.ownerKey,
+        input: { keyId: viewer.id }
+      })
     ).toMatchObject(allowed);
     expect(await app.readLedger(viewer.key)).toMatchObject({ code: "unauthenticated", ok: false });
   });
@@ -227,7 +239,7 @@ describe("the app's Door", () => {
 
     expect(
       await app.act({
-        action: "ownership.transfer",
+        action: composition.access.ownership.transfer.name,
         credential: app.ownerKey,
         input: { to: createKeySubject(successor.id) }
       })

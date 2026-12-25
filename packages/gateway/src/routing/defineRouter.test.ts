@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { defineThresholdComposition } from "../composition/defineThresholdComposition";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { apiVersions } from "./composedRoutes";
 import { defineRouter, type RouteDefinition } from "./defineRouter";
 import { pageActions } from "./defineRouter.testUtils";
 
@@ -117,8 +118,9 @@ it("lists every module's routes on the composition under the module's name, with
     tenancy: workspaceTenancy
   });
 
-  expect(routes).toStrictEqual([
-    { action: pageActions.list, method: "GET", path: "/v1/pages", query },
-    { action: pageActions.create, method: "POST", path: "/v1/pages/:workspaceId", target }
+  // The routes of the gateway's own actions are on the composition too.
+  expect(routes.filter(({ action }) => action.name.startsWith("pages."))).toStrictEqual([
+    { action: pageActions.list, method: "GET", path: `/${apiVersions[0]}/pages`, query },
+    { action: pageActions.create, method: "POST", path: `/${apiVersions[0]}/pages/:workspaceId`, target }
   ]);
 });

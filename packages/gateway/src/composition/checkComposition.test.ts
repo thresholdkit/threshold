@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
+import { apiVersions } from "../routing/composedRoutes";
 import { type CollectedRouter, defineRouter } from "../routing/defineRouter";
 import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
@@ -111,7 +112,7 @@ describe("checkComposition", () => {
     const route = { ...listRoute, input: () => ({ page: 1 }) };
 
     expect(problemsOf(unchecked({ groups: [], routes: [route, route] }))).toStrictEqual([
-      'more than one route is declared for "GET /v1/a"'
+      `more than one route is declared for "GET /${apiVersions[0]}/a"`
     ]);
   });
 
@@ -129,7 +130,9 @@ describe("checkComposition", () => {
       scopeKinds: ["instance"]
     });
 
-    expect(problemsOf(module)).toStrictEqual(['the params ":pageId" and ":id" are at one place, after "/v1/a"']);
+    expect(problemsOf(module)).toStrictEqual([
+      `the params ":pageId" and ":id" are at one place, after "/${apiVersions[0]}/a"`
+    ]);
   });
 
   it("reports a permission that is built in", () => {

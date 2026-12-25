@@ -5,6 +5,10 @@ import type { InstanceKind, Structure } from "../structure/defineStructure";
 import type { Tenancy } from "../tenancy/defineTenancy";
 import type { DefinedModule } from "./definedModule";
 
+import { type AccessActions, defineAccessActions } from "../access/accessActions";
+import { toAccessModules } from "../access/accessRouters";
+import { toOwnerStores } from "../authorization/authorizer";
+import { toPermissionCatalog } from "../authorization/permissionCatalog";
 import { routesOf } from "../routing/composedRoutes";
 import { checkComposition } from "./checkComposition";
 
@@ -28,8 +32,10 @@ type ModulesFit<Modules extends readonly DefinedModule[], Kind extends string> =
   : Refused<"a module uses a scope kind the structure does not have">;
 
 export type Composition<TenantRef, Kind extends string> = {
+  // The gateway's own actions on keys, roles, role bindings and ownership.
+  access: AccessActions;
   modules: readonly DefinedModule[];
-  // Every module's routes, with their full paths.
+  // The routes of the gateway's own actions and of every module, with their full paths.
   routes: readonly RouteDefinition[];
   structure: Structure<TenantRef, Kind>;
   tenancy: Tenancy<TenantRef>;
@@ -45,17 +51,25 @@ export const defineThresholdComposition = <
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenancyRef> & SameRef<StructureRef, TenancyRef>;
 }): {
+  access: AccessActions;
   modules: Modules;
   routes: readonly RouteDefinition[];
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenancyRef>;
 } => {
   const { modules, structure } = composition;
-  const problems = checkComposition({ modules, scopeKinds: structure.scopeKinds });
+  const access = defineAccessActions({
+    catalog: toPermissionCatalog({ modules, structure }),
+    membershipKind: structure.membershipKind,
+    owners: toOwnerStores(modules),
+    scopeKinds: structure.scopeKinds
+  });
+  const builtIn = toAccessModules(access);
+  const problems = checkComposition({ builtIn, modules, scopeKinds: structure.scopeKinds });
 
   if (problems.length > 0) {
     throw new TypeError(`The composition is invalid: ${problems.join("; ")}.`);
   }
 
-  return { ...composition, routes: modules.flatMap((module) => routesOf(module)) };
+  return { ...composition, access, routes: [...builtIn, ...modules].flatMap((module) => routesOf(module)) };
 };

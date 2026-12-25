@@ -6,8 +6,8 @@ import { defineKeyActions } from "./keyActions";
 import { defineOwnershipActions } from "./ownershipActions";
 import { defineRoleActions } from "./roleActions";
 
-// The gateway's own actions. Their names are reserved, so no module declares one. The sets share short names, so their
-// actions are listed, never spread into one object.
+// The gateway's own actions, built once for a composition. Their names are reserved, so no module declares one. Each set
+// is a member of its own, since the sets share short names.
 export const defineAccessActions = ({
   catalog,
   membershipKind,
@@ -18,9 +18,11 @@ export const defineAccessActions = ({
   membershipKind: string;
   owners: OwnerStores;
   scopeKinds: readonly string[];
-}) => [
-  ...Object.values(defineBindingActions({ catalog })),
-  ...Object.values(defineKeyActions({ catalog, owners, scopeKinds })),
-  ...Object.values(defineOwnershipActions({ membershipKind, owners, scopeKinds })),
-  ...Object.values(defineRoleActions({ catalog, membershipKind, scopeKinds }))
-];
+}) => ({
+  bindings: defineBindingActions({ catalog }),
+  keys: defineKeyActions({ catalog, owners, scopeKinds }),
+  ownership: defineOwnershipActions({ membershipKind, owners, scopeKinds }),
+  roles: defineRoleActions({ catalog, membershipKind, scopeKinds })
+});
+
+export type AccessActions = ReturnType<typeof defineAccessActions>;

@@ -4,48 +4,80 @@
 
 **Plans and entitlements as code.**
 
-Threshold decides what each of your customers can use: which features they get and how much of each they can consume. You define plans and limits in code, ship them from CI like any other change, and your app asks Threshold instead of hard-coding the rules.
-
-No more `if (plan === "pro")` scattered through your codebase.
+Threshold is being built to decide what each of your customers can use: which features they get and how much of each they can consume. The goal is that you define plans and limits in code, ship them from CI like any other change, and your app asks Threshold instead of hard-coding the rules. It cannot do that yet: [Status](#status) says what works today.
 
 ## Status
 
-Pre-1.0. The packages are published as prereleases under `@thresholdkit/*`. APIs will change until 1.0.
+Pre-1.0. APIs will change until 1.0. The packages are published as prereleases under `@thresholdkit/*`, except `server`, which is not published yet.
+
+What works today:
+
+- An app declares its tenants, scopes, modules, actions and routes, and Threshold checks that they fit together.
+- Every request is authenticated by an API key and authorized by permissions or ownership before it runs. Keys, roles, role bindings and ownership are managed the same way.
+- The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
+- A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
+- An instance starts from settings and secrets, and runs requests in the process that made it.
+
+What does not work yet:
+
+- **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
+- **No entitlement checks.** You cannot ask what a customer may use.
+- **No HTTP server.** Routes are declared, but nothing serves them.
+- **No CLI and no SDK.**
+- **No user sign-in.** Callers authenticate with API keys.
+
+## How the packages fit together
+
+An app declares its shape with `gateway` and starts it with `server`. Each package below uses only packages further down the list.
+
+1. [`server`](packages/server#readme) reads settings and secrets, and wires one instance.
+2. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
+3. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
+4. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
 
 ## Packages
 
-| Package                                                                                              | What it is for                                                                   | License       |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------- |
-| [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages             | MIT           |
-| [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Catalog reads, ledger reads and migration applies for an authorized caller       | AGPL-3.0-only |
-| [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Declares an app's tenants, scopes and modules, and checks that they fit together | AGPL-3.0-only |
-| [`@thresholdkit/lint`](https://www.npmjs.com/package/@thresholdkit/lint)                             | Oxlint plugin and shared lint configuration                                      | MIT           |
-| [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol) | Zod schemas and types for the migration apply protocol                           | MIT           |
-| [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks and tenant transactions              | AGPL-3.0-only |
-| [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                   | MIT           |
-| [`@thresholdkit/server`](packages/server#readme)                                                     | The settings of a server instance. Not published yet                             | AGPL-3.0-only |
-| [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                               | MIT           |
-| [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                     | MIT           |
+| Package                                                                                              | What it is for                                                                              | License       |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
+| [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages                        | MIT           |
+| [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Migration applies, ledger reads and catalog reads for an authorized caller                  | AGPL-3.0-only |
+| [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Declares an app and its routes, checks and runs requests, manages keys, roles and ownership | AGPL-3.0-only |
+| [`@thresholdkit/lint`](https://www.npmjs.com/package/@thresholdkit/lint)                             | Oxlint plugin and shared lint configuration                                                 | MIT           |
+| [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol) | Zod schemas and types for the migration apply protocol                                      | MIT           |
+| [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks, tenant transactions and row level security     | AGPL-3.0-only |
+| [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
+| [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance from settings and secrets. Not published yet                            | AGPL-3.0-only |
+| [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                                          | MIT           |
+| [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                                | MIT           |
 
 ## Why Threshold
 
-- **Your plans live in your repo.** Every change is a migration you review and merge. You always know what changed, when and why.
+The goals:
+
+- **Your plans live in your repo.** Every change is a migration you review and merge, so you know what changed, when and why.
 - **Mistakes break the build, not production.** Every migration is type-checked against your current plans before it runs.
-- **All or nothing.** A migration either applies completely or not at all. Try it with a dry run first.
+- **All or nothing.** A migration applies completely or not at all, and you can try it with a dry run first.
 - **One plan, any customer.** Rules change what a plan gives based on who the customer is, so you don't need a new plan for every variation.
-- **Every request is checked.** Nothing reaches the engine without passing authentication and permissions first.
+- **Every request is checked.** Nothing reaches your data without passing authentication and permissions first.
 - **Runs where you run.** One service on PostgreSQL, next to your app.
+
+Of these, every request is checked today, and applies are all or nothing with a dry run. The others are not built yet.
 
 ## Roadmap
 
-Still to come: the `threshold` CLI and a TypeScript SDK, where every migration is checked by the compiler before it reaches your data.
+Still to come, with no order or date promised:
+
+- operations that change the catalog, and catalog reads that return it;
+- entitlement and usage checks;
+- an HTTP server for the declared routes;
+- the `threshold` CLI and a TypeScript SDK, where every migration is checked by the compiler before it reaches your data.
 
 ## Repository layout
 
 | Path        | Contents                                                                |
 | ----------- | ----------------------------------------------------------------------- |
-| `apps/`     | Deployables built from the packages. Never published to npm             |
-| `packages/` | Libraries published to npm under `@thresholdkit/*`                      |
+| `apps/`     | Apps built from the packages. Never published to npm                    |
+| `packages/` | Libraries under `@thresholdkit/*`, published to npm except `server`     |
 | `tools/`    | Scripts for code generation, releases and test runs                     |
 | `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md) |
 

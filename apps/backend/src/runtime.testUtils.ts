@@ -2,6 +2,10 @@ import type { ApplyCommand } from "@thresholdkit/engine";
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 
 import { createPool } from "@thresholdkit/postgres";
+import { createSecrets, defineThreshold, readConfig, settingNames } from "@thresholdkit/server";
+import { assert } from "vite-plus/test";
+
+import { composition } from "./composition";
 
 const CHECKSUM_LENGTH = 64;
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
@@ -29,4 +33,28 @@ export const createTestPool = ({ database, host, password, port, user }: TestDat
   pool.on("error", () => undefined);
 
   return pool;
+};
+
+// The app's instance, from settings as an operator gives them. The caller closes it.
+export const startTestThreshold = async ({ database, host, password, port, user }: TestDatabase["connection"]) => {
+  const settings = readConfig({
+    [settingNames.databasePassword]: password,
+    [settingNames.databaseUrl]: `postgres://${user}@${host}:${port}/${database}`
+  });
+
+  assert(settings.ok);
+
+  const read = await createSecrets({
+    locations: { [settingNames.databasePassword]: settings.config.database.password },
+    onReadError: () => undefined
+  });
+
+  assert(read.ok);
+
+  return defineThreshold({
+    composition,
+    config: settings.config,
+    onPoolError: () => undefined,
+    secrets: read.secrets
+  });
 };

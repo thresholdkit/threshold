@@ -175,6 +175,27 @@ describe("prepareStorage", () => {
     expect(events).toStrictEqual([]);
   });
 
+  it.each<[string, () => ReturnType<typeof preflight>]>([
+    ["refuses the database", async () => ({ code: "ledger_mixed", ok: false, tracks: ["engine"] })],
+    [
+      "fails itself",
+      async () => {
+        throw new Error("connection lost");
+      }
+    ]
+  ])("reports the failed migration when the second look at the ledgers %s", async (_case, secondLook) => {
+    const cause = new Error("boom");
+    vi.mocked(migrateTracks).mockImplementation(async () => {
+      vi.mocked(preflight).mockImplementationOnce(secondLook);
+
+      return { cause, code: "track_migration_failed", ok: false, track: "engine" };
+    });
+
+    const result = await prepareStorage({ components: [engine], db, mode: reconcileModes.apply, scoping: null });
+
+    expect(result).toStrictEqual({ cause, code: "track_migration_failed", ok: false, tracks: ["engine"] });
+  });
+
   it("null scoping runs without a policy track or reconcile", async () => {
     await prepareStorage({ components: [engine, gateway], db, mode: reconcileModes.apply, scoping: null });
 

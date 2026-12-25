@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/postgres-testkit",
-  "version": "0.1.0-alpha.10",
+  "version": "0.1.0-alpha.11",
   "description": "Test helpers that create and drop throwaway PostgreSQL databases for Threshold integration tests.",
   "keywords": [
     "integration-tests",

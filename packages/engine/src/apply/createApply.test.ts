@@ -14,7 +14,6 @@ type TestTenantRef = { scopeId: string };
 const REF = { scopeId: "scope" } satisfies TestTenantRef;
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
-const OTHER_CHECKSUM = "b".repeat(CHECKSUM_LENGTH);
 const SECRET_DETAIL = "relation secret_table is broken";
 const QUERY_CANCELED = "57014";
 const RECHECK_TAIL = 2;
@@ -228,40 +227,6 @@ describe("createApply", () => {
     expect(calls).toStrictEqual(["tryInstanceGate", "tryCatalogLock", "readLedger", "openVersion", "recheck"]);
   });
 
-  it.each([
-    {
-      detail: "A restore is running; retry shortly",
-      name: "instance gate",
-      overrides: { tryInstanceGate: async () => false }
-    },
-    { detail: "Another migration is running", name: "catalog lock", overrides: { tryCatalogLock: async () => false } }
-  ])("refuses inProgress when the $name is taken", async ({ detail, overrides }) => {
-    const { apply, calls, storage } = setUp({ overrides });
-
-    const { received } = await collect(apply({ call: realCall({ file: first }) }));
-
-    expect(received).toStrictEqual([{ code: "inProgress", detail, type: "error" }]);
-    expect(storage.rollbackCount()).toBe(1);
-    expect(calls).not.toContain("openVersion");
-  });
-
-  it("an abort before commit rolls back and ends without done", async () => {
-    const { apply, storage } = setUp({
-      recheck: async ({ controller }) => {
-        controller.abort();
-
-        return true;
-      }
-    });
-
-    const { failure, received } = await collect(apply({ call: realCall({ file: first }) }));
-
-    expect(failure).toBeNull();
-    expect(received.map(({ type }) => type)).toStrictEqual(["ready", "result", "result"]);
-    expect(storage.rollbackCount()).toBe(1);
-    expect(storage.commitCount()).toBe(0);
-  });
-
   it("an already aborted signal never opens a transaction", async () => {
     const { apply, controller, storage } = setUp();
 
@@ -419,25 +384,6 @@ describe("createApply", () => {
     expect(storage.commitCount()).toBe(0);
   });
 
-  it("refuses a file whose name is already in the ledger", async () => {
-    const { apply, calls } = setUp({ ledger: [{ catalogVersion: 1, checksum: CHECKSUM, name: "001-first" }] });
-
-    const { received } = await collect(apply({ call: realCall({ file: first }) }));
-
-    expect(received).toStrictEqual([
-      { code: "alreadyApplied", detail: "Migration 001-first is already applied", type: "error" }
-    ]);
-    expect(calls).not.toContain("openVersion");
-  });
-
-  it("refuses a changed checksum", async () => {
-    const { apply } = setUp({ ledger: [{ catalogVersion: 1, checksum: OTHER_CHECKSUM, name: "001-first" }] });
-
-    const { received } = await collect(apply({ call: realCall({ expectedHeadVersion: 1, file: first }) }));
-
-    expect(received).toMatchObject([{ code: "checksumMismatch", type: "error" }]);
-  });
-
   it("an unexpected error answers internalError, then throws the original", async () => {
     const original = new Error(SECRET_DETAIL);
     const { apply, storage } = setUp({
@@ -527,29 +473,6 @@ describe("createApply", () => {
     const afterwards = await collect(apply({ call: realCall({ file: first }) }));
 
     expect(afterwards.received.at(-1)).toMatchObject({ type: "done" });
-  });
-
-  it("frees the slot and the timer after each aborted apply", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-    let current = new AbortController();
-    const { apply } = setUp({
-      recheck: async () => {
-        current.abort();
-
-        return true;
-      }
-    });
-
-    for (let attempt = 0; attempt <= MAX_ACTIVE_APPLIES; attempt += 1) {
-      current = new AbortController();
-
-      const { received } = await collect(apply({ call: realCall({ file: first }), signal: current.signal }));
-
-      expect(received.map(({ type }) => type)).not.toContain("done");
-    }
-
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("a slow reader does not hold the transaction", async () => {

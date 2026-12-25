@@ -51,11 +51,16 @@ export const createNamedRowPolicy = ({
   return sql`create policy ${sql.id(namedPolicyName(policy))} on ${sql.id(schema, table)} as permissive for ${sql.raw(command)} using (${using})${check}`;
 };
 
-// Postgres compares a varchar column as text, and prints the cast.
-const printedColumns: Record<Exclude<NamedType, typeof namedTypes.flag>, (column: string) => string> = {
-  bytea: (column) => column,
-  uuid: (column) => column,
-  varchar: (column) => `(${column})::text`
+// A column as Postgres prints it: the name of a keyword is in quotes.
+type PrintedColumn = { isText: boolean; name: string };
+
+export type PrintedColumns = ReadonlyMap<string, PrintedColumn>;
+
+// Postgres compares a varchar column as text, and prints the cast. A `text` column needs none.
+const printedValues: Record<Exclude<NamedType, typeof namedTypes.flag>, (column: PrintedColumn) => string> = {
+  bytea: ({ name }) => name,
+  uuid: ({ name }) => name,
+  varchar: ({ isText, name }) => (isText ? name : `(${name})::text`)
 };
 
 const printedAnyOfList = ({ named, schema, type, value }: { value: string; schema: string } & NamedCondition) => {
@@ -64,23 +69,20 @@ const printedAnyOfList = ({ named, schema, type, value }: { value: string; schem
   return `(${value} = ANY (( SELECT (current_setting('${namedSetting({ named, schema })}'::text))::${array} AS current_setting)::${array}))`;
 };
 
-// Each column's name as Postgres prints it, which for a keyword is in quotes.
-type PrintedNames = ReadonlyMap<string, string>;
-
 // The parts that Postgres joins with AND.
-const printedParts = ({ columnNames, condition, schema }: InSchema & { columnNames: PrintedNames }) => {
-  // A column that no table has keeps its name here, and its policy then matches nothing.
-  const printedName = (column: string) => columnNames.get(column) ?? column;
+const printedParts = ({ columns, condition, schema }: InSchema & { columns: PrintedColumns }) => {
+  // A column that the table does not have keeps its name here, and its policy then matches nothing.
+  const printedColumn = (column: string) => columns.get(column) ?? { isText: false, name: column };
 
   if (condition.type !== namedTypes.flag) {
-    const value = printedColumns[condition.type](printedName(condition.column));
+    const value = printedValues[condition.type](printedColumn(condition.column));
 
     return [printedAnyOfList({ ...condition, schema, value })];
   }
 
   const flag = printedAnyOfList({ ...condition, schema, value: "true" });
 
-  return condition.whereNull === null ? [flag] : [`(${printedName(condition.whereNull)} IS NULL)`, flag];
+  return condition.whereNull === null ? [flag] : [`(${printedColumn(condition.whereNull).name} IS NULL)`, flag];
 };
 
 // Postgres prints one list of ANDs, however the conditions were nested when written.
@@ -88,15 +90,15 @@ const printedAll = (parts: readonly string[]) => (parts.length === 1 ? parts.joi
 
 // How Postgres prints the conditions above when it lists policies.
 export const printedNamedRowPolicy = ({
-  columnNames,
+  columns,
   policy,
   schema
 }: {
-  columnNames: PrintedNames;
+  columns: PrintedColumns;
   policy: NamedRowPolicy;
   schema: string;
 }) => {
-  const using = printedParts({ columnNames, condition: policy, schema });
+  const using = printedParts({ columns, condition: policy, schema });
   const { writesAlsoMatch } = policy;
 
   return {
@@ -106,7 +108,7 @@ export const printedNamedRowPolicy = ({
         ? null
         : printedAll([
             ...using,
-            ...writesAlsoMatch.flatMap((condition) => printedParts({ columnNames, condition, schema }))
+            ...writesAlsoMatch.flatMap((condition) => printedParts({ columns, condition, schema }))
           ])
   };
 };

@@ -359,7 +359,7 @@ The Door's `act` runs three role actions of the gateway. No module declares them
 
 `roles:manage` applies at the instance and at the structure's `membershipKind`, the kind of scope that a new owner must already belong to. It may be the instance itself. A role of that kind which already stores `roles:manage` was ignored until now and starts to grant it, so check such roles before upgrading.
 
-`roles.create` makes an instance role at the instance, and a role of any other kind at the membership scope, which then owns it. When the membership kind is the instance, such a role has no owner. A creator gives only permissions that it holds at the target. An owner of the target, or of a scope that contains it, may give every permission that applies at the role's kind. A role cannot be changed after it is created. A name has 1 to 64 characters, with no control or format character and no space at either end.
+`roles.create` makes an instance role at the instance, and a role of any other kind at the membership scope, which then owns it. When the membership kind is the instance, such a role has no owner. A creator gives only permissions that it holds at the target. An owner of the target, or of a scope that contains it, may give every permission that applies at the role's kind. A role cannot be changed after it is created. A name has 1 to 64 characters, with no control or format character, no unpaired surrogate and no space at either end.
 
 `roles.delete` deletes only a role that the target owns, or at the instance a role without an owner. A predefined role can be deleted too.
 
@@ -425,7 +425,7 @@ The Door's `act` runs three key actions, which no module declares.
 | `keys.list`   | `{}`                           | holder of `keys:manage`                       | returns the `keys` bound at exactly the target |
 | `keys.revoke` | `{ keyId }`                    | open, with the rules below                    | revokes a key                                  |
 
-`keys.create` returns the key's `id` and the `key` itself. This is the only time the key can be read: the gateway stores its hash and its last four characters. Do not log the output. The role and the caller's permissions are checked as in [`bindings.grant`](#manage-role-bindings), and the key and its binding are written together, or not at all. A name has 1 to 100 characters, with no control or format character and no space at either end. `expiresAt` is a UTC time such as `2030-01-01T00:00:00Z`, judged on the database's clock. Without it the key does not expire. A key that expires can make a key that lives longer.
+`keys.create` returns the key's `id` and the `key` itself. This is the only time the key can be read: the gateway stores its hash and its last four characters. Do not log the output. The role and the caller's permissions are checked as in [`bindings.grant`](#manage-role-bindings), and the key and its binding are written together, or not at all. A name has 1 to 100 characters, with no control or format character, no unpaired surrogate and no space at either end. `expiresAt` is a UTC time such as `2030-01-01T00:00:00Z`, judged on the database's clock. Without it the key does not expire. A key that expires can make a key that lives longer.
 
 `keys.list` returns each key's `id`, `name`, `lastFour`, `createdAt`, `expiresAt` and `revokedAt`, revoked keys too, and has no pages. `lastFour` is null for a key that the gateway did not make.
 
@@ -813,6 +813,8 @@ The load-time messages are:
 ## Integration tests
 
 The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL, the last two with a login that does not own the tables. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container.
+
+`callerReader.benchmark.ts` times the caller lookup among 100 and among 100,000 keys: run `vp run test:benchmark`.
 
 ## Related packages
 

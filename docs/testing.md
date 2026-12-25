@@ -1,6 +1,6 @@
 # Testing
 
-Read this before adding, moving or deleting a test.
+Read this before adding, moving or deleting a test or a benchmark.
 
 ## Test every business case
 
@@ -40,6 +40,7 @@ The goal is that every business scenario and its edge cases are covered, not tha
 | L2 Unit        | One module or a few, with ports faked                                    | `*.test.ts`, `*.test.tsx`                                                                 | `vp test`                 |
 | L3 Integration | Queries and business behaviour on PostgreSQL, and what mocks cannot show | `*.integration.test.ts`                                                                   | `vp run test:integration` |
 | L4 End to end  | A published command against a real host and database                     | `*.e2e.test.ts`                                                                           | no runner yet             |
+| Benchmark      | How long a behaviour takes at a realistic size                           | `*.benchmark.ts`                                                                          | `vp run test:benchmark`   |
 
 ## Where tests live
 
@@ -47,6 +48,16 @@ The goal is that every business scenario and its edge cases are covered, not tha
 - Helpers shared by tests in one folder: `foo.testUtils.ts`. Helpers for several folders, files whose name the code under test fixes, or a whole helper subsystem: `testing/`. Only tests or the test runner import them.
 - A test of a package as a whole (build, packed install, exports) sits beside the module it exercises.
 - Test-only files are not part of build output. A new test suffix needs the build config, the test `exclude` in `vite.config.ts`, `knip.json` and lint rules updated in the same change.
+
+## Benchmarks
+
+- Measure a business operation at sizes a customer can reach, such as a request's caller lookup among 100 and among 100,000 keys. Open each file with a short comment on what it measures and what the numbers should show.
+- A benchmark proves no behaviour and never replaces a test.
+- No unit or integration test asserts a time limit.
+- CI neither runs benchmarks nor passes or fails on a number: machines are too noisy. Compare before and after a change on the same machine.
+- When a change is made for speed, its pull request states the benchmark's numbers.
+- Write them with Vitest's `bench`, as in [`callerReader.benchmark.ts`](../packages/gateway/src/identity/callerReader.benchmark.ts). To compare a change, run `SAVE_BENCHMARK=true vp run test:benchmark` before it: the results are saved under `.vitest/benchmarks/`, which git ignores. A later `vp run test:benchmark` shows them beside the new ones.
+- The run starts the same PostgreSQL as the integration tests, with `fsync=off`, so write timings are only relative to each other. Files run one after another.
 
 ## Doubles
 

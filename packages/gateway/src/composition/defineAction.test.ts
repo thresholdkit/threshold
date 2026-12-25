@@ -25,7 +25,8 @@ const createDoubling = () => {
     input: z.object({ page: z.coerce.number() }),
     output: z.number(),
     policy: { list: true },
-    run
+    run,
+    summary: "A test action."
   });
 
   return { action, run };
@@ -56,7 +57,8 @@ const createReading = (output: unknown) =>
     output: z.object({ name: z.string() }),
     policy: { list: true },
     // A row read from a table can hold more than the schema declares, or something else.
-    run: async () => ok({ output: output as { name: string } })
+    run: async () => ok({ output: output as { name: string } }),
+    summary: "A test action."
   });
 
 it("returns only what the output schema declares", async () => {

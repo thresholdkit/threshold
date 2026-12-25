@@ -5,6 +5,7 @@ import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { routesOf } from "./composedRoutes";
 import { ROOT_PATH, routeMethods, type RouteDefinition } from "./defineRouter";
+import { documentedSchemaProblems, schemaSides } from "./documentedSchema";
 
 // "/", or segments of lowercase letters, digits and hyphens, or ":name".
 const routePath = /^(?:\/|(?:\/(?::[A-Za-z][A-Za-z0-9]*|[a-z0-9-]+))+)$/u;
@@ -36,19 +37,43 @@ const paramsOf = (path: string) =>
 const unusedParams = ({ input, path, target }: RouteDefinition) =>
   input ? [] : paramsOf(path).filter((param) => param !== target?.param);
 
+const takesNoBody = ({ method }: RouteDefinition) => method === routeMethods.get || method === routeMethods.delete;
+
+// The schemas of a route that an API document shows. An action's input behind `input` is not one of them.
+const documentedSchemas = (route: RouteDefinition) => {
+  const { action, body, input, query, response } = route;
+  const actionInput = input || takesNoBody(route) ? undefined : { schema: action.input, what: "an action input" };
+
+  return [
+    { schema: query, side: schemaSides.request, what: "a query" } as const,
+    { side: schemaSides.request, ...(body ? { schema: body, what: "a body" } : actionInput) } as const,
+    {
+      side: schemaSides.answer,
+      ...(response ? { schema: response, what: "a response" } : { schema: action.output, what: "an action output" })
+    } as const
+  ];
+};
+
+const schemaProblems = (route: RouteDefinition) =>
+  documentedSchemas(route).flatMap(({ schema, side, what }) =>
+    schema
+      ? documentedSchemaProblems({ schema, side }).map(
+          (problem) => `route "${nameOfRoute(route)}" has ${what} ${problem}`
+        )
+      : []
+  );
+
 const routeProblems = (route: RouteDefinition): readonly string[] => {
   const { action, body, input, method, path, query, respond, response, target } = route;
   const name = nameOfRoute(route);
-  const takesNoBody = method === routeMethods.get || method === routeMethods.delete;
-
   return [
     ...(routePath.test(path) ? [] : [`route "${name}" has a path outside the path grammar`]),
     ...(method === routeMethods.get && action.class !== actionClasses.read
       ? [`route "${name}" runs action "${action.name}", which does more than read`]
       : []),
-    ...(takesNoBody && body ? [`route "${name}" declares a body, which its method does not take`] : []),
+    ...(takesNoBody(route) && body ? [`route "${name}" declares a body, which its method does not take`] : []),
     // A route without a body passes its query on, and whether that fits the action only the types can tell.
-    ...(!takesNoBody && query && !input
+    ...(!takesNoBody(route) && query && !input
       ? [`route "${name}" has a query and no "input", so the query would be ignored`]
       : []),
     ...(Boolean(respond) === Boolean(response) ? [] : [`route "${name}" needs both "respond" and "response"`]),
@@ -56,7 +81,8 @@ const routeProblems = (route: RouteDefinition): readonly string[] => {
       ? [`route "${name}" takes its target from param "${target.param}", which its path does not have`]
       : []),
     ...repeated(paramsOf(path)).map((param) => `route "${name}" names param "${param}" twice`),
-    ...unusedParams(route).map((param) => `route "${name}" does not use param "${param}"`)
+    ...unusedParams(route).map((param) => `route "${name}" does not use param "${param}"`),
+    ...schemaProblems(route)
   ];
 };
 

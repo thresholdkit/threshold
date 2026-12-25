@@ -61,6 +61,9 @@ const moduleProblems = ({
     ...actions.flatMap((action) =>
       isReservedActionName(action.name) ? [`action "${action.name}" uses a name reserved for the gateway`] : []
     ),
+    ...actions.flatMap(({ name: action, summary }) =>
+      summary.trim() === "" ? [`action "${action}" has a blank summary`] : []
+    ),
     ...routingProblems(module),
     ...actions.flatMap(({ name: action, policy }) =>
       "permission" in policy && !isPermissionDeclared({ module, permission: policy.permission })

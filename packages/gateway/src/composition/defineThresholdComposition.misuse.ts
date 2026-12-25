@@ -128,7 +128,8 @@ defineAction({
   output: z.object({ id: z.string() }),
   policy: { list: true },
   // @ts-expect-error an output that does not fit the schema
-  run: async () => ok({ output: { id: 1 } })
+  run: async () => ok({ output: { id: 1 } }),
+  summary: "A test action."
 });
 export const transferOutsideTransaction = () =>
   // @ts-expect-error a plain connection is not a transaction

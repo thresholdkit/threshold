@@ -85,7 +85,8 @@ const createFixture = ({
       contexts.push(context);
 
       return input.name === "taken" ? nook({ code: "conflict" }) : ok({ output: input.name });
-    }
+    },
+    summary: "A test action."
   });
   const actions = defineActions({ actions: { read }, commands: createCommands("pages", ["read"]) });
   const pages = defineThresholdModule({

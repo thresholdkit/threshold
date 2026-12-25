@@ -4,7 +4,8 @@
 
 - Keep request handling thin; use services.
 - Use canonical REST URLs.
-- Use OpenAPI 3.1.0 with `@hono/zod-openapi`. Prefer `z.strictObject`, and mark fields `readOnly` or `writeOnly`.
+- Describe a field with `.meta({ description, examples })` from plain zod. The API document is made from the routes with `z.toJSONSchema`, so take no OpenAPI flavour of zod.
+- Prefer `z.strictObject`, and mark fields `readOnly` or `writeOnly` through `.meta`.
 - Reuse existing shared constants and schemas before writing new ones.
 - Change the database only through migrations: see [database.md](database.md).
 - Actions, permissions and other names are declared once and never typed again as strings: see [names-in-code.md](names-in-code.md).

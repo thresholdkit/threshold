@@ -59,11 +59,15 @@ export type ActionDef<
   Input extends z.core.$ZodType = z.core.$ZodType,
   Output extends z.core.$ZodType = z.core.$ZodType
 > = {
+  /** What the action does to the data. A `GET` route runs only a `read` action. */
   class: ActionClass;
   input: Input;
   output: Output;
+  /** Who may run the action: a caller with a permission, an owner, or any caller that an open `list` admits. */
   policy: Policy<Permission>;
   run: (a: { context: ActionContext; input: unknown }) => Promise<ActionOutput<unknown>>;
+  /** One line saying what the action does, for people who read an API document. It cannot be blank. */
+  summary: string;
 };
 
 // An action under its full name, which `defineActions` takes from the command.
@@ -82,8 +86,11 @@ export const defineAction = <
   run,
   ...action
 }: Omit<ActionDef<Permission>, "input" | "output" | "run"> & {
+  /** The schema of what the action takes. `run` gets its parsed value. */
   input: Input;
+  /** The schema of what the action answers a success with. Only what it declares is given back. */
   output: Output;
+  /** What the action does. It is called with input that has passed `input`. */
   run: (a: { context: ActionContext; input: z.output<Input> }) => Promise<ActionOutput<z.input<Output>>>;
 }): ActionDef<NoInfer<Permission>, NoInfer<Input>, NoInfer<Output>> => ({
   ...action,

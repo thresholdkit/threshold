@@ -19,6 +19,9 @@ export const createKeySubject = (id: string): `${typeof subjectPrefixes.key}${st
 export const createUserSubject = (id: string): `${typeof subjectPrefixes.user}${string}` =>
   `${subjectPrefixes.user}${id}`;
 
+// What an API document shows as a subject. No key has this id.
+export const EXAMPLE_SUBJECT = createKeySubject("00000000-0000-0000-0000-000000000000");
+
 // They tell the two kinds of subject apart, by the prefix alone: `subjectSchema` is what validates one.
 export const isKeySubject = isMatching(P.string.startsWith(subjectPrefixes.key));
 

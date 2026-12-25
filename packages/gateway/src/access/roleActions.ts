@@ -24,18 +24,26 @@ const roleCommands = createCommands(reservedName.roles, ["create", "delete", "li
 
 const createInput = z.strictObject({
   name: defineNameSchema(ROLE_NAME_LENGTH),
-  permissions: z.array(z.string()).transform(unique),
-  scopeKind: z.string()
+  permissions: z
+    .array(z.string())
+    .transform(unique)
+    .meta({ description: "The permissions that the role grants.", examples: [[accessPermissions.catalogRead]] }),
+  scopeKind: z
+    .string()
+    .meta({ description: "The kind of scope that the role can be bound at.", examples: [INSTANCE_KIND] })
 });
 const createOutput = z.object({ id: z.string() });
 const listInput = z.strictObject({});
 const listedRole = z.object({
   id: z.string(),
   name: z.string(),
-  ownerScope: z.object({ id: z.string(), kind: z.string() }).nullable(),
+  ownerScope: z
+    .object({ id: z.string(), kind: z.string() })
+    .nullable()
+    .meta({ description: "The scope that owns the role, or null for a role that no scope owns." }),
   permissions: z.array(z.string()),
-  predefined: z.boolean(),
-  scopeKind: z.string()
+  predefined: z.boolean().meta({ description: "Whether the role came with the app, not from a request." }),
+  scopeKind: z.string().meta({ description: "The kind of scope that the role can be bound at." })
 });
 const listOutput = z.object({ roles: z.array(listedRole) });
 const deleteInput = z.strictObject({ roleId: z.guid() });
@@ -79,7 +87,8 @@ export const defineRoleActions = ({
           });
 
           return inserted.ok ? ok({ output: { id: inserted.id } }) : inserted;
-        }
+        },
+        summary: "Creates a role for a scope kind."
       }),
       delete: defineAction({
         class: actionClasses.management,
@@ -94,7 +103,8 @@ export const defineRoleActions = ({
           });
 
           return deleted.ok ? ok({ output: {} }) : deleted;
-        }
+        },
+        summary: "Deletes a role that the scope owns."
       }),
       list: defineAction({
         class: actionClasses.read,
@@ -112,7 +122,8 @@ export const defineRoleActions = ({
           const roles = await listRoles({ db: context.db, ownerScopes, scopeKinds, withInstanceRoles });
 
           return ok({ output: { roles } });
-        }
+        },
+        summary: "Lists the roles of a scope and of the scopes that contain it."
       })
     },
     commands: roleCommands

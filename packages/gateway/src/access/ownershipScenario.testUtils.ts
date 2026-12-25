@@ -282,7 +282,8 @@ const defineCreate = ({ pauses, policy }: { pauses: Pauses; policy: Policy<typeo
       });
 
       return created.ok ? ok({ output: {} }) : created;
-    }
+    },
+    summary: "A test action."
   });
 
 const defineScopeActions = (pauses: Pauses) =>

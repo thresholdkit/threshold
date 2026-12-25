@@ -146,4 +146,81 @@ describe("routingProblems", () => {
 
     expect(routingProblems(module)).toStrictEqual(['route "GET /v1/a/:id/pages/:id" names param "id" twice']);
   });
+
+  it("reports a request schema that JSON Schema cannot express", () => {
+    const routes = [{ ...listRoute, query: z.object({ since: z.date() }) }];
+
+    expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([
+      'route "GET /v1/a" has a query that JSON Schema cannot express: Date cannot be represented in JSON Schema'
+    ]);
+  });
+
+  it("reports a response schema that JSON Schema cannot express", () => {
+    const routes = [
+      {
+        ...listRoute,
+        respond: () => ({ body: "", status: successStatuses.ok }),
+        response: z.string().transform((text) => text.length)
+      }
+    ];
+
+    expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([
+      'route "GET /v1/a" has a response that JSON Schema cannot express: Transforms cannot be represented in JSON Schema'
+    ]);
+  });
+
+  it('allows an action input behind "input" that JSON Schema cannot express', () => {
+    const dated = { ...createWorkspace, input: z.object({ since: z.date() }), name: "a.list" };
+    const route = { action: dated, input: () => ({ since: new Date(0) }), method: "POST", path: "/" } as const;
+
+    expect(
+      routingProblems({ actions: { list: dated }, name: "a", router: { groups: [], routes: [route] }, scopeKinds: [] })
+    ).toStrictEqual([]);
+  });
+
+  it("reports an example that a request schema refuses, also inside it", () => {
+    const query = z.object({ page: z.number().meta({ examples: ["first"] }) });
+
+    expect(routingProblems(unchecked({ groups: [], routes: [{ ...listRoute, query }] }))).toStrictEqual([
+      'route "GET /v1/a" has a query with an example that its schema refuses at "page": Invalid input: expected number, received string'
+    ]);
+  });
+
+  it("reports an example that is not what a response holds", () => {
+    const respond = () => ({ body: true, status: successStatuses.ok });
+    const response = z.object({ done: z.stringbool().meta({ example: "yes" }) });
+
+    expect(routingProblems(unchecked({ groups: [], routes: [{ ...listRoute, respond, response }] }))).toStrictEqual([
+      'route "GET /v1/a" has a response with an example that its schema refuses at "done": Invalid input: expected boolean, received string'
+    ]);
+  });
+
+  it("sees the example of a stringbool in a request, which its JSON Schema drops", () => {
+    const query = z.object({ archived: z.stringbool().meta({ examples: ["maybe"] }) });
+
+    expect(routingProblems(unchecked({ groups: [], routes: [{ ...listRoute, query }] }))).toStrictEqual([
+      expect.stringContaining('has a query with an example that its schema refuses at "archived": ')
+    ]);
+  });
+
+  it("accepts examples that fit: what a request sends and what a response holds", () => {
+    const query = z.object({ archived: z.stringbool().meta({ examples: ["yes"] }) });
+    const respond = () => ({ body: true, status: successStatuses.ok });
+    const response = z
+      .object({ done: z.stringbool().meta({ examples: [true] }) })
+      .meta({ examples: [{ done: false }] });
+    const routes = [{ ...listRoute, query, respond, response }];
+
+    expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([]);
+  });
+
+  it("leaves an example behind an async check unchecked, also one that rejects", () => {
+    const page = z
+      .string()
+      .refine(async () => Promise.reject(new Error("no database yet")))
+      .meta({ examples: ["1"] });
+    const routes = [{ ...listRoute, query: z.object({ page }) }];
+
+    expect(routingProblems(unchecked({ groups: [], routes }))).toStrictEqual([]);
+  });
 });

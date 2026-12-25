@@ -19,6 +19,15 @@ export const extra = defineActions({
   commands: pageCommands
 });
 
+// @ts-expect-error an action says what it does
+defineAction({
+  class: "read",
+  input: z.object({}),
+  output: z.object({}),
+  policy: { list: true },
+  run: async () => ok({ output: {} })
+});
+
 const pages = defineActions({ actions: { create: createWorkspace, list: listPages }, commands: pageCommands });
 
 // @ts-expect-error there is no such action
@@ -29,7 +38,8 @@ const archive = defineAction({
   input: z.object({}),
   output: z.object({}),
   policy: { permission: "pages:archive" },
-  run: async () => ok({ output: {} })
+  run: async () => ok({ output: {} }),
+  summary: "A test action."
 });
 const archiving = defineActions({ actions: { create: archive, list: listPages }, commands: pageCommands });
 

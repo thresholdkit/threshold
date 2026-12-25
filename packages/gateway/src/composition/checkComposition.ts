@@ -5,6 +5,7 @@ import type { ThresholdModule } from "./defineThresholdModule";
 
 import { accessPermissions } from "../authorization/permissions";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
+import { isNameableKind } from "../requests/targetScope";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { reservedNames } from "./reservedNames";
 
@@ -141,8 +142,11 @@ export const checkComposition = ({
   const orderProblems =
     scopeKinds[0] === INSTANCE_KIND ? [] : [`the structure must list scope kind "${INSTANCE_KIND}" first`];
 
+  const unnameable = scopeKinds.filter((kind) => !isNameableKind(kind));
+
   return [
     ...orderProblems,
+    ...unnameable.map((kind) => `the structure has scope kind "${kind}", which no request can name`),
     ...duplicates,
     ...unowned.map((kind) => `no module declares the owner of scope kind "${kind}"`),
     ...modules.flatMap((module) => moduleProblems({ module, scopeKinds }))

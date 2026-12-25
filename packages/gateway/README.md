@@ -200,7 +200,7 @@ A request that passes returns `ok`, the `notices` of the admission checks and th
 
 A scope kind is a level inside the instance, such as `workspace`. Add it to the structure. The structure's `resolve` turns each scope into a chain and a target. The chain starts with the scope itself and ends with the instance. The target says what a request acts on. The id that `resolve` receives may be any text a request sent: `resolve` checks it and puts the id as stored into the chain, because bindings and owners are matched against the scope's kind and id.
 
-List the scope kinds outermost first, so `instance` comes first.
+List the scope kinds outermost first, so `instance` comes first. A kind has at least one character, and no `:` or white space: a request names a scope as `<kind>:<id>`.
 
 Let the server make a random UUID for each scope, and never take one from a request.
 
@@ -785,6 +785,7 @@ try {
 The load-time messages are:
 
 - `the structure must list scope kind "instance" first`
+- `the structure has scope kind "work:space", which no request can name`
 - `more than one module is named "workspaces"`
 - `more than one action is named "workspaces.create"`
 - `more than one permission is named "workspaces:create"`, also for a built-in permission such as `keys:manage`

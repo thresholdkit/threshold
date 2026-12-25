@@ -13,6 +13,23 @@ import { protectNamedRows } from "./protectNamedRows";
 
 const table = (name: string) => sql.id(BOARDS_SCHEMA, name);
 
+// Postgres cannot alter a policy into a restrictive one, so this drops it and creates it again with its own expressions.
+const makeBoardPolicyRestrictive = sql`
+  do $$
+  declare found record;
+  begin
+    select qual, with_check into found from pg_policies
+      where schemaname = '${sql.raw(BOARDS_SCHEMA)}' and policyname = 'named_board_ids';
+    drop policy named_board_ids on ${table("boards")};
+    execute format(
+      'create policy named_board_ids on ${table("boards")} as restrictive using (%s) with check (%s)',
+      found.qual,
+      found.with_check
+    );
+  end
+  $$
+`;
+
 const KEYWORDS_SCHEMA = "keywords";
 
 // Every column here is a word that Postgres prints in quotes.
@@ -164,7 +181,11 @@ describe("a start of a track with named rows", () => {
     ["a table is not in the list", sql`create table ${table("drafts")} (id uuid)`],
     ["an unlisted table has the name of an inherited key", sql`create table ${table("constructor")} (id uuid)`],
     ["a listed table does not exist", sql`drop table ${table("settings")}`],
-    ["there is a view", sql`create view ${table("listing")} as select 1 as one`]
+    ["there is a view", sql`create view ${table("listing")} as select 1 as one`],
+    ["there is a materialized view", sql`create materialized view ${table("listing")} as select 1 as one`],
+    ["there is a partitioned table", sql`create table ${table("events")} (id uuid) partition by list (id)`],
+    ["a policy applies to one role only", sql`alter policy named_board_ids on ${table("boards")} to pg_monitor`],
+    ["a policy is restrictive", makeBoardPolicyRestrictive]
   ])("is refused when %s, and repairs nothing", async ([_case, change], { owner }) => {
     await change.execute(owner);
 

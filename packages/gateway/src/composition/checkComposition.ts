@@ -1,11 +1,12 @@
 import { ENGINE_SCHEMA } from "@thresholdkit/engine";
-import { unique } from "@thresholdkit/utilities";
 
 import type { ThresholdModule } from "./defineThresholdModule";
 
 import { accessPermissions } from "../authorization/permissions";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { isNameableKind } from "../requests/targetScope";
+import { paramNameProblems, routeNamesOf, routingProblems } from "../routing/checkRoutes";
+import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { reservedNames } from "./reservedNames";
 
@@ -13,13 +14,8 @@ const builtInTracks = ["engine", "gateway"];
 const builtInSchemas = [ENGINE_SCHEMA, GATEWAY_SCHEMA];
 const builtInPermissions: ReadonlySet<string> = new Set(Object.values(accessPermissions));
 
-const repeated = (names: readonly string[]) => unique(names.filter((name, index) => names.indexOf(name) !== index));
-
 const isReservedActionName = (action: string) =>
   action.includes(".") && reservedNames.has(action.slice(0, action.indexOf(".")));
-
-const isWithinModulePath = ({ name, path }: { name: string; path: string }) =>
-  path === `/v1/${name}` || path.startsWith(`/v1/${name}/`);
 
 const isPermissionDeclared = ({ module, permission }: { module: ThresholdModule; permission: string }) =>
   builtInPermissions.has(permission) || Object.hasOwn(module.permissions ?? {}, permission);
@@ -57,25 +53,15 @@ const moduleProblems = ({
   module: ThresholdModule;
   scopeKinds: readonly string[];
 }): readonly string[] => {
-  const { name, routes = [] } = module;
+  const { name } = module;
   const actions = actionsOf(module);
-  const actionNames: ReadonlySet<string> = new Set(actions.map((action) => action.name));
 
   return [
     ...(reservedNames.has(name) ? [`module name "${name}" is reserved for the gateway`] : []),
     ...actions.flatMap((action) =>
       isReservedActionName(action.name) ? [`action "${action.name}" uses a name reserved for the gateway`] : []
     ),
-    ...routes.flatMap(({ method, path }) =>
-      isWithinModulePath({ name, path })
-        ? []
-        : [`route "${method} ${path}" of module "${name}" is outside "/v1/${name}"`]
-    ),
-    ...routes.flatMap(({ action, method, path }) =>
-      actionNames.has(action)
-        ? []
-        : [`route "${method} ${path}" uses action "${action}", which module "${name}" does not declare`]
-    ),
+    ...routingProblems(module),
     ...actions.flatMap(({ name: action, policy }) =>
       "permission" in policy && !isPermissionDeclared({ module, permission: policy.permission })
         ? [`action "${action}" needs permission "${policy.permission}", which module "${name}" does not declare`]
@@ -128,7 +114,7 @@ export const checkComposition = ({
     }),
     ...duplicatesOf({
       messageOf: (route) => `more than one route is declared for "${route}"`,
-      names: modules.flatMap(({ routes = [] }) => routes.map(({ method, path }) => `${method} ${path}`))
+      names: routeNamesOf(modules)
     }),
     ...duplicatesOf({
       messageOf: (name) => `more than one migration track is named "${name}"`,
@@ -151,6 +137,7 @@ export const checkComposition = ({
     ...orderProblems,
     ...unnameable.map((kind) => `the structure has scope kind "${kind}", which no request can name`),
     ...duplicates,
+    ...paramNameProblems(modules),
     ...unowned.map((kind) => `no module declares the owner of scope kind "${kind}"`),
     ...modules.flatMap((module) => moduleProblems({ module, scopeKinds }))
   ];

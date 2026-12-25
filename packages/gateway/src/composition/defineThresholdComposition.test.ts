@@ -3,6 +3,7 @@ import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { defineRouter } from "../routing/defineRouter";
 import { instanceOnly } from "../structure/instanceOnly";
 import {
   noTenancy,
@@ -91,21 +92,23 @@ describe("defineThresholdComposition", () => {
     });
 
     const declared = defineActions({ actions: { keys: action }, commands: createCommands("x", ["keys"]) });
-    const { actions } = defineThresholdModule({ actions: declared, name: "x", scopeKinds: ["instance"] });
+    const { actions } = defineThresholdModule({
+      actions: declared,
+      name: "x",
+      router: defineRouter((router) => router.post("/", declared.keys)),
+      scopeKinds: ["instance"]
+    });
 
     expect(actions).toStrictEqual({ keys: { ...action, name: "x.keys" } });
   });
 
-  it("refuses a spread copy of a module whose route leaves the module's path", () => {
-    // The spread keeps the brand and the types still accept the route, so only the load-time check refuses it.
-    const copy = {
-      ...workspaceModule,
-      routes: [{ action: "workspaces.list", method: "GET", path: "/v1/migrations" }] as const
-    };
+  it("refuses a spread copy of a module that lost its routes", () => {
+    // The spread keeps the brand and the types still accept the router, so only the load-time check refuses it.
+    const copy = { ...workspaceModule, router: defineRouter((router) => router) };
 
     expect(() =>
       defineThresholdComposition({ modules: [copy], structure: workspaces, tenancy: workspaceTenancy })
-    ).toThrow('route "GET /v1/migrations" of module "workspaces" is outside "/v1/workspaces"');
+    ).toThrow('action "workspaces.create" of module "workspaces" has no route');
   });
 
   it("refuses a module whose name is widened to a string and is reserved for the gateway", () => {

@@ -2,6 +2,7 @@ import { createCommands } from "@thresholdkit/engine";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { defineRouter } from "../routing/defineRouter";
 import { createWorkspace, listPages } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
@@ -32,13 +33,19 @@ const archive = defineAction({
 });
 const archiving = defineActions({ actions: { create: archive, list: listPages }, commands: pageCommands });
 
+const pageQuery = z.object({ page: z.coerce.number() });
+const router = defineRouter((router) =>
+  router.post("/", archiving.create).get("/", archiving.list, { query: pageQuery })
+);
+
 // @ts-expect-error no field of the module declares "pages:archive"
-defineThresholdModule({ actions: archiving, name: "pages", scopeKinds: ["instance"] });
+defineThresholdModule({ actions: archiving, name: "pages", router, scopeKinds: ["instance"] });
 defineThresholdModule({
   // @ts-expect-error the module declares another permission
   actions: archiving,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
+  router,
   scopeKinds: ["instance"]
 });
 defineThresholdModule({
@@ -48,19 +55,13 @@ defineThresholdModule({
     commands: pageCommands
   }),
   name: "pages",
-  scopeKinds: ["instance"]
-});
-
-defineThresholdModule({
-  actions: pages,
-  name: "pages",
-  permissions: { "workspaces:create": ["instance"] },
-  // @ts-expect-error a route to an action that the set does not have
-  routes: [{ action: "pages.delete", method: "POST", path: "/v1/pages" }],
+  router,
   scopeKinds: ["instance"]
 });
 
 const reserved = defineActions({ actions: { list: listPages }, commands: createCommands("catalog", ["list"]) });
 
+const reservedRouter = defineRouter((router) => router.get("/", reserved.list, { query: pageQuery }));
+
 // @ts-expect-error a reserved action prefix
-defineThresholdModule({ actions: reserved, name: "pages", scopeKinds: ["instance"] });
+defineThresholdModule({ actions: reserved, name: "pages", router: reservedRouter, scopeKinds: ["instance"] });

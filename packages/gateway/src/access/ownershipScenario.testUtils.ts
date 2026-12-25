@@ -15,6 +15,7 @@ import { createKey } from "../identity/keyFormat";
 import { type Subject, subjectSchema } from "../identity/subject";
 import { defineOwnerStore, ownershipErrorCodes } from "../ownership/defineOwnerStore";
 import { defineDoor } from "../requests/defineDoor";
+import { defineRouter } from "../routing/defineRouter";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, defineStructure } from "../structure/defineStructure";
 import { sessionIdOf, waitForBlocked } from "./blockedSessions.testUtils";
@@ -293,18 +294,25 @@ const defineScopeActions = (pauses: Pauses) =>
     commands: createCommands("scopes", ["createAsManager", "createAsOwner"])
   });
 
+const defineScopeModule = (pauses: Pauses) => {
+  const actions = defineScopeActions(pauses);
+
+  return defineThresholdModule({
+    actions,
+    name: "pages",
+    owners: defineScopeOwners(pauses),
+    router: defineRouter((router) =>
+      router.post("/managed", actions.createAsManager).post("/owned", actions.createAsOwner)
+    ),
+    scopeKinds: SCOPE_KINDS
+  });
+};
+
 // No ownership action reaches the engine.
 const defineTestDoor = ({ db, pauses }: { db: Kysely<unknown>; pauses: Pauses }) =>
   defineDoor({
     composition: {
-      modules: [
-        defineThresholdModule({
-          actions: defineScopeActions(pauses),
-          name: "pages",
-          owners: defineScopeOwners(pauses),
-          scopeKinds: SCOPE_KINDS
-        })
-      ],
+      modules: [defineScopeModule(pauses)],
       structure,
       tenancy: workspaceTenancy
     },

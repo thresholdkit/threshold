@@ -3,6 +3,7 @@ import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilit
 
 import type { AccessPermission } from "../authorization/permissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
+import type { CollectedRouter } from "../routing/defineRouter";
 import type { Refused } from "../shared/refused";
 import type { InstanceKind, ScopeChain } from "../structure/defineStructure";
 import type { ActionClass, NamedAction } from "./defineAction";
@@ -27,20 +28,13 @@ export type BootCheck = (a: {
   now: Date;
 }) => Promise<SuccessOutput<{ warnings: readonly string[] }> | FailureOutput<{ code: string }>>;
 
-export const routeMethods = { get: "GET", post: "POST" } as const;
-
-export type RouteBinding<Name extends string = string, Action extends string = string> = {
-  action: Action;
-  method: UnionOf<typeof routeMethods>;
-  path: `/v1/${Name}` | `/v1/${Name}/${string}`;
-};
-
 export type ThresholdModule<
   Name extends string = string,
   Kind extends string = string,
   OwnedKind extends string = string,
   Permission extends string = string,
-  Action extends string = string
+  Action extends string = string,
+  Routed extends string = string
 > = {
   // Keyed by short name. An action's full name is its `name`.
   actions?: Readonly<Record<string, NamedAction<Action, NoInfer<Permission> | AccessPermission>>>;
@@ -49,16 +43,28 @@ export type ThresholdModule<
   name: Name;
   owners?: Record<OwnedKind, OwnerStore>;
   permissions?: Record<Permission, readonly NoInfer<Kind>[]>;
-  routes?: readonly RouteBinding<NoInfer<Name>, NoInfer<Action>>[];
+  // Every action has a route here. The module mounts it at "/v1/<name>".
+  router?: CollectedRouter<Routed>;
   scopeKinds: readonly Kind[];
   track?: ComponentDescriptor;
 };
 
-type ModuleFits<Name extends string, Kind extends string, OwnedKind extends string, Action extends string> = [
-  Extract<Name, ReservedName> | Extract<Action, `${ReservedName}.${string}`>
-] extends [never]
-  ? [Exclude<OwnedKind, Exclude<Kind, InstanceKind>>] extends [never]
+type RoutesFit<Action extends string, Routed extends string> = [Exclude<Action, Routed>] extends [never]
+  ? [Exclude<Routed, Action>] extends [never]
     ? unknown
+    : Refused<"a route runs an action that the module does not declare">
+  : Refused<"an action of the module has no route">;
+
+// One refusal at a time: two intersected refusals would collapse to `never`, and the error would not say why.
+type ModuleFits<
+  Name extends string,
+  Kind extends string,
+  OwnedKind extends string,
+  Action extends string,
+  Routed extends string
+> = [Extract<Name, ReservedName> | Extract<Action, `${ReservedName}.${string}`>] extends [never]
+  ? [Exclude<OwnedKind, Exclude<Kind, InstanceKind>>] extends [never]
+    ? RoutesFit<Action, Routed>
     : Refused<"a module owns only its own scope kinds, never the instance">
   : Refused<"the module name or an action prefix is reserved">;
 
@@ -69,7 +75,9 @@ export const defineThresholdModule = <
   const Kind extends string,
   OwnedKind extends string = never,
   Permission extends string = never,
-  Action extends string = never
+  Action extends string = never,
+  Routed extends string = never
 >(
-  module: ThresholdModule<Name, Kind, OwnedKind, Permission, Action> & ModuleFits<Name, Kind, OwnedKind, Action>
+  module: ThresholdModule<Name, Kind, OwnedKind, Permission, Action, Routed> &
+    ModuleFits<Name, Kind, OwnedKind, Action, Routed>
 ): NoInfer<DefinedModule<Name, Kind, OwnedKind, Permission, Action>> => brandModule(module);

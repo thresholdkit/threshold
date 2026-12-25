@@ -91,7 +91,7 @@ describe("a table that a call does not name", () => {
 
 describe("the lists of a named table", () => {
   itWithBoards("show only the named rows, whatever the query leaves out", async ({ runtime }) => {
-    const read = (named: { board_ids: string[] }) => boardRows.readNamed({ db: runtime, named, query: boardIds });
+    const read = boardRows.readNamed({ db: runtime, named: { board_ids: [PLANS] }, query: boardIds });
     const raw = await boardRows.withNamed({
       db: runtime,
       named: { board_ids: [PLANS] },
@@ -99,11 +99,13 @@ describe("the lists of a named table", () => {
         sql<{ id: string }>`select id from ${sql.id(BOARDS_SCHEMA, "boards")} where id = ${IDEAS} or true`.execute(tx)
     });
 
-    expect([await read({ board_ids: [PLANS] }), await read({ board_ids: [] }), raw.rows]).toStrictEqual([
-      [{ id: PLANS }],
-      [],
-      [{ id: PLANS }]
-    ]);
+    expect([await read, raw.rows]).toStrictEqual([[{ id: PLANS }], [{ id: PLANS }]]);
+  });
+
+  itWithBoards("show nothing for an empty list", async ({ runtime }) => {
+    const rows = await boardRows.readNamed({ db: runtime, named: { board_ids: [] }, query: boardIds });
+
+    expect(rows).toStrictEqual([]);
   });
 
   itWithBoards("show fewer rows, without an error, when one of them is forgotten", async ({ runtime }) => {
@@ -209,14 +211,15 @@ describe("writes", () => {
       run: (tx) => boardsOf(tx).insertInto("boards").values(board).execute()
     });
 
-  itWithBoards("add a row only when it and its parent are named", async ({ runtime }) => {
-    const refused = [
-      await failureCodeOf(add({ db: runtime, ids: [PLANS], workspaces: [WORKSPACE] })),
-      await failureCodeOf(add({ db: runtime, ids: [board.id], workspaces: [OTHER_WORKSPACE] })),
-      await failureCodeOf(add({ db: runtime, ids: [board.id] }))
-    ];
+  itWithBoards.for([
+    { code: "42501", ids: [PLANS], what: "it is not named", workspaces: [WORKSPACE] },
+    { code: "42501", ids: [board.id], what: "another parent is named", workspaces: [OTHER_WORKSPACE] },
+    { code: "22P02", ids: [board.id], what: "no parent is named", workspaces: undefined }
+  ])("refuse a row when $what", async ({ code, ids, workspaces }, { runtime }) => {
+    expect(await failureCodeOf(add({ db: runtime, ids, workspaces }))).toBe(code);
+  });
 
-    expect(refused).toStrictEqual(["42501", "42501", "22P02"]);
+  itWithBoards("add a row when it and its parent are named", async ({ runtime }) => {
     await expect(add({ db: runtime, ids: [board.id], workspaces: [WORKSPACE] })).resolves.toBeDefined();
   });
 

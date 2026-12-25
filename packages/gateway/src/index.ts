@@ -4,6 +4,7 @@ export * from "./access/bootstrapOwner";
 export * from "./access/recoverOwner";
 export type { NewOwnerErrorCode } from "./access/checkNewOwner";
 export * from "./shared/writeTransaction";
+export * from "./shared/defineNameSchema";
 export * from "./authorization/permissions";
 export {
   createKeySubject,
@@ -14,6 +15,7 @@ export {
   subjectSchema
 } from "./identity/subject";
 export * from "./composition/defineAction";
+export * from "./composition/defineActions";
 export * from "./composition/defineThresholdComposition";
 export type { DefinedModule } from "./composition/definedModule";
 export * from "./composition/defineThresholdModule";

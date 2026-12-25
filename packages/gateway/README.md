@@ -55,8 +55,11 @@ export const app = defineThresholdComposition({ modules: [], structure: instance
 An action belongs to a module. This example adds a `workspaces` module with one action, `workspaces.create`. It needs the permission `workspaces:create`, held at the instance, and it has one route.
 
 ```ts
+import { createCommands } from "@thresholdkit/engine";
 import {
   defineAction,
+  defineActions,
+  defineNameSchema,
   defineTenancy,
   defineThresholdComposition,
   defineThresholdModule,
@@ -65,19 +68,27 @@ import {
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+// A name that a person types, at most as long as its column.
+const NAME_LENGTH = 100;
+const workspaceName = defineNameSchema(NAME_LENGTH);
+
 const createWorkspace = defineAction({
   class: "management",
-  input: z.object({ name: z.string() }),
+  input: z.object({ name: workspaceName }),
   output: z.object({ name: z.string() }),
   policy: { permission: "workspaces:create" },
   run: async ({ input }) => ok({ output: { name: input.name } })
 });
 
+// { create: "workspaces.create" }
+const workspaceCommands = createCommands("workspaces", ["create"]);
+const workspaceActions = defineActions({ actions: { create: createWorkspace }, commands: workspaceCommands });
+
 const workspaces = defineThresholdModule({
-  actions: { "workspaces.create": createWorkspace },
+  actions: workspaceActions,
   name: "workspaces",
   permissions: { "workspaces:create": ["instance"] },
-  routes: [{ action: "workspaces.create", method: "POST", path: "/v1/workspaces" }],
+  routes: [{ action: workspaceCommands.create, method: "POST", path: "/v1/workspaces" }],
   scopeKinds: ["instance"]
 });
 
@@ -87,6 +98,10 @@ export const app = defineThresholdComposition({
   tenancy: defineTenancy({ schema: z.null() })
 });
 ```
+
+`defineActions` puts each action under its command's full name, here `workspaces.create`. A command without an action, and an action without a command, do not compile. The module keeps the literal names, so it refuses a route to an action that the set does not have.
+
+`defineNameSchema(maxLength)` is the gateway's own schema for a name: 1 to `maxLength` characters, with no control or format character, no half of a surrogate pair and no space at either end.
 
 `defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
@@ -809,7 +824,7 @@ The load-time messages are:
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 - Zod 4 is a dependency and is installed with this package.
 - PostgreSQL 15 or later for `gatewayTrack`. Prepare it with `prepareStorage` from `@thresholdkit/postgres` before any access table is used, with [two database logins](#protect-the-gateway-tables). The track also seeds the `instance` scope kind, five permissions and three predefined roles (`admin`, `migrator`, `viewer`).
-- `ok` and `nook` come from `@thresholdkit/utilities`, and tenant types from `@thresholdkit/postgres`. Install both in the app, and `@thresholdkit/engine` to create the engine that the Door uses.
+- `ok` and `nook` come from `@thresholdkit/utilities`, and tenant types from `@thresholdkit/postgres`. Install both in the app, and `@thresholdkit/engine` for `createCommands` and to create the engine that the Door uses.
 
 ## Integration tests
 

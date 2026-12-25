@@ -18,6 +18,7 @@ import {
   defineTestDoor,
   failed,
   itWithKeyCaller,
+  keyRevoked,
   revoked
 } from "./keyScenario.testUtils";
 import {
@@ -88,7 +89,7 @@ describe("key revocations against Postgres", () => {
     what: string;
   }>([
     {
-      answer: revoked,
+      answer: keyRevoked,
       live: false,
       scope: { id: CAROLS_BOARD_ID, kind: "board" },
       what: "a board inside it"
@@ -123,13 +124,13 @@ describe("key revocations against Postgres", () => {
       const other = await insertKey({ db });
       const revoke = (keyId: string) => act({ action: "keys.revoke", input: { keyId } });
 
-      expect(await revoke(named.id)).toStrictEqual(revoked);
+      expect(await revoke(named.id)).toStrictEqual(keyRevoked);
       const revokedAt = await revokedAtOf({ db, id: named.id });
       expect(revokedAt).toBeInstanceOf(Date);
       expect(await revokedAtOf({ db, id: other.id })).toBeNull();
       expect(await revokedAtOf({ db, id: caller.id })).toBeNull();
 
-      expect(await revoke(named.id)).toStrictEqual(revoked);
+      expect(await revoke(named.id)).toStrictEqual(keyRevoked);
       expect(await revokedAtOf({ db, id: named.id })).toStrictEqual(revokedAt);
       expect(await revoke(MISSING_ID)).toStrictEqual(failed("key_not_found"));
     }
@@ -145,7 +146,7 @@ describe("key revocations against Postgres", () => {
       const keyId = own.id.toUpperCase();
       const revoke = () => act({ action: "keys.revoke", credential: own.plaintext, input: { keyId } });
 
-      expect(await revoke()).toStrictEqual(revoked);
+      expect(await revoke()).toStrictEqual(keyRevoked);
       expect(await revokedAtOf({ db, id: own.id })).toBeInstanceOf(Date);
       expect(await revoke()).toMatchObject({ ok: false });
     }
@@ -222,7 +223,7 @@ describe("key revocations against Postgres", () => {
       const id = await bindNewKey({ db, roleId, scope: TARGET });
       const input = { keyId: id.toUpperCase() };
 
-      expect(await act({ action: "keys.revoke", credential: manager.plaintext, input })).toStrictEqual(revoked);
+      expect(await act({ action: "keys.revoke", credential: manager.plaintext, input })).toStrictEqual(keyRevoked);
       expect(await revokedAtOf({ db, id })).toBeInstanceOf(Date);
     }
   );
@@ -236,7 +237,7 @@ describe("key revocations against Postgres", () => {
       const { id } = await insertKey({ db });
       const asked = { action: "keys.revoke", credential: manager.plaintext, input: { keyId: id }, target: "instance" };
 
-      expect(await act(asked)).toStrictEqual(revoked);
+      expect(await act(asked)).toStrictEqual(keyRevoked);
       expect(await revokedAtOf({ db, id })).toBeInstanceOf(Date);
     }
   );
@@ -321,7 +322,7 @@ describe("key revocations against Postgres", () => {
       }
 
       // The instance owner may, also where no scope resolves any more.
-      expect(await act({ action: "keys.revoke", input: { keyId: unresolved.id } })).toStrictEqual(revoked);
+      expect(await act({ action: "keys.revoke", input: { keyId: unresolved.id } })).toStrictEqual(keyRevoked);
 
       // The refused manager can still end the key's access at its own scope, after which the key is none of its concern.
       const { id: bindingId } = await tables

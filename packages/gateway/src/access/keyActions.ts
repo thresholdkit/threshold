@@ -3,7 +3,6 @@ import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
-import type { OwnerReader } from "../ownership/defineOwnerStore";
 
 import { accessPermissions } from "../authorization/permissions";
 import { type ScopeAccess, checkRevoke } from "../authorization/rules";
@@ -12,7 +11,7 @@ import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject, type Subject } from "../identity/subject";
-import { withInstanceStore } from "../ownership/ownerStoreOf";
+import { type OwnerStores, withInstanceStore } from "../ownership/ownerStoreOf";
 import { defineNameSchema } from "../shared/defineNameSchema";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
@@ -20,6 +19,7 @@ import { isSameScope, scopeKeyOf } from "../structure/scopeId";
 import { accessErrorCodes } from "./accessErrorCodes";
 import { insertBinding } from "./bindingStore";
 import { hasKey, insertKey, listKeys, readKeyBindings, revokeKey } from "./keyStore";
+import { revokeAndTakeOver } from "./revokeAndTakeOver";
 import { writeGrant } from "./writeGrant";
 
 const keyCommands = createCommands(reservedName.keys, ["create", "list", "revoke"]);
@@ -58,8 +58,23 @@ const listedKey = z.object({
 });
 const listOutput = z.object({ keys: z.array(listedKey) });
 // In the database's spelling: the key is also compared as text, with the caller and with the subjects of bindings.
-const revokeInput = z.strictObject({ keyId: z.guid().toLowerCase() });
-const revokeOutput = z.object({});
+const revokeInput = z.strictObject({
+  keyId: z.guid().toLowerCase(),
+  takeOver: z
+    .literal(true)
+    .optional()
+    .meta({
+      description:
+        "Also move every scope that the key owns to the instance owner. Only the instance owner may ask for it.",
+      examples: [true]
+    })
+});
+const movedScope = z.object({ id: z.string(), kind: z.string() });
+const revokeOutput = z.object({
+  transferred: z
+    .array(movedScope)
+    .meta({ description: "The scopes that moved to the instance owner, empty without `takeOver`." })
+});
 
 const toIsoString = (date: Nullable<Date>) => date?.toISOString() ?? null;
 
@@ -113,10 +128,12 @@ const checkKeyRevoke = async ({
 
 export const defineKeyActions = ({
   catalog,
-  owners
+  owners,
+  scopeKinds
 }: {
   catalog: PermissionCatalog;
-  owners: Readonly<Record<string, OwnerReader>>;
+  owners: OwnerStores;
+  scopeKinds: readonly string[];
 }) => {
   const ownerStores = Object.values(withInstanceStore(owners));
 
@@ -191,6 +208,25 @@ export const defineKeyActions = ({
         run: async ({ context, input }) => {
           const subject = createKeySubject(input.keyId);
 
+          if (input.takeOver) {
+            const { everything } = await context.visibility();
+
+            // Asked again under the lock. Asking here keeps any other caller from taking that lock.
+            if (!everything) {
+              return nook({ code: accessErrorCodes.forbidden });
+            }
+
+            const taken = await revokeAndTakeOver({
+              db: context.db,
+              keyId: input.keyId,
+              owners,
+              principal: context.principal,
+              scopeKinds
+            });
+
+            return taken.ok ? ok({ output: { transferred: taken.transferred } }) : taken;
+          }
+
           if (subject !== context.principal) {
             const visibility = await context.visibility();
 
@@ -227,9 +263,9 @@ export const defineKeyActions = ({
             }
           });
 
-          return revoked.ok ? ok({ output: {} }) : revoked;
+          return revoked.ok ? ok({ output: { transferred: [] } }) : revoked;
         },
-        summary: "Revokes an API key. Every caller may revoke its own."
+        summary: "Revokes an API key. Every caller may revoke its own, and the instance owner may take over its scopes."
       })
     },
     commands: keyCommands

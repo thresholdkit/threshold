@@ -1,5 +1,4 @@
 import type { MaintenanceDb } from "@thresholdkit/postgres";
-import type { Transaction } from "kysely";
 
 import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok, unique } from "@thresholdkit/utilities";
 
@@ -10,12 +9,12 @@ import { toOwnerStores } from "../authorization/authorizer";
 import { turnRowSecurityOff } from "../database/turnRowSecurityOff";
 import { createKey } from "../identity/keyFormat";
 import { lockKeys, splitSubjects } from "../identity/lockKeys";
-import { createKeySubject, type Subject } from "../identity/subject";
+import { createKeySubject } from "../identity/subject";
 import { ownershipErrorCodes } from "../ownership/defineOwnerStore";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { lockInstance } from "../ownership/lockInstance";
 import { moveScopes } from "../ownership/moveOwnedScopes";
-import { type OwnerStores, withInstanceStore } from "../ownership/ownerStoreOf";
+import { ownsAny } from "../ownership/ownsAny";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { insertKey, readLiveInstanceKeys, revokeLockedKeys } from "./keyStore";
@@ -27,28 +26,6 @@ const RECOVERY_KEY_NAME = "recovery";
 type RecoverOutput =
   | SuccessOutput<{ revoked: readonly string[]; transferred: readonly ScopeRef[] }>
   | FailureOutput<{ code: UnionOf<typeof errorCodes> }>;
-
-// Whether any of `subjects` still owns a scope of any kind.
-const ownsAny = async ({
-  owners,
-  subjects,
-  tx
-}: {
-  owners: OwnerStores;
-  subjects: readonly Subject[];
-  tx: Transaction<unknown>;
-}) => {
-  // One at a time: a transaction has one connection.
-  for (const store of Object.values(withInstanceStore(owners))) {
-    const owned = await store.ownedBy({ db: tx, subjects });
-
-    if (owned.length > 0) {
-      return true;
-    }
-  }
-
-  return false;
-};
 
 // The way back in when no key that can act owns the instance, or when one that does has leaked. It makes a new key the
 // instance owner and moves to it every scope that the old owner held; with `revokeOthers`, also those of every live key

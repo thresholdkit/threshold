@@ -15,7 +15,7 @@ describe("the gateway's own actions", () => {
   it("have schemas that an API document can show, examples included", () => {
     const actions = [
       defineBindingActions({ catalog }),
-      defineKeyActions({ catalog, owners: {} }),
+      defineKeyActions({ ...kinds, catalog, owners: {} }),
       defineOwnershipActions({ ...kinds, owners: {} }),
       defineRoleActions({ ...kinds, catalog })
     ].flatMap((set) => Object.values(set));

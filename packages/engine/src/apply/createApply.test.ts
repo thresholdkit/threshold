@@ -1,13 +1,13 @@
 import { type ApplyMessage, applyMessageSchema } from "@thresholdkit/migration-protocol";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { Authorized } from "../runtime/engine";
 import type { ApplyFile, ApplyStore, LedgerEntry } from "./applyStore";
 
 import { createIssuer } from "../dispatch/createIssuer";
+import { type Authorized, MAX_ACTIVE_APPLIES } from "../runtime/engine";
 import { type ApplyCommand, catalogCommands } from "../runtime/engineCommand";
 import { createStorageDouble } from "../testing/storageDouble.testUtils";
-import { APPLY_TIMEOUT_MS, MAX_ACTIVE_APPLIES, createApply } from "./createApply";
+import { APPLY_TIMEOUT_MS, createApply } from "./createApply";
 
 type TestTenantRef = { scopeId: string };
 

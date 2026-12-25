@@ -34,9 +34,12 @@ const opsSchema = z.array(opEntrySchema).superRefine((ops, context) => {
   });
 });
 
+// PostgreSQL text holds no NUL, and half a surrogate pair is stored as U+FFFD, so a retry would not find the name.
+const STORABLE_TEXT_PATTERN = /^[^\0\p{Surrogate}]*$/u;
+
 const fileSchema = z.strictObject({
   checksum: checksumSchema,
-  migration: z.string().min(MIN_KEY_LENGTH).max(MAX_MIGRATION_NAME_LENGTH),
+  migration: z.string().min(MIN_KEY_LENGTH).max(MAX_MIGRATION_NAME_LENGTH).regex(STORABLE_TEXT_PATTERN),
   ops: opsSchema
 });
 

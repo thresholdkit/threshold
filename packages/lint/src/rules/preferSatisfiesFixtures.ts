@@ -7,7 +7,8 @@ import { findDescendant, isFunction } from "../utils/ast";
 type Node = ESTree.Node;
 
 const isFixtureFile = (filename: string): boolean =>
-  /\/(?:mocks|fixtures|__fixtures__)\//.test(filename) || /\.(?:test|spec|testUtils)\.[cm]?[jt]sx?$/.test(filename);
+  /\/(?:mocks|fixtures|__fixtures__)\//.test(filename) ||
+  /\.(?:test|spec|testUtils|benchmark)\.[cm]?[jt]sx?$/.test(filename);
 
 // Annotations that aren't "the shape of this literal": story config and lookup maps.
 const EXEMPT_TYPES = new Set(["Meta", "StoryObj", "Story", "Record", "HttpHandler", "RenderRouteLocation"]);

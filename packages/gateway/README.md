@@ -815,6 +815,8 @@ The load-time messages are:
 
 The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL, the last two with a login that does not own the tables. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container.
 
+`callerReader.benchmark.ts` times the caller lookup among 100 and among 100,000 keys: run `vp run test:benchmark`.
+
 ## Related packages
 
 - [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)

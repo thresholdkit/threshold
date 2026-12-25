@@ -6,7 +6,7 @@ import { matchesNamedRows } from "../namedRows/checkNamedRows";
 import { type ReconcileMode, type TrackScoping, reconcileModes } from "../tenants/storageHooks";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
-import { type TrackReport, type TrackState, preflight, trackStates } from "./preflight";
+import { type PreflightResult, type TrackReport, type TrackState, preflight, trackStates } from "./preflight";
 import { isPolicyTrack, namesInState } from "./trackNames";
 
 export const storageRefusals = {
@@ -55,6 +55,19 @@ const wrapScopedTracks = ({
       : descriptor
   );
 
+// A newer server may migrate between this one's read of the ledgers and its turn at the migration lock. Kysely then
+// finds a migration that this code does not have.
+const whenDatabaseIsNowAhead = async (read: () => Promise<PreflightResult>) => {
+  try {
+    const report = await read();
+
+    return report.ok && report.state === trackStates.databaseAhead ? report : null;
+  } catch {
+    // Whatever stops the second read, the migration's own failure is the one to report.
+    return null;
+  }
+};
+
 // The names of the tracks whose schema does not hold the row level security that they declare.
 const tracksWithOtherRowSecurity = async ({
   db,
@@ -96,7 +109,9 @@ export const prepareStorage = async ({
     scoping === null
       ? components
       : wrapScopedTracks({ tracks: [scoping.track, ...components], wrapMigrations: scoping.wrapMigrations });
-  const report = await preflight({ components: tracks, db, policyTrack: scoping === null ? null : scoping.track.name });
+  const readState = () =>
+    preflight({ components: tracks, db, policyTrack: scoping === null ? null : scoping.track.name });
+  const report = await readState();
 
   if (!report.ok) {
     return report;
@@ -119,7 +134,11 @@ export const prepareStorage = async ({
     const migrated = await migrateTracks({ db, tracks });
 
     if (!migrated.ok) {
-      return nook({ cause: migrated.cause, code: migrated.code, tracks: [migrated.track] });
+      const ahead = await whenDatabaseIsNowAhead(readState);
+
+      return ahead === null
+        ? nook({ cause: migrated.cause, code: migrated.code, tracks: [migrated.track] })
+        : ok({ state: trackStates.databaseAhead, tracks: ahead.tracks });
     }
   }
 

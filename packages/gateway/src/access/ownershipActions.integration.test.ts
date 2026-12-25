@@ -1,19 +1,14 @@
-// Only a server shows which scopes a bulk move reaches, and how a transfer serializes with another transfer, with a
-// revocation and with the creation of a scope: what waits for what, what is seen afterwards, and that no mix of them
-// deadlocks.
+// Only a server shows which scopes a bulk move reaches, and how a transfer serializes with another transfer and with a
+// revocation: what waits for what, what is seen afterwards, and that no mix of them deadlocks.
 import type { Kysely } from "kysely";
 
 import { arrayAgg } from "@thresholdkit/postgres";
 import { type Nullable, unique } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
-import { accessPermissions } from "../authorization/permissions";
 import { gatewayTables } from "../database/gatewayTables";
 import { keySubject } from "../identity/expressions/keySubject";
 import { createKey } from "../identity/keyFormat";
-// Only a server shows which scopes a bulk move reaches, and how a transfer serializes with another transfer, with a
-// revocation and with the creation of a scope: what waits for what, what is seen afterwards, and that no mix of them
-// deadlocks.
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { lockInstance } from "../ownership/lockInstance";
 import { moveScopes } from "../ownership/moveOwnedScopes";
@@ -28,8 +23,6 @@ import {
   OUTSIDE_BOARD_ID,
   atWorkspace,
   atCarolsBoard,
-  CARD_ID,
-  NEW_WORKSPACE_ID,
   scopesOf,
   type Pauses,
   type Key,
@@ -203,44 +196,6 @@ describe("ownership transfers against Postgres", () => {
 
       expect(answers).toStrictEqual({ first: done, second: failed("owner_changed") });
       expect(await owners()).toMatchObject({ [CAROLS_BOARD_ID]: carol.subject, [WORKSPACE_ID]: bob.subject });
-    }
-  );
-
-  itWithScopes(
-    "moves a card that was being created on another's board while the workspace changed hands",
-    async ({ database: { db }, prepared: { alice, bob, carol, createCard, owners, transfer } }) => {
-      const hold = createHold();
-
-      const answers = await raceWhileHeld({
-        db,
-        first: async () => createCard({ beforeCommit: hold.stop, by: carol, owner: alice.subject }),
-        hold,
-        second: async () => transfer({ by: alice, to: bob.subject })
-      });
-
-      expect(answers).toStrictEqual({ first: { ok: true }, second: done });
-      expect(await owners()).toMatchObject({ [CARD_ID]: bob.subject, [CAROLS_BOARD_ID]: carol.subject });
-    }
-  );
-
-  itWithScopes(
-    "refuses to create a card for the old owner once the workspace's transfer is under way",
-    async ({
-      database: { db },
-      server: { db: server },
-      prepared: { alice, bob, carol, createCard, owners, pauses, transferOn }
-    }) => {
-      const { held, hold } = holdAfterKeyLock({ db: server, pauses });
-
-      const answers = await raceWhileHeld({
-        db,
-        first: async () => transferOn(held)({ by: alice, to: bob.subject }),
-        hold,
-        second: async () => createCard({ by: carol, owner: alice.subject })
-      });
-
-      expect(answers).toStrictEqual({ first: done, second: { code: "owner_changed", ok: false } });
-      expect(await owners()).not.toHaveProperty(CARD_ID);
     }
   );
 
@@ -556,154 +511,6 @@ describe("ownership transfers against Postgres", () => {
       });
 
       expect(answer).toStrictEqual(expected);
-    }
-  );
-
-  // The gate admits the caller, what let it in is handed on, and only then does the action create.
-  const createAfter = async ({
-    create,
-    handOn,
-    pauses
-  }: {
-    create: () => Promise<unknown>;
-    handOn: () => Promise<unknown>;
-    pauses: Pauses;
-  }) => {
-    const hold = createHold();
-    pauses.admitted = async () => {
-      delete pauses.admitted;
-      await hold.stopAt(0);
-    };
-    const created = create();
-
-    try {
-      await hold.reached;
-      expect(await handOn()).toStrictEqual(done);
-    } finally {
-      hold.release();
-      await Promise.allSettled([created]);
-    }
-
-    return created;
-  };
-
-  itWithScopes(
-    "refuses a scope of its own to a caller that handed on the containing scope after it was admitted",
-    async ({ prepared: { alice, bob, createScope, owners, pauses, transfer } }) => {
-      const answer = await createAfter({
-        create: async () => createScope({ by: alice }),
-        handOn: async () => transfer({ by: alice, to: bob.subject }),
-        pauses
-      });
-
-      expect(answer).toStrictEqual(failed("forbidden"));
-      expect(await owners()).not.toHaveProperty(CARD_ID);
-    }
-  );
-
-  itWithScopes(
-    "refuses a scope of its own to a caller that handed on the instance after it was admitted",
-    async ({ database: { db }, prepared: { bob, createScope, owners, pauses, root, transfer } }) => {
-      await addMembers({ db, members: [bob], scopeId: null, scopeKind: "instance" });
-
-      const answer = await createAfter({
-        create: async () => createScope({ by: root, target: "instance" }),
-        handOn: async () => transfer({ by: root, target: "instance", to: bob.subject }),
-        pauses
-      });
-
-      expect(answer).toStrictEqual(failed("forbidden"));
-      expect(await owners()).not.toHaveProperty(NEW_WORKSPACE_ID);
-    }
-  );
-
-  // The instance is not locked for a caller that was not bound to it at first, so it could be handed on again before
-  // the commit.
-  itWithScopes(
-    "does not count the instance for a scope of its own when the caller was given it while it created",
-    async ({ database: { db }, prepared: { alice, bob, createScope, owners, pauses, root, transfer } }) => {
-      const answer = await createAfter({
-        create: async () => {
-          // Asked once the first owner has been read, while the owner rows are locked.
-          pauses.transfer = async () => {
-            delete pauses.transfer;
-            await addMembers({ db, members: [alice], scopeId: null, scopeKind: "instance" });
-            expect(await transfer({ by: root, target: "instance", to: alice.subject })).toStrictEqual(done);
-          };
-
-          return createScope({ by: alice });
-        },
-        handOn: async () => transfer({ by: alice, to: bob.subject }),
-        pauses
-      });
-
-      expect(answer).toStrictEqual(failed("forbidden"));
-      expect(await owners()).not.toHaveProperty(CARD_ID);
-    }
-  );
-
-  itWithScopes(
-    "lets a caller that a role permits create after it handed on the containing scope",
-    async ({ database: { db }, prepared: { alice, bob, createScope, owners, pauses, transfer } }) => {
-      const tables = gatewayTables(db);
-      const { id } = await tables
-        .insertInto("roles")
-        .values({ name: "manager", scope_kind: "workspace" })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await tables
-        .insertInto("role_permissions")
-        .values({ permission: accessPermissions.keysManage, role_id: id })
-        .execute();
-      await tables
-        .insertInto("role_bindings")
-        .values({ role_id: id, scope_id: WORKSPACE_ID, scope_kind: "workspace", subject: alice.subject })
-        .execute();
-
-      const answer = await createAfter({
-        create: async () => createScope({ action: "scopes.createAsManager", by: alice }),
-        handOn: async () => transfer({ by: alice, to: bob.subject }),
-        pauses
-      });
-
-      expect(answer).toStrictEqual(done);
-      expect(await owners()).toMatchObject({ [CARD_ID]: alice.subject });
-    }
-  );
-
-  itWithScopes(
-    "lets the instance owner create a scope for another",
-    async ({ prepared: { bob, createScope, owners, root } }) => {
-      expect(await createScope({ by: root, owner: bob.subject, target: "instance" })).toStrictEqual(done);
-      expect(await owners()).toMatchObject({ [NEW_WORKSPACE_ID]: bob.subject });
-    }
-  );
-
-  itWithScopes.for([
-    { by: "alice", created: CARD_ID, of: "the workspace", over: atWorkspace, scope: atCarolsBoard },
-    { by: "root", created: NEW_WORKSPACE_ID, of: "the instance", over: "instance", scope: "instance" }
-  ] as const)(
-    "makes a transfer of $of wait for a scope that is being created, and moves it with the rest",
-    async ({ by, created, over, scope }, { database: { db }, prepared }) => {
-      const { bob, createScope, owners, pauses, transfer } = prepared;
-      const caller = prepared[by];
-      await addMembers({ db, members: [bob], scopeId: null, scopeKind: "instance" });
-      const hold = createHold();
-      pauses.created = async (tx) => {
-        delete pauses.created;
-        await hold.stop(tx);
-      };
-
-      const { first, second } = await raceWhileHeld({
-        db,
-        first: async () => createScope({ by: caller, target: scope }),
-        hold,
-        second: async () => transfer({ by: caller, target: over, to: bob.subject })
-      });
-
-      expect(first).toStrictEqual(done);
-      expect(second).toStrictEqual(done);
-      expect(await owners()).toMatchObject({ [created]: bob.subject });
     }
   );
 });

@@ -224,7 +224,7 @@ export type Router<
   /** Adds a `DELETE` route that runs `action`. Its path is written as for `get`. */
   delete: AddRoute<Base, Routes, Names, Shared, typeof routeMethods.delete>;
   /**
-   * Adds a `GET` route that runs `action`, which only reads. `path` is under `/v1/<module name>`: `/`, or segments of
+   * Adds a `GET` route that runs `action`, which only reads. `path` is under the module's path: `/`, or segments of
    * lowercase letters, digits and hyphens, or `:name`.
    */
   get: AddRoute<Base, Routes, Names, Shared, typeof routeMethods.get>;
@@ -317,7 +317,7 @@ const createRouter = ({ groups, routes }: Pick<CollectedRouter, "groups" | "rout
 };
 
 /**
- * Declares a module's HTTP routes, each running one of its actions, mounted at `/v1/<module name>`. `build` chains them
+ * Declares a module's HTTP routes, each running one of its actions, mounted at `/<module name>` under the API version. `build` chains them
  * on the router it gets and returns the chain: every call returns a new router, so a result that is dropped adds nothing.
  */
 export const defineRouter = <Routes extends string, Names extends string>(

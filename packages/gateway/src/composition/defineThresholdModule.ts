@@ -4,6 +4,7 @@ import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilit
 import type { AccessPermission } from "../authorization/permissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { CollectedRouter } from "../routing/defineRouter";
+import type { RoutesFit } from "../routing/routesFit";
 import type { Refused } from "../shared/refused";
 import type { InstanceKind, ScopeChain } from "../structure/defineStructure";
 import type { ActionClass, NamedAction } from "./defineAction";
@@ -43,17 +44,11 @@ export type ThresholdModule<
   name: Name;
   owners?: Record<OwnedKind, OwnerStore>;
   permissions?: Record<Permission, readonly NoInfer<Kind>[]>;
-  // Every action has a route here. The module mounts it at "/v1/<name>".
+  // Every action has a route here. The gateway mounts it at "/<name>", under the API version.
   router?: CollectedRouter<Routed>;
   scopeKinds: readonly Kind[];
   track?: ComponentDescriptor;
 };
-
-type RoutesFit<Action extends string, Routed extends string> = [Exclude<Action, Routed>] extends [never]
-  ? [Exclude<Routed, Action>] extends [never]
-    ? unknown
-    : Refused<"a route runs an action that the module does not declare">
-  : Refused<"an action of the module has no route">;
 
 // One refusal at a time: two intersected refusals would collapse to `never`, and the error would not say why.
 type ModuleFits<

@@ -14,7 +14,9 @@ const actions = defineAccessActions({
 describe("the access actions", () => {
   it("declare who may run each, and which ones an admission check may refuse", () => {
     const declared = Object.fromEntries(
-      actions.map((action) => [action.name, { class: action.class, policy: action.policy }])
+      Object.values(actions)
+        .flatMap((set) => Object.values(set))
+        .map((action) => [action.name, { class: action.class, policy: action.policy }])
     );
 
     expect(declared).toStrictEqual({

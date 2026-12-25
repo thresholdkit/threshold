@@ -10,6 +10,7 @@ export * from "./authorization/permissions";
 export {
   createKeySubject,
   createUserSubject,
+  EXAMPLE_SUBJECT,
   isKeySubject,
   isUserSubject,
   type Subject,
@@ -17,6 +18,7 @@ export {
 } from "./identity/subject";
 export * from "./composition/defineAction";
 export * from "./composition/defineActions";
+export type { AccessActions } from "./access/accessActions";
 export * from "./routing/defineRouter";
 export * from "./composition/defineThresholdComposition";
 export type { DefinedModule } from "./composition/definedModule";

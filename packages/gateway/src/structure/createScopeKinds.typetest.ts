@@ -6,11 +6,13 @@ import type { DefinedModule } from "../composition/definedModule";
 import { createPermissions } from "../authorization/createPermissions";
 import { defineThresholdModule } from "../composition/defineThresholdModule";
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
-import { createScopeKinds } from "./createScopeKinds";
+import { type ScopeKindOf, createScopeKinds } from "./createScopeKinds";
 import { defineStructure, targetKinds } from "./defineStructure";
 
 const scopeKinds = createScopeKinds(["workspace", "board"]);
 const pagePermissions = createPermissions("pages", ["create"]);
+
+expectTypeOf<ScopeKindOf<typeof scopeKinds>>().toEqualTypeOf<"board" | "instance" | "workspace">();
 
 const store = defineOwnerStore({
   ownedBy: async () => [],

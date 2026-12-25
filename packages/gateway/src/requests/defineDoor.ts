@@ -8,13 +8,18 @@ import { match } from "ts-pattern";
 import type { Composition } from "../composition/defineThresholdComposition";
 import type { Notice } from "../composition/defineThresholdModule";
 
-import { defineAccessActions } from "../access/accessActions";
 import { checkNewOwner } from "../access/checkNewOwner";
 import { defineComposedAuthorizer, toOwnerStores } from "../authorization/authorizer";
 import { commandPolicies } from "../authorization/commandPolicies";
 import { toPermissionCatalog } from "../authorization/permissionCatalog";
 import { readVisibility } from "../authorization/visibility";
-import { type ActionContext, type ActionDef, type ActionOutput, actionErrorCodes } from "../composition/defineAction";
+import {
+  type ActionContext,
+  type ActionDef,
+  type ActionOutput,
+  type NamedAction,
+  actionErrorCodes
+} from "../composition/defineAction";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { once } from "../shared/once";
 import { INSTANCE_KIND, type ResolvedTarget, type ScopeRef, targetKinds } from "../structure/defineStructure";
@@ -77,7 +82,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
   engine,
   issue
 }: {
-  composition: Pick<Composition<TenantRef, Kind>, "modules" | "structure" | "tenancy">;
+  composition: Pick<Composition<TenantRef, Kind>, "access" | "modules" | "structure" | "tenancy">;
   db: Kysely<unknown>;
 } & Pick<ReturnType<typeof defineEngine<TenantRef>>, "engine" | "issue">): Door => {
   const catalog = toPermissionCatalog(composition);
@@ -87,12 +92,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
   const actions = new Map<string, ActionDef>(
     [
       ...composition.modules.flatMap(({ actions: declared = {} }) => Object.values(declared)),
-      ...defineAccessActions({
-        catalog,
-        membershipKind: composition.structure.membershipKind,
-        owners,
-        scopeKinds: composition.structure.scopeKinds
-      })
+      ...Object.values(composition.access).flatMap((set): NamedAction[] => Object.values(set))
     ].map((action) => [action.name, action])
   );
 

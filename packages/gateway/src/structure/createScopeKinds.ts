@@ -10,6 +10,9 @@ export type ScopeKinds<Names extends readonly string[]> = {
   readonly instance: InstanceKind;
 };
 
+// The kinds of a set, the instance included: `ScopeKindOf<typeof scopeKinds>`.
+export type ScopeKindOf<Kinds extends { all: () => readonly string[] }> = ReturnType<Kinds["all"]>[number];
+
 type Repeated<Names, Seen = never> = Names extends readonly [infer Head, ...infer Rest]
   ? Head extends Seen
     ? Head

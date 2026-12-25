@@ -1,13 +1,14 @@
 // Only a server shows that a login with the rights the gateway's README lists, and no more, can start and serve. It gets
 // no rights on sequences or on other schemas.
 import { ENGINE_SCHEMA, catalogCommands } from "@thresholdkit/engine";
-import { GATEWAY_SCHEMA, bootstrapOwner } from "@thresholdkit/gateway";
+import { GATEWAY_SCHEMA, accessPermissions, bootstrapOwner } from "@thresholdkit/gateway";
 import { LEDGER_SCHEMA, type RuntimePool, prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { randomUUID } from "node:crypto";
 import { assert, describe, expect } from "vite-plus/test";
 
+import { composition } from "./composition";
 import { defineAppDoor } from "./defineAppDoor";
 import { applyRequest, createTestPool } from "./runtime.testUtils";
 import { tenancy } from "./tenancy";
@@ -73,9 +74,9 @@ describe("a server with the rights that the README lists", () => {
     expect(
       await door.act({
         ...call,
-        action: "roles.create",
+        action: composition.access.roles.create.name,
         input: async () => ({
-          input: { name: "auditor", permissions: ["catalog:read"], scopeKind: "instance" },
+          input: { name: "auditor", permissions: [accessPermissions.catalogRead], scopeKind: "instance" },
           ok: true
         })
       })

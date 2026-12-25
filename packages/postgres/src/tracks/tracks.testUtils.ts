@@ -3,7 +3,7 @@ import type { Migration } from "kysely/migration";
 
 import { setTimeout } from "node:timers/promises";
 
-import { componentTenancies, defineComponentDescriptor } from "./componentDescriptor";
+import { type ComponentTenancy, componentTenancies, defineComponentDescriptor } from "./componentDescriptor";
 
 const POLL_MS = 20;
 
@@ -12,13 +12,21 @@ type Catalog = {
   "pg_catalog.pg_locks": { database: number; granted: boolean; locktype: string };
 };
 
-// A small instance track, whose schema has the track's name.
-export const trackOf = ({ migrations, name }: { migrations: Record<string, Migration>; name: string }) =>
+// A small track, whose schema has the track's name.
+export const trackOf = ({
+  migrations,
+  name,
+  tenancy = componentTenancies.instance
+}: {
+  migrations: Record<string, Migration>;
+  name: string;
+  tenancy?: ComponentTenancy;
+}) =>
   defineComponentDescriptor({
     name,
     provider: { getMigrations: async () => migrations },
     schema: name,
-    tenancy: componentTenancies.instance
+    tenancy
   });
 
 // Resolves once a session of this database waits for an advisory lock, as a second migrator does.

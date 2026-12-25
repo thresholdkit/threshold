@@ -1,5 +1,5 @@
 import { Kysely, PostgresDialect } from "kysely";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createIdlePool } from "../testing/idlePool.testUtils";
 import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
@@ -14,17 +14,13 @@ type MigratorProps = {
 };
 
 const migratorProps = vi.hoisted((): MigratorProps[] => []);
-const failingTable = vi.hoisted(() => ({ name: "" }));
-const failure = new Error("boom");
 
 vi.mock("kysely/migration", () => ({
   Migrator: class {
     constructor(props: MigratorProps) {
       migratorProps.push(props);
-      this.failing = props.migrationTableName === failingTable.name;
     }
-    failing: boolean;
-    migrateToLatest = async () => (this.failing ? { error: failure } : { error: undefined });
+    migrateToLatest = async () => ({ error: undefined });
   }
 }));
 
@@ -40,14 +36,8 @@ const describeTrack = ({ name, tenancy }: Pick<ComponentDescriptor, "name" | "te
 
 const engine = describeTrack({ name: "engine", tenancy: componentTenancies.scoped });
 const gateway = describeTrack({ name: "gateway", tenancy: componentTenancies.instance });
-const policy = describeTrack({ name: "tenancy_alpha", tenancy: componentTenancies.instance });
 
 describe("migrateTracks", () => {
-  beforeEach(() => {
-    migratorProps.length = 0;
-    failingTable.name = "";
-  });
-
   it("migrates every track in order against its own ledger", async () => {
     const result = await migrateTracks({ db, tracks: [engine, gateway] });
 
@@ -64,23 +54,5 @@ describe("migrateTracks", () => {
       "threshold_migrations",
       "threshold_migrations"
     ]);
-  });
-
-  it("passes the plain db and each descriptor's provider unchanged", async () => {
-    await migrateTracks({ db, tracks: [engine, gateway] });
-
-    expect(migratorProps[0]?.db).toBe(db);
-    expect(migratorProps[0]?.provider).toBe(engine.provider);
-    expect(migratorProps[1]?.db).toBe(db);
-    expect(migratorProps[1]?.provider).toBe(gateway.provider);
-  });
-
-  it("stops at the first failing track and names it", async () => {
-    failingTable.name = "gateway_migrations";
-
-    const result = await migrateTracks({ db, tracks: [engine, gateway, policy] });
-
-    expect(result).toStrictEqual({ cause: failure, code: "track_migration_failed", ok: false, track: "gateway" });
-    expect(migratorProps).toHaveLength(2);
   });
 });

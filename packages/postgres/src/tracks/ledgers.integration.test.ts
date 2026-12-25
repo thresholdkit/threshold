@@ -26,23 +26,13 @@ const insertApplied = async ({ db, names, table }: { db: Kysely<unknown>; names:
 };
 
 describe("readLedgers against Postgres", () => {
-  itWithDatabase("excludes the lock table through the _migrations suffix filter", async ({ database: { db } }) => {
-    await db.schema.createSchema(LEDGER_SCHEMA).execute();
-    await createLedgerTable({ db, table: "engine_migrations" });
-    await createLedgerTable({ db, table: "engine_migrations_lock" });
-
-    const ledgers = await readLedgers({ db });
-
-    expect([...ledgers.keys()]).toStrictEqual(["engine"]);
-  });
-
   itWithDatabase(
-    "matches the suffix literally, so a LIKE wildcard in the name does not count",
+    "counts only ledger tables, matching the suffix literally and not as a LIKE pattern",
     async ({ database: { db } }) => {
       await db.schema.createSchema(LEDGER_SCHEMA).execute();
       await createLedgerTable({ db, table: "engine_migrations" });
+      await createLedgerTable({ db, table: "engine_migrations_lock" });
       await createLedgerTable({ db, table: "xmigrations" });
-      await createLedgerTable({ db, table: "x_migrations_lock" });
 
       const ledgers = await readLedgers({ db });
 

@@ -80,6 +80,16 @@ describe("classifyLedgers", () => {
     expect(result.ok && result.tracks).toContainEqual({ known: false, state: "databaseAhead", track: "reports" });
   });
 
+  it("an unknown track beside pending migrations is refused", () => {
+    const result = classifyLedgers({
+      known: [engine([INIT, NEXT])],
+      ledgers: ledgersOf({ engine: [INIT], reports: [INIT] }),
+      policyTrack: null
+    });
+
+    expect(result).toStrictEqual({ code: "ledger_mixed", ok: false, tracks: ["engine", "reports"] });
+  });
+
   it("a ledger that differs from the code at the same position is refused", () => {
     const result = classifyLedgers({
       known: [engine([INIT, NEXT])],
@@ -100,20 +110,17 @@ describe("classifyLedgers", () => {
     expect(result).toStrictEqual({ code: "ledger_mixed", ok: false, tracks: ["engine", "gateway"] });
   });
 
-  it("a null policy track refuses any policy ledger", () => {
+  it.each<[string, readonly string[]]>([
+    ["filled", [INIT]],
+    ["empty", []]
+  ])("a null policy track refuses a policy ledger that is %s", (_case, ledger) => {
     const result = classifyLedgers({
       known: [engine()],
-      ledgers: ledgersOf({ engine: [INIT], tenancy_alpha: [INIT] }),
+      ledgers: ledgersOf({ engine: [INIT], tenancy_alpha: ledger }),
       policyTrack: null
     });
 
     expect(result).toStrictEqual({ code: "storage_policy_mismatch", ok: false, tracks: ["tenancy_alpha"] });
-  });
-
-  it("a null policy track refuses an empty policy ledger table", () => {
-    const result = classifyLedgers({ known: [engine()], ledgers: ledgersOf({ tenancy_alpha: [] }), policyTrack: null });
-
-    expect(result).toMatchObject({ code: "storage_policy_mismatch", ok: false });
   });
 
   it("a foreign policy ledger is refused", () => {

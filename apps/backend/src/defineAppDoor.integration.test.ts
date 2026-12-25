@@ -197,7 +197,13 @@ describe("the app's Door", () => {
     const messages = await Array.fromAsync(answer.result.messages);
 
     expect(messages.at(-1)).toMatchObject({ type: "done" });
-    expect(await app.readLedger(app.ownerKey)).toMatchObject(allowed);
+    expect(await app.readLedger(app.ownerKey)).toMatchObject({
+      ok: true,
+      result: {
+        ledger: [{ catalogVersion: 1, checksum: applyRequest.files[0].checksum, name: "001-first" }],
+        ok: true
+      }
+    });
   });
 
   itWithApp("lets a viewer key read the ledger but not apply", async ({ app }) => {

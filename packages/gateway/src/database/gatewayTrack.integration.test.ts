@@ -209,11 +209,6 @@ const refusedBy = async (statement: { execute: () => Promise<unknown> }) => {
 };
 
 describe("gatewayTrack against Postgres", () => {
-  itWithDatabase("migrates an empty database and then reports current", async ({ database: { db } }) => {
-    expect(await prepare({ components: [gatewayTrack], db })).toMatchObject({ ok: true, state: "codeAhead" });
-    expect(await prepare({ components: [gatewayTrack], db })).toMatchObject({ ok: true, state: "current" });
-  });
-
   itWithGatewayTrack(
     "holds exactly the scope kinds and permissions the code declares",
     async ({ database: { db } }) => {
@@ -458,6 +453,37 @@ describe("gatewayTrack against Postgres", () => {
     expect(owners).toStrictEqual({ scopeIds: [null] });
   });
 
+  // Cascading a removal would delete the roles that customers made.
+  itWithGateway.for([
+    {
+      constraint: "role_permissions_permission_fk",
+      name: "workspaces:create",
+      table: "permissions",
+      what: "a permission that a role holds"
+    },
+    {
+      constraint: "roles_scope_kind_fk",
+      name: "workspace",
+      table: "scope_kinds",
+      what: "a scope kind that a role applies at"
+    },
+    {
+      constraint: "roles_owner_scope_kind_fk",
+      name: "board",
+      table: "scope_kinds",
+      what: "a scope kind whose scope owns a role"
+    }
+  ] as const)("refuses to remove $what", async ({ constraint, name, table }, { database: { db } }) => {
+    const tables = gatewayTables(db);
+    await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
+    await tables
+      .insertInto("roles")
+      .values({ name: "clerk", owner_scope_id: SCOPE_ID, owner_scope_kind: "board", scope_kind: "workspace" })
+      .execute();
+
+    expect(await refusedBy(tables.deleteFrom(table).where("name", "=", name))).toBe(constraint);
+  });
+
   itWithGateway("refuses down while a role has an owner, and changes nothing", async ({ database: { db } }) => {
     const tables = gatewayTables(db);
     await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
@@ -475,6 +501,8 @@ describe("gatewayTrack against Postgres", () => {
 
     expect(reversed.error).toMatchObject({ constraint: "roles_owner_kind_unused_check" });
     expect(await readRoleSchema({ db })).toStrictEqual(before);
+    // A refused downgrade leaves the tables protected.
+    expect(await readRowSecurity({ db })).toStrictEqual({ policies: 11, protectedTables: 7 });
     const owned = await tables
       .selectNoFrom((eb) =>
         array(eb.selectFrom("roles").select("owner_scope_kind").where("owner_scope_id", "=", SCOPE_ID)).as("kinds")

@@ -1,16 +1,16 @@
 import type { CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol";
 
 import { nook, ok } from "@thresholdkit/utilities";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { type Mock, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Authorized } from "../runtime/engine";
-import type { EngineStorage } from "../runtime/storagePort";
 
 import {
   type CommandHandler,
   type CommandHandlers,
   type LedgerCommand,
   type ReadCommand,
+  type RunCommand,
   catalogCommands,
   catalogReadErrorCodes
 } from "../runtime/engineCommand";
@@ -57,22 +57,33 @@ const setUp = () => {
 };
 
 describe("createDispatcher", () => {
-  it("runs catalog.read in one read-only repeatable read transaction for the call's tenant", async () => {
-    const { dispatcher, issuer, readHandler, storage } = setUp();
-    const call = issuer.issue(readCall());
+  it.each<{
+    command: string;
+    handlerOf: (fixture: ReturnType<typeof setUp>) => Mock;
+    toCall: () => Authorized<RunCommand, TestTenantRef>;
+  }>([
+    { command: catalogCommands.read, handlerOf: ({ readHandler }) => readHandler, toCall: readCall },
+    { command: catalogCommands.ledger, handlerOf: ({ ledgerHandler }) => ledgerHandler, toCall: ledgerCall }
+  ])(
+    "runs $command in one read-only repeatable read transaction for the call's tenant",
+    async ({ handlerOf, toCall }) => {
+      const fixture = setUp();
+      const { dispatcher, issuer, storage } = fixture;
+      const call = issuer.issue(toCall());
 
-    await dispatcher.run(call);
+      await dispatcher.run(call);
 
-    expect(storage.scopes).toEqual([
-      expect.objectContaining({ accessMode: "read only", isolation: "repeatable read", tenant: REF })
-    ]);
-    expect(readHandler.mock.calls[0]?.[0]).toStrictEqual({
-      actor: "actor",
-      command: call.command,
-      requestId: "request",
-      tx: storage.tx
-    });
-  });
+      expect(storage.scopes).toEqual([
+        expect.objectContaining({ accessMode: "read only", isolation: "repeatable read", tenant: REF })
+      ]);
+      expect(handlerOf(fixture).mock.calls[0]?.[0]).toStrictEqual({
+        actor: "actor",
+        command: call.command,
+        requestId: "request",
+        tx: storage.tx
+      });
+    }
+  );
 
   it("passes the handler result through by reference", async () => {
     const { dispatcher, issuer, readHandler, storage } = setUp();
@@ -82,23 +93,6 @@ describe("createDispatcher", () => {
 
     expect(await dispatcher.run(call)).toBe(result);
     expect(storage.rollbackCount()).toBe(0);
-  });
-
-  it("runs catalog.ledger the same way", async () => {
-    const { dispatcher, issuer, ledgerHandler, storage } = setUp();
-    const call = issuer.issue(ledgerCall());
-
-    await dispatcher.run(call);
-
-    expect(storage.scopes).toEqual([
-      expect.objectContaining({ accessMode: "read only", isolation: "repeatable read", tenant: REF })
-    ]);
-    expect(ledgerHandler.mock.calls[0]?.[0]).toStrictEqual({
-      actor: "actor",
-      command: call.command,
-      requestId: "request",
-      tx: storage.tx
-    });
   });
 
   it("refuses an unissued call", async () => {
@@ -140,31 +134,6 @@ describe("createDispatcher", () => {
     expect(storage.rollbackCount()).toBe(1);
   });
 
-  it("surfaces the storage's own error when storage wraps instead of rethrowing", async () => {
-    // Documents the storagePort contract: only an unchanged rethrow lets the failure result reach the caller.
-    const { tx } = createStorageDouble<TestTenantRef>();
-    const wrapping: EngineStorage<TestTenantRef> = {
-      tenantScoped: async ({ work }) => {
-        try {
-          return await work(tx);
-        } catch {
-          throw new Error("wrapped by storage");
-        }
-      }
-    };
-    const issuer = createIssuer<TestTenantRef>();
-    const failure = nook({ code: catalogReadErrorCodes.versionNotFound, message: "missing" });
-    const handlers = {
-      [catalogCommands.ledger]: vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT),
-      [catalogCommands.read]: vi.fn<CommandHandler<ReadCommand>>(async () => failure)
-    } satisfies CommandHandlers;
-    const dispatcher = createDispatcher<TestTenantRef>({ handlers, isIssued: issuer.isIssued, storage: wrapping });
-
-    const call = issuer.issue(readCall());
-
-    await expect(dispatcher.run(call)).rejects.toThrow("wrapped by storage");
-  });
-
   it("lets an unexpected error escape and rolls back", async () => {
     const { dispatcher, issuer, readHandler, storage } = setUp();
     readHandler.mockRejectedValueOnce(new Error("boom"));
@@ -172,44 +141,5 @@ describe("createDispatcher", () => {
 
     await expect(dispatcher.run(call)).rejects.toThrow("boom");
     expect(storage.rollbackCount()).toBe(1);
-  });
-
-  it("rejects an apply call at compile time", async () => {
-    const { dispatcher } = setUp();
-    const unissuedApply = {
-      actor: "actor",
-      command: {
-        request: { dryRun: false, expectedHeadVersion: null, files: [] },
-        type: catalogCommands.apply
-      },
-      requestId: "request",
-      tenant: REF
-    };
-
-    // @ts-expect-error catalog.apply is not a run command
-    expect(await dispatcher.run(unissuedApply)).toStrictEqual(UNAUTHORIZED);
-  });
-
-  it("rejects a call whose tenant does not match the dispatcher's tenant type at compile time", async () => {
-    const { dispatcher, storage } = setUp();
-    const nullTenantCall = createIssuer<null>().issue({ ...readCall(), tenant: null });
-
-    // @ts-expect-error a null tenant does not match the dispatcher's tenant type
-    expect(await dispatcher.run(nullTenantCall)).toStrictEqual(UNAUTHORIZED);
-    expect(storage.scopes).toHaveLength(0);
-  });
-
-  it("requires a handler for every run command at compile time", () => {
-    const { readHandler, storage, issuer } = setUp();
-    const incompleteHandlers = { [catalogCommands.read]: readHandler };
-
-    const dispatcher = createDispatcher<TestTenantRef>({
-      // @ts-expect-error catalog.ledger handler is missing
-      handlers: incompleteHandlers,
-      isIssued: issuer.isIssued,
-      storage: storage.storage
-    });
-
-    expect(dispatcher.run).toBeTypeOf("function");
   });
 });

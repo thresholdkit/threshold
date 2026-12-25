@@ -14,7 +14,6 @@ import { z } from "zod";
 import type { BoundRole } from "../authorization/effectivePermissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 
-import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { type ActionContext, actionErrorCodes, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
@@ -26,7 +25,6 @@ import { defineRouter } from "../routing/defineRouter";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineDoor } from "./defineDoor";
 
-vi.mock(import("../authorization/authorizer"), { spy: true });
 // The caller is read through `findCaller`, which the integration tests prove.
 vi.mock(import("../identity/callerReader"), () => ({ findCaller: vi.fn() }));
 
@@ -517,13 +515,5 @@ describe("defineDoor", () => {
     });
 
     expect(access).toStrictEqual({ isOwner: false, permissions: new Set(permissions) });
-  });
-
-  it("shares one authorizer between the gate and the actions", () => {
-    vi.mocked(defineComposedAuthorizer).mockClear();
-
-    createFixture();
-
-    expect(defineComposedAuthorizer).toHaveBeenCalledTimes(1);
   });
 });

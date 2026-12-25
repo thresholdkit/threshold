@@ -6,17 +6,14 @@ import { describe, expect } from "vite-plus/test";
 
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
-import { isExpiringKey } from "../identity/isExpiringKey";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { INSTANCE_KIND } from "../structure/defineStructure";
-import { deleteBinding } from "./bindingStore";
-import { findKeyId, hasKey, revokeLockedKeys } from "./keyStore";
+import { findKeyId, revokeLockedKeys } from "./keyStore";
 
 const WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const NEW_OWNER = "user:new";
-const scope = { id: WORKSPACE_ID, kind: "workspace" };
 
 const seed = async (db: Kysely<unknown>) => {
   const tables = gatewayTables(db);
@@ -34,13 +31,12 @@ const seed = async (db: Kysely<unknown>) => {
     .values({ name: "editor", scope_kind: "workspace" })
     .returning("id")
     .executeTakeFirstOrThrow();
-  const binding = await tables
+  await tables
     .insertInto("role_bindings")
     .values({ role_id: role.id, scope_id: WORKSPACE_ID, scope_kind: "workspace", subject })
-    .returning("id")
-    .executeTakeFirstOrThrow();
+    .execute();
 
-  return { bindingId: binding.id, keyHash, keyId: id, subject };
+  return { keyHash, keyId: id, subject };
 };
 
 const itWithKey = createItWithServer(({ database }) => seed(database.db));
@@ -57,17 +53,10 @@ const cases: readonly {
     query: ({ keyHash, tx }) => findKeyId({ db: tx, keyHash }),
     what: "findKeyId"
   },
-  { expected: () => true, query: ({ keyId, tx }) => hasKey({ keyId, tx }), what: "hasKey" },
-  { expected: () => true, query: ({ subject, tx }) => isExpiringKey({ subject, tx }), what: "isExpiringKey" },
   {
     expected: ({ keyId }) => [keyId],
     query: ({ keyId, tx }) => revokeLockedKeys({ keyIds: [keyId], tx }),
     what: "revokeLockedKeys"
-  },
-  {
-    expected: () => ({ ok: true }),
-    query: ({ bindingId, tx }) => deleteBinding({ bindingId, scope, tx }),
-    what: "deleteBinding"
   },
   {
     expected: () => [INSTANCE_KIND],

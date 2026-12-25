@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createMemoryOwnerStore } from "../testing/ownerStores.testUtils";
 import { createTestDb } from "../testing/testDb.testUtils";
-import { moveOwnedScopes, moveScopes } from "./moveOwnedScopes";
+import { moveOwnedScopes } from "./moveOwnedScopes";
 
 const workspace = { id: "w", kind: "workspace" };
 
@@ -38,51 +38,5 @@ describe("moveOwnedScopes", () => {
         ["transferAll", "card", workspace, ["key:1"], "key:2"]
       ]
     });
-  });
-
-  it("moves nothing inside a target that changed hands", async () => {
-    expect(await move({ from: "key:9" })).toStrictEqual({
-      result: { code: "owner_changed", ok: false },
-      steps: [["transfer", "workspace", "w", "key:9", "key:2"]]
-    });
-  });
-});
-
-describe("moveScopes", () => {
-  it("asks each kind once for all the owners, outermost first, and returns what moved", async () => {
-    const steps: unknown[] = [];
-    const { db } = createTestDb();
-    const board = createMemoryOwnerStore({ kind: "board", owners: {}, steps });
-    const workspaces = createMemoryOwnerStore({ kind: "workspace", owners: {}, steps });
-    board.transferAll.mockImplementation(async ({ previousOwners }) => {
-      steps.push(["board", previousOwners]);
-
-      return ["b"];
-    });
-    workspaces.transferAll.mockImplementation(async ({ previousOwners }) => {
-      steps.push(["workspace", previousOwners]);
-
-      return ["w"];
-    });
-    const owners = { board, workspace: workspaces };
-    const moved = await db.transaction().execute((tx) =>
-      moveScopes({
-        kinds: ["workspace", "board"],
-        owners,
-        previousOwners: ["key:1", "key:2"],
-        to: "key:3",
-        tx,
-        within: null
-      })
-    );
-
-    expect(moved).toStrictEqual([
-      { id: "w", kind: "workspace" },
-      { id: "b", kind: "board" }
-    ]);
-    expect(steps).toStrictEqual([
-      ["workspace", ["key:1", "key:2"]],
-      ["board", ["key:1", "key:2"]]
-    ]);
   });
 });

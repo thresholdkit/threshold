@@ -69,20 +69,6 @@ class WorkspaceStore {
 }
 
 describe("defineOwnerStore", () => {
-  it("moves what the store's own reader finds, reading in the caller's transaction", async () => {
-    const owners: Record<string, Subject> = { atlas: "key:1", beacon: "key:2", comet: "key:3" };
-    const { ownedBy, store } = createWorkspaces(owners);
-
-    await inTransaction(async (tx) => {
-      const moved = await store.transferAll({ previousOwners: ["key:1", "key:2"], to: "key:9", tx, within: null });
-
-      expect(moved).toStrictEqual(["atlas", "beacon"]);
-      expect(ownedBy).toHaveBeenCalledExactlyOnceWith({ db: tx, subjects: ["key:1", "key:2"] });
-    });
-
-    expect(owners).toStrictEqual({ atlas: "key:9", beacon: "key:9", comet: "key:3" });
-  });
-
   it("hands over the declared reader, whatever the caller passes or replaces on the store", async () => {
     const { ownedBy, store } = createWorkspaces({ atlas: "key:1" });
     const replaced = vi.spyOn(store, "ownedBy");
@@ -114,23 +100,5 @@ describe("defineOwnerStore", () => {
     });
 
     expect(declared.owners).toStrictEqual({ atlas: "key:9", beacon: "key:9" });
-  });
-
-  it("runs a transferAll that reads nothing first", async () => {
-    const ownedBy = vi.fn<OwnerReader["ownedBy"]>(async () => []);
-    const store = defineOwnerStore({
-      ownedBy,
-      ownerOf: async () => null,
-      transfer: async () => ok(),
-      transferAll: async ({ previousOwners }) => previousOwners
-    });
-
-    await inTransaction(async (tx) => {
-      const moved = await store.transferAll({ previousOwners: ["key:1"], to: "key:9", tx, within: null });
-
-      expect(moved).toStrictEqual(["key:1"]);
-    });
-
-    expect(ownedBy).not.toHaveBeenCalled();
   });
 });

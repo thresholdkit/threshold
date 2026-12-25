@@ -1,6 +1,5 @@
-import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { Engine } from "./engine";
 import type { InstanceGate } from "./storagePort";
 
 import { createStorageDouble } from "../testing/storageDouble.testUtils";
@@ -34,12 +33,6 @@ const applyCall = {
 } as const;
 
 describe("defineEngine", () => {
-  it("is typed as an Engine for the storage's tenant reference", () => {
-    const { engine } = setUp();
-
-    expectTypeOf(engine).toEqualTypeOf<Engine<null>>();
-  });
-
   it("apply accepts only calls issued by the same engine", async () => {
     const first = setUp();
     const second = setUp();

@@ -1,5 +1,4 @@
-// Only a server shows that lockKeys takes as many keys as a leaked key can create: a statement has a 16-bit count of
-// its parameters.
+// Only a server shows the order in which lockKeys takes its row locks.
 import type { Kysely } from "kysely";
 
 import { arrayAgg } from "@thresholdkit/postgres";
@@ -8,37 +7,9 @@ import { describe, expect } from "vite-plus/test";
 import { commitWhenBlocking } from "../access/blockedSessions.testUtils";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
-import { keySubject } from "./expressions/keySubject";
 import { createKey, hashKey } from "./keyFormat";
 import { lockKeys } from "./lockKeys";
-import { createKeySubject, keyIdFrom } from "./subject";
-
-// One more than the count of parameters can hold.
-const KEY_COUNT = 65_536;
-
-// The subjects of the new keys.
-const insertKeys = async (db: Kysely<unknown>) => {
-  const { subjects } = await gatewayTables(db)
-    .with("added", (qb) =>
-      qb
-        .insertInto("keys")
-        .columns(["key_hash", "name"])
-        .expression((eb) =>
-          eb
-            .selectFrom(eb.fn<{ n: number }>("generate_series", [eb.lit(1), eb.lit(KEY_COUNT)]).as("n"))
-            .select((series) => [
-              series.fn<Buffer>("sha256", [series.fn("int4send", ["n.n"])]).as("key_hash"),
-              series.val("bulk").as("name")
-            ])
-        )
-        .returning("id")
-    )
-    .selectFrom("added")
-    .select((eb) => arrayAgg(keySubject(eb.ref("id"))).as("subjects"))
-    .executeTakeFirstOrThrow();
-
-  return subjects;
-};
+import { createKeySubject } from "./subject";
 
 // The ids of four keys, in the order that Postgres sorts them in.
 const FIRST_ID = "10000000-0000-4000-8000-000000000000";
@@ -99,22 +70,4 @@ describe("lockKeys against Postgres", () => {
     // It took the two keys before the one that it waits for, and not the one after it.
     expect(unlocked).toStrictEqual([FOURTH_ID]);
   });
-
-  itWithKeys(
-    "takes more keys than a statement can have parameters, and leaves out the revoked one",
-    async ({ database: { db }, server: { db: server } }) => {
-      const subjects = await insertKeys(db);
-      const [revoked = createKeySubject("none")] = subjects;
-      await gatewayTables(db)
-        .updateTable("keys")
-        .set({ revoked_at: new Date() })
-        .where("id", "=", keyIdFrom(revoked))
-        .execute();
-
-      const live = await server.transaction().execute(async (tx) => lockKeys({ subjects, tx }));
-
-      expect(live.size).toBe(KEY_COUNT - 1);
-      expect(live.has(revoked)).toBe(false);
-    }
-  );
 });

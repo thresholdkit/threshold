@@ -62,6 +62,7 @@ export type ActionDef<Permission extends string = string> = {
 
 // Types `run` from the schemas and parses the input and the output in one place: the caller passes the raw input, and
 // only what the output schema declares comes back.
+// NoInfer keeps the surrounding type, as in an action written inside `defineActions`, from widening the permission.
 export const defineAction = <
   Input extends z.core.$ZodType,
   Output extends z.core.$ZodType,
@@ -73,7 +74,7 @@ export const defineAction = <
   input: Input;
   output: Output;
   run: (a: { context: ActionContext; input: z.output<Input> }) => Promise<ActionOutput<z.input<Output>>>;
-}): ActionDef<Permission> => ({
+}): ActionDef<NoInfer<Permission>> => ({
   ...action,
   run: async ({ context, input }) => {
     const parsed = await z.safeParseAsync(action.input, input);

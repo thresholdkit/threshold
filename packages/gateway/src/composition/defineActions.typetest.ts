@@ -58,3 +58,30 @@ export const inPlace = defineThresholdModule({
   permissions: { "pages:create": ["instance"] },
   scopeKinds: ["instance"]
 });
+
+// Actions written in place whose policy names no permission need none from the module.
+const withoutPermission = defineActions({
+  actions: {
+    create: defineAction({
+      class: "management",
+      input: z.object({}),
+      output: z.object({}),
+      policy: { owner: true },
+      run: async () => ok({ output: {} })
+    }),
+    list: defineAction({
+      class: "read",
+      input: z.object({}),
+      output: z.object({}),
+      policy: { list: true },
+      run: async () => ok({ output: {} })
+    })
+  },
+  commands: pageCommands
+});
+
+export const inPlaceWithoutPermission = defineThresholdModule({
+  actions: withoutPermission,
+  name: "pages",
+  scopeKinds: ["instance"]
+});

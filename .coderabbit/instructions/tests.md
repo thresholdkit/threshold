@@ -12,5 +12,9 @@ Do not flag these as errors: a compile failure in `*.misuse.ts` (intended), an e
 
 Flag:
 
-- A behaviour proved twice, at two layers: see `docs/testing.md`.
-- An integration test for ordinary query or service behaviour: see `docs/testing.md`.
+- A test that protects no business rule, or two tests that always fail for the same reason: see `docs/testing.md`.
+- Several scenarios bundled into one test.
+- A result that depends on a query, a constraint, a lock or row level security, and is proven only with a fake.
+- A bug fix without a test that fails without the fix.
+
+Do not ask for fewer integration tests to save run time.

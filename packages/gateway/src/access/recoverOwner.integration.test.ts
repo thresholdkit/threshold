@@ -15,6 +15,7 @@ import { createKey, hashKey, isKey } from "../identity/keyFormat";
 import { createKeySubject, isKeySubject, keyIdFrom, type Subject, subjectSchema } from "../identity/subject";
 import { sessionIdOf } from "./blockedSessions.testUtils";
 import { bootstrapOwner } from "./bootstrapOwner";
+import { keyRevoked } from "./keyScenario.testUtils";
 import {
   BOARD_ID,
   CARD_ID,
@@ -628,7 +629,7 @@ describe("recoverOwner against Postgres", () => {
         second: async () => recover({ db, revokeOthers: true })
       });
 
-      expect(first).toStrictEqual(done);
+      expect(first).toStrictEqual(keyRevoked);
       expect(second.result).toMatchObject({ ok: true });
       expect(second.result.ok && second.result.revoked).not.toContain(bob.id);
     }

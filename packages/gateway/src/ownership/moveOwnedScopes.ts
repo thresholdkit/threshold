@@ -26,7 +26,7 @@ export const moveScopes = async ({
   tx: Transaction<unknown>;
   within: Parameters<OwnerStore["transferAll"]>[0]["within"];
 }) => {
-  const moved: ScopeRef[] = [];
+  const moved: Extract<ScopeRef, { id: string }>[] = [];
 
   // One at a time: a transaction has one connection.
   for (const kind of kinds) {

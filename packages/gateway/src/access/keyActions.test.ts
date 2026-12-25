@@ -11,7 +11,7 @@ const BOARD_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
 const ROLE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f02";
 const TOO_LONG = 101;
 
-const actions = defineKeyActions({ catalog: new Map(), owners: {} });
+const actions = defineKeyActions({ catalog: new Map(), owners: {}, scopeKinds: [] });
 
 describe("key actions", () => {
   const input = { name: "deploy", roleId: ROLE_ID };

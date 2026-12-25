@@ -103,3 +103,4 @@ export const TARGET = { id: WORKSPACE_ID, kind: "workspace" } as const;
 export const SIBLING = { id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01", kind: "workspace" } as const;
 export const INSTANCE = { kind: "instance" } as const;
 export const revoked = { notices: [], ok: true, result: { ok: true, output: {} } };
+export const keyRevoked = { notices: [], ok: true, result: { ok: true, output: { transferred: [] } } };

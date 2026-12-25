@@ -1,6 +1,6 @@
 // These prove keys, ownership and apply through the app's Door against PostgreSQL. The Door runs with a login that does
 // not own the tables, as a server does; migration, bootstrap and recovery run with the owner's.
-import { ENGINE_SCHEMA, catalogCommands } from "@thresholdkit/engine";
+import { type EngineDB, ENGINE_SCHEMA, catalogCommands } from "@thresholdkit/engine";
 import { GATEWAY_SCHEMA, createKeySubject, bootstrapOwner, recoverOwner } from "@thresholdkit/gateway";
 import { type RuntimePool, prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
@@ -18,6 +18,8 @@ const createdKeySchema = z.object({ output: z.object({ id: z.string(), key: z.st
 const listedRolesSchema = z.object({ roles: z.object({ id: z.string(), name: z.string() }).array() });
 
 const allowed = { ok: true, result: { ok: true } } as const;
+const listedBindingsSchema = z.object({ bindings: z.object({ id: z.string(), subject: z.string() }).array() });
+const DAY_MS = 86_400_000;
 
 const startApp = async ({
   db,
@@ -72,8 +74,90 @@ const startApp = async ({
       target: null
     });
 
-  return { act, apply, createRole, createViewerKey, db, ownerKey, readLedger };
+  const readCatalog = ({ credential, version }: { credential: string; version: number | null }) =>
+    door.run({ command: { type: catalogCommands.read, version }, credential, requestId: "request", target: null });
+
+  return { act, apply, createRole, createViewerKey, db, ownerKey, readCatalog, readLedger };
 };
+
+type App = Awaited<ReturnType<typeof startApp>>;
+
+// Starts the apply and reads it to the end. The transaction begins with the first read, not with the Door's answer.
+const startApply = async ({ app, credential }: { app: App; credential: string }) => {
+  const answer = await app.apply(credential);
+
+  assert(answer.ok && answer.result.ok);
+
+  return answer.result.messages;
+};
+
+const listedRoleNames = async ({ app, credential }: { app: App; credential: string }) => {
+  const answer = await app.act({ action: "roles.list", credential, input: {} });
+
+  assert(answer.ok && answer.result.ok);
+
+  return listedRolesSchema
+    .parse(answer.result.output)
+    .roles.map(({ name }) => name)
+    .toSorted();
+};
+
+const revokeBindingsOf = async ({ app, keyId }: { app: App; keyId: string }) => {
+  const answer = await app.act({ action: "bindings.list", credential: app.ownerKey, input: {} });
+
+  assert(answer.ok && answer.result.ok);
+
+  const binding = listedBindingsSchema
+    .parse(answer.result.output)
+    .bindings.find(({ subject }) => subject === createKeySubject(keyId));
+
+  expect(
+    await app.act({ action: "bindings.revoke", credential: app.ownerKey, input: { bindingId: binding?.id } })
+  ).toMatchObject(allowed);
+};
+
+const catalogVersions = (db: TestDatabase["db"]) =>
+  db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>().selectFrom("catalog_versions").select("version").execute();
+
+// Each takes away what let the owner's key apply.
+const waysToLoseAccess = [
+  {
+    lose: async (app: App) => {
+      await app.db
+        .withSchema(GATEWAY_SCHEMA)
+        .withTables<{ keys: { revoked_at: Date | null } }>()
+        .updateTable("keys")
+        .set({ revoked_at: new Date() })
+        .execute();
+    },
+    what: "the key is revoked"
+  },
+  {
+    lose: async (app: App) => {
+      await app.db
+        .withSchema(GATEWAY_SCHEMA)
+        .withTables<{ keys: { expires_at: Date | null } }>()
+        .updateTable("keys")
+        .set({ expires_at: new Date(Date.now() - DAY_MS) })
+        .execute();
+    },
+    what: "the key expires"
+  },
+  {
+    lose: async (app: App) => {
+      const successor = await app.createViewerKey();
+
+      expect(
+        await app.act({
+          action: "ownership.transfer",
+          credential: app.ownerKey,
+          input: { to: createKeySubject(successor.id) }
+        })
+      ).toMatchObject(allowed);
+    },
+    what: "the instance is handed on"
+  }
+];
 
 // A migrated database, the app's Door on it and the key of the first owner. `extend`, not `createItWithServerLogin`,
 // because the pool must be closed before the login is dropped.
@@ -164,5 +248,58 @@ describe("the app's Door", () => {
     expect(recovered.ok).toBe(true);
     expect(await app.createRole({ credential: recoveryKey, name: "auditor" })).toMatchObject(allowed);
     expect(await app.readLedger(app.ownerKey)).toMatchObject({ code: "unauthenticated", ok: false });
+  });
+
+  itWithApp.for(waysToLoseAccess)(
+    "rolls back an apply when $what before the commit, and lets the next one in",
+    async ({ lose }, { app }) => {
+      const messages = await startApply({ app, credential: app.ownerKey });
+
+      await lose(app);
+
+      const rolledBack = await Array.fromAsync(messages);
+
+      expect(rolledBack.at(-1)).toMatchObject({ code: "unauthorized", type: "error" });
+      expect(await catalogVersions(app.db)).toStrictEqual([]);
+
+      const delivered: string[] = [];
+      const recovered = await recoverOwner({
+        composition,
+        db: app.db,
+        deliver: async (key) => {
+          delivered.push(key);
+        },
+        revokeOthers: false
+      });
+      const [nextKey = ""] = delivered;
+
+      expect(recovered.ok).toBe(true);
+      const next = await Array.fromAsync(await startApply({ app, credential: nextKey }));
+      expect(next.at(-1)).toMatchObject({ type: "done" });
+    }
+  );
+
+  itWithApp("shows a viewer the instance's roles, and nothing once its role is taken away", async ({ app }) => {
+    const viewer = await app.createViewerKey();
+
+    expect(await listedRoleNames({ app, credential: viewer.key })).toStrictEqual(["admin", "migrator", "viewer"]);
+
+    await revokeBindingsOf({ app, keyId: viewer.id });
+
+    expect(await listedRoleNames({ app, credential: viewer.key })).toStrictEqual([]);
+    expect(await app.readLedger(viewer.key)).toMatchObject({ code: "forbidden", ok: false });
+  });
+
+  itWithApp("lets a viewer read the catalog at its head and at an applied version", async ({ app }) => {
+    const viewer = await app.createViewerKey();
+    const read = (version: number | null) => app.readCatalog({ credential: viewer.key, version });
+
+    expect(await read(null)).toMatchObject({ result: { catalog: { version: null }, ok: true } });
+
+    await Array.fromAsync(await startApply({ app, credential: app.ownerKey }));
+
+    expect(await read(null)).toMatchObject({ result: { catalog: { version: 1 }, ok: true } });
+    expect(await read(1)).toMatchObject({ result: { catalog: { version: 1 }, ok: true } });
+    expect(await read(2)).toMatchObject({ result: { code: "versionNotFound", ok: false } });
   });
 });

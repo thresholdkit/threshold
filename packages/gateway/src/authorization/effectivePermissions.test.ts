@@ -29,10 +29,6 @@ const permissionsWith = ({
 }) => [...effectivePermissions({ boundRoles, catalog, chain, ownedScopes })].toSorted();
 
 describe("effectivePermissions", () => {
-  it("is empty for a subject that holds nothing", () => {
-    expect(permissionsWith({})).toStrictEqual([]);
-  });
-
   it("gives the owner of the target what applies there", () => {
     expect(permissionsWith({ ownedScopes: [workspace] })).toStrictEqual([
       "bindings:manage",

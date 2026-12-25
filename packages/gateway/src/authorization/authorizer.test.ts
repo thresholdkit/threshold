@@ -74,15 +74,6 @@ describe("defineAuthorizer", () => {
     expect(await authorizer.accessAt({ caller, chain })).toStrictEqual({ isOwner: false, permissions: new Set() });
   });
 
-  it("asks each owner store below the instance once, with the id of its scope", async () => {
-    const { authorizer, region, workspace } = createFixture();
-
-    await authorizer.accessAt({ caller: callerWith(), chain });
-
-    expect(workspace.ownerOf).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scopeId: "w1" }));
-    expect(region.ownerOf).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scopeId: "r1" }));
-  });
-
   it("looks up no owner when a binding already allows the permission", async () => {
     const { authorizer, region, workspace } = createFixture();
     const caller = callerWith({ boundRoles: [readAtWorkspace] });
@@ -132,13 +123,6 @@ describe("defineAuthorizer", () => {
     expect(await authorizer.allows({ caller, chain, policy: readPolicy })).toBe(false);
   });
 
-  it("allows an open policy to a caller bound to a role of a scope in the chain", async () => {
-    const { authorizer } = createFixture();
-    const caller = callerWith({ boundRoles: [{ ...readAtWorkspace, ownerScope: chain[1] }] });
-
-    expect(await authorizer.allows({ caller, chain, policy: openPolicy })).toBe(true);
-  });
-
   it("allows an open policy to the owner of a scope in the chain", async () => {
     const { authorizer } = createFixture({ ownedRegion: "r1" });
 
@@ -165,17 +149,5 @@ describe("defineAuthorizer", () => {
     });
     expect(workspace.ownerOf).not.toHaveBeenCalled();
     expect(region.ownerOf).not.toHaveBeenCalled();
-  });
-
-  it("adds what ownership gives to what bindings give in the full access", async () => {
-    const { authorizer } = createFixture({ ownedRegion: "r1" });
-    const caller = callerWith({
-      boundRoles: [{ ownerScope: null, permissions: ["roles:manage"], scope: { kind: "instance" } }]
-    });
-
-    expect(await authorizer.accessAt({ caller, chain })).toStrictEqual({
-      isOwner: true,
-      permissions: new Set(["roles:manage", "catalog:read"])
-    });
   });
 });

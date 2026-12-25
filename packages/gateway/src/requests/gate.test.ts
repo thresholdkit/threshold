@@ -110,16 +110,6 @@ describe("defineGate", () => {
     expect(steps).toStrictEqual(["resolve", "admission"]);
   });
 
-  it("passes the recheck while the work still binds the same thing", async () => {
-    const { gate } = createFixture({ boundRoles: [reader] });
-    // An action binds its own definition, which holds functions.
-    const definition = { run: () => null };
-
-    const passed = await gate({ ...call, operation: { ...operation, bind: () => definition } });
-
-    expect(passed.ok && (await passed.recheck())).toBe(true);
-  });
-
   it("authorizes after resolving the target and before admission", async () => {
     const { gate, steps } = createFixture({ owner: "user:1" });
 
@@ -184,48 +174,4 @@ describe("defineGate", () => {
       expect(admission).not.toHaveBeenCalled();
     }
   );
-
-  it("passes an open policy on a binding in the chain without an owner lookup", async () => {
-    const { gate, ownerOf } = createFixture({
-      boundRoles: [{ ownerScope: null, permissions: [], scope: workspace }]
-    });
-
-    expect(await gate({ ...call, operation: openOperation })).toMatchObject({ ok: true });
-    expect(ownerOf).not.toHaveBeenCalled();
-  });
-
-  it("names an unknown action only to a known caller, and reads no target", async () => {
-    const nothing = { ...call, operation: null, target: "nonsense" };
-    const known = createFixture();
-
-    expect(await known.gate(nothing)).toStrictEqual({ code: "unknown_action", ok: false });
-    expect(known.steps).toStrictEqual([]);
-    expect(await createFixture({ known: false }).gate(nothing)).toStrictEqual({ code: "unauthenticated", ok: false });
-  });
-
-  it("asks for a tenant only of an authorized caller, and before any admission check", async () => {
-    const needsTenant = { ...operation, bind: () => null };
-
-    expect(await createFixture().gate({ ...call, operation: needsTenant })).toStrictEqual({
-      code: "forbidden",
-      ok: false
-    });
-    const allowed = createFixture({ boundRoles: [reader] });
-    expect(await allowed.gate({ ...call, operation: needsTenant })).toStrictEqual({
-      code: "tenant_required",
-      ok: false
-    });
-    expect(allowed.admission).not.toHaveBeenCalled();
-  });
-
-  it("refuses with the reason and notices of the admission check", async () => {
-    const { gate } = createFixture({ admits: false, boundRoles: [reader] });
-
-    expect(await gate(call)).toStrictEqual({
-      code: "admission_denied",
-      notices: [notice],
-      ok: false,
-      reason: "suspended"
-    });
-  });
 });

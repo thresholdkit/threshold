@@ -6,7 +6,7 @@ const MAX_LENGTH = 8;
 const name = defineNameSchema(MAX_LENGTH);
 
 describe("defineNameSchema", () => {
-  it.each(["a", "ab cd", "éditeur", "編集者", "a".repeat(MAX_LENGTH)])("accepts %j", (value) => {
+  it.each(["a", "ab cd", "éditeur", "編集者", "a\u{1F600}", "a".repeat(MAX_LENGTH)])("accepts %j", (value) => {
     expect(name.safeParse(value).success).toBe(true);
   });
 
@@ -24,7 +24,10 @@ describe("defineNameSchema", () => {
     "a\u007Fb",
     "a\u200Bb",
     "a\u202Eb",
-    "\uFEFFa"
+    "\uFEFFa",
+    "a\uD800",
+    "\uDC00a",
+    "a\uDC00\uD800"
   ])("refuses %j", (value) => {
     expect(name.safeParse(value).success).toBe(false);
   });

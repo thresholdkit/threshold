@@ -2,11 +2,35 @@
 
 Read this before adding, moving or deleting a test.
 
-## One proof per behaviour
+## Test every business case
 
-Prove each behaviour once, at the lowest layer that can. A second test at a higher layer is a duplicate: delete it, or make it check something the lower layer cannot (wiring, a real constraint, a real process).
+The goal is that every business scenario and its edge cases are covered, not that there are many tests. Every test has to be maintained, so each one must earn its place.
 
-Before keeping a test that looks like another, name the lower-layer test that proves the behaviour. If one exists, delete the higher one. If only the wiring differs, assert only the wiring.
+- Start from what a user or operator does and what must happen: a key is revoked, an owner hands over a project, two servers start at once. Then look for the edge cases of that scenario.
+- Before adding a test, name the business rule that would be broken if it failed. If you cannot, do not add it.
+- Give each scenario and each edge case its own test, so the name of a failing test says what broke. Several assertions belong together when they describe one outcome, such as a refusal and the row that stayed unchanged.
+- Use `it.each` when the cases differ only in their data, with a title that names the case.
+- Do not test implementation details, what the compiler already proves, or what a library does.
+- Run time is no reason to leave a business case out, integration tests included.
+- Edge cases to look for, where the scenario has them:
+  - empty, one, many, and exactly at a limit
+  - missing, malformed or duplicated input
+  - expired, revoked, or already done
+  - the right row in the wrong scope
+  - both orders of a race, a retry, and an abort halfway
+  - after a refusal or a rollback: nothing was written
+
+## Every bug gets a test
+
+- Fix a bug together with a test that fails without the fix, so the bug cannot come back.
+- Name the test after the behaviour that was wrong, and write it at the layer where the bug showed.
+- Never delete such a test because it looks like another one, unless the other one also fails without the fix.
+
+## Which layer proves a case
+
+- A decision made in TypeScript alone is proven by a unit test.
+- When the result also depends on a query, a constraint, a lock or row level security, prove the case on PostgreSQL. A unit test with a fake does not replace that proof.
+- Test a case in both layers only when each can fail on its own. If two tests always fail for the same reason, keep one.
 
 ## Layers
 
@@ -42,7 +66,7 @@ Before keeping a test that looks like another, name the lower-layer test that pr
 
 - Every Kysely query runs against PostgreSQL in at least one integration test, through the business behaviour that uses it. A query written wrong fails there.
 - Assert on business outcomes, not SQL text or database mechanics.
-- Rollback, locking and concurrency, constraints and cascades, migration up and down on a disposable database, and index behaviour also belong in integration tests when a behaviour depends on them. Keep each scope narrow.
+- Rollback, locking and concurrency, constraints and cascades, migration up and down on a disposable database, and index behaviour also belong in integration tests when a behaviour depends on them. Keep each test narrow.
 - Open each file with a short comment on the business or database behaviour it proves against PostgreSQL.
 - Each test creates its own database and drops it, with the `itWithDatabase` fixture or `withTestDatabase` from [`@thresholdkit/postgres-testkit`](../packages/postgres-testkit/README.md). No compose file.
 - Setup that several tests repeat goes in `createItWithDatabase`, which runs it on each test's own database.

@@ -37,7 +37,6 @@ const answer = await door.run({
 1. Declare the module with `defineThresholdModule` from `@thresholdkit/gateway`.
 2. Add it to `modules` in `src/composition.ts`. Its scope kinds must all exist in the structure. The app's structure is `instanceOnly`, so a module may use only the instance scope until the structure changes.
 3. If the module has a `track`, it runs with the others: `tracksOf` in `src/tracks.ts` adds it after the built-in tracks. A migration name is a ledger id, so never rename an applied migration: databases then treat it as unapplied.
-4. Update `src/composition.test.ts`, which asserts that the app declares no modules.
 
 ## Tests
 
@@ -60,16 +59,16 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 ```
 apps/backend/
 ├── src/
-│   ├── composition.ts                     # the composition: modules, structure and tenancy
-│   ├── composition.test.ts                # the app composition and its refusals, checked by the compiler
-│   ├── tenancy.ts                         # the tenancy declaration
-│   ├── tenancy.test.ts                    # unit tests: no tenant, a null tenant, a rejected tenant
-│   ├── tracks.ts                          # the migration tracks, in run order
-│   ├── tracks.test.ts                     # the track order and the module tracks
-│   ├── defineAppDoor.ts                   # the app's Door
-│   ├── defineAppDoor.integration.test.ts  # integration tests: keys, ownership and apply through the Door
-│   ├── engineRuntime.integration.test.ts  # integration tests: the tracks and the engine against PostgreSQL
-│   └── runtime.testUtils.ts               # the apply request and the pool of the integration tests
+│   ├── composition.ts                        # the composition: modules, structure and tenancy
+│   ├── tenancy.ts                            # the tenancy declaration
+│   ├── tenancy.test.ts                       # a call keeps the app's null tenant
+│   ├── tracks.ts                             # the migration tracks, in run order
+│   ├── tracks.test.ts                        # the track order and the module tracks
+│   ├── defineAppDoor.ts                      # the app's Door
+│   ├── defineAppDoor.integration.test.ts     # integration tests: keys, ownership and apply through the Door
+│   ├── documentedRights.integration.test.ts  # integration test: the rights that the gateway's README lists are enough
+│   ├── engineRuntime.integration.test.ts     # integration tests: the tracks and the engine against PostgreSQL
+│   └── runtime.testUtils.ts                  # the apply request and the pool of the integration tests
 ├── package.json
 └── vite.config.ts
 ```

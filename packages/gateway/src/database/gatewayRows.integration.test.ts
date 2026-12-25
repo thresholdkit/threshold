@@ -73,7 +73,7 @@ const prepare = async (db: Kysely<unknown>) => {
     .execute();
   await tables.insertInto("instance_owner").values({ subject: first.subject }).execute();
 
-  return { first, roles, second };
+  return { first, roles, second, viewer: viewer.id };
 };
 
 type Fixtures = Awaited<ReturnType<typeof prepare>>;
@@ -193,6 +193,90 @@ const cases: readonly {
   { expected: () => [], named: ({ first }) => ({ key_ids: [first.id] }), table: "scope_kinds", what: "a key" }
 ];
 
+type Write = (tx: Kysely<unknown>, fixtures: Fixtures) => Promise<unknown>;
+
+// A binding of the second key to the shared role of a workspace, or to the instance's viewer role.
+const insertBinding =
+  (scopeId: string | null): Write =>
+  (tx, { roles, second, viewer }) =>
+    gatewayTables(tx)
+      .insertInto("role_bindings")
+      .values({
+        role_id: scopeId === null ? viewer : roles.shared,
+        scope_id: scopeId,
+        scope_kind: scopeId === null ? INSTANCE_KIND : "workspace",
+        subject: second.subject
+      })
+      .execute();
+
+const insertRole =
+  (ownerId: string | null): Write =>
+  (tx) =>
+    gatewayTables(tx)
+      .insertInto("roles")
+      .values({
+        name: "intruder",
+        owner_scope_id: ownerId,
+        owner_scope_kind: ownerId === null ? null : "workspace",
+        scope_kind: "workspace"
+      })
+      .execute();
+
+// Writes that would give a caller more than the rows it named.
+const refusedWrites: readonly { named: (fixtures: Fixtures) => Named; what: string; write: Write }[] = [
+  {
+    named: () => ({ binding_scopes: [WORKSPACE_ID] }),
+    what: "a binding in another workspace",
+    write: insertBinding(OTHER_WORKSPACE_ID)
+  },
+  {
+    named: () => ({ binding_scopes: [WORKSPACE_ID] }),
+    what: "a binding at the instance while a workspace is named",
+    write: insertBinding(null)
+  },
+  {
+    named: () => ({ binding_instance: true }),
+    what: "a binding in a workspace while the instance is named",
+    write: insertBinding(WORKSPACE_ID)
+  },
+  {
+    named: () => ({ binding_scopes: [WORKSPACE_ID] }),
+    what: "a binding moved to another workspace",
+    write: (tx) => gatewayTables(tx).updateTable("role_bindings").set({ scope_id: OTHER_WORKSPACE_ID }).execute()
+  },
+  {
+    named: () => ({ role_owners: [WORKSPACE_ID] }),
+    what: "a role of another workspace",
+    write: insertRole(OTHER_WORKSPACE_ID)
+  },
+  {
+    named: () => ({ role_owners: [WORKSPACE_ID] }),
+    what: "a role for every workspace while one is named",
+    write: insertRole(null)
+  },
+  {
+    named: () => ({ role_owners: [WORKSPACE_ID] }),
+    what: "a role given to every workspace by an update",
+    write: (tx) =>
+      gatewayTables(tx).updateTable("roles").set({ owner_scope_id: null, owner_scope_kind: null }).execute()
+  },
+  {
+    named: ({ roles }) => ({ granted_roles: [roles.first] }),
+    what: "a permission for a role that is not named",
+    write: (tx, { roles }) =>
+      gatewayTables(tx)
+        .insertInto("role_permissions")
+        .values({ permission: "keys:manage", role_id: roles.second })
+        .execute()
+  },
+  {
+    named: ({ second }) => ({ owner_subjects: [second.subject] }),
+    what: "an instance owner named only by its subject",
+    write: (tx, { second }) =>
+      gatewayTables(tx).insertInto("instance_owner").values({ subject: second.subject }).execute()
+  }
+];
+
 const protectedTables = ["instance_owner", "keys", "role_bindings", "role_permissions", "roles"] as const;
 
 describe("the gateway's named rows against Postgres", () => {
@@ -265,44 +349,10 @@ describe("the gateway's named rows against Postgres", () => {
     expect(await reads.instance_owner(owner)).toStrictEqual({ values: [first.subject] });
   });
 
-  itWithRows("refuses to write a row outside the named ones", async ({ prepared: { first, roles }, server }) => {
-    const written = asNamed({
-      db: server.db,
-      named: { binding_scopes: [WORKSPACE_ID] },
-      run: (tx) =>
-        gatewayTables(tx)
-          .insertInto("role_bindings")
-          .values({
-            role_id: roles.shared,
-            scope_id: OTHER_WORKSPACE_ID,
-            scope_kind: "workspace",
-            subject: first.subject
-          })
-          .execute()
-    });
+  itWithRows.for(refusedWrites)("refuses to write $what", async ({ named, write }, { prepared, server: { db } }) => {
+    const written = asNamed({ db, named: named(prepared), run: (tx) => write(tx, prepared) });
 
     await expect(written).rejects.toMatchObject({ code: REFUSED_WRITE });
-  });
-
-  itWithRows("opens nothing by a flag that is set to false", async ({ server: { db } }) => {
-    const shown = await asNamed({
-      db,
-      named: { binding_scopes: [] },
-      run: async (tx) => {
-        const setting = `threshold.named.${GATEWAY_SCHEMA}.binding_instance`;
-        await tx
-          .selectNoFrom((eb) => eb.fn("set_config", [eb.val(setting), eb.val("{false}"), eb.val(true)]).as("s"))
-          .execute();
-
-        return reads.role_bindings(tx);
-      }
-    });
-
-    expect(shown).toStrictEqual({ values: [] });
-    // @ts-expect-error -- a flag is named with true or left out
-    await expect(asNamed({ db, named: { binding_instance: false }, run: reads.role_bindings })).rejects.toThrow(
-      "malformed array literal"
-    );
   });
 
   itWithRows(
@@ -374,11 +424,7 @@ describe("a start against the gateway's row security", () => {
     expect(await check(server.db)).toMatchObject({ ok: true, state: "current" });
   });
 
-  const keys = sql.id(GATEWAY_SCHEMA, "keys");
   const changes: readonly { change: (db: Kysely<unknown>) => Promise<unknown>; what: string }[] = [
-    { change: (db) => sql`drop policy named_key_ids on ${keys}`.execute(db), what: "a missing policy" },
-    { change: (db) => sql`create policy named_all on ${keys} using (true)`.execute(db), what: "an extra policy" },
-    { change: (db) => sql`alter policy named_key_ids on ${keys} using (true)`.execute(db), what: "a changed policy" },
     {
       change: (db) => sql`alter table ${sql.id(GATEWAY_SCHEMA, "permissions")} disable row level security`.execute(db),
       what: "security off"

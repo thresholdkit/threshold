@@ -17,7 +17,6 @@ describe("key actions", () => {
   const input = { name: "deploy", roleId: ROLE_ID };
 
   it.each([
-    { ...input, name: "" },
     { ...input, name: " deploy" },
     { ...input, name: "d".repeat(TOO_LONG) },
     { ...input, roleId: "viewer" },

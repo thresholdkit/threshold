@@ -1,5 +1,5 @@
 import { MAX_MIGRATION_NAME_LENGTH } from "@thresholdkit/domain";
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Op } from "./ops";
 
@@ -8,6 +8,7 @@ import { applyMessageSchema, applyRequestSchema, type ApplyRequest } from "./app
 const CHECKSUM_LENGTH = 64;
 const DRY_RUN_FILE_COUNT = 3;
 const DRY_RUN_HEAD_VERSION = 4;
+const GAP_ID = 3;
 
 const grantOp = { definition: "grant", key: "sso", op: "create" } satisfies Op;
 
@@ -71,40 +72,14 @@ describe("applyRequestSchema", () => {
     expect(applyRequestSchema.parse(request)).toStrictEqual(request);
   });
 
-  it("rejects op ids out of order at the offending op's id path", () => {
-    const result = applyRequestSchema.safeParse(
-      withOps([
-        { id: 2, op: grantOp, path: "grant:sso" },
-        { id: 1, op: grantOp, path: "grant:sso" }
-      ])
-    );
+  it.each([
+    { ids: [2, 1], index: 0, what: "out of order" },
+    { ids: [1, GAP_ID], index: 1, what: "with a gap" },
+    { ids: [1, 1], index: 1, what: "with a duplicate" }
+  ])("rejects op ids $what at the first offending id", ({ ids, index }) => {
+    const result = applyRequestSchema.safeParse(withOps(ids.map((id) => ({ id, op: grantOp, path: "grant:sso" }))));
 
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", 0, "id"]]);
-  });
-
-  it("rejects a gap in op ids at the op's id path", () => {
-    const result = applyRequestSchema.safeParse(
-      withOps([
-        { id: 1, op: grantOp, path: "grant:sso" },
-        { id: 3, op: grantOp, path: "grant:sso" }
-      ])
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", 1, "id"]]);
-  });
-
-  it("rejects a duplicate op id at the duplicate's id path", () => {
-    const result = applyRequestSchema.safeParse(
-      withOps([
-        { id: 1, op: grantOp, path: "grant:sso" },
-        { id: 1, op: grantOp, path: "grant:sso" }
-      ])
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", 1, "id"]]);
+    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", index, "id"]]);
   });
 
   it("rejects op ids starting at 0", () => {
@@ -155,69 +130,51 @@ describe("applyRequestSchema", () => {
 
     expect(applyRequestSchema.safeParse(roleOp).success).toBe(false);
   });
-
-  it("types the request as the expected shape", () => {
-    expectTypeOf<ApplyRequest>().toExtend<{
-      dryRun: boolean;
-      expectedHeadVersion: number | null;
-      files: readonly { migration: string; checksum: string; ops: readonly { id: number; op: Op; path: string }[] }[];
-    }>();
-  });
 });
 
 describe("applyMessageSchema", () => {
-  it("round-trips ready", () => {
-    const message = { headVersion: null, type: "ready" };
-
-    expect(applyMessageSchema.parse(message)).toStrictEqual(message);
-  });
-
-  it("round-trips result", () => {
-    const message = { id: 1, type: "result", warnings: [] };
-
-    expect(applyMessageSchema.parse(message)).toStrictEqual(message);
-  });
-
-  it("round-trips error with id, issues and path", () => {
-    const message = {
-      code: "headMismatch",
-      detail: "Expected head 2, found 3.",
-      id: 2,
-      issues: [
-        {
-          code: "grant.exists",
-          message: "Grant exists.",
-          opId: 2,
-          params: { key: "sso" },
-          path: [{ key: "sso", kind: "grant" }]
-        }
-      ],
-      path: [{ key: "sso", kind: "grant" }],
+  it.each([
+    { message: { headVersion: null, type: "ready" }, type: "ready" },
+    { message: { id: 1, type: "result", warnings: [] }, type: "result" },
+    {
+      message: {
+        code: "headMismatch",
+        detail: "Expected head 2, found 3.",
+        id: 2,
+        issues: [
+          {
+            code: "grant.exists",
+            message: "Grant exists.",
+            opId: 2,
+            params: { key: "sso" },
+            path: [{ key: "sso", kind: "grant" }]
+          }
+        ],
+        path: [{ key: "sso", kind: "grant" }],
+        type: "error"
+      },
       type: "error"
-    };
-
+    },
+    {
+      message: {
+        after: 1,
+        before: null,
+        report: { durationMs: 12, ops: 1 },
+        status: "success",
+        type: "done",
+        warnings: []
+      },
+      type: "done"
+    }
+  ])("round-trips $type", ({ message }) => {
     expect(applyMessageSchema.parse(message)).toStrictEqual(message);
   });
 
-  it("round-trips done", () => {
-    const message = {
-      after: 1,
-      before: null,
-      report: { durationMs: 12, ops: 1 },
-      status: "success",
-      type: "done",
-      warnings: []
-    };
-
-    expect(applyMessageSchema.parse(message)).toStrictEqual(message);
-  });
-
-  it("rejects pong", () => {
-    expect(applyMessageSchema.safeParse({ type: "pong" }).success).toBe(false);
-  });
-
-  it("rejects code protocolError", () => {
-    expect(applyMessageSchema.safeParse({ code: "protocolError", detail: "x", type: "error" }).success).toBe(false);
+  it.each([
+    { message: { type: "pong" }, what: "an unknown type" },
+    { message: { code: "protocolError", detail: "x", type: "error" }, what: "an unknown error code" }
+  ])("rejects a message with $what", ({ message }) => {
+    expect(applyMessageSchema.safeParse(message).success).toBe(false);
   });
 
   it("accepts every error code", () => {

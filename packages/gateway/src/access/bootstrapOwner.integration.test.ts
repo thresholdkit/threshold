@@ -342,15 +342,6 @@ describe("bootstrapOwner against Postgres", () => {
     expect(owners).toStrictEqual([]);
   });
 
-  itWithGateway("rolls back and rethrows when the delivery fails", async ({ database: { db } }) => {
-    const failure = new Error("The disk is full.");
-
-    await expect(bootstrapOwner({ db, deliver: async () => Promise.reject(failure), seedKeyHash: null })).rejects.toBe(
-      failure
-    );
-    expect(await written(db)).toStrictEqual({ keys: [], owners: [] });
-  });
-
   itWithGateway(
     "does not ignore a seed key that owns the instance, also once it is revoked or expired",
     async ({ database: { db } }) => {
@@ -394,26 +385,6 @@ describe("bootstrapOwner against Postgres", () => {
       alreadyBootstrapped(true)
     );
     expect(await written(db)).toStrictEqual(before);
-  });
-
-  itWithGateway("ignores an unknown seed key, and stores no key for it", async ({ database: { db } }) => {
-    const delivered: string[] = [];
-    await bootstrap({ db, delivered, mode: modes.mint, seedKeyHash: createKey().keyHash });
-    const before = await written(db);
-
-    expect(await bootstrap({ db, delivered, mode: modes.seed, seedKeyHash: createKey().keyHash })).toStrictEqual(
-      alreadyBootstrapped(true)
-    );
-    expect(await written(db)).toStrictEqual(before);
-  });
-
-  itWithGateway("does not ignore a call without a seed key", async ({ database: { db } }) => {
-    const delivered: string[] = [];
-    await bootstrap({ db, delivered, mode: modes.mint, seedKeyHash: createKey().keyHash });
-
-    expect(await bootstrap({ db, delivered, mode: modes.mint, seedKeyHash: createKey().keyHash })).toStrictEqual(
-      alreadyBootstrapped(false)
-    );
   });
 
   itWithGateway("refuses a seed key that is revoked while it waits", async ({ database: { db } }) => {

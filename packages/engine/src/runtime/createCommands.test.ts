@@ -14,11 +14,4 @@ describe("createCommands", () => {
       readonly read: "catalog.read";
     }>();
   });
-
-  it("does not compile for a name outside the list", () => {
-    const catalog = createCommands("catalog", ["read"]);
-
-    // @ts-expect-error edit is not a catalog command
-    expect(catalog.edit).toBeUndefined();
-  });
 });

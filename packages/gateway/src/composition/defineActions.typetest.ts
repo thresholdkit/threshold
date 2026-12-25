@@ -26,6 +26,7 @@ const actions = defineActions({ actions: { create: createPage, list: listPages }
 
 expectTypeOf<keyof typeof actions>().toEqualTypeOf<"create" | "list">();
 expectTypeOf(actions.create.name).toEqualTypeOf<"pages.create">();
+expectTypeOf(actions.list).toEqualTypeOf<typeof listPages & { readonly name: "pages.list" }>();
 
 // An action keeps the types of its input and output.
 expectTypeOf<z.input<typeof actions.list.input>>().toEqualTypeOf<{ page: number }>();

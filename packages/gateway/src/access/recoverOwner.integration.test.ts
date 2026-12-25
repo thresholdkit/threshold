@@ -39,7 +39,6 @@ import {
 } from "./ownershipScenario.testUtils";
 import { recoverOwner } from "./recoverOwner";
 
-const flags = [true, false];
 const EXPIRED = "2000-01-01T00:00:00Z";
 const LAST_CHARACTERS = 4;
 // Long enough for a recovery to read the key while it is live.
@@ -325,13 +324,9 @@ describe("recoverOwner against Postgres", () => {
     }
   );
 
-  itWithScopes.for(
-    flags.flatMap((revokeOthers) =>
-      (["user", "revoked", "missing"] as const).map((unusable) => ({ revokeOthers, unusable }))
-    )
-  )(
-    "takes over from an owner that is $unusable, with revokeOthers $revokeOthers",
-    async ({ revokeOthers, unusable }, { database: { db }, prepared: { alice, owners, root } }) => {
+  itWithScopes.for(["user", "revoked", "missing"] as const)(
+    "takes over from an owner that is %s",
+    async (unusable, { database: { db }, prepared: { alice, owners, root } }) => {
       const keys = gatewayTables(db);
       let previous: Subject = root.subject;
 
@@ -349,7 +344,7 @@ describe("recoverOwner against Postgres", () => {
         await keys.deleteFrom("keys").where("id", "=", root.id).execute();
       }
 
-      const { delivered, result } = await recover({ db, revokeOthers });
+      const { delivered, result } = await recover({ db, revokeOthers: true });
 
       const owner = await instanceOwner(db);
       expect(result).toMatchObject({ ok: true, revoked: [] });

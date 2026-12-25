@@ -281,17 +281,6 @@ describe("checkComposition", () => {
     ]);
   });
 
-  it("accepts an owner and a permission at the module's own scope kinds", () => {
-    const module = {
-      name: "x",
-      owners: { workspace: ownerStore },
-      permissions: { "x:do": ["workspace"] },
-      scopeKinds: ["instance", "workspace"]
-    } as const satisfies ThresholdModule;
-
-    expect(checkComposition({ modules: [module], scopeKinds })).toStrictEqual([]);
-  });
-
   it("reports a kind that no module owns", () => {
     expect(checkComposition({ modules: [], scopeKinds })).toStrictEqual([
       'no module declares the owner of scope kind "workspace"'

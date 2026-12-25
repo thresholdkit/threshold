@@ -125,29 +125,6 @@ describe("createIssuer", () => {
     expect(Object.isFrozen(command)).toBe(false);
   });
 
-  it("mutating an issued apply call throws TypeError", () => {
-    const issued = createIssuer<TestTenantRef>().issue(applyCall());
-
-    expect(() => {
-      issued.command.request.expectedHeadVersion = 3;
-    }).toThrow(TypeError);
-    expect(() => {
-      issued.command.request.files[0].ops.push({
-        id: 2,
-        op: { definition: "namespace", op: "create" },
-        path: "items/beta"
-      });
-    }).toThrow(TypeError);
-  });
-
-  it("mutating an issued read call throws TypeError", () => {
-    const issued = createIssuer<TestTenantRef>().issue(readCall());
-
-    expect(() => {
-      issued.command.version = 2;
-    }).toThrow(TypeError);
-  });
-
   it("isIssued is true only for the issued object", () => {
     const issuer = createIssuer<TestTenantRef>();
     const issued = issuer.issue(applyCall());

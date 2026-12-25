@@ -36,9 +36,14 @@
   },
   "dependencies": {
     "@thresholdkit/engine": "workspace:*",
+    "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
+    "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@thresholdkit/postgres-testkit": "workspace:*"
   }
 }

@@ -1,0 +1,60 @@
+import { createCommands } from "@thresholdkit/engine";
+import { ok } from "@thresholdkit/utilities";
+import { expectTypeOf } from "vite-plus/test";
+import { z } from "zod";
+
+import type { DefinedModule } from "./definedModule";
+
+import { listPages } from "./composition.testUtils";
+import { defineAction } from "./defineAction";
+import { defineActions } from "./defineActions";
+import { defineThresholdModule } from "./defineThresholdModule";
+
+const pageCommands = createCommands("pages", ["create", "list"]);
+
+const createPage = defineAction({
+  class: "management",
+  input: z.object({}),
+  output: z.object({}),
+  policy: { permission: "pages:create" },
+  run: async () => ok({ output: {} })
+});
+
+const actions = defineActions({ actions: { create: createPage, list: listPages }, commands: pageCommands });
+
+expectTypeOf<keyof typeof actions>().toEqualTypeOf<"pages.create" | "pages.list">();
+
+export const pages = defineThresholdModule({
+  actions,
+  name: "pages",
+  permissions: { "pages:create": ["instance"] },
+  routes: [{ action: "pages.create", method: "POST", path: "/v1/pages" }],
+  scopeKinds: ["instance"]
+});
+
+// The module knows each action by its full name.
+expectTypeOf(pages).toEqualTypeOf<
+  DefinedModule<"pages", "instance", never, "pages:create", "pages.create" | "pages.list">
+>();
+
+// An action written in place keeps the permission its policy names.
+const inPlaceActions = defineActions({
+  actions: {
+    create: defineAction({
+      class: "management",
+      input: z.object({}),
+      output: z.object({}),
+      policy: { permission: "pages:create" },
+      run: async () => ok({ output: {} })
+    }),
+    list: listPages
+  },
+  commands: pageCommands
+});
+
+export const inPlace = defineThresholdModule({
+  actions: inPlaceActions,
+  name: "pages",
+  permissions: { "pages:create": ["instance"] },
+  scopeKinds: ["instance"]
+});

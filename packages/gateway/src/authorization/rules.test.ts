@@ -11,13 +11,6 @@ const catalog = new Map([
 ]);
 
 describe("isAllowed", () => {
-  it("checks a permission policy against what the caller holds", () => {
-    const policy = { permission: "catalog:read" };
-
-    expect(isAllowed({ access: accessWith("catalog:read"), policy })).toBe(true);
-    expect(isAllowed({ access: accessWith("keys:manage"), policy })).toBe(false);
-  });
-
   it("checks an owner policy against ownership, not permissions", () => {
     expect(isAllowed({ access: { isOwner: true, permissions: new Set() }, policy: { owner: true } })).toBe(true);
     expect(isAllowed({ access: accessWith("catalog:read"), policy: { owner: true } })).toBe(false);

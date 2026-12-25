@@ -1,4 +1,4 @@
-// Only a server shows that scope ids read from the database match the ids in a resolved chain.
+// Who works where, decided from bindings and roles as the database holds them: the scope ids read back have to match\n// the ids in a resolved chain.
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
@@ -17,6 +17,8 @@ const SIBLING_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
 const operation = { actionClass: "read", bind: () => "bound", policy: { permission: "catalog:read" } } as const;
 const openOperation = { ...operation, policy: { list: true } } as const;
 
+type Holder = "member" | "outsider" | "stranger" | "viewer";
+
 const pages = defineThresholdModule({
   name: "pages",
   owners: {
@@ -30,58 +32,94 @@ const pages = defineThresholdModule({
   scopeKinds: ["instance", "workspace"]
 });
 
-const itWithGate = createItWithServer(async () => {});
+// A member of one workspace, a viewer of the instance, a stranger, and an outsider bound in the first workspace to a
+// role that the sibling owns.
+const itWithGate = createItWithServer(async ({ database: { db } }) => {
+  const tables = gatewayTables(db);
+  const insertKey = async (name: Holder) => {
+    const { keyHash, plaintext } = createKey();
+    const { id } = await tables
+      .insertInto("keys")
+      .values({ key_hash: keyHash, name })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+
+    return { plaintext, subject: createKeySubject(id) };
+  };
+  const insertRole = async ({ name, ownerScopeId }: { name: string; ownerScopeId: string | null }) => {
+    const { id } = await tables
+      .insertInto("roles")
+      .values({
+        name,
+        owner_scope_id: ownerScopeId,
+        owner_scope_kind: ownerScopeId === null ? null : "workspace",
+        predefined: false,
+        scope_kind: "workspace"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+
+    await tables.insertInto("role_permissions").values({ permission: "catalog:read", role_id: id }).execute();
+
+    return id;
+  };
+
+  await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
+  const keys = {
+    member: await insertKey("member"),
+    outsider: await insertKey("outsider"),
+    stranger: await insertKey("stranger"),
+    viewer: await insertKey("viewer")
+  };
+  const viewer = await tables
+    .selectFrom("roles")
+    .select("id")
+    .where("name", "=", "viewer")
+    .where("scope_kind", "=", "instance")
+    .executeTakeFirstOrThrow();
+  const reader = await insertRole({ name: "reader", ownerScopeId: null });
+  const foreign = await insertRole({ name: "foreign", ownerScopeId: SIBLING_ID });
+
+  await tables
+    .insertInto("role_bindings")
+    .values([
+      { role_id: reader, scope_id: BOUND_ID, scope_kind: "workspace", subject: keys.member.subject },
+      { role_id: viewer.id, scope_id: null, scope_kind: "instance", subject: keys.viewer.subject },
+      { role_id: foreign, scope_id: BOUND_ID, scope_kind: "workspace", subject: keys.outsider.subject }
+    ])
+    .execute();
+
+  return keys;
+});
+
+const askAt = (scopeId: string) => ({ operation, target: `workspace:${scopeId}` });
+const listAt = (scopeId: string) => ({ operation: openOperation, target: `workspace:${scopeId}` });
 
 describe("defineGate against Postgres", () => {
-  itWithGate(
-    "passes a key in the workspace it is bound at, and nowhere it has no relation to",
-    async ({ database: { db }, server: { db: server } }) => {
-      const tables = gatewayTables(db);
-      const bound = createKey();
-      const stranger = createKey();
-      const { id } = await tables
-        .insertInto("keys")
-        .values({ key_hash: bound.keyHash, name: "bound" })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await tables.insertInto("keys").values({ key_hash: stranger.keyHash, name: "stranger" }).execute();
-      await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
-      const role = await tables
-        .insertInto("roles")
-        .values({ name: "reader", predefined: false, scope_kind: "workspace" })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await tables.insertInto("role_permissions").values({ permission: "catalog:read", role_id: role.id }).execute();
-      await tables
-        .insertInto("role_bindings")
-        .values({
-          role_id: role.id,
-          scope_id: BOUND_ID,
-          scope_kind: "workspace",
-          subject: createKeySubject(id)
-        })
-        .execute();
-      const composition = { modules: [pages], structure: workspaces };
-      const gate = defineGate({
-        authorizer: defineComposedAuthorizer({ composition, db: server }),
-        composition,
-        db: server
-      });
-      const call = {
-        action: "pages.read",
-        credential: bound.plaintext,
-        now: new Date(),
-        operation,
-        target: `workspace:${BOUND_ID}`
-      } as const;
-      const forbidden = { code: "forbidden", ok: false };
-
-      expect(await gate(call)).toMatchObject({ ok: true, principal: `key:${id}` });
-      expect(await gate({ ...call, target: `workspace:${SIBLING_ID}` })).toStrictEqual(forbidden);
-      expect(await gate({ ...call, operation: openOperation })).toMatchObject({ ok: true });
-      expect(await gate({ ...call, credential: stranger.plaintext, operation: openOperation })).toStrictEqual(
-        forbidden
-      );
+  itWithGate.for<{ allowed: boolean; asked: ReturnType<typeof askAt | typeof listAt>; rule: string; who: Holder }>([
+    { allowed: true, asked: askAt(BOUND_ID), rule: "lets a member work in its workspace", who: "member" },
+    { allowed: false, asked: askAt(SIBLING_ID), rule: "keeps a member out of a sibling workspace", who: "member" },
+    { allowed: true, asked: listAt(BOUND_ID), rule: "lets a member list in its workspace", who: "member" },
+    { allowed: false, asked: listAt(BOUND_ID), rule: "lets no stranger list in a workspace", who: "stranger" },
+    {
+      allowed: true,
+      asked: askAt(SIBLING_ID),
+      rule: "lets a viewer of the instance into any workspace",
+      who: "viewer"
+    },
+    {
+      allowed: false,
+      asked: askAt(BOUND_ID),
+      rule: "gives nothing for a sibling's own role, even bound in the workspace",
+      who: "outsider"
     }
-  );
+  ])("$rule", async ({ allowed, asked, who }, { prepared, server: { db } }) => {
+    const composition = { modules: [pages], structure: workspaces };
+    const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
+    const { plaintext, subject } = prepared[who];
+
+    const passed = await gate({ ...asked, action: "pages.read", credential: plaintext, now: new Date() });
+
+    expect(passed).toMatchObject(allowed ? { ok: true, principal: subject } : { code: "forbidden", ok: false });
+  });
 });

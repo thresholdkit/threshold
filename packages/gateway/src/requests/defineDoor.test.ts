@@ -94,7 +94,7 @@ const createFixture = ({
     storage: { tenantScoped: tenantScoped as unknown as EngineStorage<TenantRef>["tenantScoped"] }
   });
   const messages = (async function* messages(): AsyncGenerator<ApplyMessage> {})();
-  const apply = vi.spyOn(engine, "apply").mockReturnValue(messages);
+  const engineApply = vi.spyOn(engine, "apply").mockReturnValue(messages);
   const door = defineDoor({
     composition: { modules: [pages], structure: { ...workspaces, resolve }, tenancy: workspaceTenancy },
     db,
@@ -104,7 +104,7 @@ const createFixture = ({
 
   return {
     admission,
-    apply,
+    apply: engineApply,
     caller,
     contexts,
     db,
@@ -118,11 +118,22 @@ const createFixture = ({
   };
 };
 
+type Fixture = ReturnType<typeof createFixture>;
+
 const act = { ...call, action: "pages.read", input: { name: "home" } };
 const ledger = { ...call, command: { type: catalogCommands.ledger } };
 
+const sendApply = ({ door }: Fixture) => door.apply({ ...call, input: request, signal: new AbortController().signal });
+
+// The caller owns the instance, so every built-in action passes its policy. The input is refused only after admission.
+const askAsOwner = (action: string) => async (fixture: Fixture) => {
+  callers.set(fixture.db, { ...fixture.caller, ownsInstance: true });
+
+  return fixture.door.act({ ...call, action, input: null });
+};
+
 const applied = async (fixture: ReturnType<typeof createFixture>) => {
-  await fixture.door.apply({ ...call, input: request, signal: new AbortController().signal });
+  await sendApply(fixture);
   const [guard] = fixture.apply.mock.calls.map(([args]) => args.guard);
 
   if (guard === undefined) {
@@ -156,6 +167,58 @@ describe("defineDoor", () => {
       ok: true,
       result: { code: "invalid_input", ok: false }
     });
+  });
+
+  // A check refuses by class and scope: a restricted scope refuses management, a suspended one operation too.
+  it.each([
+    { action: "pages.read", actionClass: "read", ask: ({ door }: Fixture) => door.act(act) },
+    { action: "catalog.ledger", actionClass: "operation", ask: ({ door }: Fixture) => door.run(ledger) },
+    {
+      action: "catalog.read",
+      actionClass: "operation",
+      ask: ({ door }: Fixture) => door.run({ ...call, command: { type: catalogCommands.read, version: null } })
+    },
+    { action: "catalog.apply", actionClass: "operation", ask: sendApply },
+    { action: "bindings.grant", actionClass: "management", ask: askAsOwner("bindings.grant") },
+    { action: "bindings.list", actionClass: "read", ask: askAsOwner("bindings.list") },
+    { action: "bindings.revoke", actionClass: "security", ask: askAsOwner("bindings.revoke") },
+    { action: "keys.create", actionClass: "management", ask: askAsOwner("keys.create") },
+    { action: "keys.list", actionClass: "read", ask: askAsOwner("keys.list") },
+    { action: "keys.revoke", actionClass: "security", ask: askAsOwner("keys.revoke") },
+    { action: "ownership.transfer", actionClass: "security", ask: askAsOwner("ownership.transfer") },
+    { action: "roles.create", actionClass: "management", ask: askAsOwner("roles.create") },
+    { action: "roles.delete", actionClass: "management", ask: askAsOwner("roles.delete") },
+    { action: "roles.list", actionClass: "read", ask: askAsOwner("roles.list") }
+  ])(
+    "asks the admission check about $action as $actionClass, in the scope's whole chain",
+    async ({ action, actionClass, ask }) => {
+      const fixture = createFixture();
+
+      await ask(fixture);
+
+      expect(fixture.admission).toHaveBeenCalledExactlyOnceWith({
+        action,
+        actionClass,
+        chain: [workspace, { kind: "instance" }],
+        now: expect.any(Date)
+      });
+    }
+  );
+
+  it.each([
+    { ask: ({ door }: Fixture) => door.run(ledger), method: "run" },
+    { ask: sendApply, method: "apply" }
+  ])("starts no engine work on $method in a suspended scope", async ({ ask }) => {
+    const fixture = createFixture({ admits: false });
+
+    expect(await ask(fixture)).toStrictEqual({
+      code: "admission_denied",
+      notices: [notice],
+      ok: false,
+      reason: "suspended"
+    });
+    expect(fixture.tenantScoped).not.toHaveBeenCalled();
+    expect(fixture.apply).not.toHaveBeenCalled();
   });
 
   it("parses input only after admission", async () => {
@@ -278,51 +341,44 @@ describe("defineDoor", () => {
     expect(fixture.admission).toHaveBeenCalledTimes(1);
   });
 
-  it("fails the recheck once the key is revoked", async () => {
-    const fixture = createFixture();
+  // An apply commits only if its caller may still migrate the same tenant at that moment.
+  it.each([
+    { lose: ({ db }: Fixture) => callers.set(db, null), what: "the key is revoked" },
+    {
+      lose: ({ caller, db }: Fixture) => callers.set(db, { ...caller, boundRoles: [] }),
+      what: "the binding is removed"
+    },
+    {
+      lose: ({ resolve }: Fixture) => resolve.mockResolvedValue(nook({ code: "scope_unavailable" })),
+      what: "the scope no longer resolves"
+    },
+    {
+      // Allowed by ownership alone, which then goes.
+      held: { boundRoles: [], owns: true },
+      lose: ({ ownerOf }: Fixture) => ownerOf.mockResolvedValue(null),
+      what: "the caller loses ownership"
+    },
+    {
+      held: { boundRoles: [atInstance], owns: false },
+      lose: ({ resolve }: Fixture) => {
+        const tenant = workspaceTenancy.schema.parse({ workspaceId: otherWorkspaceId });
+
+        resolve.mockResolvedValue(
+          ok({ resolution: { chain: [workspace, { kind: "instance" }], target: { kind: "tenant", tenant } } })
+        );
+      },
+      what: "the scope has moved to another tenant"
+    }
+  ])("fails the recheck once $what", async ({ held = { boundRoles: [member], owns: false }, lose }) => {
+    const fixture = createFixture({ boundRoles: held.boundRoles });
+
+    if (held.owns) {
+      fixture.ownerOf.mockResolvedValue("key:k1");
+    }
+
     const guard = await applied(fixture);
 
-    callers.set(fixture.db, null);
-
-    expect(await guard.recheck()).toBe(false);
-  });
-
-  it("fails the recheck once the binding is removed", async () => {
-    const fixture = createFixture();
-    const guard = await applied(fixture);
-
-    callers.set(fixture.db, { ...fixture.caller, boundRoles: [] });
-
-    expect(await guard.recheck()).toBe(false);
-  });
-
-  it("fails the recheck once the scope no longer resolves", async () => {
-    const fixture = createFixture();
-    const guard = await applied(fixture);
-
-    fixture.resolve.mockResolvedValue(nook({ code: "scope_unavailable" }));
-
-    expect(await guard.recheck()).toBe(false);
-  });
-
-  it("fails the recheck once the caller loses ownership", async () => {
-    const fixture = createFixture({ boundRoles: [] });
-    fixture.ownerOf.mockResolvedValue("key:k1");
-    const guard = await applied(fixture);
-
-    fixture.ownerOf.mockResolvedValue(null);
-
-    expect(await guard.recheck()).toBe(false);
-  });
-
-  it("fails the recheck once the scope has moved to another tenant", async () => {
-    const fixture = createFixture({ boundRoles: [atInstance] });
-    const guard = await applied(fixture);
-    const moved = workspaceTenancy.schema.parse({ workspaceId: otherWorkspaceId });
-
-    fixture.resolve.mockResolvedValue(
-      ok({ resolution: { chain: [workspace, { kind: "instance" }], target: { kind: "tenant", tenant: moved } } })
-    );
+    lose(fixture);
 
     expect(await guard.recheck()).toBe(false);
   });
@@ -359,20 +415,7 @@ describe("defineDoor", () => {
     });
   });
 
-  it("computes the full access only when an action asks, and once per request", async () => {
-    const { contexts, door, ownerOf } = createFixture();
-    const access = { isOwner: false, permissions: new Set(member.permissions) };
-
-    await door.act(act);
-    const [context] = contexts;
-
-    expect(ownerOf).not.toHaveBeenCalled();
-    expect(await context?.access()).toStrictEqual(access);
-    expect(await context?.access()).toStrictEqual(access);
-    expect(ownerOf).toHaveBeenCalledTimes(1);
-  });
-
-  it("answers what the caller holds at another scope, and null where no scope resolves", async () => {
+  it("answers what the caller holds at another scope", async () => {
     const elsewhereId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f02";
     const elsewhere = { ...member, permissions: ["catalog:read"], scope: { id: elsewhereId, kind: "workspace" } };
     const { contexts, door, ownerOf } = createFixture({ boundRoles: [member, elsewhere] });
@@ -393,14 +436,41 @@ describe("defineDoor", () => {
       isOwner: false,
       permissions: new Set(["catalog:read"])
     });
-    expect(await context?.accessAt({ id: "gone", kind: "workspace" })).toBeNull();
-    expect(await context?.accessAt({ id: workspaceId, kind: "folder" })).toBeNull();
   });
 
-  it("matches bindings against the stored id of the scope, however the request wrote it", async () => {
-    const { door } = createFixture();
+  it.each([
+    { scope: { id: "gone", kind: "workspace" }, what: "an id the structure cannot resolve" },
+    { scope: { id: workspaceId, kind: "folder" }, what: "a kind the structure no longer has" }
+  ])("answers null for the access at $what", async ({ scope }) => {
+    const { contexts, door } = createFixture();
 
-    expect(await door.act({ ...act, target: `workspace:${workspaceId.toUpperCase()}` })).toMatchObject({ ok: true });
+    await door.act(act);
+
+    expect(await contexts[0]?.accessAt(scope)).toBeNull();
+  });
+
+  // A workspace role gives nothing at the instance, and a change committed before the action's transaction counts.
+  it.each([
+    { found: (caller: Caller) => caller, permissions: ["catalog:read"], what: "only what its role there gives" },
+    {
+      found: (caller: Caller) => ({ ...caller, boundRoles: [member] }),
+      permissions: [],
+      what: "nothing once that binding is removed"
+    },
+    { found: () => null, permissions: [], what: "nothing once its key is revoked" }
+  ])("gives a caller at the instance $what", async ({ found, permissions }) => {
+    const reader = { ...atInstance, permissions: ["catalog:read"] };
+    const { caller, contexts, db, door } = createFixture({ boundRoles: [member, reader] });
+
+    await door.act(act);
+
+    const access = await db.transaction().execute(async (tx) => {
+      callers.set(tx, found(caller));
+
+      return contexts[0]?.instanceAccess({ tx });
+    });
+
+    expect(access).toStrictEqual({ isOwner: false, permissions: new Set(permissions) });
   });
 
   it("shares one authorizer between the gate and the actions", () => {

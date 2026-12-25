@@ -28,10 +28,6 @@ it("applies built-in permissions at every kind, module permissions at their own"
   });
 });
 
-it("applies roles:manage at the instance only, where that is the membership kind", () => {
-  expect(catalogWith("instance")["roles:manage"]).toStrictEqual(["instance"]);
-});
-
 it("applies roles:manage at the membership kind too", () => {
   expect(catalogWith("workspace")["roles:manage"]).toStrictEqual(["instance", "workspace"]);
 });

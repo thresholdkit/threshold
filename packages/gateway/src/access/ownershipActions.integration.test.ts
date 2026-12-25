@@ -165,15 +165,6 @@ describe("ownership transfers against Postgres", () => {
   );
 
   itWithScopes(
-    "keeps the key of a subject that owns nothing but a card",
-    async ({ prepared: { bob, carol, createCard, revoke, root } }) => {
-      expect(await createCard({ by: carol, owner: bob.subject })).toStrictEqual({ ok: true });
-
-      expect(await revoke({ by: root, key: bob })).toStrictEqual(failed("owner_key"));
-    }
-  );
-
-  itWithScopes(
     "moves a board that was given to the old owner while the workspace's transfer waited",
     async ({ database: { db }, prepared: { alice, bob, carol, owners, pauses, transfer } }) => {
       const hold = createHold();

@@ -454,7 +454,7 @@ A key without bindings can therefore be revoked only at the instance. A key that
 
 A key can be bound at a scope that its own scope's managers have no say in, and they are then refused. They remove the key's bindings at their scope with `bindings.revoke`, which ends its access there.
 
-A binding added at the very moment of a revocation does not stop it: the key is revoked.
+A binding added at the very moment of a revocation does not stop it: the key is revoked. A revoked key, a removed binding or lost ownership does not stop a `keys.revoke` that has already passed its checks.
 
 The actions fail with these codes, besides `invalid_input`, and `keys.create` also with `role_not_found`, `kind_mismatch` and `escalation` as `bindings.grant` does:
 

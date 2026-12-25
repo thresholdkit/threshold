@@ -22,6 +22,7 @@ import { type AdmissionCheck, type Notice, defineThresholdModule } from "../comp
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
+import { defineRouter } from "../routing/defineRouter";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineDoor } from "./defineDoor";
 
@@ -86,12 +87,14 @@ const createFixture = ({
       return input.name === "taken" ? nook({ code: "conflict" }) : ok({ output: input.name });
     }
   });
+  const actions = defineActions({ actions: { read }, commands: createCommands("pages", ["read"]) });
   const pages = defineThresholdModule({
-    actions: defineActions({ actions: { read }, commands: createCommands("pages", ["read"]) }),
+    actions,
     admission,
     name: "pages",
     owners: { workspace: { ownedBy, ownerOf, transfer: async () => ok(), transferAll: async () => [] } },
     permissions: { "pages:read": ["instance", "workspace"] },
+    router: defineRouter((router) => router.post("/", actions.read)),
     scopeKinds: ["instance", "workspace"]
   });
   const resolve = vi.fn(workspaces.resolve);

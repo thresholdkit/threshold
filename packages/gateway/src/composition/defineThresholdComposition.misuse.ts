@@ -4,6 +4,7 @@ import { createCommands } from "@thresholdkit/engine";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { defineRouter } from "../routing/defineRouter";
 import { defineStructure } from "../structure/defineStructure";
 import { instanceOnly } from "../structure/instanceOnly";
 import {
@@ -25,6 +26,8 @@ import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineThresholdComposition } from "./defineThresholdComposition";
 import { defineThresholdModule } from "./defineThresholdModule";
+
+const pageQuery = z.object({ page: z.coerce.number() });
 
 declare const db: Kysely<unknown>;
 declare const typedTx: Transaction<{ workspaces: { id: string } }>;
@@ -78,12 +81,11 @@ defineStructure({
 
 // @ts-expect-error a reserved name
 defineThresholdModule({ name: "keys", scopeKinds: ["instance"] });
+const catalogActions = defineActions({ actions: { drop: listPages }, commands: createCommands("catalog", ["drop"]) });
+const catalogRouter = defineRouter((router) => router.get("/", catalogActions.drop, { query: pageQuery }));
+
 // @ts-expect-error a reserved action prefix
-defineThresholdModule({
-  actions: defineActions({ actions: { drop: listPages }, commands: createCommands("catalog", ["drop"]) }),
-  name: "x",
-  scopeKinds: ["instance"]
-});
+defineThresholdModule({ actions: catalogActions, name: "x", router: catalogRouter, scopeKinds: ["instance"] });
 defineThresholdModule({
   name: "x",
   // @ts-expect-error a permission kind outside the module
@@ -94,25 +96,16 @@ defineThresholdModule({
 defineThresholdModule({ name: "x", owners: { workspace: ownerStore }, scopeKinds: ["instance"] });
 // @ts-expect-error the instance owner is built in
 defineThresholdModule({ name: "x", owners: { instance: ownerStore }, scopeKinds: ["instance"] });
+const misspelledActions = defineActions({
+  actions: { create: createWorkspace },
+  commands: createCommands("x", ["create"])
+});
 defineThresholdModule({
   // @ts-expect-error a policy permission the module misspells
-  actions: defineActions({ actions: { create: createWorkspace }, commands: createCommands("x", ["create"]) }),
+  actions: misspelledActions,
   name: "x",
   permissions: { "workspaces:craete": ["instance"] },
-  scopeKinds: ["instance"]
-});
-defineThresholdModule({
-  actions: defineActions({ actions: { list: listPages }, commands: createCommands("x", ["list"]) }),
-  name: "x",
-  // @ts-expect-error a route outside the module's path
-  routes: [{ action: "x.list", method: "GET", path: "/v1/migrations/x" }],
-  scopeKinds: ["instance"]
-});
-defineThresholdModule({
-  actions: defineActions({ actions: { list: listPages }, commands: createCommands("x", ["list"]) }),
-  name: "x",
-  // @ts-expect-error a route to an unknown action
-  routes: [{ action: "x.lst", method: "GET", path: "/v1/x/list" }],
+  router: defineRouter((router) => router.post("/", misspelledActions.create)),
   scopeKinds: ["instance"]
 });
 

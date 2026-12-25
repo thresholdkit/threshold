@@ -3,6 +3,7 @@ import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
+import { defineRouter } from "../routing/defineRouter";
 import { defineStructure } from "../structure/defineStructure";
 import { defineTenancy } from "../tenancy/defineTenancy";
 import { separationOf } from "../testing/separation.testUtils";
@@ -93,18 +94,21 @@ export const listPages = defineAction({
   run: async ({ input }) => ok({ output: [String(input.page)] })
 });
 
+const workspaceActions = defineActions({
+  actions: { create: createWorkspace, list: listPages },
+  commands: createCommands("workspaces", ["create", "list"])
+});
+
+const pageQuery = z.object({ page: z.coerce.number() });
+
 export const workspaceModule = defineThresholdModule({
-  actions: defineActions({
-    actions: { create: createWorkspace, list: listPages },
-    commands: createCommands("workspaces", ["create", "list"])
-  }),
+  actions: workspaceActions,
   name: "workspaces",
   owners: { workspace: ownerStore },
   permissions: { "workspaces:create": ["instance"] },
-  routes: [
-    { action: "workspaces.create", method: "POST", path: "/v1/workspaces" },
-    { action: "workspaces.list", method: "GET", path: "/v1/workspaces/all" }
-  ],
+  router: defineRouter((router) =>
+    router.post("/", workspaceActions.create).get("/all", workspaceActions.list, { query: pageQuery })
+  ),
   scopeKinds: ["instance", "workspace"]
 });
 

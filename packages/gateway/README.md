@@ -48,7 +48,7 @@ const tenancy = defineTenancy({ schema: z.null() });
 export const app = defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy });
 ```
 
-`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineThresholdComposition` returns what it was given, after it has checked it. With no modules there is nothing more to check.
+`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineThresholdComposition` returns what it was given, after it has checked it, with the `routes` of every module under their full paths. With no modules there is nothing more to check.
 
 ### Add an action
 
@@ -60,6 +60,7 @@ import {
   defineAction,
   defineActions,
   defineNameSchema,
+  defineRouter,
   defineTenancy,
   defineThresholdComposition,
   defineThresholdModule,
@@ -92,7 +93,7 @@ const workspaces = defineThresholdModule({
   actions: workspaceActions,
   name: "workspaces",
   permissions: { "workspaces:create": ["instance"] },
-  routes: [{ action: workspaceCommands.create, method: "POST", path: "/v1/workspaces" }],
+  router: defineRouter((router) => router.post("/", workspaceActions.create)),
   scopeKinds: ["instance"]
 });
 
@@ -103,7 +104,7 @@ export const app = defineThresholdComposition({
 });
 ```
 
-`defineActions` keeps each action under its command's short name, here `workspaceActions.create`, and gives it the command's full name as `name`, here `workspaces.create`. The gateway knows an action by its full name. A command without an action, and an action without a command, do not compile. The module keeps the literal names, so it refuses a route to an action that the set does not have.
+`defineActions` keeps each action under its command's short name, here `workspaceActions.create`, and gives it the command's full name as `name`, here `workspaces.create`. The gateway knows an action by its full name. A command without an action, and an action without a command, do not compile. The module keeps the literal names, so it refuses a route that runs an action it does not declare.
 
 A module takes one set of actions, with one command prefix. Actions for another resource, such as `cards` beside `pages`, belong to a module of their own. Never spread two sets into one object: both can have a `create`, and the later one would replace the earlier.
 
@@ -117,7 +118,7 @@ The policy says who may run the action. The [Door](#run-a-request) checks it bef
 - `{ owner: true }`: the caller must own the scope, or a scope that contains it.
 - `{ list: true }`: an open policy. At the instance any caller may run it. Below the instance, the caller needs a role bound on, or ownership of, the scope or a scope that contains it. A binding to [another scope's role](#give-a-scope-its-own-roles) does not count. The action itself decides what each caller sees.
 
-A permission in a policy must be declared by a module, with the scope kinds where it applies, or be one of the gateway's built-in permissions. The route path starts with `/v1/` and the module name. A route is a declaration for the app's HTTP layer: the gateway does not serve it.
+A permission in a policy must be declared by a module, with the scope kinds where it applies, or be one of the gateway's built-in permissions. Every action of a module has a route, which [its router declares](#declare-routes).
 
 The gateway authorizes the target of a request and nothing else. An action checks every other id in its input, and the kind of the target where that matters. `context.accessAt(scope)` answers what the caller holds at another scope, or `null` when that scope does not resolve.
 
@@ -156,6 +157,70 @@ const boardActions = defineActions({
 ```
 
 `readBoards` is the app's own query. With `scopes` null it reads every board; otherwise it reads only the boards in those scopes.
+
+### Declare routes
+
+A module's `router` says which HTTP method and path runs each of its actions. The router only collects these declarations: the gateway does not serve HTTP. Each option of a route and of a group is documented on its type, which an editor shows.
+
+```ts
+import { createCommands } from "@thresholdkit/engine";
+import { defineAction, defineActions, defineRouter, defineThresholdModule } from "@thresholdkit/gateway";
+import { ok } from "@thresholdkit/utilities";
+import { z } from "zod";
+
+const pageActions = defineActions({
+  actions: {
+    create: defineAction({
+      class: "management",
+      input: z.strictObject({ title: z.string() }),
+      output: z.object({ id: z.string() }),
+      policy: { permission: "pages:create" },
+      run: async ({ input }) => ok({ output: { id: input.title } })
+    }),
+    list: defineAction({
+      class: "read",
+      input: z.strictObject({ boardId: z.string(), limit: z.number() }),
+      output: z.object({ titles: z.array(z.string()) }),
+      policy: { list: true },
+      run: async () => ok({ output: { titles: [] } })
+    })
+  },
+  commands: createCommands("pages", ["create", "list"])
+});
+
+const pageRouter = defineRouter((router) =>
+  router.group("/:boardId", { target: { kind: "board", param: "boardId" } }, (board) =>
+    board
+      .get("/", pageActions.list, {
+        query: z.object({ limit: z.coerce.number() }),
+        input: ({ params, query }) => ({ boardId: params.boardId, limit: query.limit })
+      })
+      .post("/", pageActions.create, {
+        body: z.strictObject({ name: z.string() }),
+        input: ({ body }) => ({ title: body.name }),
+        response: z.strictObject({ pageId: z.string() }),
+        respond: ({ id }) => ({ status: 201, body: { pageId: id } }),
+        failures: { title_taken: 409 }
+      })
+  )
+);
+
+export const pages = defineThresholdModule({
+  actions: pageActions,
+  name: "pages",
+  permissions: { "pages:create": ["instance"] },
+  router: pageRouter,
+  scopeKinds: ["instance", "board"]
+});
+```
+
+This module serves `GET /v1/pages/:boardId` and `POST /v1/pages/:boardId`.
+
+Before you start:
+
+- **Every route runs an action** through the [Door](#run-a-request), so the policy and admission always apply. A router takes no other handler and no middleware, and every action of a module needs a route.
+- **Chain the calls.** A router never changes: each call returns a new one, so a call whose result is dropped adds nothing.
+- **The app's HTTP layer serves the routes.** It reads them from `routes` of the composition.
 
 ### Run a request
 
@@ -826,8 +891,20 @@ The load-time messages are:
 - `permission "x:do" applies at scope kind "workspace", which module "x" does not list`
 - `module name "keys" is reserved for the gateway`
 - `action "keys.list" uses a name reserved for the gateway`
-- `route "GET /v1/migrations" of module "workspaces" is outside "/v1/workspaces"`
-- `route "GET /v1/workspaces" uses action "workspaces.list", which module "workspaces" does not declare`
+- `action "pages.list" of module "pages" has no route`
+- `route "GET /v1/pages" runs action "boards.list", which module "pages" does not declare`
+- `route "GET /v1/pages/All" has a path outside the path grammar`
+- `module "pages" groups routes at "/"`
+- `the params ":pageId" and ":id" are at one place, after "/v1/pages"`
+- `route "GET /v1/pages" runs action "pages.create", which does more than read`
+- `route "GET /v1/pages" declares a body, which its method does not take`
+- `route "POST /v1/pages" has a query and no "input", so the query would be ignored`
+- `route "GET /v1/pages" needs both "respond" and "response"`
+- `route "GET /v1/pages" takes its target from param "boardId", which its path does not have`
+- `route "GET /v1/pages/:boardId" does not use param "boardId"`
+- `route "GET /v1/pages/:id/cards/:id" names param "id" twice`
+- `route "GET /v1/pages/:boardId" takes its target from kind "board", which module "pages" does not list`
+- `route "GET /v1/pages/:id" takes its target from kind "instance", which has no id`
 - `action "workspaces.create" needs permission "workspaces:create", which module "workspaces" does not declare`
 
 ## Requirements

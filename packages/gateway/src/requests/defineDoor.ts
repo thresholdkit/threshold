@@ -68,7 +68,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
   engine,
   issue
 }: {
-  composition: Composition<TenantRef, Kind>;
+  composition: Pick<Composition<TenantRef, Kind>, "modules" | "structure" | "tenancy">;
   db: Kysely<unknown>;
 } & Pick<ReturnType<typeof defineEngine<TenantRef>>, "engine" | "issue">): Door => {
   const catalog = toPermissionCatalog(composition);

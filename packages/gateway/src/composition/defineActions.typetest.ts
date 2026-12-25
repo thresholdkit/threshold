@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { DefinedModule } from "./definedModule";
 
+import { defineRouter } from "../routing/defineRouter";
 import { listPages } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
@@ -29,11 +30,13 @@ expectTypeOf(actions.create.name).toEqualTypeOf<"pages.create">();
 expectTypeOf<z.input<typeof actions.list.input>>().toEqualTypeOf<{ page: number }>();
 expectTypeOf<z.output<typeof actions.list.output>>().toEqualTypeOf<string[]>();
 
+const pageQuery = z.object({ page: z.coerce.number() });
+
 export const pages = defineThresholdModule({
   actions,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
-  routes: [{ action: pageCommands.create, method: "POST", path: "/v1/pages" }],
+  router: defineRouter((router) => router.post("/", actions.create).get("/", actions.list, { query: pageQuery })),
   scopeKinds: ["instance"]
 });
 
@@ -61,6 +64,9 @@ export const inPlace = defineThresholdModule({
   actions: inPlaceActions,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
+  router: defineRouter((router) =>
+    router.post("/", inPlaceActions.create).get("/", inPlaceActions.list, { query: pageQuery })
+  ),
   scopeKinds: ["instance"]
 });
 
@@ -88,5 +94,6 @@ const withoutPermission = defineActions({
 export const inPlaceWithoutPermission = defineThresholdModule({
   actions: withoutPermission,
   name: "pages",
+  router: defineRouter((router) => router.post("/", withoutPermission.create).get("/", withoutPermission.list)),
   scopeKinds: ["instance"]
 });

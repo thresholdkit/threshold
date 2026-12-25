@@ -16,6 +16,7 @@ export {
 } from "./identity/subject";
 export * from "./composition/defineAction";
 export * from "./composition/defineActions";
+export * from "./routing/defineRouter";
 export * from "./composition/defineThresholdComposition";
 export type { DefinedModule } from "./composition/definedModule";
 export * from "./composition/defineThresholdModule";

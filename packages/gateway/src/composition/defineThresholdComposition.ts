@@ -1,9 +1,11 @@
 import type { OwnerStore } from "../ownership/defineOwnerStore";
+import type { RouteDefinition } from "../routing/defineRouter";
 import type { Refused } from "../shared/refused";
 import type { InstanceKind, Structure } from "../structure/defineStructure";
 import type { Tenancy } from "../tenancy/defineTenancy";
 import type { DefinedModule } from "./definedModule";
 
+import { routesOf } from "../routing/composedRoutes";
 import { checkComposition } from "./checkComposition";
 
 type Equals<Left, Right> =
@@ -27,6 +29,8 @@ type ModulesFit<Modules extends readonly DefinedModule[], Kind extends string> =
 
 export type Composition<TenantRef, Kind extends string> = {
   modules: readonly DefinedModule[];
+  // Every module's routes, with their full paths.
+  routes: readonly RouteDefinition[];
   structure: Structure<TenantRef, Kind>;
   tenancy: Tenancy<TenantRef>;
 };
@@ -40,7 +44,12 @@ export const defineThresholdComposition = <
   modules: Modules & ModulesFit<Modules, Kind>;
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenancyRef> & SameRef<StructureRef, TenancyRef>;
-}): { modules: Modules; structure: Structure<StructureRef, Kind>; tenancy: Tenancy<TenancyRef> } => {
+}): {
+  modules: Modules;
+  routes: readonly RouteDefinition[];
+  structure: Structure<StructureRef, Kind>;
+  tenancy: Tenancy<TenancyRef>;
+} => {
   const { modules, structure } = composition;
   const problems = checkComposition({ modules, scopeKinds: structure.scopeKinds });
 
@@ -48,5 +57,5 @@ export const defineThresholdComposition = <
     throw new TypeError(`The composition is invalid: ${problems.join("; ")}.`);
   }
 
-  return composition;
+  return { ...composition, routes: modules.flatMap((module) => routesOf(module)) };
 };

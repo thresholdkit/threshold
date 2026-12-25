@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
+import { type CollectedRouter, defineRouter } from "../routing/defineRouter";
 import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
@@ -14,13 +15,37 @@ const FIXTURE_SCHEMA = "a";
 
 const scopeKinds = ["instance", "workspace"];
 const provider = { getMigrations: async () => ({}) };
+const pageQuery = z.object({ page: z.coerce.number() });
+const actions = defineActions({ actions: { list: listPages }, commands: createCommands("a", ["list"]) });
 const shared = {
-  actions: defineActions({ actions: { list: listPages }, commands: createCommands("a", ["list"]) }),
+  actions,
   owners: { workspace: ownerStore },
   permissions: { "a:do": ["instance"] },
+  router: defineRouter((router) => router.get("/", actions.list, { query: pageQuery })),
   scopeKinds: ["instance", "workspace"],
   track: { name: "a", provider, schema: FIXTURE_SCHEMA, tenancy: "instance" }
 } as const;
+
+// One action, `<name>.list`, and its route.
+const moduleOf = (name: string) => {
+  const own = defineActions({ actions: { list: listPages }, commands: createCommands(name, ["list"]) });
+
+  return defineThresholdModule({
+    actions: own,
+    name,
+    router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
+    scopeKinds: ["instance"]
+  });
+};
+
+// A route of `actions.list` as a router holds it, so that a test can break what the types would refuse.
+const listRoute = { action: actions.list, method: "GET", path: "/" } as const;
+
+// A module that no type has checked, as a cast or a spread copy can make one.
+const unchecked = (router: CollectedRouter) =>
+  ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies ThresholdModule;
+
+const problemsOf = (module: ThresholdModule) => checkComposition({ modules: [module], scopeKinds: ["instance"] });
 
 describe("checkComposition", () => {
   it("accepts a valid composition", () => {
@@ -54,29 +79,24 @@ describe("checkComposition", () => {
   });
 
   it("accepts two modules whose actions have the same short name", () => {
-    const moduleOf = (name: string) =>
-      defineThresholdModule({
-        actions: defineActions({ actions: { list: listPages }, commands: createCommands(name, ["list"]) }),
-        name,
-        scopeKinds: ["instance"]
-      });
-
     expect(checkComposition({ modules: [moduleOf("a"), moduleOf("b")], scopeKinds: ["instance"] })).toStrictEqual([]);
   });
 
   it("reports one full name under two keys of a module", () => {
+    const own = defineActions({
+      actions: { again: listPages, list: listPages },
+      commands: { again: "a.list", list: "a.list" }
+    });
     const module = defineThresholdModule({
-      actions: defineActions({
-        actions: { again: listPages, list: listPages },
-        commands: { again: "a.list", list: "a.list" }
-      }),
+      actions: own,
       name: "a",
+      router: defineRouter((router) =>
+        router.get("/again", own.again, { query: pageQuery }).get("/", own.list, { query: pageQuery })
+      ),
       scopeKinds: ["instance"]
     });
 
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'more than one action is named "a.list"'
-    ]);
+    expect(problemsOf(module)).toStrictEqual(['more than one action is named "a.list"']);
   });
 
   it("reports a module listed twice", () => {
@@ -88,12 +108,28 @@ describe("checkComposition", () => {
   });
 
   it("reports a route listed twice", () => {
-    const route = { action: "a.list", method: "GET", path: "/v1/a" } as const;
-    const twice = defineThresholdModule({ ...shared, name: "a", routes: [route, route] });
+    const route = { ...listRoute, input: () => ({ page: 1 }) };
 
-    expect(checkComposition({ modules: [twice], scopeKinds })).toStrictEqual([
+    expect(problemsOf(unchecked({ groups: [], routes: [route, route] }))).toStrictEqual([
       'more than one route is declared for "GET /v1/a"'
     ]);
+  });
+
+  it("reports two names for the param at one place, and accepts a fixed segment beside a param", () => {
+    const input = () => ({ page: 1 });
+    const module = defineThresholdModule({
+      actions,
+      name: "a",
+      router: defineRouter((router) =>
+        router
+          .get("/new", actions.list, { input })
+          .get("/:pageId", actions.list, { input })
+          .get("/:id/cards", actions.list, { input })
+      ),
+      scopeKinds: ["instance"]
+    });
+
+    expect(problemsOf(module)).toStrictEqual(['the params ":pageId" and ":id" are at one place, after "/v1/a"']);
   });
 
   it("reports a permission that is built in", () => {
@@ -143,9 +179,11 @@ describe("checkComposition", () => {
   });
 
   it("reports an action whose prefix is reserved for the gateway", () => {
+    const own = defineActions({ actions: { list: listPages }, commands: createCommands("keys", ["list"]) });
     const module = {
-      actions: defineActions({ actions: { list: listPages }, commands: createCommands("keys", ["list"]) }),
+      actions: own,
       name: "a",
+      router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
     } as const satisfies ThresholdModule;
 
@@ -154,42 +192,15 @@ describe("checkComposition", () => {
     ]);
   });
 
-  it("reports a route outside the module's own path, including a path that only starts the same way", () => {
-    const module = {
-      actions: defineActions({ actions: { list: listPages }, commands: createCommands("workspaces", ["list"]) }),
-      name: "workspaces",
-      routes: [
-        { action: "workspaces.list", method: "GET", path: "/v1/migrations" },
-        { action: "workspaces.list", method: "GET", path: "/v1/workspacesX" }
-      ],
-      scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
-
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'route "GET /v1/migrations" of module "workspaces" is outside "/v1/workspaces"',
-      'route "GET /v1/workspacesX" of module "workspaces" is outside "/v1/workspaces"'
-    ]);
-  });
-
-  it("reports a route to an action the module does not declare", () => {
-    const module = {
-      name: "workspaces",
-      routes: [{ action: "workspaces.list", method: "GET", path: "/v1/workspaces" }],
-      scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
-
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'route "GET /v1/workspaces" uses action "workspaces.list", which module "workspaces" does not declare'
-    ]);
-  });
-
   it("reports an action whose permission is neither built in nor declared by its module", () => {
+    const own = defineActions({
+      actions: { create: createWorkspace },
+      commands: createCommands("workspaces", ["create"])
+    });
     const module = {
-      actions: defineActions({
-        actions: { create: createWorkspace },
-        commands: createCommands("workspaces", ["create"])
-      }),
+      actions: own,
       name: "workspaces",
+      router: defineRouter((router) => router.post("/", own.create)),
       scopeKinds: ["instance"]
     } as const satisfies ThresholdModule;
 
@@ -198,7 +209,7 @@ describe("checkComposition", () => {
     ]);
   });
 
-  it("accepts a route at the module's path, a built-in permission and names that only look reserved", () => {
+  it("accepts routes at the module's path, a built-in permission and names that only look reserved", () => {
     const keysAction = defineAction({
       class: "read",
       input: z.null(),
@@ -206,13 +217,14 @@ describe("checkComposition", () => {
       policy: { permission: "keys:manage" },
       run: async () => ok({ output: null })
     });
+    const own = defineActions({
+      actions: { keys: keysAction, list: listPages },
+      commands: createCommands("constructor", ["keys", "list"])
+    });
     const module = {
-      actions: defineActions({
-        actions: { keys: keysAction, list: listPages },
-        commands: createCommands("constructor", ["keys", "list"])
-      }),
+      actions: own,
       name: "constructor",
-      routes: [{ action: "constructor.list", method: "GET", path: "/v1/constructor" }],
+      router: defineRouter((router) => router.post("/", own.keys).get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
     } as const satisfies ThresholdModule;
 

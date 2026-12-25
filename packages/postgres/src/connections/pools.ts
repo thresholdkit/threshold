@@ -2,6 +2,7 @@ import type { Kysely, PostgresPool } from "kysely";
 
 import { Pool, type PoolConfig } from "pg";
 
+import { ClosingClient } from "./closingClient";
 import { createStatementPreparer, type PrepareFallbackHook } from "./prepareMarked";
 import { typeParsers } from "./typeParsers";
 
@@ -47,6 +48,7 @@ export const createPool = ({
   prepareStatements?: boolean;
 }) => {
   const pool = new Pool({
+    Client: ClosingClient,
     connectionTimeoutMillis,
     database,
     host,

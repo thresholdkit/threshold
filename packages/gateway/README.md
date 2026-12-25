@@ -72,17 +72,21 @@ import { z } from "zod";
 const NAME_LENGTH = 100;
 const workspaceName = defineNameSchema(NAME_LENGTH);
 
-const createWorkspace = defineAction({
-  class: "management",
-  input: z.object({ name: workspaceName }),
-  output: z.object({ name: z.string() }),
-  policy: { permission: "workspaces:create" },
-  run: async ({ input }) => ok({ output: { name: input.name } })
-});
-
 // { create: "workspaces.create" }
 const workspaceCommands = createCommands("workspaces", ["create"]);
-const workspaceActions = defineActions({ actions: { create: createWorkspace }, commands: workspaceCommands });
+
+const workspaceActions = defineActions({
+  actions: {
+    create: defineAction({
+      class: "management",
+      input: z.object({ name: workspaceName }),
+      output: z.object({ name: z.string() }),
+      policy: { permission: "workspaces:create" },
+      run: async ({ input }) => ok({ output: { name: input.name } })
+    })
+  },
+  commands: workspaceCommands
+});
 
 const workspaces = defineThresholdModule({
   actions: workspaceActions,
@@ -130,17 +134,22 @@ The `context` that `run` receives holds these:
 `visibility()` gives `{ everything: true }` to the instance owner. For any other caller it gives `bound`, the scopes where the caller has a role binding, and `owned()`, which returns the scopes the caller owns. `owned()` reads the owner stores only when it is called. These values say which scopes the caller is related to, not what the caller may do there. An action with an open policy admits any valid key, so it must filter what each caller sees with `visibility`:
 
 ```ts
-const listBoards = defineAction({
-  class: actionClasses.read,
-  input: z.strictObject({}),
-  output: z.object({ boards: z.array(z.object({ id: z.string() })) }),
-  policy: { list: true },
-  run: async ({ context }) => {
-    const visibility = await context.visibility();
-    const scopes = visibility.everything ? null : [...visibility.bound, ...(await visibility.owned())];
+const boardActions = defineActions({
+  actions: {
+    list: defineAction({
+      class: actionClasses.read,
+      input: z.strictObject({}),
+      output: z.object({ boards: z.array(z.object({ id: z.string() })) }),
+      policy: { list: true },
+      run: async ({ context }) => {
+        const visibility = await context.visibility();
+        const scopes = visibility.everything ? null : [...visibility.bound, ...(await visibility.owned())];
 
-    return ok({ output: { boards: await readBoards({ db: context.db, scopes }) } });
-  }
+        return ok({ output: { boards: await readBoards({ db: context.db, scopes }) } });
+      }
+    })
+  },
+  commands: createCommands("boards", ["list"])
 });
 ```
 

@@ -190,6 +190,7 @@ export const thresholdLintRules = {
   "threshold/prefer-immutable-array-methods": "error",
   "threshold/prefer-is-matching": "error",
   "threshold/prefer-match-over-compound-ifs": "error",
+  "threshold/prefer-match-over-switch": "error",
   "threshold/prefer-match-return-type": "error",
   "threshold/prefer-p-select": "error",
   "threshold/prefer-record-over-match": "error",

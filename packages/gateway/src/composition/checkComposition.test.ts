@@ -207,8 +207,11 @@ describe("checkComposition", () => {
 
   const gone = { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." } as const;
 
+  // `run` is held to the codes of the list, so each code of the tests is written out.
+  type TestError = ActionError & { readonly code: "forbidden" | "pageGone" | "page_gone" };
+
   // A module of its own name, with one action that declares `errors`.
-  const failingModule = ({ errors, name }: { errors: readonly ActionError[]; name: string }) => {
+  const failingModule = ({ errors, name }: { errors: readonly TestError[]; name: string }) => {
     const failing = defineAction({
       class: "read",
       errors,
@@ -235,7 +238,7 @@ describe("checkComposition", () => {
       what: "a blank summary"
     },
     {
-      error: { ...gone, code: "pageGone" },
+      error: { ...gone, code: "pageGone" } as const,
       problem: 'action "a.failing" has an error code "pageGone" that is not snake_case',
       what: "a code that is not snake_case"
     }
@@ -255,19 +258,23 @@ describe("checkComposition", () => {
   });
 
   it("reports a module that gives a code of the gateway another meaning", () => {
-    const error = { code: "forbidden", status: failureStatuses.forbidden, summary: "No." };
+    const error = { code: "forbidden", status: failureStatuses.forbidden, summary: "No." } as const;
 
     expect(problemsOf(failingModule({ errors: [error], name: "a" }))).toStrictEqual([
       'error "forbidden" is declared with different statuses or summaries'
     ]);
   });
 
-  it("accepts one declaration that two actions share, and one of the gateway", () => {
-    const modules = [
-      failingModule({ errors: [gone, ruleErrors.forbidden], name: "a" }),
-      failingModule({ errors: [gone], name: "b" })
-    ];
-
+  it.each([
+    {
+      modules: [failingModule({ errors: [gone], name: "a" }), failingModule({ errors: [gone], name: "b" })],
+      what: "one declaration that two actions share"
+    },
+    {
+      modules: [failingModule({ errors: [ruleErrors.forbidden], name: "a" })],
+      what: "a declaration of the gateway used again"
+    }
+  ])("accepts $what", ({ modules }) => {
     expect(checkComposition({ modules, scopeKinds: ["instance"] })).toStrictEqual([]);
   });
 

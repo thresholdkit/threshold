@@ -11,6 +11,7 @@ import {
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
 import { sql } from "kysely";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,9 +19,6 @@ import { join } from "node:path";
 import { assert, describe, expect, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { createSecrets } from "../config/createSecrets";
-import { readConfig } from "../config/readConfig";
-import { settingNames } from "../config/settingNames";
 import { createThreshold } from "./createThreshold";
 
 const tenancy = defineTenancy({ schema: z.null() });

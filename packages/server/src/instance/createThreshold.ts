@@ -1,13 +1,9 @@
 import { ENGINE_SCHEMA, defineEngine } from "@thresholdkit/engine";
 import { type Composition, type Door, defineDoor } from "@thresholdkit/gateway";
 import { createPool, createTenantStorage, instanceGate } from "@thresholdkit/postgres";
+import { type Config, type Secrets, settingNames } from "@thresholdkit/settings";
 import { MS_PER_SECOND, toSafeListener } from "@thresholdkit/utilities";
 import { Kysely, PostgresDialect } from "kysely";
-
-import type { Secrets } from "../config/createSecrets";
-import type { Config } from "../config/readConfig";
-
-import { settingNames } from "../config/settingNames";
 
 const CONNECTION_TIMEOUT_SECONDS = 5;
 const IDLE_TIMEOUT_SECONDS = 10;

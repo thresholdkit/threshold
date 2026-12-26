@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@thresholdkit/postgres-testkit": "workspace:*",
+    "@thresholdkit/settings": "workspace:*",
     "@thresholdkit/utilities": "workspace:*"
   }
 }

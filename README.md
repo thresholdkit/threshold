@@ -8,7 +8,7 @@ Threshold is being built to decide what each of your customers can use: which fe
 
 ## Status
 
-Pre-1.0. APIs will change until 1.0. The packages are published as prereleases under `@thresholdkit/*`, except `server`, which is not published yet.
+Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under `@thresholdkit/*`, except `server`, which is not published.
 
 What works today:
 
@@ -31,11 +31,12 @@ What does not work yet:
 
 An app declares its shape with `gateway` and starts it with `server`. Each package below uses only packages further down the list.
 
-1. [`server`](packages/server#readme) reads settings and secrets, wires one instance, and serves its routes.
-2. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
-3. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
-4. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
-5. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
+1. [`server`](packages/server#readme) wires one instance, and serves its routes.
+2. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
+3. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
+4. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
+5. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
+6. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
 
 ## Packages
 
@@ -50,6 +51,7 @@ An app declares its shape with `gateway` and starts it with `server`. Each packa
 | [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
 | [`@thresholdkit/routes`](packages/routes#readme)                                                     | Declares HTTP routes, each running one action, and checks them in the types                 | AGPL-3.0-only |
 | [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance and serves its routes. Not published yet                                | AGPL-3.0-only |
+| [`@thresholdkit/settings`](packages/settings#readme)                                                 | Reads the settings and secrets of an instance                                               | AGPL-3.0-only |
 | [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                                          | MIT           |
 | [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                                | MIT           |
 
@@ -80,7 +82,7 @@ Still to come, with no order or date promised:
 | Path        | Contents                                                                |
 | ----------- | ----------------------------------------------------------------------- |
 | `apps/`     | Apps built from the packages. Never published to npm                    |
-| `packages/` | Libraries under `@thresholdkit/*`, published to npm except `server`     |
+| `packages/` | Libraries under `@thresholdkit/*`, which go to npm except `server`      |
 | `tools/`    | Scripts for code generation, releases and test runs                     |
 | `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md) |
 
@@ -106,4 +108,4 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 
 ## License
 
-The server-side packages (`engine`, `gateway`, `postgres`, `routes` and `server`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+The server-side packages (`engine`, `gateway`, `postgres`, `routes`, `server` and `settings`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.

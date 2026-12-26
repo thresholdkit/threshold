@@ -2,7 +2,7 @@ import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
 import { defineModule } from "../composition/defineModule";
-import { defineRouter } from "./defineRouter";
+import { defineRouter } from "../composition/defineRouter";
 import { pageActions } from "./defineRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });

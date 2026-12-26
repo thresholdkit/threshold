@@ -1,13 +1,13 @@
 import type { ComponentDescriptor } from "@thresholdkit/postgres";
-import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
+import type { CollectedRouter } from "@thresholdkit/routes";
+import type { FailureOutput, SuccessOutput, UnionOf, Refused } from "@thresholdkit/utilities";
 
 import type { AccessPermission } from "../authorization/permissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
-import type { CollectedRouter } from "../routing/defineRouter";
 import type { RoutesFit } from "../routing/routesFit";
-import type { Refused } from "../shared/refused";
 import type { InstanceKind, ScopeChain } from "../structure/defineStructure";
-import type { ActionClass, NamedAction } from "./defineAction";
+import type { ActionClass } from "./actionClasses";
+import type { NamedAction } from "./defineAction";
 import type { ReservedName } from "./reservedNames";
 
 import { brandModule, type DefinedModule } from "./definedModule";
@@ -45,7 +45,7 @@ export type Module<
   owners?: Record<OwnedKind, OwnerStore>;
   permissions?: Record<Permission, readonly NoInfer<Kind>[]>;
   // Every action has a route here. The gateway mounts it at "/<name>", under the API version.
-  router?: CollectedRouter<Routed>;
+  router?: CollectedRouter<NamedAction, Routed>;
   scopeKinds: readonly Kind[];
   track?: ComponentDescriptor;
 };

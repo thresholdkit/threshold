@@ -1,7 +1,8 @@
+import type { Refused } from "@thresholdkit/utilities";
+
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
-import type { Refused } from "../shared/refused";
 import type { SeparationFits } from "./separationFit";
 
 import { separationOf } from "../testing/separation.testUtils";

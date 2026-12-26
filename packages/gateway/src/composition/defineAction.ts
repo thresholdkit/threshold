@@ -1,6 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 
-import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { NewOwnerErrorCode } from "../access/checkNewOwner";
@@ -8,15 +8,7 @@ import type { ScopeAccess } from "../authorization/rules";
 import type { Visibility } from "../authorization/visibility";
 import type { Subject } from "../identity/subject";
 import type { Resolution, ScopeRef } from "../structure/defineStructure";
-
-export const actionClasses = {
-  management: "management",
-  operation: "operation",
-  read: "read",
-  security: "security"
-} as const;
-
-export type ActionClass = UnionOf<typeof actionClasses>;
+import type { ActionClass } from "./actionClasses";
 
 export type Policy<Permission extends string = string> = { permission: Permission } | { owner: true } | { list: true };
 
@@ -59,7 +51,10 @@ export type ActionDef<
   Input extends z.core.$ZodType = z.core.$ZodType,
   Output extends z.core.$ZodType = z.core.$ZodType
 > = {
-  /** What the action does to the data. A `GET` route runs only a `read` action. */
+  /**
+   * The kind of thing the action does, one of `actionClasses`. A module's admission check gets it, and can refuse the
+   * request by it before the action runs. A `GET` route runs only a `read` action.
+   */
   class: ActionClass;
   input: Input;
   output: Output;

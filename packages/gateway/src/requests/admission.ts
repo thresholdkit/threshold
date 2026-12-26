@@ -1,6 +1,6 @@
 import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 
-import type { ActionClass } from "../composition/defineAction";
+import type { ActionClass } from "../composition/actionClasses";
 import type { Notice, Module } from "../composition/defineModule";
 import type { ScopeChain } from "../structure/defineStructure";
 

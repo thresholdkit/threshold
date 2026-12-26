@@ -39,6 +39,7 @@ jobs:
               domain) echo d93f0b ;;
               engine) echo fbca04 ;;
               gateway) echo 1d76db ;;
+              routes) echo 0b7285 ;;
               lint) echo b60205 ;;
               migration-protocol) echo 006b75 ;;
               postgres) echo f9a8d4 ;;

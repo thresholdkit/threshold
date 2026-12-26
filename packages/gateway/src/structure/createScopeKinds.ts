@@ -1,4 +1,4 @@
-import type { Refused } from "../shared/refused";
+import type { Refused } from "@thresholdkit/utilities";
 
 import { INSTANCE_KIND, type InstanceKind } from "./defineStructure";
 

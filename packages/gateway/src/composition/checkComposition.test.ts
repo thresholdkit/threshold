@@ -1,16 +1,16 @@
-import { createCommands } from "@thresholdkit/engine";
-import { ok } from "@thresholdkit/utilities";
+import { type CollectedRouter } from "@thresholdkit/routes";
+import { ok, createCommands } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { apiVersions } from "../routing/composedRoutes";
-import { type CollectedRouter, defineRouter } from "../routing/defineRouter";
 import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
-import { defineAction } from "./defineAction";
+import { defineAction, type NamedAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { type Module, defineModule } from "./defineModule";
+import { defineRouter } from "./defineRouter";
 
 const FIXTURE_SCHEMA = "a";
 
@@ -43,7 +43,7 @@ const moduleOf = (name: string) => {
 const listRoute = { action: actions.list, method: "GET", path: "/" } as const;
 
 // A module that no type has checked, as a cast or a spread copy can make one.
-const unchecked = (router: CollectedRouter) =>
+const unchecked = (router: CollectedRouter<NamedAction>) =>
   ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies Module;
 
 const problemsOf = (module: Module) => checkComposition({ modules: [module], scopeKinds: ["instance"] });

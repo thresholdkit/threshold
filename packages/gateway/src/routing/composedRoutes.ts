@@ -1,6 +1,8 @@
+import { ROOT_PATH } from "@thresholdkit/routes";
+
 import type { Module } from "../composition/defineModule";
 
-import { ROOT_PATH, type RouteDefinition } from "./defineRouter";
+import { type RouteDefinition } from "../composition/defineRouter";
 
 // The versions of the API. A route belongs to each of them, and only `routesOf` puts them into paths.
 export const apiVersions = ["v1"] as const;

@@ -1,6 +1,6 @@
 # `define*` or `create*`
 
-How to name a function that builds something. `define*` is the default.
+Which types need a `define*` function, and how to name a function that builds something. `define*` is the default.
 
 | Prefix    | The function                                  | Examples                                        |
 | --------- | --------------------------------------------- | ----------------------------------------------- |
@@ -29,6 +29,12 @@ Everything else that builds from parts is `define*`.
 - **Public or internal.** A part that only its own package uses is `define*` too.
 - **Live arguments.** `defineEngine` takes storage that holds a connection pool. It puts the pool to use and does not open it, so it stays `define*`.
 - **State deep inside.** Name the function after what the caller gets, not after what one of its parts keeps.
+
+## A type that is written by hand
+
+A type whose values an app or another package writes by hand has a `define*` function, added in the same PR as the type, such as `defineRoutedAction` for `RoutedAction`. An object with `satisfies` or an annotation is not enough: the function checks it where it is written and keeps its exact type. READMEs and doc examples use the function.
+
+No function is needed for options passed straight to a function, internal lookup tables such as `Record` maps, types that only our code produces, or types of a library.
 
 ## Files
 

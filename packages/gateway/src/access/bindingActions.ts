@@ -1,12 +1,12 @@
-import { createCommands } from "@thresholdkit/engine";
-import { nook, ok } from "@thresholdkit/utilities";
+import { nook, ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
 
 import { accessPermissions } from "../authorization/permissions";
 import { checkRevoke } from "../authorization/rules";
-import { actionClasses, defineAction } from "../composition/defineAction";
+import { actionClasses } from "../composition/actionClasses";
+import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";

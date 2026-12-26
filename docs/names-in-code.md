@@ -57,7 +57,8 @@ Avoid each of these:
 | Scope kind                | `createScopeKinds`, or `INSTANCE_KIND`                    |
 | Action class              | `actionClasses`                                           |
 | Database schema           | the constant or the track that owns it, also in tests     |
-| Error code, status        | an `as const` object beside the code that owns the values |
+| Error code                | an `as const` object beside the code that owns the values |
+| HTTP status               | `successStatuses` and `failureStatuses` of `routes`       |
 
 For a new kind of name, start with an `as const` object. Write a helper such as `createPermissions` when the names share a prefix and more than one module declares them.
 
@@ -66,4 +67,4 @@ For a new kind of name, start with an `as const` object. Write a helper such as 
 - **The declaration itself:** the prefix and the short names that go into the helper.
 - **Migrations.** An applied migration never changes, so it must not follow a constant that does.
 - **The expected value of a test**, so that a changed name fails it. See [testing.md](testing.md). What a test passes in comes from the constant.
-- **Outside the program:** documentation, and what a client sends or a database returns, which a schema parses first.
+- **Outside the program:** the prose of documentation, and what a client sends or a database returns, which a schema parses first. A code example in a README or a doc follows the pattern.

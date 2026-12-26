@@ -1,7 +1,15 @@
 import type { Kysely, Transaction } from "kysely";
 
 import { failureStatuses } from "@thresholdkit/routes";
-import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  type Nullable,
+  type Refused,
+  type SuccessOutput,
+  type Widened,
+  nook,
+  ok
+} from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { NewOwnerErrorCode } from "../access/checkNewOwner";
@@ -85,6 +93,19 @@ export type NamedAction<Name extends string = string, Permission extends string 
   name: Name;
 };
 
+// What an action may list: nothing that is left out on one branch and not on another.
+type ErrorList = readonly ActionError[] | undefined;
+
+// `Widened` of a union asks for a key when one member is written out, so each member is asked on its own.
+type AnyText<Code extends string> = Code extends unknown ? Widened<Code> : never;
+
+// `run` is held to the codes of the list, so the list has to be there and each of its codes has to be written out.
+type ErrorsFit<Errors extends ErrorList> = undefined extends Errors
+  ? Refused<"the list of errors may be undefined: give a list on every branch, or an empty one">
+  : true extends AnyText<NonNullable<Errors>[number]["code"]>
+    ? Refused<"a code of this list is any text: declare the errors with defineErrors and keep their type">
+    : unknown;
+
 // Types `run` from the schemas and parses the input and the output in one place: the caller passes the raw input, and
 // only what the output schema declares comes back.
 // NoInfer keeps the surrounding type, as in an action written inside `defineActions`, from widening the permission.
@@ -92,25 +113,38 @@ export const defineAction = <
   Input extends z.core.$ZodType,
   Output extends z.core.$ZodType,
   const Permission extends string = never,
-  const Errors extends readonly ActionError[] = readonly [],
+  const Errors extends ErrorList = readonly [],
   const Class extends ActionClass = ActionClass
 >({
   errors,
   run,
   ...action
-}: Omit<ActionDef<Permission, z.core.$ZodType, z.core.$ZodType, Class>, "errors" | "input" | "output" | "run"> & {
-  /** The errors that `run` may return, from `defineErrors`. It can return no other code, and may leave this out without one. */
-  errors?: Errors;
-  /** The schema of what the action takes. `run` gets its parsed value. */
-  input: Input;
-  /** The schema of what the action answers a success with. Only what it declares is given back. */
-  output: Output;
-  /** What the action does. It is called with input that has passed `input`. */
-  run: (a: {
-    context: ActionContext;
-    input: z.output<Input>;
-  }) => Promise<ActionOutput<z.input<Output>, NoInfer<Errors[number]["code"]> | typeof actionErrors.invalidInput.code>>;
-}): ActionDef<NoInfer<Permission>, NoInfer<Input>, NoInfer<Output>, NoInfer<Class>> => ({
+}: (
+  | {
+      /**
+       * The errors that `run` may return, from `defineErrors`. It can return no other code, and may leave this out without
+       * one. A list is there on every branch, and its codes are written out: a list typed as `ActionError[]` is refused.
+       */
+      errors: Errors & ErrorsFit<Errors>;
+    }
+  | { errors?: never }
+) &
+  Omit<ActionDef<Permission, z.core.$ZodType, z.core.$ZodType, Class>, "errors" | "input" | "output" | "run"> & {
+    /** The schema of what the action takes. `run` gets its parsed value. */
+    input: Input;
+    /** The schema of what the action answers a success with. Only what it declares is given back. */
+    output: Output;
+    /** What the action does. It is called with input that has passed `input`. */
+    run: (a: {
+      context: ActionContext;
+      input: z.output<Input>;
+    }) => Promise<
+      ActionOutput<
+        z.input<Output>,
+        NoInfer<NonNullable<Errors>[number]["code"]> | typeof actionErrors.invalidInput.code
+      >
+    >;
+  }): ActionDef<NoInfer<Permission>, NoInfer<Input>, NoInfer<Output>, NoInfer<Class>> => ({
   ...action,
   errors: errors ?? [],
   run: async ({ context, input }) => {

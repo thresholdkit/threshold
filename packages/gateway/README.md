@@ -150,6 +150,7 @@ export const createPage = defineAction({
 - `run` returns a declared code or `invalid_input`, which every action has and none lists. Another code does not compile.
 - One code means one thing. A composition that declares a code with two statuses or summaries is refused, also when one of them is the gateway's own. So share the declaration instead of writing it again. The gateway exports its own, such as `ruleErrors.forbidden`.
 - `all()` of a set lists its errors in the order written, and `all` is not a name for an error. An action that calls `context.checkNewOwner` lists `errors: newOwnerErrors.all()`, or spreads it beside others.
+- `errors` is a list on every branch, with every code written out. A list typed as `readonly ActionError[]`, or one that a condition may leave undefined or out, does not compile: `run` could then return a code that the action does not declare.
 
 The policy says who may run the action. The [Door](#run-a-request) checks it before the action runs:
 

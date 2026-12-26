@@ -2,7 +2,7 @@ import { failureStatuses } from "@thresholdkit/routes";
 import { nook, ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-import { defineErrors } from "../errors/defineErrors";
+import { type ActionError, defineErrors } from "../errors/defineErrors";
 import { gateErrors } from "../requests/gateErrors";
 import { createWorkspace, listPages } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
@@ -94,6 +94,33 @@ defineAction({
 defineAction({
   ...failing,
   // @ts-expect-error an action without errors returns none of its own
+  run: async () => nook({ code: pageErrors.pageGone.code }),
+  summary: "A test action."
+});
+
+declare const anyErrors: readonly ActionError[];
+declare const enabled: boolean;
+
+defineAction({
+  ...failing,
+  // @ts-expect-error a list whose codes are any text would let `run` return any code
+  errors: anyErrors,
+  run: async () => nook({ code: "page_moved" }),
+  summary: "A test action."
+});
+
+defineAction({
+  ...failing,
+  // @ts-expect-error a list that one branch leaves undefined declares nothing there
+  errors: enabled ? pageErrors.all() : undefined,
+  run: async () => nook({ code: pageErrors.pageGone.code }),
+  summary: "A test action."
+});
+
+// @ts-expect-error a list that one branch leaves out declares nothing there
+defineAction({
+  ...failing,
+  ...(enabled ? { errors: pageErrors.all() } : {}),
   run: async () => nook({ code: pageErrors.pageGone.code }),
   summary: "A test action."
 });

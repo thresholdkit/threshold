@@ -11,7 +11,6 @@ import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { commandErrors } from "../requests/commandErrors";
 import { gateErrors } from "../requests/gateErrors";
 import { isNameableKind } from "../requests/targetScope";
-import { paramNameProblems, routeNamesOf, routingProblems } from "../routing/checkRoutes";
 import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { actionErrors } from "./defineAction";
@@ -76,6 +75,17 @@ const conflictingCodes = (errors: readonly ErrorDefinition[]) => {
   return repeated([...meanings.values()]);
 };
 
+// A module's routes are under its name, so the name is one plain path segment.
+const MODULE_NAME = /^[A-Za-z][\w-]*$/u;
+
+const nameProblems = (name: string): readonly string[] => {
+  if (reservedNames.has(name)) {
+    return [`module name "${name}" is reserved for the gateway`];
+  }
+
+  return MODULE_NAME.test(name) ? [] : [`module name "${name}" is not one plain path segment`];
+};
+
 const moduleProblems = ({
   module,
   scopeKinds
@@ -87,7 +97,7 @@ const moduleProblems = ({
   const actions = actionsOf(module);
 
   return [
-    ...(reservedNames.has(name) ? [`module name "${name}" is reserved for the gateway`] : []),
+    ...nameProblems(module.name),
     ...actions.flatMap((action) =>
       isReservedActionName(action.name) ? [`action "${action.name}" uses a name reserved for the gateway`] : []
     ),
@@ -95,7 +105,6 @@ const moduleProblems = ({
       summary.trim() === "" ? [`action "${action}" has a blank summary`] : []
     ),
     ...actions.flatMap(({ errors, name: action }) => errors.flatMap((error) => errorProblems({ action, error }))),
-    ...routingProblems(module),
     ...actions.flatMap(({ name: action, policy }) =>
       "permission" in policy && !isPermissionDeclared({ module, permission: policy.permission })
         ? [`action "${action}" needs permission "${policy.permission}", which module "${name}" does not declare`]
@@ -114,12 +123,9 @@ const duplicatesOf = ({ messageOf, names }: { messageOf: (name: string) => strin
 // module brand while its literal names widen to `string`, and a `string` name passes every type check.
 // Names shared by two modules are checked here too, since the types cannot compare modules with each other.
 export const checkComposition = ({
-  builtIn = [],
   modules,
   scopeKinds
 }: {
-  // The gateway's own sets of actions. Their names are the reserved ones, so only their routes are checked.
-  builtIn?: readonly Module[];
   modules: readonly Module[];
   scopeKinds: readonly string[];
 }): readonly string[] => {
@@ -154,10 +160,6 @@ export const checkComposition = ({
       ]
     }),
     ...duplicatesOf({
-      messageOf: (route) => `more than one route is declared for "${route}"`,
-      names: routeNamesOf([...builtIn, ...modules])
-    }),
-    ...duplicatesOf({
       messageOf: (name) => `more than one migration track is named "${name}"`,
       names: [...builtInTracks, ...modules.flatMap(({ track }) => track?.name ?? [])]
     }),
@@ -178,8 +180,6 @@ export const checkComposition = ({
     ...orderProblems,
     ...unnameable.map((kind) => `the structure has scope kind "${kind}", which no request can name`),
     ...duplicates,
-    ...paramNameProblems([...builtIn, ...modules]),
-    ...builtIn.flatMap(routingProblems),
     ...unowned.map((kind) => `no module declares the owner of scope kind "${kind}"`),
     ...modules.flatMap((module) => moduleProblems({ module, scopeKinds }))
   ];

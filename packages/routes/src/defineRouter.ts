@@ -1,8 +1,8 @@
-import type { Refused, UnionOf } from "@thresholdkit/utilities";
-
-import { z } from "zod";
+import type { Refused, UnionOf, Widened } from "@thresholdkit/utilities";
+import type { z } from "zod";
 
 import type { successStatuses } from "./httpStatuses";
+import type { GrammarRefusal, ParamOf, ParamsOf, RouteRefusal } from "./pathFits";
 import type { RoutedAction } from "./routedAction";
 
 export const routeMethods = { delete: "DELETE", get: "GET", patch: "PATCH", post: "POST", put: "PUT" } as const;
@@ -13,7 +13,7 @@ export type RouteMethod = UnionOf<typeof routeMethods>;
 export const ROOT_PATH = "/";
 
 // The path parameter that holds the id of the scope a request is for, and the kind of that scope.
-export type RouteTarget<Param extends string = string> = { kind: string; param: Param };
+export type RouteTarget<Param extends string = string, Kind extends string = string> = { kind: Kind; param: Param };
 
 export type RouteRequest<Params = Readonly<Record<string, string>>, Body = unknown, Query = unknown> = {
   body: Body;
@@ -35,27 +35,24 @@ export type RouteDefinition<Bound extends RoutedAction = RoutedAction> = {
   // Relative to the module's path.
   path: string;
   // The route's own query, and those of the groups around it, as one schema.
-  query?: z.core.$ZodType;
+  query?: z.ZodObject;
   respond?: (output: unknown) => RouteResponse;
   response?: z.core.$ZodType;
   target?: RouteTarget;
 };
 
-// A router without its methods: what a module takes. `names` is in the types only and gives the full names of the
-// routed actions. It is a function because nothing is inferred from a property of type `never`.
-export type CollectedRouter<Bound extends RoutedAction = RoutedAction, Routed extends string = string> = {
-  // The paths given to `group`, as written.
-  readonly groups: readonly string[];
+// A router without its methods: what a module takes. `kinds` and `names` are in the types only: the kinds of the targets,
+// and the full names of the routed actions. Each is a function because nothing is inferred from a property of type
+// `never`.
+export type CollectedRouter<
+  Bound extends RoutedAction = RoutedAction,
+  Routed extends string = string,
+  Targeted extends string = string
+> = {
+  readonly kinds?: () => Targeted;
   readonly names?: () => Routed;
   readonly routes: readonly RouteDefinition<Bound>[];
 };
-
-// "/:orgId/pages/:pageId" gives { orgId: string } & { pageId: string }.
-type ParamsOf<Path extends string> = Path extends `${string}:${infer Param}/${infer Rest}`
-  ? Record<Param, string> & ParamsOf<`/${Rest}`>
-  : Path extends `${string}:${infer Param}`
-    ? Record<Param, string>
-    : unknown;
 
 type Join<Base extends string, Path extends string> = Path extends typeof ROOT_PATH
   ? Base extends ""
@@ -89,9 +86,18 @@ type QueryFits<Query, Shared> = [Query] extends [never]
       ? unknown
       : Refused<`the group has this query param already: ${Extract<keyof Parsed<Query, NoSharedQuery>, keyof Shared> & string}`>;
 
+// What can be read as a query: an object, also one with a transform or a lazy around it.
+type TakenAsQuery<Schema> = Schema extends z.ZodObject
+  ? true
+  : Schema extends z.core.$ZodPipe<infer In, z.core.$ZodType>
+    ? TakenAsQuery<In>
+    : Schema extends z.core.$ZodLazy<infer Inner>
+      ? TakenAsQuery<Inner>
+      : false;
+
 // Whether a route may leave `input` out. Its action then gets the body, or the query of a route without one. A body
 // that is not declared reaches the action as it came. A method with a body would drop a query, and a shared query must
-// be the action's input, no param more.
+// be the action's input, no param more. An action's input that stands in for a query has to be taken as one.
 type FitsWithoutInput<
   Method extends RouteMethod,
   Action extends RoutedAction,
@@ -101,7 +107,9 @@ type FitsWithoutInput<
 > = Method extends NoBody
   ? HasSharedQuery<Shared> extends false
     ? Parsed<Query, NoSharedQuery> extends z.input<Action["input"]>
-      ? true
+      ? [Query] extends [never]
+        ? TakenAsQuery<Action["input"]>
+        : true
       : false
     : QueryOf<Query, Shared> extends z.input<Action["input"]>
       ? [Exclude<keyof QueryOf<Query, Shared>, keyof z.input<Action["input"]>>] extends [never]
@@ -118,24 +126,29 @@ type Mapping<Action extends RoutedAction, Body, Query, Params, Shared> = (
   request: RouteRequest<Params, Parsed<Body, unknown>, QueryOf<Query, Shared>>
 ) => z.input<Action["input"]>;
 
+// The side without a response is written last: TypeScript then reports a missing `input` as such, not a missing `respond`.
 type Response<Action extends RoutedAction, Schema extends z.core.$ZodType> =
-  | { respond?: never; response?: never }
   | {
       /** Makes the status and body of a success from the action's output: 200, 201, 202, or 204 with no body. */
       respond: (output: z.output<Action["output"]>) => RouteResponse<z.input<Schema>>;
       /** The schema of the response body. It comes together with `respond`. */
       response: Schema;
-    };
+    }
+  | { respond?: never; response?: never };
 
 // The optional form is made with `Partial`, which keeps the comment.
 type InputOption<Input> = {
   /**
    * Builds the action's input from `params`, `query` and `body`. It may be left out only when what the action gets
    * without it already fits: the body, or the query of a `get` or a `delete`. A `post`, `put` or `patch` with a query
-   * needs it.
+   * needs it, and so does a route with a path param that no target takes.
    */
   input: Input;
 };
+
+// The params of a path that no target takes: the route's own, or else that of the groups around it.
+type Untaken<Path extends string, Taken extends string, GroupParam extends string> =
+  Widened<Path> extends true ? never : Exclude<ParamOf<Path>, [Taken] extends [never] ? GroupParam : Taken>;
 
 type RouteOptions<
   Method extends RouteMethod,
@@ -144,7 +157,10 @@ type RouteOptions<
   Query,
   Schema extends z.core.$ZodType,
   Path extends string,
-  Shared
+  Shared,
+  GroupParam extends string,
+  TargetParam extends string,
+  TargetKind extends string
 > = Response<Action, Schema> & {
   /** The schema of the request body. A `get` or a `delete` takes none. Without one the body is passed as it came. */
   body?: Method extends NoBody ? never : Body;
@@ -157,108 +173,187 @@ type RouteOptions<
    * The path param that holds the id of the scope the request is for, and that scope's kind: one of the module's
    * `scopeKinds` except `instance`. It is what the gate authorizes.
    */
-  target?: RouteTarget<keyof ParamsOf<Path> & string>;
-} & (FitsWithoutInput<Method, Action, Body, Query, Shared> extends true
+  target?: RouteTarget<TargetParam, TargetKind>;
+} & ([FitsWithoutInput<Method, Action, Body, Query, Shared>, Untaken<Path, TargetParam, GroupParam>] extends [
+    true,
+    never
+  ]
     ? Partial<InputOption<Mapping<Action, Body, Query, ParamsOf<Path>, Shared>>>
     : InputOption<Mapping<Action, Body, Query, ParamsOf<Path>, Shared>>);
 
-// Without options nothing is declared, so a route may leave them out only when what it passes on already fits.
-type OptionsArguments<Method extends RouteMethod, Action extends RoutedAction, Shared, Options> =
-  FitsWithoutInput<Method, Action, never, never, Shared> extends true ? [options?: Options] : [options: Options];
+// Without options nothing is declared, so a route may leave them out only when what it passes on already fits, and the
+// groups around it take its params.
+type OptionsArguments<
+  Method extends RouteMethod,
+  Action extends RoutedAction,
+  Shared,
+  Unused extends string,
+  Options
+> = [FitsWithoutInput<Method, Action, never, never, Shared>, Unused] extends [true, never]
+  ? [options?: Options]
+  : [options: Options];
 
 type AddRoute<
   Bound extends RoutedAction,
+  ReadClass extends string,
   Base extends string,
   Routes extends string,
   Names extends string,
   Shared,
+  GroupParam extends string,
+  Kinds extends string,
   Method extends RouteMethod
 > = <
   const Path extends `/${string}`,
   Action extends Bound,
   Body extends z.core.$ZodType = never,
-  Query extends z.core.$ZodObject = never,
-  Schema extends z.core.$ZodType = never
+  Query extends z.ZodObject = never,
+  Schema extends z.core.$ZodType = never,
+  TargetParam extends ParamOf<Join<Base, Path>> = never,
+  const TargetKind extends string = never
 >(
-  path: Path & (`${Method} ${Join<Base, Path>}` extends Routes ? Refused<"this route exists already"> : unknown),
+  path: Path & RouteRefusal<Method, Path, Join<Base, Path>, Routes, NoInfer<Action>["class"], ReadClass>,
   action: Action,
   ...options: OptionsArguments<
     Method,
     NoInfer<Action>,
     Shared,
-    RouteOptions<Method, NoInfer<Action>, Body, Query, Schema, Join<Base, Path>, Shared>
+    Untaken<Join<Base, Path>, never, GroupParam>,
+    RouteOptions<
+      Method,
+      NoInfer<Action>,
+      Body,
+      Query,
+      Schema,
+      Join<Base, Path>,
+      Shared,
+      GroupParam,
+      TargetParam,
+      TargetKind
+    >
   >
-) => Router<Bound, Base, Routes | `${Method} ${Join<Base, Path>}`, Names | Action["name"], Shared>;
+) => Router<
+  Bound,
+  ReadClass,
+  Base,
+  Routes | `${Method} ${Join<Base, Path>}`,
+  Names | Action["name"],
+  Shared,
+  GroupParam,
+  // NoInfer keeps the contextual type of a returned chain from deciding the kind.
+  Kinds | NoInfer<TargetKind>
+>;
 
 // What `defineRouter` and `group` take: it gets the router to chain on and returns the chain.
 type Chain<
   Bound extends RoutedAction,
+  ReadClass extends string,
   Base extends string,
   Routes extends string,
   Chained extends string,
   Names extends string,
-  Shared
-> = (router: Router<Bound, Base, Routes, never, Shared>) => Router<Bound, Base, Chained, Names, Shared>;
+  Shared,
+  GroupParam extends string,
+  Kinds extends string,
+  ChainedKinds extends string
+> = (
+  router: Router<Bound, ReadClass, Base, Routes, never, Shared, GroupParam, Kinds>
+) => Router<Bound, ReadClass, Base, Chained, Names, Shared, GroupParam, ChainedKinds>;
 
 type GroupPath<Path extends string> = Path &
-  (Path extends typeof ROOT_PATH ? Refused<'a group cannot be at "/"'> : unknown);
+  (Path extends typeof ROOT_PATH ? Refused<'a group cannot be at "/"'> : GrammarRefusal<Path>);
+
+// The target param of the routes under a group: its own, or else that of the groups around it.
+type NearestParam<Own extends string, Around extends string> = [Own] extends [never] ? Around : Own;
 
 export type Router<
   Bound extends RoutedAction,
+  ReadClass extends string,
   Base extends string,
   Routes extends string,
   Names extends string,
   // The output of the queries of the groups around the router.
-  Shared = NoSharedQuery
-> = CollectedRouter<Bound, Names> & {
+  Shared = NoSharedQuery,
+  // The target param of the nearest group around the router that has a target.
+  GroupParam extends string = never,
+  // The kinds of the targets declared so far.
+  Kinds extends string = never
+> = CollectedRouter<Bound, Names, Kinds> & {
   // In the types only, like `names`: a router of another path is not this one, so a group cannot return it.
   readonly base?: () => Base;
   /** Adds a `DELETE` route that runs `action`. Its path is written as for `get`. */
-  delete: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.delete>;
+  delete: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.delete>;
   /**
    * Adds a `GET` route that runs `action`, which only reads. `path` is under the module's path: `/`, or segments of
    * lowercase letters, digits and hyphens, or `:name`.
    */
-  get: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.get>;
+  get: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.get>;
   group: {
     /** Puts the routes that `build` chains under `path`, which is not `/`. `build` returns the chain. */
-    <const Path extends `/${string}`, Inner extends string, InnerNames extends string>(
+    <const Path extends `/${string}`, Inner extends string, InnerNames extends string, InnerKinds extends string>(
       path: GroupPath<Path>,
-      build: Chain<Bound, Join<Base, Path>, Routes, Inner, InnerNames, Shared>
-    ): Router<Bound, Base, Routes | Inner, Names | InnerNames, Shared>;
+      build: Chain<Bound, ReadClass, Join<Base, Path>, Routes, Inner, InnerNames, Shared, GroupParam, Kinds, InnerKinds>
+    ): Router<Bound, ReadClass, Base, Routes | Inner, Names | InnerNames, Shared, GroupParam, Kinds | InnerKinds>;
     /** Puts the routes that `build` chains under `path`, which is not `/`, with options for all of them. */
     <
       const Path extends `/${string}`,
       Inner extends string,
       InnerNames extends string,
-      Query extends z.core.$ZodObject = never
+      InnerKinds extends string,
+      Query extends z.ZodObject = never,
+      TargetParam extends ParamOf<Join<Base, Path>> = never,
+      const TargetKind extends string = never
     >(
       path: GroupPath<Path>,
       options: {
         /**
-         * What every route under the path takes in its query, beside its own: the two are intersected, so each keeps its
-         * checks. Both are object schemas with no param in common. An id in a query is not authorized.
+         * What every route under the path takes in its query, beside its own: the two are joined into one object that
+         * keeps the checks of both. Both are object schemas with no param in common. A param that neither declares is
+         * refused when either is strict. An id in a query is not authorized.
          */
         query?: Query & QueryFits<Query, Shared>;
         /**
          * The target of every route under the path. A route or a nearer group with its own target replaces it as a whole.
          * `param` is one of the full path.
          */
-        target?: RouteTarget<keyof ParamsOf<Join<Base, Path>> & string>;
+        target?: RouteTarget<TargetParam, TargetKind>;
       },
-      build: Chain<Bound, Join<Base, Path>, Routes, Inner, InnerNames, Shared & Parsed<Query, NoSharedQuery>>
-    ): Router<Bound, Base, Routes | Inner, Names | InnerNames, Shared>;
+      build: Chain<
+        Bound,
+        ReadClass,
+        Join<Base, Path>,
+        Routes,
+        Inner,
+        InnerNames,
+        Shared & Parsed<Query, NoSharedQuery>,
+        NearestParam<TargetParam, GroupParam>,
+        Kinds | TargetKind,
+        InnerKinds
+      >
+    ): Router<Bound, ReadClass, Base, Routes | Inner, Names | InnerNames, Shared, GroupParam, Kinds | InnerKinds>;
   };
   /** Adds a `PATCH` route that runs `action`. Its path is written as for `get`. */
-  patch: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.patch>;
+  patch: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.patch>;
   /** Adds a `POST` route that runs `action`. Its path is written as for `get`. */
-  post: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.post>;
+  post: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.post>;
   /** Adds a `PUT` route that runs `action`. Its path is written as for `get`. */
-  put: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.put>;
+  put: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.put>;
 };
 
-type GroupOptions = { query?: z.core.$ZodObject; target?: RouteTarget };
+type GroupOptions = { query?: z.ZodObject; target?: RouteTarget };
 type Build = (router: unknown) => CollectedRouter;
+
+// The query of a group and that of a route under it as one object schema, which keeps the checks of both. They have no
+// param in common. A param that neither declares is refused when either is strict.
+const joinQueries = ({ inner, outer }: { inner: z.ZodObject; outer: z.ZodObject }): z.ZodObject => {
+  // Zod has no method that takes the checks of one schema over to another: `safeExtend` keeps only those of the schema
+  // that it is called on. A check is typed by the object that it came from, and here it gets that object's params too.
+  const innerChecks = (inner._zod.def.checks ?? []) as z.core.$ZodCheck<Record<string, unknown>>[];
+  const joined = outer.safeExtend(inner.shape).check(...innerChecks);
+  const { catchall } = inner._zod.def;
+
+  return catchall && outer._zod.def.catchall?._zod.def.type !== "never" ? joined.catchall(catchall) : joined;
+};
 
 // A route as a group leaves it: under the group's path, with the group's query and, when it has none, its target. An
 // inner group has placed the route first, so the nearest target stays, as a whole.
@@ -278,29 +373,27 @@ const placeRoute = ({
   }
 
   if (query) {
-    placed.query = placed.query === undefined ? query : z.intersection(query, placed.query);
+    placed.query = placed.query === undefined ? query : joinQueries({ inner: placed.query, outer: query });
   }
 
   return placed;
 };
 
-const createRouter = ({ groups, routes }: Pick<CollectedRouter, "groups" | "routes">) => {
+const createRouter = (routes: readonly RouteDefinition[]) => {
   const add = (method: RouteMethod) => (path: string, action: RoutedAction, options?: object) =>
-    createRouter({ groups, routes: [...routes, { ...options, action, method, path }] });
+    createRouter([...routes, { ...options, action, method, path }]);
 
   const group = (prefix: string, optionsOrBuild: GroupOptions | Build, last?: Build) => {
     const [options, build] = typeof optionsOrBuild === "function" ? [{}, optionsOrBuild] : [optionsOrBuild, last!];
-    const inner = build(createRouter({ groups: [], routes: [] }));
-    const prefixed = inner.routes.map((route) => placeRoute({ options, prefix, route }));
+    const inner = build(createRouter([]));
 
-    return createRouter({ groups: [...groups, prefix, ...inner.groups], routes: [...routes, ...prefixed] });
+    return createRouter([...routes, ...inner.routes.map((route) => placeRoute({ options, prefix, route }))]);
   };
 
   return {
     delete: add(routeMethods.delete),
     get: add(routeMethods.get),
     group,
-    groups,
     patch: add(routeMethods.patch),
     post: add(routeMethods.post),
     put: add(routeMethods.put),
@@ -308,8 +401,10 @@ const createRouter = ({ groups, routes }: Pick<CollectedRouter, "groups" | "rout
   };
 };
 
-/** Gives the `defineRouter` of one kind of action. */
+/** Gives the `defineRouter` of one kind of action. `ReadClass` is the class of an action that a `GET` may run. */
 export const createDefineRouter =
-  <Bound extends RoutedAction>() =>
-  <Routes extends string, Names extends string>(build: Chain<Bound, "", never, Routes, Names, NoSharedQuery>) =>
-    build(createRouter({ groups: [], routes: [] }) as unknown as Router<Bound, "", never, never>);
+  <Bound extends RoutedAction, ReadClass extends string>() =>
+  <Routes extends string, Names extends string, Kinds extends string>(
+    build: Chain<Bound, ReadClass, "", never, Routes, Names, NoSharedQuery, never, never, Kinds>
+  ) =>
+    build(createRouter([]) as unknown as Router<Bound, ReadClass, "", never, never>);

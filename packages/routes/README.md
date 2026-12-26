@@ -1,6 +1,6 @@
 # @thresholdkit/routes
 
-Declares the HTTP routes of an app, each running one action, and checks in the types what a route reads and what it answers. [`gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) binds the router to its own actions, so an app imports `defineRouter` from there.
+Declares the HTTP routes of an app, each running one action, and checks them in the types: the path, the method, what the route reads and what it answers. [`gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) binds the router to its own actions, so an app imports `defineRouter` from there.
 
 **Status:** pre-1.0. APIs can change before 1.0.
 
@@ -19,7 +19,7 @@ npm install @thresholdkit/routes
 The example takes its name from `createCommands` of `@thresholdkit/utilities`, which an app installs for that: `npm install @thresholdkit/utilities`.
 
 ```ts
-import { createDefineRouter, defineRoutedAction } from "@thresholdkit/routes";
+import { createDefineRouter, defineRoutedAction, type RoutedAction } from "@thresholdkit/routes";
 import { createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
@@ -33,12 +33,12 @@ const ping = defineRoutedAction({
   output: z.strictObject({ up: z.boolean() })
 });
 
-const defineRouter = createDefineRouter();
+const defineRouter = createDefineRouter<RoutedAction, typeof actionClasses.read>();
 
 export const router = defineRouter((routes) => routes.get("/", ping));
 ```
 
-To bind the router to your own kind of action, give its type to `createDefineRouter`. What a router collects is a `CollectedRouter`: its routes and the paths of its groups. The [README of `gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) says what a route can declare.
+To bind the router to your own kind of action, give its type to `createDefineRouter`, with the class of an action that a `GET` route may run. What a router collects is a `CollectedRouter`: its routes. The [README of `gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) says what a route can declare.
 
 ## Tests
 

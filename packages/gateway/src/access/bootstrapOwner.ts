@@ -14,7 +14,7 @@ import { createKeySubject, type Subject } from "../identity/subject";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { findKeyId, insertKey, readKeyId } from "./keyStore";
 
 // Writes the new key to where the operator reads it. It must not log it, and it must end: other first starts wait while it
@@ -73,7 +73,7 @@ const seedOwner = async ({ seedKeyHash, tx }: { seedKeyHash: Buffer; tx: Transac
     name: SEED_KEY_NAME,
     tx
   });
-  if (!inserted.ok && inserted.code !== accessErrorCodes.conflict) {
+  if (!inserted.ok && inserted.code !== accessErrors.conflict.code) {
     throw new Error(`The seed key was not stored: ${inserted.code}.`);
   }
 

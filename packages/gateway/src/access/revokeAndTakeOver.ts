@@ -2,9 +2,10 @@ import type { Kysely } from "kysely";
 
 import { nook, ok } from "@thresholdkit/utilities";
 
+import { ruleErrors } from "../authorization/rules";
 import { lockKeys } from "../identity/lockKeys";
 import { createKeySubject, type Subject } from "../identity/subject";
-import { ownershipErrorCodes } from "../ownership/defineOwnerStore";
+import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { lockInstance } from "../ownership/lockInstance";
 import { moveScopes } from "../ownership/moveOwnedScopes";
@@ -12,7 +13,7 @@ import { type OwnerStores } from "../ownership/ownerStoreOf";
 import { ownsAny } from "../ownership/ownsAny";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { hasKey, revokeLockedKeys } from "./keyStore";
 
 // Revokes a key and moves every scope that it owns to the instance owner, who is the caller, all or nothing. The locks
@@ -37,18 +38,18 @@ export const revokeAndTakeOver = async ({
 
       // Under the lock, so the caller stays the instance owner until the commit.
       if ((await instanceOwnerStore.ownerOf({ db: tx, scopeId: INSTANCE_KIND })) !== principal) {
-        return nook({ code: accessErrorCodes.forbidden });
+        return nook({ code: ruleErrors.forbidden.code });
       }
 
       const subject = createKeySubject(keyId);
 
       // The instance owner's own key: `recoverOwner` is the way to replace it.
       if (subject === principal) {
-        return nook({ code: accessErrorCodes.ownerKey });
+        return nook({ code: accessErrors.ownerKey.code });
       }
 
       if (!(await hasKey({ keyId, tx }))) {
-        return nook({ code: accessErrorCodes.keyNotFound });
+        return nook({ code: accessErrors.keyNotFound.code });
       }
 
       const transferred = await moveScopes({
@@ -64,13 +65,13 @@ export const revokeAndTakeOver = async ({
       const live = await lockKeys({ subjects: [principal, subject], tx });
 
       if (!live.has(principal)) {
-        return nook({ code: accessErrorCodes.forbidden });
+        return nook({ code: ruleErrors.forbidden.code });
       }
 
       await revokeLockedKeys({ keyIds: [keyId], tx });
 
       return (await ownsAny({ owners, subjects: [subject], tx }))
-        ? nook({ code: ownershipErrorCodes.ownershipBusy })
+        ? nook({ code: ownershipErrors.ownershipBusy.code })
         : ok({ transferred });
     }
   });

@@ -15,7 +15,7 @@ import { jsonStripNulls } from "../identity/expressions/jsonStripNulls";
 import { keySubject } from "../identity/expressions/keySubject";
 import { isStillLiveKey } from "../identity/isLiveKey";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { isAt, namedBindingsAt } from "./bindingStore";
 import { keyIdOf } from "./expressions/keyIdOf";
 
@@ -48,10 +48,10 @@ export const insertKey = async ({
   });
 
   if (inserted === undefined) {
-    return nook({ code: accessErrorCodes.conflict });
+    return nook({ code: accessErrors.conflict.code });
   }
 
-  return inserted.live ? ok({ id: inserted.id }) : nook({ code: accessErrorCodes.expiryInPast });
+  return inserted.live ? ok({ id: inserted.id }) : nook({ code: accessErrors.expiryInPast.code });
 };
 
 // The id of the key that has this hash, or null when no key has it.

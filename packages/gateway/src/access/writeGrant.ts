@@ -5,13 +5,13 @@ import { type FailureOutput, type SuccessOutput, nook } from "@thresholdkit/util
 import type { ActionContext } from "../composition/defineAction";
 import type { Subject } from "../identity/subject";
 
-import { checkGrant } from "../authorization/rules";
+import { checkGrant, ruleErrors } from "../authorization/rules";
 import { lockKeys } from "../identity/lockKeys";
 import { lockInstance } from "../ownership/lockInstance";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { scopesWithId } from "../structure/scopeId";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { readGrantableRole } from "./bindingStore";
 
 // The one path to giving a role at the target: locks in order, reads and checks, then runs `write` in the same
@@ -44,7 +44,7 @@ export const writeGrant = async <Output extends SuccessOutput | FailureOutput>({
       const live = await lockKeys({ subjects: [context.principal, ...receivers], tx });
 
       if (!live.has(context.principal)) {
-        return nook({ code: accessErrorCodes.forbidden });
+        return nook({ code: ruleErrors.forbidden.code });
       }
 
       const access = accessBelowInstance ?? (await context.instanceAccess({ tx }));
@@ -52,7 +52,7 @@ export const writeGrant = async <Output extends SuccessOutput | FailureOutput>({
       const role = await readGrantableRole({ ownerScopes, roleId, tx });
 
       if (role === undefined) {
-        return nook({ code: accessErrorCodes.roleNotFound });
+        return nook({ code: accessErrors.roleNotFound.code });
       }
 
       const checked = checkGrant({ access, role, targetKind: target.kind });

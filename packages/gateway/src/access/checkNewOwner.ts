@@ -1,22 +1,31 @@
 import type { Transaction } from "kysely";
 
-import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok, unique } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { ScopeChain, ScopeRef } from "../structure/defineStructure";
 
+import { ruleErrors } from "../authorization/rules";
+import { type CodeOf, defineErrors } from "../errors/defineErrors";
 import { isExpiringKey } from "../identity/isExpiringKey";
 import { lockKeys } from "../identity/lockKeys";
 import { isKeySubject, type Subject } from "../identity/subject";
-import { ownershipErrorCodes } from "../ownership/defineOwnerStore";
+import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { inLockOrder, isInstanceLevel, lockOwnerRows, readOwnerRows } from "../ownership/lockOwnerRows";
 import { type OwnerStores, ownerStoreOf } from "../ownership/ownerStoreOf";
 import { isSameScope, scopeIdOf } from "../structure/scopeId";
-import { accessErrorCodes } from "./accessErrorCodes";
 import { hasBindingAt } from "./bindingStore";
 
-export type NewOwnerErrorCode =
-  | typeof accessErrorCodes.forbidden
-  | Exclude<UnionOf<typeof ownershipErrorCodes>, typeof ownershipErrorCodes.sameOwner>;
+// What `checkNewOwner` can answer. An action that calls it lists them among its errors.
+export const newOwnerErrors = defineErrors({
+  forbidden: ruleErrors.forbidden,
+  ownerChanged: ownershipErrors.ownerChanged,
+  ownerInactive: ownershipErrors.ownerInactive,
+  ownerKeyExpires: ownershipErrors.ownerKeyExpires,
+  ownerNotMember: ownershipErrors.ownerNotMember,
+  ownershipBusy: ownershipErrors.ownershipBusy
+});
+
+export type NewOwnerErrorCode = CodeOf<typeof newOwnerErrors>;
 
 // A new owner holds a role at every one of `scopes`, or owns it. Read before an owner changes: afterwards the new owner
 // would count as a member of what it was just given.
@@ -36,7 +45,7 @@ export const checkMembership = async ({
     const member = current === owner || (await hasBindingAt({ db: tx, scope, subject: owner }));
 
     if (!member) {
-      return nook({ code: ownershipErrorCodes.ownerNotMember });
+      return nook({ code: ownershipErrors.ownerNotMember.code });
     }
   }
 
@@ -60,7 +69,7 @@ export const checkOwnerKeys = async ({
   const live = await lockKeys({ subjects: [principal, owner], tx });
 
   if (!live.has(principal)) {
-    return nook({ code: accessErrorCodes.forbidden });
+    return nook({ code: ruleErrors.forbidden.code });
   }
 
   // Temporary: nobody can prove to be a user yet, so a scope that a user owned would have no one to act for it. This
@@ -68,16 +77,16 @@ export const checkOwnerKeys = async ({
   // member gets this far: `checkMembership` answers `owner_not_member` for any other. It comes before the answers that
   // follow, which would say more about a user.
   if (!isKeySubject(owner) || !live.has(owner)) {
-    return nook({ code: ownershipErrorCodes.ownerInactive });
+    return nook({ code: ownershipErrors.ownerInactive.code });
   }
 
   if (await isExpiringKey({ subject: owner, tx })) {
-    return nook({ code: ownershipErrorCodes.ownerKeyExpires });
+    return nook({ code: ownershipErrors.ownerKeyExpires.code });
   }
 
   return (await isInstanceLevel({ db: tx, subject: owner })) === wasInstanceLevel
     ? ok()
-    : nook({ code: ownershipErrorCodes.ownershipBusy });
+    : nook({ code: ownershipErrors.ownershipBusy.code });
 };
 
 // For an action that creates a scope: every lock and check for its first owner, before the inserts. `chain` is the
@@ -122,7 +131,7 @@ export const checkNewOwner = async ({
   const allowed = await stillAllowed({ countsInstance: wasInstanceLevel || owner !== principal, ownedScopes });
 
   if (!allowed) {
-    return nook({ code: accessErrorCodes.forbidden });
+    return nook({ code: ruleErrors.forbidden.code });
   }
 
   const member = await checkMembership({ owner, owners, scopes: memberOf, tx });

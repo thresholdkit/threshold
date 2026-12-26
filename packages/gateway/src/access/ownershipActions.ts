@@ -1,8 +1,8 @@
-import { createCommands } from "@thresholdkit/engine";
-import { nook, ok, unique } from "@thresholdkit/utilities";
+import { nook, ok, unique, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-import { actionClasses, defineAction } from "../composition/defineAction";
+import { actionClasses } from "../composition/actionClasses";
+import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";

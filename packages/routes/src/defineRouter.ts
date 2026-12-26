@@ -1,28 +1,13 @@
-import type { UnionOf } from "@thresholdkit/utilities";
+import type { Refused, UnionOf } from "@thresholdkit/utilities";
 
 import { z } from "zod";
 
-import type { NamedAction } from "../composition/defineAction";
-import type { Refused } from "../shared/refused";
+import type { failureStatuses, successStatuses } from "./httpStatuses";
+import type { RoutedAction } from "./routedAction";
 
 export const routeMethods = { delete: "DELETE", get: "GET", patch: "PATCH", post: "POST", put: "PUT" } as const;
 
 export type RouteMethod = UnionOf<typeof routeMethods>;
-
-/** The statuses a route may answer a success with. A `noContent` answer (204) has no body. */
-export const successStatuses = { accepted: 202, created: 201, noContent: 204, ok: 200 } as const;
-
-/** The statuses a route may answer a failure with, so that a failure is never answered as a success. */
-export const failureStatuses = {
-  badRequest: 400,
-  conflict: 409,
-  forbidden: 403,
-  gone: 410,
-  notFound: 404,
-  paymentRequired: 402,
-  tooManyRequests: 429,
-  unprocessableContent: 422
-} as const;
 
 // The path of a module itself, and of a group's first route.
 export const ROOT_PATH = "/";
@@ -45,8 +30,8 @@ export type RouteResponse<Body = unknown> =
 
 // What a route says about HTTP. The gateway only collects it: the server parses `body` and `query` after the gate,
 // calls `input` and `respond`, and parses the response body through `response`.
-export type RouteDefinition = {
-  action: NamedAction;
+export type RouteDefinition<Bound extends RoutedAction = RoutedAction> = {
+  action: Bound;
   body?: z.core.$ZodType;
   failures?: RouteFailures;
   input?: (request: RouteRequest) => unknown;
@@ -62,11 +47,11 @@ export type RouteDefinition = {
 
 // A router without its methods: what a module takes. `names` is in the types only and gives the full names of the
 // routed actions. It is a function because nothing is inferred from a property of type `never`.
-export type CollectedRouter<Routed extends string = string> = {
+export type CollectedRouter<Bound extends RoutedAction = RoutedAction, Routed extends string = string> = {
   // The paths given to `group`, as written.
   readonly groups: readonly string[];
   readonly names?: () => Routed;
-  readonly routes: readonly RouteDefinition[];
+  readonly routes: readonly RouteDefinition<Bound>[];
 };
 
 // "/:orgId/pages/:pageId" gives { orgId: string } & { pageId: string }.
@@ -113,7 +98,7 @@ type QueryFits<Query, Shared> = [Query] extends [never]
 // be the action's input, no param more.
 type FitsWithoutInput<
   Method extends RouteMethod,
-  Action extends NamedAction,
+  Action extends RoutedAction,
   Body,
   Query,
   Shared
@@ -133,11 +118,11 @@ type FitsWithoutInput<
       : false
     : false;
 
-type Mapping<Action extends NamedAction, Body, Query, Params, Shared> = (
+type Mapping<Action extends RoutedAction, Body, Query, Params, Shared> = (
   request: RouteRequest<Params, Parsed<Body, unknown>, QueryOf<Query, Shared>>
 ) => z.input<Action["input"]>;
 
-type Response<Action extends NamedAction, Schema extends z.core.$ZodType> =
+type Response<Action extends RoutedAction, Schema extends z.core.$ZodType> =
   | { respond?: never; response?: never }
   | {
       /** Makes the status and body of a success from the action's output: 200, 201, 202, or 204 with no body. */
@@ -158,7 +143,7 @@ type InputOption<Input> = {
 
 type RouteOptions<
   Method extends RouteMethod,
-  Action extends NamedAction,
+  Action extends RoutedAction,
   Body,
   Query,
   Schema extends z.core.$ZodType,
@@ -184,12 +169,19 @@ type RouteOptions<
     : InputOption<Mapping<Action, Body, Query, ParamsOf<Path>, Shared>>);
 
 // Without options nothing is declared, so a route may leave them out only when what it passes on already fits.
-type OptionsArguments<Method extends RouteMethod, Action extends NamedAction, Shared, Options> =
+type OptionsArguments<Method extends RouteMethod, Action extends RoutedAction, Shared, Options> =
   FitsWithoutInput<Method, Action, never, never, Shared> extends true ? [options?: Options] : [options: Options];
 
-type AddRoute<Base extends string, Routes extends string, Names extends string, Shared, Method extends RouteMethod> = <
+type AddRoute<
+  Bound extends RoutedAction,
+  Base extends string,
+  Routes extends string,
+  Names extends string,
+  Shared,
+  Method extends RouteMethod
+> = <
   const Path extends `/${string}`,
-  Action extends NamedAction,
+  Action extends Bound,
   Body extends z.core.$ZodType = never,
   Query extends z.core.$ZodObject = never,
   Schema extends z.core.$ZodType = never
@@ -202,38 +194,44 @@ type AddRoute<Base extends string, Routes extends string, Names extends string, 
     Shared,
     RouteOptions<Method, NoInfer<Action>, Body, Query, Schema, Join<Base, Path>, Shared>
   >
-) => Router<Base, Routes | `${Method} ${Join<Base, Path>}`, Names | Action["name"], Shared>;
+) => Router<Bound, Base, Routes | `${Method} ${Join<Base, Path>}`, Names | Action["name"], Shared>;
 
 // What `defineRouter` and `group` take: it gets the router to chain on and returns the chain.
-type Chain<Base extends string, Routes extends string, Chained extends string, Names extends string, Shared> = (
-  router: Router<Base, Routes, never, Shared>
-) => Router<Base, Chained, Names, Shared>;
+type Chain<
+  Bound extends RoutedAction,
+  Base extends string,
+  Routes extends string,
+  Chained extends string,
+  Names extends string,
+  Shared
+> = (router: Router<Bound, Base, Routes, never, Shared>) => Router<Bound, Base, Chained, Names, Shared>;
 
 type GroupPath<Path extends string> = Path &
   (Path extends typeof ROOT_PATH ? Refused<'a group cannot be at "/"'> : unknown);
 
 export type Router<
+  Bound extends RoutedAction,
   Base extends string,
   Routes extends string,
   Names extends string,
   // The output of the queries of the groups around the router.
   Shared = NoSharedQuery
-> = CollectedRouter<Names> & {
+> = CollectedRouter<Bound, Names> & {
   // In the types only, like `names`: a router of another path is not this one, so a group cannot return it.
   readonly base?: () => Base;
   /** Adds a `DELETE` route that runs `action`. Its path is written as for `get`. */
-  delete: AddRoute<Base, Routes, Names, Shared, typeof routeMethods.delete>;
+  delete: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.delete>;
   /**
    * Adds a `GET` route that runs `action`, which only reads. `path` is under the module's path: `/`, or segments of
    * lowercase letters, digits and hyphens, or `:name`.
    */
-  get: AddRoute<Base, Routes, Names, Shared, typeof routeMethods.get>;
+  get: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.get>;
   group: {
     /** Puts the routes that `build` chains under `path`, which is not `/`. `build` returns the chain. */
     <const Path extends `/${string}`, Inner extends string, InnerNames extends string>(
       path: GroupPath<Path>,
-      build: Chain<Join<Base, Path>, Routes, Inner, InnerNames, Shared>
-    ): Router<Base, Routes | Inner, Names | InnerNames, Shared>;
+      build: Chain<Bound, Join<Base, Path>, Routes, Inner, InnerNames, Shared>
+    ): Router<Bound, Base, Routes | Inner, Names | InnerNames, Shared>;
     /** Puts the routes that `build` chains under `path`, which is not `/`, with options for all of them. */
     <
       const Path extends `/${string}`,
@@ -254,15 +252,15 @@ export type Router<
          */
         target?: RouteTarget<keyof ParamsOf<Join<Base, Path>> & string>;
       },
-      build: Chain<Join<Base, Path>, Routes, Inner, InnerNames, Shared & Parsed<Query, NoSharedQuery>>
-    ): Router<Base, Routes | Inner, Names | InnerNames, Shared>;
+      build: Chain<Bound, Join<Base, Path>, Routes, Inner, InnerNames, Shared & Parsed<Query, NoSharedQuery>>
+    ): Router<Bound, Base, Routes | Inner, Names | InnerNames, Shared>;
   };
   /** Adds a `PATCH` route that runs `action`. Its path is written as for `get`. */
-  patch: AddRoute<Base, Routes, Names, Shared, typeof routeMethods.patch>;
+  patch: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.patch>;
   /** Adds a `POST` route that runs `action`. Its path is written as for `get`. */
-  post: AddRoute<Base, Routes, Names, Shared, typeof routeMethods.post>;
+  post: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.post>;
   /** Adds a `PUT` route that runs `action`. Its path is written as for `get`. */
-  put: AddRoute<Base, Routes, Names, Shared, typeof routeMethods.put>;
+  put: AddRoute<Bound, Base, Routes, Names, Shared, typeof routeMethods.put>;
 };
 
 type GroupOptions = { query?: z.core.$ZodObject; target?: RouteTarget };
@@ -293,7 +291,7 @@ const placeRoute = ({
 };
 
 const createRouter = ({ groups, routes }: Pick<CollectedRouter, "groups" | "routes">) => {
-  const add = (method: RouteMethod) => (path: string, action: NamedAction, options?: object) =>
+  const add = (method: RouteMethod) => (path: string, action: RoutedAction, options?: object) =>
     createRouter({ groups, routes: [...routes, { ...options, action, method, path }] });
 
   const group = (prefix: string, optionsOrBuild: GroupOptions | Build, last?: Build) => {
@@ -316,10 +314,8 @@ const createRouter = ({ groups, routes }: Pick<CollectedRouter, "groups" | "rout
   };
 };
 
-/**
- * Declares a module's HTTP routes, each running one of its actions, mounted at `/<module name>` under the API version. `build` chains them
- * on the router it gets and returns the chain: every call returns a new router, so a result that is dropped adds nothing.
- */
-export const defineRouter = <Routes extends string, Names extends string>(
-  build: Chain<"", never, Routes, Names, NoSharedQuery>
-) => build(createRouter({ groups: [], routes: [] }) as unknown as Router<"", never, never>);
+/** Gives the `defineRouter` of one kind of action. */
+export const createDefineRouter =
+  <Bound extends RoutedAction>() =>
+  <Routes extends string, Names extends string>(build: Chain<Bound, "", never, Routes, Names, NoSharedQuery>) =>
+    build(createRouter({ groups: [], routes: [] }) as unknown as Router<Bound, "", never, never>);

@@ -1,5 +1,4 @@
-import { createCommands } from "@thresholdkit/engine";
-import { nook, ok, unique } from "@thresholdkit/utilities";
+import { nook, ok, unique, createCommands } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 import { z } from "zod";
 
@@ -7,7 +6,8 @@ import type { PermissionCatalog } from "../authorization/permissionCatalog";
 
 import { accessPermissions } from "../authorization/permissions";
 import { checkNewRole } from "../authorization/rules";
-import { actionClasses, defineAction } from "../composition/defineAction";
+import { actionClasses } from "../composition/actionClasses";
+import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { defineNameSchema } from "../shared/defineNameSchema";

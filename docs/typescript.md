@@ -31,7 +31,7 @@ The compiler proves coverage, not a reviewer.
 
 - SOLID, DRY, KISS, YAGNI; single responsibility; composition over inheritance; fail fast.
 - Descriptive names, small focused functions.
-- A function that puts parts together is `define*`. `create*` is for making something new, such as a key or a pool. See [define-or-create.md](define-or-create.md).
+- A function that puts parts together is `define*`. `create*` is for making something new, such as a key or a pool. A type that apps write by hand has a `define*` function. See [define-or-create.md](define-or-create.md).
 - `async`/`await`, `Promise.all` for concurrency. Prefer immutability, destructuring, template literals and arrow functions; avoid classes.
 - No nested ternaries. Early returns, easiest first.
 - No hard-coded values or magic numbers; use constants. Names such as actions and permissions follow [names-in-code.md](names-in-code.md).

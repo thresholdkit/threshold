@@ -1,10 +1,13 @@
+import { ROOT_PATH, routeMethods } from "@thresholdkit/routes";
+
 import type { Module } from "../composition/defineModule";
 
-import { actionClasses, type NamedAction } from "../composition/defineAction";
+import { actionClasses } from "../composition/actionClasses";
+import { type NamedAction } from "../composition/defineAction";
+import { type RouteDefinition } from "../composition/defineRouter";
 import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { routesOf } from "./composedRoutes";
-import { ROOT_PATH, routeMethods, type RouteDefinition } from "./defineRouter";
 import { documentedSchemaProblems, schemaSides } from "./documentedSchema";
 
 // "/", or segments of lowercase letters, digits and hyphens, or ":name".

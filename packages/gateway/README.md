@@ -57,7 +57,6 @@ export const app = defineComposition({
 An action belongs to a module. This example adds a `workspaces` module with one action, `workspaces.create`. It needs the permission `workspaces:create`, held at the instance, and it has one route.
 
 ```ts
-import { createCommands } from "@thresholdkit/engine";
 import {
   createPermissions,
   defineAction,
@@ -70,7 +69,7 @@ import {
   instanceOnly,
   INSTANCE_KIND
 } from "@thresholdkit/gateway";
-import { ok } from "@thresholdkit/utilities";
+import { ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 // { create: "workspaces:create" }
@@ -118,6 +117,8 @@ A module takes one set of actions, with one command prefix. Actions for another 
 `summary` is one line saying what the action does, for people who read an API document. It cannot be blank. Every schema that such a document shows needs a JSON Schema form, which the [checks at load time](#when-a-composition-is-refused) test on the routes, so take a date as `z.iso.datetime()`, not `z.date()`.
 
 Describe a field where the name does not say it all with `.meta`, such as `z.string().meta({ description: "Shown above the page.", examples: ["Roadmap"] })`. The same checks refuse an example that its own schema does not accept.
+
+`class` is one of the [action classes](#action-classes).
 
 `defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
@@ -174,12 +175,48 @@ const boardActions = defineActions({
 
 `readBoards` is the app's own query. With `scopes` null it reads every board; otherwise it reads only the boards in those scopes.
 
+### Action classes
+
+Every action has a `class` from `actionClasses`. A module's admission check gets it, and can refuse a request by it before the action runs. A `GET` route runs only a `read` action.
+
+| Class        | What the action does                    | Such as                                |
+| ------------ | --------------------------------------- | -------------------------------------- |
+| `operation`  | Day-to-day use of what is set up        | Reading or applying the catalog        |
+| `read`       | Looks at how things are set up          | Listing keys, roles or bindings        |
+| `management` | Changes structure or access             | Creating a key, granting a role        |
+| `security`   | Takes access away or hands over control | Revoking a key, transferring ownership |
+
+To choose, ask in this order and take the first that fits:
+
+1. Does it take access away, or hand control to someone else? `security`.
+2. Does it change what exists or who may do what? `management`.
+3. Does it only look at how things are set up? `read`.
+4. Otherwise it uses what is set up: `operation`.
+
+This module refuses changes while the app is paused, and still lets people look and revoke a leaked key. The commands of the engine are `operation`, so they are refused too, also the ones that read the catalog.
+
+```ts
+import { type ActionClass, actionClasses, defineModule, INSTANCE_KIND } from "@thresholdkit/gateway";
+import { nook, ok } from "@thresholdkit/utilities";
+
+const allowedWhilePaused: ReadonlySet<ActionClass> = new Set([actionClasses.read, actionClasses.security]);
+
+export const definePause = (isPaused: () => Promise<boolean>) =>
+  defineModule({
+    admission: async ({ actionClass }) =>
+      !allowedWhilePaused.has(actionClass) && (await isPaused())
+        ? nook({ notices: [], reason: "paused" })
+        : ok({ notices: [] }),
+    name: "pause",
+    scopeKinds: [INSTANCE_KIND]
+  });
+```
+
 ### Declare routes
 
 A module's `router` says which HTTP method and path runs each of its actions. The router only collects these declarations: the gateway does not serve HTTP. Each option of a route and of a group is documented on its type, which an editor shows.
 
 ```ts
-import { createCommands } from "@thresholdkit/engine";
 import {
   createPermissions,
   createScopeKinds,
@@ -188,7 +225,8 @@ import {
   defineRouter,
   defineModule
 } from "@thresholdkit/gateway";
-import { ok } from "@thresholdkit/utilities";
+import { failureStatuses, successStatuses } from "@thresholdkit/routes";
+import { ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 const pagePermissions = createPermissions("pages", ["create"]);
@@ -231,8 +269,8 @@ export const pages = defineModule({
           body: z.strictObject({ name: z.string() }),
           input: ({ body }) => ({ title: body.name }),
           response: z.strictObject({ pageId: z.string() }),
-          respond: ({ id }) => ({ status: 201, body: { pageId: id } }),
-          failures: { title_taken: 409 }
+          respond: ({ id }) => ({ status: successStatuses.created, body: { pageId: id } }),
+          failures: { title_taken: failureStatuses.conflict }
         })
     )
   ),
@@ -1025,7 +1063,7 @@ The load-time messages are below. A message names a route by its full path, unde
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
 - Zod 4 is a dependency and is installed with this package.
 - PostgreSQL 15 or later for `gatewayTrack`. Prepare it with `prepareStorage` from `@thresholdkit/postgres` before any access table is used, with [two database logins](#protect-the-gateway-tables). The track also seeds the `instance` scope kind, five permissions and three predefined roles (`admin`, `migrator`, `viewer`).
-- `ok` and `nook` come from `@thresholdkit/utilities`, and tenant types from `@thresholdkit/postgres`. Install both in the app, and `@thresholdkit/engine` for `createCommands` and to create the engine that the Door uses.
+- `ok`, `nook` and `createCommands` come from `@thresholdkit/utilities`, tenant types from `@thresholdkit/postgres`, and the HTTP statuses from `@thresholdkit/routes`. Install all three in the app, and `@thresholdkit/engine` to create the engine that the Door uses.
 
 ## Integration tests
 

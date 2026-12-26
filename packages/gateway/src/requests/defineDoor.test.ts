@@ -1,13 +1,7 @@
 import type { ApplyMessage, ApplyRequest } from "@thresholdkit/migration-protocol";
 
-import {
-  type EngineStorage,
-  type RunCommand,
-  catalogCommands,
-  createCommands,
-  defineEngine
-} from "@thresholdkit/engine";
-import { type Nullable, nook, ok } from "@thresholdkit/utilities";
+import { type EngineStorage, type RunCommand, catalogCommands, defineEngine } from "@thresholdkit/engine";
+import { type Nullable, nook, ok, createCommands } from "@thresholdkit/utilities";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -19,10 +13,10 @@ import { type ActionContext, actionErrorCodes, defineAction } from "../compositi
 import { defineActions } from "../composition/defineActions";
 import { defineComposition } from "../composition/defineComposition";
 import { type AdmissionCheck, type Notice, defineModule } from "../composition/defineModule";
+import { defineRouter } from "../composition/defineRouter";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
-import { defineRouter } from "../routing/defineRouter";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineDoor } from "./defineDoor";
 

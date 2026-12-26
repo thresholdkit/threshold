@@ -1,13 +1,16 @@
-import { createCommands } from "@thresholdkit/engine";
+import { type CollectedRouter, successStatuses } from "@thresholdkit/routes";
+import { createCommands } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
+
+import type { NamedAction } from "../composition/defineAction";
 
 import { createWorkspace, listPages } from "../composition/composition.testUtils";
 import { defineActions } from "../composition/defineActions";
 import { type Module, defineModule } from "../composition/defineModule";
+import { defineRouter } from "../composition/defineRouter";
 import { routingProblems } from "./checkRoutes";
 import { apiVersions } from "./composedRoutes";
-import { type CollectedRouter, defineRouter, successStatuses } from "./defineRouter";
 
 const pageQuery = z.object({ page: z.coerce.number() });
 const actions = defineActions({ actions: { list: listPages }, commands: createCommands("a", ["list"]) });
@@ -16,7 +19,7 @@ const actions = defineActions({ actions: { list: listPages }, commands: createCo
 const listRoute = { action: actions.list, method: "GET", path: "/" } as const;
 
 // A module that no type has checked, as a cast or a spread copy can make one.
-const unchecked = (router: CollectedRouter) =>
+const unchecked = (router: CollectedRouter<NamedAction>) =>
   ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies Module;
 
 describe("routingProblems", () => {

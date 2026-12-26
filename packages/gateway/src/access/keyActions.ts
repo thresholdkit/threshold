@@ -1,12 +1,12 @@
-import { createCommands } from "@thresholdkit/engine";
-import { type Nullable, nook, ok } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
 
 import { accessPermissions } from "../authorization/permissions";
 import { type ScopeAccess, checkRevoke } from "../authorization/rules";
-import { type ActionContext, actionClasses, defineAction } from "../composition/defineAction";
+import { actionClasses } from "../composition/actionClasses";
+import { type ActionContext, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { createKey } from "../identity/keyFormat";

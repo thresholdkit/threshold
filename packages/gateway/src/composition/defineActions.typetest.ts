@@ -1,15 +1,14 @@
-import { createCommands } from "@thresholdkit/engine";
-import { ok } from "@thresholdkit/utilities";
+import { ok, createCommands } from "@thresholdkit/utilities";
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
 import type { DefinedModule } from "./definedModule";
 
-import { defineRouter } from "../routing/defineRouter";
 import { listPages } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
+import { defineRouter } from "./defineRouter";
 
 const pageCommands = createCommands("pages", ["create", "list"]);
 

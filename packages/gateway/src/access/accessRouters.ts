@@ -1,10 +1,12 @@
+import { type CollectedRouter } from "@thresholdkit/routes";
+
 import type { NamedAction } from "../composition/defineAction";
 import type { Module } from "../composition/defineModule";
 import type { RoutesFit } from "../routing/routesFit";
 import type { AccessActions } from "./accessActions";
 
+import { defineRouter } from "../composition/defineRouter";
 import { type ReservedName, reservedName } from "../composition/reservedNames";
-import { type CollectedRouter, defineRouter } from "../routing/defineRouter";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 
 /**
@@ -64,7 +66,7 @@ const toAccessModule = <Actions extends Readonly<Record<string, NamedAction>>, R
 }: {
   actions: Actions;
   name: ReservedName;
-  router: CollectedRouter<Routed>;
+  router: CollectedRouter<NamedAction, Routed>;
 } & RoutesFit<Actions[keyof Actions]["name"], Routed>): Module => ({
   actions,
   name,

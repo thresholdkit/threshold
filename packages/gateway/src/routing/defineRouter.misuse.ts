@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { defineModule } from "../composition/defineModule";
-import { defineRouter } from "./defineRouter";
+import { defineRouter } from "../composition/defineRouter";
 import { boardActions, pageActions } from "./defineRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });

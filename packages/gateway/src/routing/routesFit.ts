@@ -1,4 +1,4 @@
-import type { Refused } from "../shared/refused";
+import type { Refused } from "@thresholdkit/utilities";
 
 // Refuses a router that leaves an action without a route, or that routes an action which is not declared.
 export type RoutesFit<Action extends string, Routed extends string> = [Exclude<Action, Routed>] extends [never]

@@ -4,8 +4,8 @@ import { z } from "zod";
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { defineComposition } from "../composition/defineComposition";
 import { defineModule } from "../composition/defineModule";
+import { defineRouter, type RouteDefinition } from "../composition/defineRouter";
 import { apiVersions } from "./composedRoutes";
-import { defineRouter, type RouteDefinition } from "./defineRouter";
 import { pageActions } from "./defineRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });

@@ -1,10 +1,8 @@
 import type { Kysely, Transaction } from "kysely";
 
-import { createCommands } from "@thresholdkit/engine";
-import { ok } from "@thresholdkit/utilities";
+import { ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-import { defineRouter } from "../routing/defineRouter";
 import { defineStructure } from "../structure/defineStructure";
 import { instanceOnly } from "../structure/instanceOnly";
 import {
@@ -26,6 +24,7 @@ import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineComposition } from "./defineComposition";
 import { defineModule } from "./defineModule";
+import { defineRouter } from "./defineRouter";
 
 const pageQuery = z.object({ page: z.coerce.number() });
 

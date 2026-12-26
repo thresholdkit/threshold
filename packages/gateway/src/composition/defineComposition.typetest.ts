@@ -1,9 +1,7 @@
 // Each composition here must compile.
-import { createCommands } from "@thresholdkit/engine";
-import { ok } from "@thresholdkit/utilities";
+import { ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-import { defineRouter } from "../routing/defineRouter";
 import { instanceOnly } from "../structure/instanceOnly";
 import {
   noTenancy,
@@ -20,6 +18,7 @@ import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { type Composition, defineComposition } from "./defineComposition";
 import { defineModule } from "./defineModule";
+import { defineRouter } from "./defineRouter";
 
 // Structures with no, one and two kinds beside the instance.
 export const none = defineComposition({ modules: [], structure: instanceOnly, tenancy: noTenancy });

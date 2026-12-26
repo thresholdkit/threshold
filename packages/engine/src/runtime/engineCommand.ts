@@ -1,9 +1,9 @@
 import type { ApplyRequest, CatalogResponse, LedgerResponse } from "@thresholdkit/migration-protocol";
-import type { FailureOutput, Nullable, SuccessOutput } from "@thresholdkit/utilities";
+
+import { type FailureOutput, type Nullable, type SuccessOutput, createCommands } from "@thresholdkit/utilities";
 
 import type { EngineDB } from "../database/engineDb";
 
-import { createCommands } from "./createCommands";
 import {
   type TenantAccessMode,
   type TenantIsolation,

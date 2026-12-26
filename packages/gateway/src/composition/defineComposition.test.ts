@@ -1,9 +1,8 @@
-import { createCommands } from "@thresholdkit/engine";
+import { createCommands } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { apiVersions } from "../routing/composedRoutes";
-import { defineRouter } from "../routing/defineRouter";
 import { instanceOnly } from "../structure/instanceOnly";
 import {
   noTenancy,
@@ -16,6 +15,7 @@ import {
 import { defineActions } from "./defineActions";
 import { defineComposition } from "./defineComposition";
 import { defineModule } from "./defineModule";
+import { defineRouter } from "./defineRouter";
 
 describe("defineComposition", () => {
   it("refuses a spread copy of a module that lost its routes", () => {

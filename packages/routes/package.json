@@ -1,0 +1,41 @@
+{
+  "name": "@thresholdkit/routes",
+  "version": "0.1.0-alpha.13",
+  "description": "Declares HTTP routes, each running one action, and checks them in the types.",
+  "keywords": [
+    "entitlements",
+    "routes",
+    "threshold",
+    "thresholdkit",
+    "zod"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/routes#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/routes"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/utilities": "workspace:*",
+    "zod": "catalog:"
+  }
+}

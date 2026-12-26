@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { documentedSchemaProblems, schemaSides } from "../routing/documentedSchema";
+import { documentedSchemaProblems, schemaSides } from "../routing/documentedSchema.testUtils";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { defineBindingActions } from "./bindingActions";
 import { defineKeyActions } from "./keyActions";

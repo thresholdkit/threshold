@@ -54,7 +54,7 @@ export const app = defineComposition({
 
 ### Add an action
 
-An action belongs to a module. This example adds a `workspaces` module with one action, `workspaces.create`. It needs the permission `workspaces:create`, held at the instance, and it has one route.
+An action belongs to a module. A module's routes are under its name, so the name is one plain path segment: a letter, then letters, digits, `_` or `-`. This example adds a `workspaces` module with one action, `workspaces.create`. It needs the permission `workspaces:create`, held at the instance, and it has one route.
 
 ```ts
 import { createCommands } from "@thresholdkit/engine";
@@ -115,9 +115,9 @@ A module takes one set of actions, with one command prefix. Actions for another 
 
 `defineNameSchema(maxLength)` is the gateway's own schema for a name: 1 to `maxLength` characters, with no control or format character, no half of a surrogate pair and no space at either end.
 
-`summary` is one line saying what the action does, for people who read an API document. It cannot be blank. Every schema that such a document shows needs a JSON Schema form, which the [checks at load time](#when-a-composition-is-refused) test on the routes, so take a date as `z.iso.datetime()`, not `z.date()`.
+`summary` is one line saying what the action does, for people who read an API document. It cannot be blank. A request and an answer are JSON, so take a date as `z.iso.datetime()`, not `z.date()`, which refuses the text of one, and a large integer as a string, not `bigint`.
 
-Describe a field where the name does not say it all with `.meta`, such as `z.string().meta({ description: "Shown above the page.", examples: ["Roadmap"] })`. The same checks refuse an example that its own schema does not accept.
+Describe a field where the name does not say it all with `.meta`, such as `z.string().meta({ description: "Shown above the page.", examples: ["Roadmap"] })`. Nothing checks an example against its schema, so check it in a test.
 
 `defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
@@ -272,6 +272,7 @@ This module serves `GET /pages/:boardId` and `POST /pages/:boardId`. A module's 
 Before you start:
 
 - **Every route runs an action** through the [Door](#run-a-request), so the policy and admission always apply. A router takes no other handler and no middleware, and every action of a module needs a route.
+- **A wrong route does not compile.** The types check the path, the action and the target: a path is `/`, or segments of lowercase letters, digits and `-`, or `:name`; a `get` runs only an action of class `read`; a `get` or a `delete` without `input` and `query` runs only an action whose input is an object schema; one place in a path has one param name; a param is taken by a target or by `input`; and a target is of a kind that the module lists, never the instance. Nothing checks this again when the app loads, so write paths, names and kinds as literals: one typed as `string` passes.
 - **Chain the calls.** A router never changes: each call returns a new one, so a call whose result is dropped adds nothing.
 - **The app's HTTP layer serves the routes.** It reads them from `routes` of the composition. For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
 
@@ -961,7 +962,7 @@ The gateway refuses a composition in two places.
 
 **At compile time**, the types reject a composition whose parts do not fit. The line marked `@ts-expect-error` below is refused: its module uses `region`, a scope kind that the structure `instanceOnly` does not have.
 
-**At load time**, the checks run when the composition is defined. They repeat some type rules for values the types cannot follow, such as a spread copy of a module or a name widened to `string`, and add checks the types cannot make, such as two modules with the same name. They throw a `TypeError` that names every problem. Here two modules have the same name:
+**At load time**, the checks run when the composition is defined. They repeat some type rules for values the types cannot follow, such as a name widened to `string`, and add checks the types cannot make, such as two modules with the same name. They throw a `TypeError` that names every problem. They do not check routes, which only the types do. Here two modules have the same name:
 
 ```ts
 import {
@@ -1010,14 +1011,13 @@ try {
 // The composition is invalid: more than one module is named "workspaces".
 ```
 
-The load-time messages are below. A message names a route by its full path, under the API version, which this list leaves out.
+The load-time messages are below.
 
 - `the structure must list scope kind "instance" first`
 - `the structure has scope kind "work:space", which no request can name`
 - `more than one module is named "workspaces"`
 - `more than one action is named "workspaces.create"`
 - `more than one permission is named "workspaces:create"`, also for a built-in permission such as `keys:manage`
-- `more than one route is declared for "POST /workspaces"`
 - `more than one migration track is named "workspaces"`, also for the built-in tracks `engine` and `gateway`
 - `more than one migration track uses the database schema "workspaces"`
 - `more than one module declares the owner of scope kind "workspace"`
@@ -1027,25 +1027,12 @@ The load-time messages are below. A message names a route by its full path, unde
 - `module "x" declares the owner of scope kind "workspace", which is not one of its scope kinds`
 - `permission "x:do" applies at scope kind "workspace", which module "x" does not list`
 - `module name "keys" is reserved for the gateway`
+- `module name "roles/:x" is not one plain path segment`
 - `action "keys.list" uses a name reserved for the gateway`
 - `action "pages.list" has a blank summary`
-- `route "GET /pages" has a query with an example that its schema refuses at "limit": Invalid input: expected number, received string`
-- `action "pages.list" of module "pages" has no route`
-- `route "GET /pages" has an action output that JSON Schema cannot express: Date cannot be represented in JSON Schema`, and the same for `a query`, `a body`, `an action input` and `a response`
-- `route "GET /pages" runs action "boards.list", which module "pages" does not declare`
-- `route "GET /pages/All" has a path outside the path grammar`
-- `module "pages" groups routes at "/"`
-- `the params ":pageId" and ":id" are at one place, after "/pages"`
-- `route "GET /pages" runs action "pages.create", which does more than read`
-- `route "GET /pages" declares a body, which its method does not take`
-- `route "POST /pages" has a query and no "input", so the query would be ignored`
-- `route "GET /pages" needs both "respond" and "response"`
-- `route "GET /pages" takes its target from param "boardId", which its path does not have`
-- `route "GET /pages/:boardId" does not use param "boardId"`
-- `route "GET /pages/:id/cards/:id" names param "id" twice`
-- `route "GET /pages/:boardId" takes its target from kind "board", which module "pages" does not list`
-- `route "GET /pages/:id" takes its target from kind "instance", which has no id`
 - `action "workspaces.create" needs permission "workspaces:create", which module "workspaces" does not declare`
+
+**In a test**, check what neither of the two sees: that every schema of a route holds only what JSON can carry and accepts its own `.meta` examples.
 
 ## Requirements
 

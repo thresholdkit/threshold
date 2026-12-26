@@ -65,7 +65,7 @@ export const defineComposition = <
     scopeKinds: structure.scopeKinds
   });
   const builtIn = toAccessModules(access);
-  const problems = checkComposition({ builtIn, modules, scopeKinds: structure.scopeKinds });
+  const problems = checkComposition({ modules, scopeKinds: structure.scopeKinds });
 
   if (problems.length > 0) {
     throw new TypeError(`The composition is invalid: ${problems.join("; ")}.`);

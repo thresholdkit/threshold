@@ -25,7 +25,7 @@ import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
 import { defineRouter } from "../routing/defineRouter";
 import { createTestDb } from "../testing/testDb.testUtils";
-import { defineDoor } from "./defineDoor";
+import { defineDoor, type DoorInput } from "./defineDoor";
 
 // The caller is read through `findCaller`, which the integration tests prove.
 vi.mock(import("../identity/callerReader"), () => ({ findCaller: vi.fn() }));
@@ -50,6 +50,13 @@ const request = {
   expectedHeadVersion: null,
   files: [{ checksum: "a".repeat(CHECKSUM_LENGTH), migration: "001-first", ops: [] }]
 } satisfies ApplyRequest;
+
+type Ask = {
+  credential?: null;
+  door: ReturnType<typeof createFixture>["door"];
+  input: () => Promise<DoorInput<object>>;
+  target?: string;
+};
 
 const callers = new WeakMap<object, Nullable<Caller>>();
 
@@ -136,11 +143,15 @@ const createFixture = ({
 
 type Fixture = ReturnType<typeof createFixture>;
 
-const given = (input: unknown) => async () => ok({ input });
+const given =
+  <Input>(input: Input) =>
+  async () =>
+    ok({ input });
 const act = { ...call, action: "pages.read", input: given({ name: "home" }) };
-const ledger = { ...call, command: { type: catalogCommands.ledger } };
+const ledger = { ...call, action: catalogCommands.ledger, input: given({}) };
 
-const sendApply = ({ door }: Fixture) => door.apply({ ...call, input: request, signal: new AbortController().signal });
+const sendApply = ({ door }: Fixture) =>
+  door.apply({ ...call, input: given(request), signal: new AbortController().signal });
 
 // The caller owns the instance, so every built-in action passes its policy. The input is refused only after admission.
 const askAsOwner = (action: string) => async (fixture: Fixture) => {
@@ -193,7 +204,7 @@ describe("defineDoor", () => {
     {
       action: "catalog.read",
       actionClass: "operation",
-      ask: ({ door }: Fixture) => door.run({ ...call, command: { type: catalogCommands.read, version: null } })
+      ask: ({ door }: Fixture) => door.run({ ...call, action: catalogCommands.read, input: given({ version: null }) })
     },
     { action: "catalog.apply", actionClass: "operation", ask: sendApply },
     { action: "bindings.grant", actionClass: "management", ask: askAsOwner("bindings.grant") },
@@ -318,9 +329,11 @@ describe("defineDoor", () => {
   it.each([catalogCommands.apply, "constructor", "__proto__"])("does not run a command of type %s", async (type) => {
     const { door, tenantScoped } = createFixture();
     // Only an untyped caller can send this.
-    const command = { type } as unknown as RunCommand;
+    const action = type as RunCommand["type"];
+    const input = vi.fn(given({ version: null }));
 
-    expect(await door.run({ ...call, command })).toStrictEqual({ code: "unknown_action", ok: false });
+    expect(await door.run({ ...call, action, input })).toStrictEqual({ code: "unknown_action", ok: false });
+    expect(input).not.toHaveBeenCalled();
     expect(tenantScoped).not.toHaveBeenCalled();
   });
 
@@ -348,11 +361,61 @@ describe("defineDoor", () => {
     expect(allowed.tenantScoped).not.toHaveBeenCalled();
   });
 
+  const methods = [
+    {
+      ask: ({ door, input, ...refuse }: Ask) => door.run({ ...ledger, ...refuse, input }),
+      method: "run"
+    },
+    {
+      ask: ({ door, input, ...refuse }: Ask) =>
+        door.apply({ ...call, ...refuse, input, signal: new AbortController().signal }),
+      method: "apply"
+    }
+  ];
+  const refusals = [
+    { code: "unauthenticated", refuse: { credential: null } },
+    { code: "target_invalid", refuse: { target: "nonsense" } },
+    { code: "forbidden", refuse: { target: "instance" } },
+    { code: "admission_denied", refuse: {} }
+  ];
+
+  describe.each(methods)("$method", ({ ask }) => {
+    it.each(refusals)("never reads the input of a caller refused with $code", async ({ code, refuse }) => {
+      const { door } = createFixture({ admits: code !== "admission_denied" });
+      const input = vi.fn(given({}));
+
+      expect(await ask({ door, input, ...refuse })).toMatchObject({ code, ok: false });
+      expect(input).not.toHaveBeenCalled();
+    });
+
+    it("answers invalid input, with the notices, when the request has none, and starts no work", async () => {
+      const { apply, door, tenantScoped } = createFixture();
+      const input = async () => nook({ code: actionErrors.invalidInput.code });
+
+      expect(await ask({ door, input })).toStrictEqual({
+        notices: [notice],
+        ok: true,
+        result: { code: "invalid_input", ok: false }
+      });
+      expect(apply).not.toHaveBeenCalled();
+      expect(tenantScoped).not.toHaveBeenCalled();
+    });
+  });
+
+  it("runs the command that the gate asked about, whatever type the input holds", async () => {
+    const { apply, door } = createFixture();
+    // Only an untyped caller can send this.
+    const input = given({ request, type: catalogCommands.apply } as object);
+
+    expect(await door.run({ ...ledger, input })).toMatchObject({ ok: true, result: { ledger: [], ok: true } });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("hands an apply to the engine for the caller and the tenant of the target", async () => {
     const { apply, door, messages } = createFixture();
     const { signal } = new AbortController();
 
-    expect(await door.apply({ ...call, input: request, signal })).toStrictEqual({
+    expect(await door.apply({ ...call, input: given(request), signal })).toStrictEqual({
       notices: [notice],
       ok: true,
       result: { messages, ok: true }
@@ -373,7 +436,7 @@ describe("defineDoor", () => {
     const { apply, door } = createFixture();
     const { signal } = new AbortController();
 
-    expect(await door.apply({ ...call, input: { dryRun: false }, signal })).toStrictEqual({
+    expect(await door.apply({ ...call, input: given({ dryRun: false }), signal })).toStrictEqual({
       notices: [notice],
       ok: true,
       result: { code: "invalid_input", ok: false }

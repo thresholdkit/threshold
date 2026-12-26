@@ -29,6 +29,9 @@ export type Engine<TenantRef> = {
   apply: (a: {
     call: Authorized<ApplyCommand, TenantRef>;
     guard: ApplyGuard;
+    // Told of an unexpected error as soon as the apply has ended, also when nobody reads on. The messages still
+    // end with it.
+    onFailure?: (error: unknown) => void;
     signal: AbortSignal;
   }) => AsyncIterable<ApplyMessage>;
 };

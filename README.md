@@ -17,7 +17,7 @@ What works today:
 - The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
 - A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
-- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure.
+- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, and applies migrations as a stream of JSON lines.
 
 What does not work yet:
 

@@ -147,11 +147,13 @@ const setUp = ({
   });
   const apply = ({
     call,
+    onFailure,
     signal = controller.signal
   }: {
     call: Authorized<ApplyCommand, TestTenantRef>;
+    onFailure?: (error: unknown) => void;
     signal?: AbortSignal;
-  }) => applyWith({ call: issuer.issue(call), guard, signal });
+  }) => applyWith({ call: issuer.issue(call), guard, onFailure, signal });
 
   return { apply, applyWith, calls, controller, guard, issuer, storage };
 };
@@ -417,6 +419,53 @@ describe("createApply", () => {
     expect(failure).toBe(original);
     expect(received.map(({ type }) => type)).toStrictEqual(["ready", "result", "result", "error"]);
     expect(received.at(-1)).toMatchObject({ code: "internalError", detail: "The migration failed unexpectedly" });
+  });
+
+  it("ends as always with a listener that rejects", async () => {
+    const original = new Error(SECRET_DETAIL);
+    const { apply } = setUp({
+      beforeCommitSettles: async () => {
+        throw original;
+      }
+    });
+    const onFailure = vi.fn(async () => Promise.reject(new Error("the listener failed too")));
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }), onFailure }));
+
+    expect(failure).toBe(original);
+    expect(received.at(-1)).toMatchObject({ code: "internalError", type: "error" });
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(original);
+  });
+
+  it("tells onFailure when the apply ends, without the messages being read on", async () => {
+    const original = new Error(SECRET_DETAIL);
+    const onFailure = vi.fn(() => {
+      throw new Error("the listener failed too");
+    });
+    const { apply } = setUp({
+      beforeCommitSettles: async () => {
+        throw original;
+      }
+    });
+    const messages = apply({ call: realCall({ file: first }), onFailure })[Symbol.asyncIterator]();
+
+    await messages.next();
+    await untilCalled(onFailure);
+
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(original);
+    await messages.next();
+    await messages.next();
+    await messages.next();
+    await expect(messages.next()).rejects.toBe(original);
+  });
+
+  it("does not tell onFailure of a refusal", async () => {
+    const onFailure = vi.fn();
+    const { apply } = setUp({ recheck: async () => false });
+
+    await collect(apply({ call: realCall({ file: first }), onFailure }));
+
+    expect(onFailure).not.toHaveBeenCalled();
   });
 
   it("pushes an error line only after the rollback has settled", async () => {

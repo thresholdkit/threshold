@@ -9,6 +9,18 @@ import { assert } from "vite-plus/test";
 import { tenancy } from "./tenancy";
 import { tracks } from "./tracks";
 
+type ActivityTable = { usename: string; wait_event_type: string | null; xact_start: Date | null };
+
+// What a login is doing in transactions, as PostgreSQL sees it.
+export const transactionsOf = async ({ db, user }: { db: TestDatabase["db"]; user: string }) =>
+  db
+    .withTables<{ pg_stat_activity: ActivityTable }>()
+    .selectFrom("pg_stat_activity")
+    .select("wait_event_type as waitEventType")
+    .where("usename", "=", user)
+    .where("xact_start", "is not", null)
+    .execute();
+
 export type Instance = { connection: TestDatabase["connection"]; ownerKey: string };
 
 // The login is dropped after the fixtures that use it are done, so they close what they open first.

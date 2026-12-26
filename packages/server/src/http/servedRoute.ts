@@ -1,3 +1,3 @@
-import type { RouteDefinition } from "@thresholdkit/gateway";
+import type { CatalogRoute, RouteDefinition } from "@thresholdkit/gateway";
 
-export type ServedRoute = RouteDefinition;
+export type ServedRoute = CatalogRoute | RouteDefinition;

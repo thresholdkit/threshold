@@ -1,5 +1,5 @@
 import type { AccessActions } from "../access/accessActions";
-import type { RouteDefinition } from "./defineRouter";
+import type { OutletRoute } from "./catalogRoute";
 
 import { type Outlet, type outletVersions } from "./defineOutlet";
 import { outlet } from "./outlet";
@@ -8,7 +8,7 @@ import { outlet } from "./outlet";
 // `/threshold/<version>/...`.
 export const routesOfOutlets = (outlets: {
   [Slot in keyof typeof outletVersions]: Outlet<(typeof outletVersions)[Slot]>;
-}): readonly RouteDefinition[] => Object.values(outlets).flatMap(({ routes }) => routes);
+}): readonly OutletRoute[] => Object.values(outlets).flatMap(({ routes }) => routes);
 
 /** The routes of the outlet: those that every server has, whatever its modules are, in each supported version. */
 export const outletRoutesOf = (access: AccessActions) => routesOfOutlets({ current: outlet(access) });

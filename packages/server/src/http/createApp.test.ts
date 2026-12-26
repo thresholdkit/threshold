@@ -200,7 +200,7 @@ const startApp = ({
   const onError = vi.fn();
   const app = createApp({
     onError,
-    threshold: { act, composition }
+    threshold: { act, apply: vi.fn(), composition, run: vi.fn() }
   });
 
   return { app, calls, inputs, onError };
@@ -592,7 +592,10 @@ describe("failures", () => {
         act: async () => {
           throw new Error("password authentication failed");
         },
-        composition
+        apply: vi.fn(),
+        composition,
+
+        run: vi.fn()
       }
     });
     const response = await app.request("/v1/pages");
@@ -626,7 +629,9 @@ describe("failures", () => {
         act: async () => {
           throw new Error("password authentication failed");
         },
-        composition
+        apply: vi.fn(),
+        composition,
+        run: vi.fn()
       }
     });
     const response = await app.request("/v1/pages");

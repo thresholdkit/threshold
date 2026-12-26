@@ -98,9 +98,14 @@ const startInstance = async ({
 
   const act = ({ action, input }: { action: string; input: unknown }) =>
     threshold.act({ ...call, action, input: async () => ({ input, ok: true }) });
-  const readLedger = () => threshold.run({ ...call, command: { type: catalogCommands.ledger } });
+  const readLedger = () =>
+    threshold.run({ ...call, action: catalogCommands.ledger, input: async () => ({ input: {}, ok: true }) });
   const apply = async () => {
-    const answer = await threshold.apply({ ...call, input: migration, signal: new AbortController().signal });
+    const answer = await threshold.apply({
+      ...call,
+      input: async () => ({ input: migration, ok: true }),
+      signal: new AbortController().signal
+    });
 
     assert(answer.ok && answer.result.ok);
 

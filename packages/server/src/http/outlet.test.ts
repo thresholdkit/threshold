@@ -2,6 +2,7 @@
 import { createCommands } from "@thresholdkit/engine";
 import {
   actionClasses,
+  commandOrActionOf,
   defineAction,
   defineActions,
   defineComposition,
@@ -55,7 +56,9 @@ const startApp = (given: Threshold["composition"] = composition) => {
     onError: vi.fn(),
     threshold: {
       act: async ({ action }) => refuse(action),
-      composition: given
+      apply: async () => refuse("catalog.apply"),
+      composition: given,
+      run: async ({ action }: Parameters<Threshold["run"]>[0]) => refuse(action)
     }
   });
 
@@ -67,7 +70,7 @@ describe("the outlet", () => {
     outletRoutesOf(composition.access).map((route) => ({
       method: route.method,
       path: route.path,
-      runs: route.action.name
+      runs: commandOrActionOf(route)
     }))
   )("runs $runs at $method $path", async ({ method, path, runs }) => {
     const { app, asked } = startApp();

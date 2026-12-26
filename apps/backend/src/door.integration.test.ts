@@ -63,19 +63,31 @@ const startApp = async ({
     });
 
   const readLedger = (credential: string) =>
-    door.run({ command: { type: catalogCommands.ledger }, credential, requestId: "request", target: null });
+    door.run({
+      action: catalogCommands.ledger,
+      credential,
+      input: async () => ({ input: {}, ok: true }),
+      requestId: "request",
+      target: null
+    });
 
   const apply = (credential: string) =>
     door.apply({
       credential,
-      input: applyRequest,
+      input: async () => ({ input: applyRequest, ok: true }),
       requestId: "request",
       signal: new AbortController().signal,
       target: null
     });
 
   const readCatalog = ({ credential, version }: { credential: string; version: number | null }) =>
-    door.run({ command: { type: catalogCommands.read, version }, credential, requestId: "request", target: null });
+    door.run({
+      action: catalogCommands.read,
+      credential,
+      input: async () => ({ input: { version }, ok: true }),
+      requestId: "request",
+      target: null
+    });
 
   return { act, apply, createRole, createViewerKey, db, ownerKey, readCatalog, readLedger };
 };
@@ -314,6 +326,6 @@ describe("the app's instance", () => {
 
     expect(await read(null)).toMatchObject({ result: { catalog: { version: 1 }, ok: true } });
     expect(await read(1)).toMatchObject({ result: { catalog: { version: 1 }, ok: true } });
-    expect(await read(2)).toMatchObject({ result: { code: "versionNotFound", ok: false } });
+    expect(await read(2)).toMatchObject({ result: { code: "version_not_found", ok: false } });
   });
 });

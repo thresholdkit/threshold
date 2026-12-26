@@ -28,7 +28,7 @@ const SHORT_CONNECTION_TIMEOUT_MS = 500;
 const TERMINATE_TIMEOUT_MS = 5000;
 
 const emptyModel = { grants: {}, limits: {}, namespaces: {}, plans: {} };
-const notFound = { code: "versionNotFound", message: "The catalog version was not found", ok: false };
+const notFound = { code: "version_not_found", message: "The catalog version was not found", ok: false };
 const busy = { code: "inProgress", detail: "Another migration is running", type: "error" };
 
 const fileOf = (migration: string): ApplyCommand["request"]["files"][number] => ({
@@ -319,7 +319,7 @@ describe("reading the catalog from Postgres", () => {
     FRACTION,
     Number.NaN,
     Number.POSITIVE_INFINITY
-  ])("answers versionNotFound for version %s", async (version, { runtime }) => {
+  ])("answers version_not_found for version %s", async (version, { runtime }) => {
     expect(await runtime.read(version)).toStrictEqual(notFound);
   });
 });

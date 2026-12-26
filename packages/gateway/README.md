@@ -309,8 +309,9 @@ const door = defineDoor({
 });
 
 const answer = await door.run({
-  command: { type: catalogCommands.ledger },
+  action: catalogCommands.ledger,
   credential: apiKey,
+  input: async () => ({ input: {}, ok: true }),
   requestId: randomUUID(),
   target: null
 });
@@ -322,17 +323,17 @@ if (answer.ok) {
 }
 ```
 
-The Door has three methods:
+The Door has three methods. Each takes `input` as a function, and calls it once, after the request has passed the steps below, so nothing reads a request that is refused.
 
-- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings), [key](#manage-keys) or [ownership](#transfer-ownership) action of the gateway, named by `action`, on what `input` returns. `input` is a function: the Door calls it once, after the request has passed the steps below, so nothing reads a request that is refused.
-- `run` runs an engine command that reads: `catalog.read` or `catalog.ledger`.
-- `apply` runs `catalog.apply`. It parses `input` as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection.
+- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings), [key](#manage-keys) or [ownership](#transfer-ownership) action of the gateway, named by `action`, on what `input` returns.
+- `run` runs an engine command that reads, named by `action`: `catalog.read`, whose input is `{ version }` with `null` for the newest, or `catalog.ledger`, whose input is `{}`.
+- `apply` runs `catalog.apply`. It parses what `input` returns as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection. `onFailure`, when given, is told of an unexpected error as soon as the apply has ended, also when the messages are not read on. The messages still end with it.
 
 `credential` is the API key, or `null`. `target` is `instance` or `<kind>:<id>`, such as `workspace:<uuid>`. Pass `null` only when the request named no target: the structure's `defaultScope` then applies, and a bad value never falls back to it. The call holds the key, so do not log it.
 
 Every request first looks up the caller. When `db` uses a pool from `createPool`, that lookup is [prepared](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#prepared-statements); read what that needs from a pooler.
 
-`input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, `act` throws. This runs a `pages.create` action:
+`input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, the method throws. This runs a `pages.create` action:
 
 ```ts
 import { type Door, actionErrors } from "@thresholdkit/gateway";
@@ -530,11 +531,14 @@ The outlet is the routes that every server has, whatever its modules are, so a c
 
 Every path of the outlet starts with `/threshold/v1`: `threshold`, then the version of the outlet. A module's routes start with their own version, `/v1/<module>`, so the two never meet, whatever a module is called. The outlet and the modules' routes are versioned apart: a new version of one says nothing about the other.
 
-| Route                                      | Action               |
+| Route                                      | Action or command    |
 | ------------------------------------------ | -------------------- |
 | `GET /threshold/v1/bindings`               | `bindings.list`      |
 | `POST /threshold/v1/bindings`              | `bindings.grant`     |
 | `DELETE /threshold/v1/bindings/:bindingId` | `bindings.revoke`    |
+| `GET /threshold/v1/catalog`                | `catalog.read`       |
+| `POST /threshold/v1/catalog/apply`         | `catalog.apply`      |
+| `GET /threshold/v1/catalog/ledger`         | `catalog.ledger`     |
 | `GET /threshold/v1/keys`                   | `keys.list`          |
 | `POST /threshold/v1/keys`                  | `keys.create`        |
 | `POST /threshold/v1/keys/revoke`           | `keys.revoke`        |
@@ -545,15 +549,17 @@ Every path of the outlet starts with `/threshold/v1`: `threshold`, then the vers
 
 No path names a scope: the request gives its target beside the path. The body of a `POST` is the action's input, and a `DELETE` takes its input from the path. `keys.revoke` is a `POST` because it takes `takeOver`, and a revoked key stays stored.
 
-The catalog commands are not actions and have no route here.
+The catalog's three routes run commands of the engine rather than actions.
 
 The gateway declares the outlet in two places. `outlet.ts` writes out what each name runs, and `defineOutlet` gives each name its method and path, in groups as [a module's router](#declare-routes) has them: `/threshold`, the version, then the part. The version of the outlet is the current one of `outletVersions`.
 
-- **A new action** needs a line in `outlet.ts`, or the gateway does not compile, and its route in `defineOutlet`, or a test fails.
-- **Two actions that are swapped** do not compile.
+The gateway declares the outlet in two places. `outlet.ts` writes out what each name runs, and `defineOutlet` gives each name its method and path, in groups as [a module's router](#declare-routes) has them: `/threshold`, the version, then the part. The version of the outlet is the current one of `outletVersions`.
+
+- **A new action or catalog command** needs a line in `outlet.ts`, or the gateway does not compile, and its route in `defineOutlet`, or a test fails.
+- **Two names that are swapped** do not compile.
 - **The outlet has one version today.** An older one would stand beside the current one as `legacy`.
 
-This covers which actions the outlet runs, not the shapes of requests and answers. Those are the actions' own schemas.
+This covers which actions and commands the outlet runs, not the shapes of requests and answers. Those are the schemas that the actions and the commands have.
 
 `access` of the composition holds the actions, so code takes a name, an input or an output schema from there instead of typing it:
 

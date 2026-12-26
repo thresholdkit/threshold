@@ -29,6 +29,7 @@ export * from "./composition/defineAction";
 export * from "./composition/defineActions";
 export type { AccessActions } from "./access/accessActions";
 export * from "./routing/defineRouter";
+export { type CatalogRoute, commandOrActionOf, isCatalogRoute } from "./routing/catalogRoute";
 export { outletRoutesOf } from "./routing/outletRoutes";
 export * from "./composition/defineComposition";
 export type { DefinedModule } from "./composition/definedModule";

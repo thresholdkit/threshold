@@ -6,6 +6,7 @@ import { z } from "zod";
 import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { defineModule } from "../composition/defineModule";
+import { catalogOperations } from "./catalogOperations";
 import { defineRouter } from "./defineRouter";
 import { boardActions, pageActions } from "./defineRouter.testUtils";
 
@@ -31,6 +32,8 @@ defineRouter((outer) =>
 defineRouter((router) => {
   router.get("/", pageActions.list, { query });
 });
+// @ts-expect-error a catalog operation, which only the outlet's router takes
+defineRouter((router) => router.get("/", catalogOperations.ledger));
 // @ts-expect-error a function where an action goes
 defineRouter((router) => router.get("/", () => "hello"));
 // @ts-expect-error a target from a param that the path does not have

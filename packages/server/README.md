@@ -61,8 +61,10 @@ const threshold = createThreshold({
 
 console.log(
   await threshold.run({
-    command: { type: catalogCommands.ledger },
+    action: catalogCommands.ledger,
     credential: process.argv[2] ?? null,
+    // Read only after the request is admitted. The ledger takes nothing.
+    input: async () => ({ input: {}, ok: true }),
     requestId: randomUUID(),
     target: null
   })
@@ -122,7 +124,7 @@ Other clients may not check the certificate with `require`; this server always d
 
 ## Serve the routes
 
-`createApp` makes a [Hono](https://hono.dev) app that serves the [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet), which is the routes on keys, roles, role bindings and ownership, and the routes of the composition's modules. With the instance from [above](#start-an-instance), before it is closed:
+`createApp` makes a [Hono](https://hono.dev) app that serves the [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet), which is the [catalog](#catalog) and the routes on keys, roles, role bindings and ownership, and the routes of the composition's modules. With the instance from [above](#start-an-instance), before it is closed:
 
 ```ts
 import { createApp } from "@thresholdkit/server";
@@ -140,11 +142,11 @@ const response = await app.request("/threshold/v1/roles", { headers: { Authoriza
 
 ### Request
 
-| Part       | Rule                                                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Credential | `Authorization: Bearer <key>`. A missing or repeated header, or another scheme, is no credential. Never in the query     |
-| Target     | `Threshold-Target: instance` or `<kind>:<id>`. Some routes take it from their path, and a header that differs is refused |
-| Body       | JSON with `Content-Type: application/json`, at most 64 KiB. `GET` and `DELETE` bodies are not read                       |
+| Part       | Rule                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Credential | `Authorization: Bearer <key>`. A missing or repeated header, or another scheme, is no credential. Never in the query      |
+| Target     | `Threshold-Target: instance` or `<kind>:<id>`. Some routes take it from their path, and a header that differs is refused  |
+| Body       | JSON with `Content-Type: application/json`, at most 64 KiB, or 1 MiB for an apply. `GET` and `DELETE` bodies are not read |
 
 The credential is checked first. A caller without a valid key learns nothing about its target, query or body, and the body is read only after the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request) has let the request through.
 
@@ -158,11 +160,28 @@ Each error is declared once, with its `code`, status and summary. These are all 
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Any request                 | `gateErrors`, `actionErrors` and `httpErrors` of the gateway                                                                                      |
 | A route that runs an action | `action.errors` of the route, from [`defineErrors`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#add-an-action) |
+| A catalog route             | `errors` of the route in `outletRoutesOf`                                                                                                         |
 
 - `401` comes with `WWW-Authenticate: Bearer`, and `405` with `Allow`.
 - The answer to an unexpected error is `internal_error`, also when an action returns a code that it does not declare. The cause goes to `onError` only.
 
 Every answer has `Threshold-Request-Id`, made by the server, and `Cache-Control: no-store`. An admitted request has one `Threshold-Notice` header for each notice, as `<code>; severity=<severity>[; at=<time>]`, with the code percent-encoded.
+
+### Catalog
+
+These routes are part of the outlet.
+
+| Route                                   | Answer                                                              | Permission        |
+| --------------------------------------- | ------------------------------------------------------------------- | ----------------- |
+| `GET /threshold/v1/catalog?version=<n>` | The catalog at that version, or at the newest one without `version` | `catalog:read`    |
+| `GET /threshold/v1/catalog/ledger`      | The applied migrations                                              | `catalog:read`    |
+| `POST /threshold/v1/catalog/apply`      | A stream of the apply's messages, one JSON value per line           | `catalog:migrate` |
+
+An apply answers `200` with `Content-Type: application/x-ndjson` once the request has passed the Door and its shape is right. What the apply itself refuses, such as a changed checksum, is an `error` line, not a status. Notices and the request id are headers, so they arrive before the first line.
+
+The apply starts when the client reads, and then runs on its own: a slow client does not hold its transaction. A client that goes away rolls the apply back, but only until the apply has passed its last authorization check: the commit follows, and nothing stops it.
+
+Read the stream to its end. The request succeeded when there is a `done` line for every file and no `error` line. A dry run answers `done` for each file in turn, and a later file can still be refused, which refuses the whole request. A stream that ends without an `error` line and without a `done` for every file leaves the outcome unknown, and so does an `internalError` line, because the reply to a commit can be lost. Read the ledger to see whether the migration is there. When the server fails, it cuts the stream off with an error and tells `onError` as soon as the apply ends, also when the client has stopped reading.
 
 `HEAD` runs the `GET` of the same path, with its key, and answers without the body. A trailing slash makes another path, so `/threshold/v1/roles/` is `404`.
 

@@ -8,7 +8,7 @@ import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { type ActionError, failureStatuses } from "../errors/defineErrors";
 import { defineRouter } from "../routing/defineRouter";
 import { checkComposition } from "./checkComposition";
-import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
+import { listPages, ownerStore, workspaceModule } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { type Module, defineModule } from "./defineModule";
@@ -173,23 +173,6 @@ describe("checkComposition", () => {
     ]);
   });
 
-  it("reports an action whose permission is neither built in nor declared by its module", () => {
-    const own = defineActions({
-      actions: { create: createWorkspace },
-      commands: createCommands("workspaces", ["create"])
-    });
-    const module = {
-      actions: own,
-      name: "workspaces",
-      router: defineRouter((router) => router.post("/", own.create)),
-      scopeKinds: ["instance"]
-    } as const satisfies Module;
-
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'action "workspaces.create" needs permission "workspaces:create", which module "workspaces" does not declare'
-    ]);
-  });
-
   it("accepts routes at the module's path, a built-in permission and names that only look reserved", () => {
     const keysAction = defineAction({
       class: "read",
@@ -294,38 +277,6 @@ describe("checkComposition", () => {
     ];
 
     expect(checkComposition({ modules, scopeKinds: ["instance"] })).toStrictEqual([]);
-  });
-
-  it("reports a module scope kind that the structure does not have", () => {
-    const module = defineModule({ name: "regions", scopeKinds: ["instance", "region"] });
-
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'module "regions" uses scope kind "region", which the structure does not have'
-    ]);
-  });
-
-  it("reports an owner for a scope kind the module does not list", () => {
-    const module = {
-      name: "x",
-      owners: { workspace: ownerStore },
-      scopeKinds: ["instance"]
-    } as const satisfies Module;
-
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'module "x" declares the owner of scope kind "workspace", which is not one of its scope kinds'
-    ]);
-  });
-
-  it("reports a permission at a scope kind the module does not list", () => {
-    const module = {
-      name: "x",
-      permissions: { "x:do": ["workspace"] },
-      scopeKinds: ["instance"]
-    } as const satisfies Module;
-
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'permission "x:do" applies at scope kind "workspace", which module "x" does not list'
-    ]);
   });
 
   it("reports a kind that no module owns", () => {

@@ -962,7 +962,9 @@ The gateway refuses a composition in two places.
 
 **At compile time**, the types reject a composition whose parts do not fit. The line marked `@ts-expect-error` below is refused: its module uses `region`, a scope kind that the structure `instanceOnly` does not have.
 
-**At load time**, the checks run when the composition is defined. They repeat some type rules for values the types cannot follow, such as a name widened to `string`, and add checks the types cannot make, such as two modules with the same name. They throw a `TypeError` that names every problem. They do not check routes, which only the types do. Here two modules have the same name:
+**At load time**, the checks run when the composition is defined. They add checks the types cannot make, such as two modules with the same name, and repeat three type rules: a module's name and its action prefixes, which may reach the gateway typed as `string`; the owner of every scope kind, since a list of modules that a condition builds is typed as if it held every branch; and the owner of the instance, which a module's owner would replace. They throw a `TypeError` that names every problem.
+
+Only the types check the rest: the routes, the kinds that a module uses, owns and gives its permissions, the permissions that its actions need and the statuses of its errors. So write these as literals. A permission that an action needs and no module declares is held by nobody, so the action is refused to every caller. Here two modules have the same name:
 
 ```ts
 import {
@@ -1023,14 +1025,10 @@ The load-time messages are below.
 - `more than one module declares the owner of scope kind "workspace"`
 - `a module declares the owner of scope kind "instance", which the gateway already owns`
 - `no module declares the owner of scope kind "workspace"`
-- `module "regions" uses scope kind "region", which the structure does not have`
-- `module "x" declares the owner of scope kind "workspace", which is not one of its scope kinds`
-- `permission "x:do" applies at scope kind "workspace", which module "x" does not list`
 - `module name "keys" is reserved for the gateway`
 - `module name "roles/:x" is not one plain path segment`
 - `action "keys.list" uses a name reserved for the gateway`
 - `action "pages.list" has a blank summary`
-- `action "workspaces.create" needs permission "workspaces:create", which module "workspaces" does not declare`
 
 **In a test**, check what neither of the two sees: that every schema of a route holds only what JSON can carry and accepts its own `.meta` examples.
 

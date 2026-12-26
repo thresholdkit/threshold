@@ -138,6 +138,20 @@ describe("defineAuthorizer", () => {
     expect(region.ownerOf).not.toHaveBeenCalled();
   });
 
+  // What a name typed as `string` can bring to a policy: a permission that no module declares.
+  it.each([
+    { caller: callerWith({ ownsInstance: true }), who: "the instance owner" },
+    { caller: callerWith(), who: "the owner of a containing scope" },
+    {
+      caller: callerWith({ boundRoles: [{ ownerScope: null, permissions: ["catalog:raed"], scope: chain[0] }] }),
+      who: "a caller whose role holds the name"
+    }
+  ])("refuses a permission outside the catalog to $who", async ({ caller }) => {
+    const { authorizer } = createFixture({ ownedRegion: "r1" });
+
+    expect(await authorizer.allows({ caller, chain, policy: { permission: "catalog:raed" } })).toBe(false);
+  });
+
   it("looks up no owner for the instance owner", async () => {
     const { authorizer, region, workspace } = createFixture();
     const caller = callerWith({ ownsInstance: true });

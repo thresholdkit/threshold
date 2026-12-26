@@ -37,7 +37,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 // 1. Settings. A refused configuration names every setting that is wrong.
-const settings = readConfig(process.env);
+const settings = readConfig([process.env]);
 
 if (!settings.ok) {
   settings.problems.forEach(({ message, setting }) => console.error(`${setting}: ${message}`));

@@ -31,7 +31,7 @@ describe("encrypting the connections", () => {
     { encrypted: false, ssl: false, what: "no sslmode" }
   ])("writes $what into both URLs, so the server connects as the setup did", ({ encrypted, ssl }) => {
     const settings = toServerSettings({ address: { encrypted, host: "db.example.com", port: 5432 }, parts });
-    const read = readConfig(settings);
+    const read = readConfig([settings]);
 
     assert(read.ok);
     expect(read.config.database.connection.ssl).toStrictEqual(ssl);

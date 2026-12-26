@@ -37,10 +37,12 @@ export const createTestPool = ({ database, host, password, port, user }: TestDat
 
 // The app's instance, from settings as an operator gives them. The caller closes it.
 export const startTestThreshold = async ({ database, host, password, port, user }: TestDatabase["connection"]) => {
-  const settings = readConfig({
-    [settingNames.databasePassword]: password,
-    [settingNames.databaseUrl]: `postgres://${user}@${host}:${port}/${database}`
-  });
+  const settings = readConfig([
+    {
+      [settingNames.databasePassword]: password,
+      [settingNames.databaseUrl]: `postgres://${user}@${host}:${port}/${database}`
+    }
+  ]);
 
   assert(settings.ok);
 

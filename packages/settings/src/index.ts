@@ -4,5 +4,6 @@ export * from "./settingNames";
 export * from "./createSecrets";
 export { connectionSettings } from "./connectionSettings";
 export * from "./printProblems";
-export * from "./readSettingsFile";
+export * from "./readArguments";
+export * from "./readSettings";
 export * from "./errorCode";

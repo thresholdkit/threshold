@@ -19,7 +19,9 @@ export const runSetupCommand = async ({
   // What the help calls the command: the name in the `bin` of its package.
   name: string;
 }): Promise<void> => {
-  const rawArgs = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  // `npx <package> -- --name=value` hands the "--" on.
+  const rawArgs = args[0] === "--" ? args.slice(1) : args;
   const command = defineSetupCommand({ composition, name });
 
   if (HELP_FLAGS.some((flag) => rawArgs.includes(flag))) {

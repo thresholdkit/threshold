@@ -36,7 +36,7 @@ export const inquirerPrompts: SetupPrompts = {
     confirm({
       default: false,
       message: [
-        `${settings.join(" and ")} of your environment, not of .env, says what to set up:`,
+        `This uses ${settings.join(", ")} of your environment or of .env. It sets up:`,
         ...describeTarget(target).map((line) => `  - ${line}`),
         ...(serverLogin === undefined ? [] : [`  - rights of a server for the login ${serverLogin}`]),
         "Go on?"

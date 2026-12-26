@@ -1,12 +1,12 @@
 import {
   type Environment,
   type Origin,
+  type SettingName,
   connectionSettings,
-  readSettingsFile,
+  readSettings,
   settingNames
 } from "@thresholdkit/settings";
 import { nook } from "@thresholdkit/utilities";
-import { basename } from "node:path";
 
 import type { SetupComposition } from "./setupInstance";
 import type { SetupPrompts } from "./setupPrompts";
@@ -21,11 +21,13 @@ const placeSettings = [
   settingNames.databaseHost
 ] as const;
 
-// Asks for everything on a terminal when nothing says where the database is. Otherwise it works on settings, and a
-// variable of the environment wins over the same setting of the file.
+// Asks for everything on a terminal when there are no arguments and nothing says where the database is. Otherwise it
+// works on settings.
 export const runSetup = async ({
   composition,
   env,
+  envFile,
+  given = {},
   isTerminal,
   keyFile,
   prompts,
@@ -34,18 +36,27 @@ export const runSetup = async ({
 }: {
   composition: SetupComposition;
   env: Environment;
+  // The file that `--env-file` names.
+  envFile?: string;
+  // The values given as arguments.
+  given?: Readonly<Partial<Record<SettingName, string>>>;
   isTerminal: boolean;
   keyFile: string;
   prompts: SetupPrompts;
   report: (line: string) => void;
   settingsFile: string;
 }) => {
-  const file = await readSettingsFile(settingsFile);
-  const sources = [env, file];
-  const sourceNames = ["the environment", basename(settingsFile)];
+  const read = await readSettings({ defaultFile: settingsFile, env, envFile, given, names: connectionSettings });
+
+  if (!read.ok) {
+    return read;
+  }
+
+  const { file, isFileNamed, sourceNames, sources } = read;
+  const hasArguments = envFile !== undefined || Object.keys(given).length > 0;
   const isAddressed = placeSettings.some((name) => sources.some((source) => source[name]));
 
-  if (isTerminal && !isAddressed) {
+  if (isTerminal && !hasArguments && !isAddressed) {
     // What is asked makes the whole connection, so a setting beside it would later be merged over what was written.
     const problems = connectionSettings.flatMap((setting) => {
       const source = sources.findIndex((values) => values[setting]);
@@ -65,8 +76,14 @@ export const runSetup = async ({
       : setupByAsking({ composition, keyFile, prompts, report, settingsFile });
   }
 
-  // A variable left over from another project would go unnoticed. One that the file holds too is the file's.
-  const isUnnoticed = ({ setting, source }: Origin) => sources[source] === env && env[setting] !== file[setting];
+  // A variable left over from another project would go unnoticed, and so would `.env` beside arguments. A variable
+  // that the file holds too is the file's.
+  const isUnnoticed = ({ setting, source }: Origin) => {
+    const values = sources[source];
+    const isOfFile = values === file || (values === env && env[setting] === file[setting]);
+
+    return isOfFile ? hasArguments && !isFileNamed : values === env;
+  };
 
   return setupFromSettings({
     composition,

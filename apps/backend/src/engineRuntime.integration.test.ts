@@ -3,8 +3,9 @@ import { prepareStorage, reconcileModes, storageRefusals } from "@thresholdkit/p
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { describe, expect } from "vite-plus/test";
 
-import { tenancy } from "./tenancy";
-import { tracks } from "./tracks";
+import { composition } from "./composition";
+
+const { tenancy, tracks } = composition;
 
 // Needs a real database: the ledger tables and the check-mode refusal are read from and written to Postgres catalogs and
 // tables, which mocks cannot show. The gateway's own constraints and seeded rows are tested in that package.

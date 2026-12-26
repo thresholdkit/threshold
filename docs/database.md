@@ -81,7 +81,7 @@ Then register the file in the package's track (`engineTrack.ts` or `gatewayTrack
 
 ## Running migrations
 
-There is no command-line step: the `kysely.config.ts` files use a dummy dialect and only create files. Tracks are applied in code with `prepareStorage` from [`@thresholdkit/postgres`](../packages/postgres/README.md#usage). `apps/backend/src/tracks.ts` sets the run order.
+There is no command-line step: the `kysely.config.ts` files use a dummy dialect and only create files. Tracks are applied in code with `prepareStorage` from [`@thresholdkit/postgres`](../packages/postgres/README.md#usage). `composition.tracks`, from [`defineComposition`](../packages/gateway/README.md), holds them in the order they run.
 
 ## Review checklist
 

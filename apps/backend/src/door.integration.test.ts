@@ -10,9 +10,8 @@ import { z } from "zod";
 
 import { composition } from "./composition";
 import { applyRequest, startTestThreshold } from "./runtime.testUtils";
-import { tenancy } from "./tenancy";
-import { tracks } from "./tracks";
 
+const { tenancy, tracks } = composition;
 const createdKeySchema = z.object({ output: z.object({ id: z.string(), key: z.string() }) });
 const listedRolesSchema = z.object({ roles: z.object({ id: z.string(), name: z.string() }).array() });
 

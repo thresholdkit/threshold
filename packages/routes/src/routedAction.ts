@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 /** What a router reads of an action. Whoever binds a router adds what its own actions have. */
 export type RoutedAction = {
-  /** What the action does to the data. */
+  /** What the action does to the data. A `GET` route runs only an action of the class that the router is bound to. */
   readonly class: string;
   readonly input: z.core.$ZodType;
   readonly name: string;

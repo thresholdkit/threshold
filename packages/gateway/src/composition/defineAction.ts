@@ -61,13 +61,14 @@ export const actionErrors = defineErrors({
 export type ActionDef<
   Permission extends string = string,
   Input extends z.core.$ZodType = z.core.$ZodType,
-  Output extends z.core.$ZodType = z.core.$ZodType
+  Output extends z.core.$ZodType = z.core.$ZodType,
+  Class extends ActionClass = ActionClass
 > = {
   /**
    * The kind of thing the action does, one of `actionClasses`. A module's admission check gets it, and can refuse the
    * request by it before the action runs. A `GET` route runs only a `read` action.
    */
-  class: ActionClass;
+  class: Class;
   /** The errors of its own that `run` may return. */
   errors: readonly ActionError[];
   input: Input;
@@ -91,12 +92,13 @@ export const defineAction = <
   Input extends z.core.$ZodType,
   Output extends z.core.$ZodType,
   const Permission extends string = never,
-  const Errors extends readonly ActionError[] = readonly []
+  const Errors extends readonly ActionError[] = readonly [],
+  const Class extends ActionClass = ActionClass
 >({
   errors,
   run,
   ...action
-}: Omit<ActionDef<Permission>, "errors" | "input" | "output" | "run"> & {
+}: Omit<ActionDef<Permission, z.core.$ZodType, z.core.$ZodType, Class>, "errors" | "input" | "output" | "run"> & {
   /** The errors that `run` may return, from `defineErrors`. It can return no other code, and may leave this out without one. */
   errors?: Errors;
   /** The schema of what the action takes. `run` gets its parsed value. */
@@ -108,7 +110,7 @@ export const defineAction = <
     context: ActionContext;
     input: z.output<Input>;
   }) => Promise<ActionOutput<z.input<Output>, NoInfer<Errors[number]["code"]> | typeof actionErrors.invalidInput.code>>;
-}): ActionDef<NoInfer<Permission>, NoInfer<Input>, NoInfer<Output>> => ({
+}): ActionDef<NoInfer<Permission>, NoInfer<Input>, NoInfer<Output>, NoInfer<Class>> => ({
   ...action,
   errors: errors ?? [],
   run: async ({ context, input }) => {

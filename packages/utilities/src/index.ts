@@ -1,3 +1,4 @@
+export type * from "./literals";
 export * from "./array";
 export * from "./createCommands";
 export * from "./output";

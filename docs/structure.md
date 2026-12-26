@@ -42,9 +42,9 @@ packages/gateway/src/
 │   └── subject.ts
 ├── ownership/                  owner stores
 │   └── defineOwnerStore.ts
-├── routing/                    a module's HTTP routes and their checks
+├── routing/                    a module's HTTP routes and the types that check them
 │   ├── defineRouter.ts
-│   └── checkRoutes.ts
+│   └── pathFits.ts
 ├── shared/                     used by several folders, owned by none (rule 7)
 │   └── refused.ts
 ├── structure/                  scope structure

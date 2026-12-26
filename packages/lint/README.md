@@ -1,6 +1,6 @@
 # @thresholdkit/lint
 
-Oxlint plugin and shared configuration for Threshold projects: rules for Kysely queries (among them camelCase names for selected columns and no written-out schema names), migrations, tests, `ts-pattern` matches, imports and ids. Install it as a dev dependency of the repository you lint.
+Oxlint plugin and shared configuration for Threshold projects: rules for Kysely queries (among them camelCase names for selected columns and no written-out schema names), migrations, tests, `ts-pattern` matches and `switch` statements (`prefer-match-over-switch`), imports and ids. Install it as a dev dependency of the repository you lint.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/lint.svg)](https://www.npmjs.com/package/@thresholdkit/lint) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/lint/LICENSE)
 

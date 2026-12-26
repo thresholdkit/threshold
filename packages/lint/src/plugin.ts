@@ -18,6 +18,7 @@ import { preferFlatMap } from "./rules/preferFlatMap";
 import { preferImmutableArrayMethods } from "./rules/preferImmutableArrayMethods";
 import { preferIsMatching } from "./rules/preferIsMatching";
 import { preferMatchOverCompoundIfs } from "./rules/preferMatchOverCompoundIfs";
+import { preferMatchOverSwitch } from "./rules/preferMatchOverSwitch";
 import { preferMatchReturnType } from "./rules/preferMatchReturnType";
 import { preferPSelect } from "./rules/preferPSelect";
 import { preferRecordOverMatch } from "./rules/preferRecordOverMatch";
@@ -50,6 +51,7 @@ export default definePlugin({
     "prefer-immutable-array-methods": preferImmutableArrayMethods,
     "prefer-is-matching": preferIsMatching,
     "prefer-match-over-compound-ifs": preferMatchOverCompoundIfs,
+    "prefer-match-over-switch": preferMatchOverSwitch,
     "prefer-match-return-type": preferMatchReturnType,
     "prefer-p-select": preferPSelect,
     "prefer-record-over-match": preferRecordOverMatch,

@@ -8,6 +8,7 @@ import type { Secrets } from "../config/createSecrets";
 import type { Config } from "../config/readConfig";
 
 import { settingNames } from "../config/settingNames";
+import { createPing } from "./createPing";
 
 const CONNECTION_TIMEOUT_SECONDS = 5;
 const IDLE_TIMEOUT_SECONDS = 10;
@@ -17,6 +18,9 @@ const MAX_LIFETIME_SECONDS = 1800;
 export type Threshold = Door & {
   // Ends every connection, after the work that holds one. Calling it again does nothing more.
   close: () => Promise<void>;
+  // Resolves when the database answers a query. It has a connection of its own, so it does not wait for the pool that
+  // serves requests.
+  ping: () => Promise<void>;
   // What an app serves: the composition that the instance was made of.
   composition: Pick<Composition<unknown, string>, "access" | "routes">;
 };
@@ -37,6 +41,7 @@ export const createThreshold = <TenantRef, Kind extends string>({
   onPoolError: (error: Error) => void;
   secrets: Secrets<typeof settingNames.databasePassword>;
 }): Threshold => {
+  const password = () => secrets.get(settingNames.databasePassword);
   const pool = createPool({
     connection,
     limits: {
@@ -45,7 +50,7 @@ export const createThreshold = <TenantRef, Kind extends string>({
       max: poolSize,
       maxLifetimeSeconds: MAX_LIFETIME_SECONDS
     },
-    password: () => secrets.get(settingNames.databasePassword)
+    password
   });
   pool.on("error", toSafeListener(onPoolError));
 
@@ -55,7 +60,15 @@ export const createThreshold = <TenantRef, Kind extends string>({
   });
   const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
   const door = defineDoor({ composition, db, engine, issue });
-  let closed: Promise<void> | null = null;
+  const probe = createPing({ connection, onPoolError, password });
+  let closed: Promise<unknown> | null = null;
 
-  return { ...door, close: () => (closed ??= pool.end()), composition };
+  return {
+    ...door,
+    close: async () => {
+      await (closed ??= Promise.all([pool.end(), probe.close()]));
+    },
+    composition,
+    ping: probe.ping
+  };
 };

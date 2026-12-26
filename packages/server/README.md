@@ -5,7 +5,8 @@ The server side of one Threshold instance. This package is responsible for:
 - reading the settings of an instance and saying everything that is wrong with them,
 - reading its secrets, and picking up a changed secret file,
 - wiring one instance from your composition, the settings and the secrets, and closing it,
-- turning the routes of your composition into an HTTP app.
+- turning the routes of your composition into an HTTP app,
+- serving that app over Node HTTP, and stopping it after the work under way.
 
 It leaves the rest to others:
 
@@ -14,7 +15,7 @@ It leaves the rest to others:
 - [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
 - [`postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): connections, transactions and migrations.
 
-It does not listen on a port yet. Starting an instance migrates nothing: [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does.
+Starting an instance migrates nothing: [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
 
@@ -138,15 +139,15 @@ Other clients may not check the certificate with `require`; this server always d
 
 `createThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request). The composition's tenancy is the one it uses.
 
-- It returns the Door's `act`, `apply` and `run`, `close` and the `composition`.
+- It returns the Door's `act`, `apply` and `run`, `close`, `ping`, and the `composition`. `ping` resolves when the database answers. It runs on a connection of its own, so it does not wait for the requests.
 - It serves with the `DATABASE_URL` connection. Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables).
 - No connection is opened until a call needs one.
 - The password is read when a connection is opened. A password that changed in the database and in its file is in use with the next connection. Until the file holds it, a new connection fails with `28P01`; no restart is needed after.
-- `close` waits for the work that holds a connection, then ends every connection.
+- `close` waits for the work that holds a connection, then ends every connection. It does not wait for a `ping` that has no answer.
 
 ## Serve the routes
 
-`createApp` makes a [Hono](https://hono.dev) app that serves the [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet), which is the [catalog](#catalog) and the routes on keys, roles, role bindings and ownership, and the routes of the composition's modules. With the instance from [above](#start-an-instance), before it is closed:
+`createApp` makes a [Hono](https://hono.dev) app that serves the [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet), which is the [catalog](#catalog) and the routes on keys, roles, role bindings and ownership, the routes of the composition's modules, and the [status](#status) paths. With the instance from [above](#start-an-instance), before it is closed:
 
 ```ts
 import { createApp } from "@thresholdkit/server";
@@ -160,7 +161,7 @@ const app = createApp({
 const response = await app.request("/threshold/v1/roles", { headers: { Authorization: `Bearer ${apiKey}` } });
 ```
 
-`app.fetch` takes a web `Request` and gives a `Response`. Listening on a port is not part of this package yet.
+`app.fetch` takes a web `Request` and gives a `Response`, on any runtime that has both. To listen on a port with Node.js, use [`serveApp`](#listen-and-stop).
 
 ### Request
 
@@ -205,7 +206,7 @@ An apply answers `200` with `Content-Type: application/x-ndjson` once the reques
 
 The apply starts when the client reads, and then runs on its own: a slow client does not hold its transaction. A client that goes away rolls the apply back, but only until the apply has passed its last authorization check: the commit follows, and nothing stops it.
 
-Read the stream to its end. The request succeeded when there is a `done` line for every file and no `error` line. A dry run answers `done` for each file in turn, and a later file can still be refused, which refuses the whole request. A stream that ends without an `error` line and without a `done` for every file leaves the outcome unknown, and so does an `internalError` line, because the reply to a commit can be lost. Read the ledger to see whether the migration is there. When the server fails, it cuts the stream off with an error and tells `onError` as soon as the apply ends, also when the client has stopped reading.
+Read the stream to its end. The request succeeded when there is a `done` line for every file and no `error` line. A dry run answers `done` for each file in turn, and a later file can still be refused, which refuses the whole request. A stream that ends without an `error` line and without a `done` for every file leaves the outcome unknown, and so does an `internalError` line, because the reply to a commit can be lost. Read the ledger to see whether the migration is there. When the server fails, it cuts the stream off with an error, or answers `500` when no line was sent yet, and tells `onError` as soon as the apply ends, also when the client has stopped reading.
 
 `HEAD` runs the `GET` of the same path, with its key, and answers without the body. A trailing slash makes another path, so `/threshold/v1/roles/` is `404`.
 
@@ -215,6 +216,82 @@ A request can succeed while its answer is lost, for example when the connection 
 
 - `POST /threshold/v1/keys` (`keys.create`): the secret of the new key is in that answer only. List the keys, revoke the one that nobody holds and create another.
 - `POST /threshold/v1/keys/revoke` with `takeOver` (`keys.revoke`): the key is revoked and its scopes belong to the instance owner, but a repeated call answers with an empty list.
+
+### Status
+
+These paths take no key and are outside every version, so no module can take them.
+
+| Route                  | Answer                                                              | HTTP                             |
+| ---------------------- | ------------------------------------------------------------------- | -------------------------------- |
+| `GET /status`          | Every system, as `{ "db": "up", "requests": "up", "system": "up" }` | `200` when none is `down`        |
+| `GET /status/db`       | `{ "status" }`: whether the database answers                        | `200`, or `503` when it does not |
+| `GET /status/requests` | `{ "status" }`: whether the process takes new requests              | `200`, or `503` while it drains  |
+| `GET /status/system`   | `{ "status" }`: whether the process answers, also while it drains   | `200`                            |
+
+A system is `up`, `down` or `not_configured`. `not_configured` is for an optional system, such as a cache, that was not set up: the server works without it, so the answer stays `200`. No server has an optional system yet. Another system is `not_found`.
+
+Use `/status/system` for a liveness probe, which asks whether to restart the process: a lost database is no reason to. Use `/status` for a readiness probe, which asks whether to send it requests. No answer says why a system is down.
+
+The database has one second to answer, and its answer is given again for one second. All requests share one query. A database that does not answer is `down`, but a busy one is not: it is asked on a connection of its own, and stays `up` while every request connection is taken, so that load alone takes no replica out of service. Once asked, an instance holds that one connection beside `DATABASE_POOL_SIZE`.
+
+## Listen and stop
+
+For an app of its own, one call does everything below with the [settings](#settings) of the process:
+
+```ts
+import { runStartCommand } from "@thresholdkit/server";
+
+process.exitCode = await runStartCommand({ composition });
+```
+
+It reads the settings from the environment and from `.env` in its current directory, the environment first. `--env-file` names a file that takes the place of `.env`: it must exist, and it comes before the environment, so that a variable left over in a shell does not beat it. It takes no other argument. It reads the password, makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A setting that is wrong, a secret that cannot be read or a port that is taken is printed with the name of its setting, a secret also with where the setting came from, and the exit code is `1`. `startServer({ composition, output, sources })` is the same for code that has its own sources of settings.
+
+`serveApp` serves an app over HTTP on every address of the host, with [`@hono/node-server`](https://github.com/honojs/node-server). You make the app and hand it over, so you can add to it first. With the instance from [above](#start-an-instance), in place of its last lines:
+
+```ts
+import { createApp, serveApp, stopOnSignals } from "@thresholdkit/server";
+
+// The stop aborts it, so that the app knows that it is draining.
+const draining = new AbortController();
+const app = createApp({
+  isDraining: () => draining.signal.aborted,
+  onError: ({ error, requestId }) => console.error(`${requestId}: ${error.message}`),
+  threshold
+});
+
+stopOnSignals({
+  onError: ({ error }) => console.error(error.message),
+  server: await serveApp({
+    app,
+    draining,
+    onError: ({ error }) => console.error(error.message),
+    port: settings.config.port,
+    threshold
+  })
+});
+```
+
+It resolves with `{ port, stop }` once it listens, and rejects when it cannot, as when the port is taken. Port `0` takes a free one. When it rejects, close the instance yourself.
+
+| Option          | Meaning                                                  | Default    |
+| --------------- | -------------------------------------------------------- | ---------- |
+| `gracePeriodMs` | How long a stop still takes new requests                 | 5 seconds  |
+| `stopTimeoutMs` | How long a stop waits for requests under way, after that | 10 minutes |
+
+`stop` does this, and a second call returns the same promise:
+
+1. It aborts `draining`. `/status/requests` answers `down`, and with it `/status` answers `503`, while `/status/system` stays `up`. Every answer asks the client to close its connection, while new requests are still taken for the grace period, so that a load balancer can stop sending them.
+2. It takes no more connections, and requests under way finish, applies included.
+3. After `stopTimeoutMs`, the default being the longest that an apply can run, the connections that are left are cut.
+4. It closes the instance.
+
+A connection whose answer had started before the stop can stay open for 5 more seconds, and an answer that a slow client has not fully taken can be cut off.
+
+`stopOnSignals` calls `stop` on `SIGTERM` and `SIGINT`, and returns a function that removes its handlers. A further signal joins the stop under way. It never calls `process.exit`: the process ends when nothing is open, and with code `1` when the stop failed. `serveApp` installs no signal handler itself.
+
+The request and header timeouts are those of Node.js: a client has 60 seconds for the headers and 300 for the whole request. No timeout bounds an answer, so a long apply is not cut off.
+
+A proxy in front of the server should speak HTTP/1.1 to it. HTTP/1.0 cannot mark where a stream ends, so a client of it cannot tell an apply that was cut off from a complete one, except by the missing `done` line.
 
 ## Tests
 

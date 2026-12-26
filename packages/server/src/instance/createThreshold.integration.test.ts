@@ -225,8 +225,17 @@ describe("a Threshold instance", () => {
     expect(last.filter((message) => message?.type === "error")).toHaveLength(APPLIES_AT_ONCE - 1);
   });
 
+  it("logs in for a probe too with a changed password, and tells about its connection", async ({ instance }) => {
+    await instance.threshold.ping();
+    await writeFile(instance.path, "rotated\n");
+    // Waits until `onPoolError` was told once for each connection that is cut, here the probe's alone.
+    await instance.changePassword("rotated");
+
+    await expect(instance.threshold.ping()).resolves.toBeUndefined();
+  });
+
   it("ends every connection on close, also when closed twice", async ({ instance }) => {
-    await Promise.all([instance.readLedger(), instance.readLedger()]);
+    await Promise.all([instance.readLedger(), instance.readLedger(), instance.threshold.ping()]);
     expect(await connectionsOf(instance.login)).not.toEqual([]);
 
     await Promise.all([instance.threshold.close(), instance.threshold.close()]);

@@ -16,7 +16,7 @@ const statuses = { notFound: 404 } as const;
 const startApp = () =>
   createApp({
     onError: vi.fn(),
-    threshold: { act: vi.fn(), apply: vi.fn(), composition, run: vi.fn() }
+    threshold: { act: vi.fn(), apply: vi.fn(), composition, ping: vi.fn(), run: vi.fn() }
   });
 
 describe("a version that the server does not have", () => {

@@ -279,7 +279,7 @@ describe("setting up by asking", () => {
         prompts: answering({ administrator: database.connection, names: target }),
         target
       });
-      const settings = readConfig(parseEnv(await readFile(target.settingsFile, "utf8")));
+      const settings = readConfig([parseEnv(await readFile(target.settingsFile, "utf8"))]);
       assert(settings.ok);
       const read = await createSecrets({
         locations: { [settingNames.databasePassword]: settings.config.database.password },
@@ -388,6 +388,73 @@ describe("setting up by asking", () => {
 
 describe("setting up on settings alone", () => {
   itWithNewInstance(
+    "says where it connects and whose password it takes before it connects, and holds no password",
+    async ({ target }) => {
+      const { output } = await run({
+        env: {
+          [settingNames.databaseMaintenanceUrl]: `postgres://owner:${SECRET}@127.0.0.1:1/owned`,
+          [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost:2/served`
+        },
+        target
+      });
+
+      expect(output.split("\n")[0]).toBe(
+        "Setting up database owned at host 127.0.0.1, port 1; login owner, with the password of " +
+          "DATABASE_MAINTENANCE_URL (from the environment); the server uses database served at host localhost, port 2."
+      );
+      expect(output).not.toContain(SECRET);
+    }
+  );
+
+  itWithNewInstance("on a terminal, asks with the facts that it said", async ({ target }) => {
+    const asked: AddressTarget[] = [];
+    await run({
+      env: {
+        [settingNames.databaseMaintenanceUrl]: `postgres://owner:${SECRET}@127.0.0.1:1/owned`,
+        [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost:2/served`
+      },
+      isTerminal: true,
+      prompts: {
+        ...refusing,
+        confirmAddress: async (address) => {
+          asked.push(address);
+
+          return false;
+        }
+      },
+      target
+    });
+
+    expect(asked).toMatchObject([
+      {
+        database: "owned",
+        host: "127.0.0.1",
+        login: "owner",
+        passwordSetting: `${settingNames.databaseMaintenanceUrl} (from the environment)`,
+        port: 1,
+        server: { database: "served", host: "localhost", port: 2 }
+      }
+    ]);
+    expect(JSON.stringify(asked)).not.toContain(SECRET);
+  });
+
+  itWithNewInstance.for([
+    { setting: settingNames.databaseName },
+    { setting: settingNames.databaseUser },
+    { setting: settingNames.databasePassword },
+    { setting: settingNames.databaseMaintenanceUser }
+  ])(
+    "on a terminal, asks nothing while $setting is set and nothing says where the database is",
+    async ({ setting }, { database, target }) => {
+      const { ok, output } = await run({ env: { [setting]: "leftover" }, isTerminal: true, target });
+
+      expect(ok).toBe(false);
+      expect(output).toContain(`${setting}: is already set in the environment`);
+      await nothingWasCreated({ db: database.db, target });
+    }
+  );
+
+  itWithNewInstance(
     "lets the server's login write the tables of a module, and not change them",
     async ({ database, serverLogin, target }) => {
       const { ok } = await run({ env: twoLogins({ owner: database.connection, server: serverLogin }), target });
@@ -430,7 +497,7 @@ describe("setting up on settings alone", () => {
 
       const refused = await run({ env, isTerminal: true, prompts: answer(false), target });
 
-      expect(refused.output).toBe("Nothing was changed.");
+      expect(refused.output.split("\n").slice(1)).toStrictEqual(["Nothing was changed."]);
       expect(await isMigrated(database.db)).toBe(false);
       expect(await exists(target.keyFile)).toBe(false);
       const { database: name, host, port, user } = database.connection;
@@ -439,7 +506,9 @@ describe("setting up on settings alone", () => {
           database: name,
           host,
           login: user,
+          passwordSetting: `${settingNames.databaseMaintenanceUrl} (from the environment)`,
           port,
+          server: undefined,
           serverLogin: serverLogin.user,
           settings: [settingNames.databaseUrl, settingNames.databaseMaintenanceUrl]
         }
@@ -544,7 +613,9 @@ describe("setting up on settings alone", () => {
       const { ok, output } = await run({ env: twoLogins({ owner: database.connection, server: missing }), target });
 
       expect(ok).toBe(false);
-      expect(output).toContain(`${settingNames.databaseUrl}: the login no_such_login does not exist.`);
+      expect(output).toContain(
+        `${settingNames.databaseUrl} (from the environment): the login no_such_login does not exist.`
+      );
       expect(output).toContain('create role "no_such_login" login;');
       expect(output).not.toContain(SECRET);
       expect(await isMigrated(database.db)).toBe(false);
@@ -571,7 +642,7 @@ describe("setting up on settings alone", () => {
     },
     {
       env: (login) => ({ [settingNames.databaseUrl]: urlOf({ ...login, password: SECRET }) }),
-      expected: `${settingNames.databaseUrl}: cannot connect: the password was refused (28P01)`,
+      expected: `${settingNames.databaseUrl} (from the environment): cannot connect: the password was refused (28P01)`,
       what: "a password that is refused"
     },
     {
@@ -579,7 +650,7 @@ describe("setting up on settings alone", () => {
         [settingNames.databaseMaintenanceUrl]: `postgres://owner:${SECRET}@127.0.0.1:1/db`,
         [settingNames.databaseUrl]: `postgres://app:${SECRET}@127.0.0.1:1/db`
       }),
-      expected: `${settingNames.databaseMaintenanceUrl}: cannot connect: nothing answers at that host and port`,
+      expected: `${settingNames.databaseMaintenanceUrl} (from the environment): cannot connect: nothing answers`,
       what: "a database that does not answer"
     }
   ])("refuses and names the setting for $what", async ({ env, expected }, { serverLogin, target }) => {
@@ -587,6 +658,17 @@ describe("setting up on settings alone", () => {
 
     expect(ok).toBe(false);
     expect(output).toContain(expected);
+    expect(output).not.toContain(SECRET);
+  });
+
+  itWithNewInstance("names the source of each setting of a database that does not answer", async ({ target }) => {
+    await writeFile(target.settingsFile, `${settingNames.databaseUrl}=postgres://app@127.0.0.1:1/db\n`);
+
+    const { output } = await run({ env: { [settingNames.databasePassword]: SECRET }, target });
+
+    expect(output).toContain(
+      "DATABASE_URL (from settings.env), DATABASE_PASSWORD (from the environment): cannot connect: nothing answers"
+    );
     expect(output).not.toContain(SECRET);
   });
 });

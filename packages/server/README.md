@@ -37,7 +37,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 // 1. Settings. A refused configuration names every setting that is wrong.
-const settings = readConfig(process.env);
+const settings = readConfig([process.env]);
 
 if (!settings.ok) {
   settings.problems.forEach(({ message, setting }) => console.error(`${setting}: ${message}`));
@@ -82,22 +82,36 @@ await threshold.close();
 
 ## Settings
 
-`readConfig(env)` takes a record of settings and reads nothing else, so pass it `process.env` or your own object. It returns either the configuration or every problem at once, each with the name of its setting and never with a value.
+`readConfig(sources)` takes a list of records of settings, the strongest first, and reads nothing else: pass it `[process.env]`, or your own objects. It returns either the configuration, with the setting and the source that gave each value of its connections, or the problems, each with the name of its setting and never with a value.
 
-| Setting                                                               | Meaning                                               | Default                         |
-| --------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------- |
-| `DATABASE_URL`                                                        | The connection that serves requests                   | required                        |
-| `DATABASE_PASSWORD`, `DATABASE_PASSWORD_FILE`                         | Its password, when the URL holds none                 |                                 |
-| `DATABASE_MAINTENANCE_URL`                                            | The connection for work that spans the whole database | `DATABASE_URL` and its password |
-| `DATABASE_MAINTENANCE_PASSWORD`, `DATABASE_MAINTENANCE_PASSWORD_FILE` | The maintenance password, when its URL holds none     |                                 |
-| `DATABASE_POOL_SIZE`                                                  | Connections that serve requests, at least 7           | 10                              |
-| `PORT`                                                                | The port to serve on                                  | 3000                            |
+| Setting                                                               | Meaning                                               | Default                    |
+| --------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------- |
+| `DATABASE_URL`                                                        | The connection that serves requests                   | required, or its parts     |
+| `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USER`                     | Its host, database and login, as they are             |                            |
+| `DATABASE_PORT`                                                       | Its port                                              | 5432                       |
+| `DATABASE_SSLMODE`                                                    | Its [`sslmode`](#database-url)                        | not encrypted              |
+| `DATABASE_PASSWORD`, `DATABASE_PASSWORD_FILE`                         | Its password                                          |                            |
+| `DATABASE_MAINTENANCE_URL`                                            | The connection for work that spans the whole database | the connection that serves |
+| `DATABASE_MAINTENANCE_USER`                                           | The login of that connection                          | the login that serves      |
+| `DATABASE_MAINTENANCE_PASSWORD`, `DATABASE_MAINTENANCE_PASSWORD_FILE` | Its password                                          |                            |
+| `DATABASE_POOL_SIZE`                                                  | Connections that serve requests, at least 7           | 10                         |
+| `PORT`                                                                | The port to serve on                                  | 3000                       |
 
-`DATABASE_MAINTENANCE_URL` defaults to `DATABASE_URL`. With only `DATABASE_URL`, one login owns the tables and serves requests, so row level security does not protect the gateway's tables. For [that protection](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), give `DATABASE_URL` a login that does not own the tables, and set `DATABASE_MAINTENANCE_URL` to the owner's.
+A connection is given as a URL, in parts, or both. With only one login for both connections, it owns the tables and serves requests, so row level security does not protect the gateway's tables. For [that protection](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), give the server a login that does not own the tables, and the maintenance connection the owner's. A maintenance login has a password of its own: it never takes the server's.
 
-Give each connection its password in exactly one place. An empty setting counts as not set.
+An empty setting counts as not set. A platform may set `DATABASE_PORT` itself: a value that is not a port is refused, also beside a `DATABASE_URL` of the same source.
 
 The pool has a lowest size because a running migration apply holds two connections, and three applies can run at once. A smaller pool would leave no connection for any other request.
+
+### How sources merge
+
+The values of a connection are merged one by one. A URL counts as its parts: the host, the port, the database, the login, the password and the `sslmode`.
+
+- **A source replaces only the values that it gives.** `DATABASE_NAME` over a URL changes the database alone. A URL replaces the host, the port, the database and the login below it, and the password and the `sslmode` when it has them. A URL without a port means 5432.
+- **So a password goes with a new host.** A source that names only another host connects there with the password that a weaker source gives.
+- **A new address of the server holds for the maintenance connection too,** also over a `DATABASE_MAINTENANCE_URL` of a weaker source, so that the two do not end up on different databases. A maintenance URL of the same or a stronger source keeps its own address.
+- **One source gives a value once.** A URL and a part of the same source must agree, and a password is given in exactly one place.
+- **A wrong value that a stronger source replaces is no problem.** A URL that is wrong and has an `sslmode` is replaced only when the stronger sources give an `sslmode` too, so that no connection is made with less encryption than asked for.
 
 ### Database URL
 

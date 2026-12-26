@@ -108,7 +108,7 @@ export const setupByAsking = async ({
       return refused({ cause: created.cause, code: setupRefusals.notCreated, leftBehind: created.leftBehind }, source);
     }
 
-    return await setupFromSettings({ composition, env: settings, keyFile, report });
+    return await setupFromSettings({ composition, keyFile, report, sources: [settings] });
   } finally {
     await db.destroy();
   }

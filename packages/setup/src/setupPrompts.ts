@@ -6,13 +6,21 @@ type LoginKind = UnionOf<typeof loginKinds>;
 
 export type Administrator = { host: string; password: string; port: number; user: string };
 
-// What a setup on settings is about to change.
-export type AddressTarget = {
+// Where a setup on settings is about to connect.
+export type SetupTarget = {
   database: string;
   host: string;
   // The login that migrates and creates the first owner.
   login: string;
+  // The setting that gave its password, and where it came from.
+  passwordSetting: string;
   port: number;
+  // Where the server connects, when that is another address.
+  server: { database: string; host: string; port: number } | undefined;
+};
+
+// What a setup on settings is about to change.
+export type AddressTarget = SetupTarget & {
   // The login that is given the rights of a server, when it is another one.
   serverLogin: string | undefined;
   // The settings that the environment gives.

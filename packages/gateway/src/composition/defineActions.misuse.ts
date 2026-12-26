@@ -108,3 +108,42 @@ defineAction({
 
 // @ts-expect-error `defineErrors` takes no status that only the gate and HTTP answer with
 defineErrors({ broken: { code: "broken", status: 500, summary: "Broken." } });
+
+const answeredAsSuccess = { code: "page_fine", status: 200, summary: "Fine." };
+
+defineAction({
+  ...failing,
+  // @ts-expect-error a status outside failureStatuses, on an error built apart
+  errors: [answeredAsSuccess],
+  run: async () => ok({ output: {} }),
+  summary: "A test action."
+});
+defineActions({
+  actions: {
+    // @ts-expect-error a status outside failureStatuses, on an action that `defineAction` did not make
+    create: { ...createWorkspace, errors: [answeredAsSuccess] },
+    list: listPages
+  },
+  commands: pageCommands
+});
+
+declare const someName: string;
+const loose = defineAction({
+  ...failing,
+  policy: { permission: someName },
+  run: async () => ok({ output: {} }),
+  summary: "x"
+});
+const looseActions = defineActions({ actions: { create: loose, list: listPages }, commands: pageCommands });
+const looseRouter = defineRouter((router) =>
+  router.post("/", looseActions.create).get("/", looseActions.list, { query: pageQuery })
+);
+
+defineModule({
+  // @ts-expect-error a permission typed as `string`, beside declared ones
+  actions: looseActions,
+  name: "pages",
+  permissions: { "pages:create": ["instance"] },
+  router: looseRouter,
+  scopeKinds: ["instance"]
+});

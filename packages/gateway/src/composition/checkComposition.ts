@@ -18,39 +18,11 @@ import { reservedNames } from "./reservedNames";
 
 const builtInTracks = ["engine", "gateway"];
 const builtInSchemas = [ENGINE_SCHEMA, GATEWAY_SCHEMA];
-const builtInPermissions: ReadonlySet<string> = new Set(Object.values(accessPermissions));
 
 const isReservedActionName = (action: string) =>
   action.includes(".") && reservedNames.has(action.slice(0, action.indexOf(".")));
 
-const isPermissionDeclared = ({ module, permission }: { module: Module; permission: string }) =>
-  builtInPermissions.has(permission) || Object.hasOwn(module.permissions ?? {}, permission);
-
 const actionsOf = ({ actions = {} }: Module) => Object.values(actions);
-
-const scopeKindProblems = ({ module, scopeKinds }: { module: Module; scopeKinds: readonly string[] }) =>
-  module.scopeKinds.flatMap((kind) =>
-    !scopeKinds.includes(kind)
-      ? [`module "${module.name}" uses scope kind "${kind}", which the structure does not have`]
-      : []
-  );
-
-// The instance owner has its own message, so it is not repeated here.
-const ownerKindProblems = (module: Module) =>
-  Object.keys(module.owners ?? {}).flatMap((kind) =>
-    kind !== INSTANCE_KIND && !module.scopeKinds.includes(kind)
-      ? [`module "${module.name}" declares the owner of scope kind "${kind}", which is not one of its scope kinds`]
-      : []
-  );
-
-const permissionKindProblems = (module: Module) =>
-  Object.entries(module.permissions ?? {}).flatMap(([permission, kinds]) =>
-    kinds.flatMap((kind) =>
-      !module.scopeKinds.includes(kind)
-        ? [`permission "${permission}" applies at scope kind "${kind}", which module "${module.name}" does not list`]
-        : []
-    )
-  );
 
 const SNAKE_CASE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/u;
 
@@ -86,14 +58,7 @@ const nameProblems = (name: string): readonly string[] => {
   return MODULE_NAME.test(name) ? [] : [`module name "${name}" is not one plain path segment`];
 };
 
-const moduleProblems = ({
-  module,
-  scopeKinds
-}: {
-  module: Module;
-  scopeKinds: readonly string[];
-}): readonly string[] => {
-  const { name } = module;
+const moduleProblems = (module: Module): readonly string[] => {
   const actions = actionsOf(module);
 
   return [
@@ -104,24 +69,16 @@ const moduleProblems = ({
     ...actions.flatMap(({ name: action, summary }) =>
       summary.trim() === "" ? [`action "${action}" has a blank summary`] : []
     ),
-    ...actions.flatMap(({ errors, name: action }) => errors.flatMap((error) => errorProblems({ action, error }))),
-    ...actions.flatMap(({ name: action, policy }) =>
-      "permission" in policy && !isPermissionDeclared({ module, permission: policy.permission })
-        ? [`action "${action}" needs permission "${policy.permission}", which module "${name}" does not declare`]
-        : []
-    ),
-    ...scopeKindProblems({ module, scopeKinds }),
-    ...ownerKindProblems(module),
-    ...permissionKindProblems(module)
+    ...actions.flatMap(({ errors, name: action }) => errors.flatMap((error) => errorProblems({ action, error })))
   ];
 };
 
 const duplicatesOf = ({ messageOf, names }: { messageOf: (name: string) => string; names: readonly string[] }) =>
   repeated(names).map(messageOf);
 
-// Load-time checks repeat type rules, because a value can leave the types' reach: a spread copy keeps the
-// module brand while its literal names widen to `string`, and a `string` name passes every type check.
-// Names shared by two modules are checked here too, since the types cannot compare modules with each other.
+// What the types cannot settle. Modules are compared with each other here. A name typed as `string` passes every type
+// check, so names are checked again. A list or an `owners` that a condition builds is typed as if it held every branch,
+// so a kind can be left without an owner. A module's owner of the instance would replace the gateway's own.
 export const checkComposition = ({
   modules,
   scopeKinds
@@ -181,6 +138,6 @@ export const checkComposition = ({
     ...unnameable.map((kind) => `the structure has scope kind "${kind}", which no request can name`),
     ...duplicates,
     ...unowned.map((kind) => `no module declares the owner of scope kind "${kind}"`),
-    ...modules.flatMap((module) => moduleProblems({ module, scopeKinds }))
+    ...modules.flatMap(moduleProblems)
   ];
 };

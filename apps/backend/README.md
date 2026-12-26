@@ -40,9 +40,10 @@ vp run dev
 ```sh
 curl http://localhost:3000/status
 curl -H "Authorization: Bearer $(cat owner.key)" http://localhost:3000/threshold/v1/roles
+curl http://localhost:3000/threshold/v1/openapi.json
 ```
 
-Move the key to a safe place and delete the file.
+Move the key to a safe place and delete the file. The last request gives the [API document of the root API](https://github.com/thresholdkit/threshold/blob/main/packages/docs/README.md#the-documents). `API_DOCS=false` turns it off.
 
 The server restarts by itself when a file that it uses changes. A package is used as it was built, so after a change in one run `vp run -r build`. A restart does not wait for requests under way, and an apply that has not committed is rolled back. Ctrl+C stops the server.
 

@@ -7,7 +7,7 @@ import type { SecretLocation } from "./secretLocation";
 
 import { maintenanceSchema, serverSchema } from "./connectionSettings";
 import { namesSslMode } from "./databaseUrl";
-import { DEFAULT_POOL_SIZE, DEFAULT_PORT, instanceSchemas } from "./instanceSettings";
+import { DEFAULT_API_DOCS, DEFAULT_POOL_SIZE, DEFAULT_PORT, instanceSchemas } from "./instanceSettings";
 import { connectionProblems, type InvalidValue, mergeConnections } from "./mergeConnections";
 import { type SettingName, settingNames } from "./settingNames";
 
@@ -30,6 +30,8 @@ export const withSource = ({ sourceName, text }: { sourceName: string | undefine
 export type DatabaseConfig = { connection: PoolConnection; password: SecretLocation };
 
 export type Config = {
+  // Whether the API document and what shows it are served.
+  apiDocs: boolean;
   database: DatabaseConfig;
   maintenance: DatabaseConfig;
   poolSize: number;
@@ -132,6 +134,7 @@ export const readConfig = (
 
   return ok({
     config: {
+      apiDocs: restOf({ name: settingNames.apiDocs }) ?? DEFAULT_API_DOCS,
       database: database.config,
       maintenance: maintenance.config,
       poolSize: restOf({ name: settingNames.databasePoolSize }) ?? DEFAULT_POOL_SIZE,

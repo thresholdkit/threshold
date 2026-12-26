@@ -2,7 +2,7 @@
   "name": "@thresholdkit/server",
   "version": "0.1.0-alpha.13",
   "private": true,
-  "description": "Threshold server: configuration, secrets and the wiring of one instance.",
+  "description": "Threshold server: configuration, secrets, the wiring of one instance and its HTTP app.",
   "keywords": [
     "entitlements",
     "server",
@@ -39,6 +39,7 @@
     "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
+    "hono": "catalog:",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

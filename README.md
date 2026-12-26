@@ -17,12 +17,13 @@ What works today:
 - The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
 - A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
+- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure.
 
 What does not work yet:
 
 - **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
 - **No entitlement checks.** You cannot ask what a customer may use.
-- **No HTTP server.** Routes are declared, but nothing serves them.
+- **No server to run.** The routes are served by an app in code, but nothing listens on a port.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.
 
@@ -30,7 +31,7 @@ What does not work yet:
 
 An app declares its shape with `gateway` and starts it with `server`. Each package below uses only packages further down the list.
 
-1. [`server`](packages/server#readme) reads settings and secrets, and wires one instance.
+1. [`server`](packages/server#readme) reads settings and secrets, wires one instance, and serves its routes.
 2. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
 3. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
 4. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
@@ -46,7 +47,7 @@ An app declares its shape with `gateway` and starts it with `server`. Each packa
 | [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol) | Zod schemas and types for the migration apply protocol                                      | MIT           |
 | [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks, tenant transactions and row level security     | AGPL-3.0-only |
 | [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
-| [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance from settings and secrets. Not published yet                            | AGPL-3.0-only |
+| [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance and serves its routes. Not published yet                                | AGPL-3.0-only |
 | [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                                          | MIT           |
 | [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                                | MIT           |
 
@@ -69,7 +70,7 @@ Still to come, with no order or date promised:
 
 - operations that change the catalog, and catalog reads that return it;
 - entitlement and usage checks;
-- an HTTP server for the declared routes;
+- a server that listens on a port and serves the declared routes;
 - the `threshold` CLI and a TypeScript SDK, where every migration is checked by the compiler before it reaches your data.
 
 ## Repository layout

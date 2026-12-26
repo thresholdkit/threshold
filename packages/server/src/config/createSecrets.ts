@@ -1,4 +1,11 @@
-import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  type Nullable,
+  type SuccessOutput,
+  nook,
+  ok,
+  toSafeListener
+} from "@thresholdkit/utilities";
 import { readFile } from "node:fs/promises";
 import { P, match } from "ts-pattern";
 
@@ -69,13 +76,14 @@ export const createSecrets = async <Key extends string>({
   // Told about a file that could not be read again. The last value stays in use.
   onReadError: (failure: SecretFailure<Key>) => void;
 }): Promise<SecretsResult<Key>> => {
+  const report = toSafeListener(onReadError);
   const entries = (Object.entries(locations) as [Key, SecretLocation][]).map(([key, location]) => ({
     key,
     read: match(location)
       .returnType<SecretReader>()
       .with({ from: secretOrigins.environment, value: P.select() }, createEnvironmentSecret)
       .with({ from: secretOrigins.file }, ({ path, setting }) =>
-        createFileSecret({ onReadError: (error) => onReadError({ error, key, setting }), path })
+        createFileSecret({ onReadError: (error) => report({ error, key, setting }), path })
       )
       .exhaustive(),
     setting: location.setting

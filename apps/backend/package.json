@@ -15,6 +15,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@thresholdkit/postgres-testkit": "workspace:*"
+    "@thresholdkit/postgres-testkit": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*"
   }
 }

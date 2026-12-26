@@ -1,7 +1,7 @@
 import { mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it as base } from "vite-plus/test";
+import { assert, describe, expect, it as base } from "vite-plus/test";
 
 import { type SecretFailure, createSecrets } from "./createSecrets";
 import { type SecretLocation, secretOrigins } from "./readConfig";
@@ -71,6 +71,17 @@ describe("createSecrets", () => {
 
     expect(result).toMatchObject({ missing: [{ key, setting: "DATABASE_PASSWORD_FILE" }], ok: false });
     expect(!result.ok && result.missing[0]?.error.message).toContain(path);
+  });
+
+  it("keeps the last value for a caller whose listener rejects", async ({ path }) => {
+    const result = await createSecrets({
+      locations: { [key]: fromFile(path) },
+      onReadError: async () => Promise.reject(new Error("the listener failed"))
+    });
+    await unlink(path);
+
+    assert(result.ok);
+    expect(await result.secrets.get(key)).toBe("first");
   });
 
   it("reads the file again on each get", async ({ open, path }) => {

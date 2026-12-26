@@ -274,7 +274,7 @@ Before you start:
 - **Every route runs an action** through the [Door](#run-a-request), so the policy and admission always apply. A router takes no other handler and no middleware, and every action of a module needs a route.
 - **A wrong route does not compile.** The types check the path, the action and the target: a path is `/`, or segments of lowercase letters, digits and `-`, or `:name`; a `get` runs only an action of class `read`; a `get` or a `delete` without `input` and `query` runs only an action whose input is an object schema; one place in a path has one param name; a param is taken by a target or by `input`; and a target is of a kind that the module lists, never the instance. Nothing checks this again when the app loads, so write paths, names and kinds as literals: one typed as `string` passes.
 - **Chain the calls.** A router never changes: each call returns a new one, so a call whose result is dropped adds nothing.
-- **The app's HTTP layer serves the routes.** It reads the modules' from `routes` of the composition, beside those of [the outlet](#the-outlet). For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
+- **The app's HTTP layer serves the routes**, as [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#serve-the-routes) does. It reads the modules' from `routes` of the composition, beside those of [the outlet](#the-outlet). For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
 
 ### Run a request
 

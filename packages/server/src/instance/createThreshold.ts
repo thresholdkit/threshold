@@ -1,7 +1,7 @@
 import { ENGINE_SCHEMA, defineEngine } from "@thresholdkit/engine";
 import { type Composition, type Door, defineDoor } from "@thresholdkit/gateway";
 import { createPool, createTenantStorage, instanceGate } from "@thresholdkit/postgres";
-import { MS_PER_SECOND } from "@thresholdkit/utilities";
+import { MS_PER_SECOND, toSafeListener } from "@thresholdkit/utilities";
 import { Kysely, PostgresDialect } from "kysely";
 
 import type { Secrets } from "../config/createSecrets";
@@ -17,6 +17,8 @@ const MAX_LIFETIME_SECONDS = 1800;
 export type Threshold = Door & {
   // Ends every connection, after the work that holds one. Calling it again does nothing more.
   close: () => Promise<void>;
+  // What an app serves: the composition that the instance was made of.
+  composition: Pick<Composition<unknown, string>, "access" | "routes">;
 };
 
 // One instance of Threshold. It opens no connection until a call needs one.
@@ -29,7 +31,7 @@ export const createThreshold = <TenantRef, Kind extends string>({
   onPoolError,
   secrets
 }: {
-  composition: Pick<Composition<TenantRef, Kind>, "access" | "modules" | "structure" | "tenancy">;
+  composition: Pick<Composition<TenantRef, Kind>, "access" | "modules" | "routes" | "structure" | "tenancy">;
   config: Pick<Config, "database" | "poolSize">;
   // Told about an error on an idle connection, for example when the database server restarts.
   onPoolError: (error: Error) => void;
@@ -45,7 +47,7 @@ export const createThreshold = <TenantRef, Kind extends string>({
     },
     password: () => secrets.get(settingNames.databasePassword)
   });
-  pool.on("error", onPoolError);
+  pool.on("error", toSafeListener(onPoolError));
 
   const { engine, issue } = defineEngine({
     instanceGate,
@@ -55,5 +57,5 @@ export const createThreshold = <TenantRef, Kind extends string>({
   const door = defineDoor({ composition, db, engine, issue });
   let closed: Promise<void> | null = null;
 
-  return { ...door, close: () => (closed ??= pool.end()) };
+  return { ...door, close: () => (closed ??= pool.end()), composition };
 };

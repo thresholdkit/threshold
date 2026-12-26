@@ -1,0 +1,65 @@
+import { httpErrors, outletRoutesOf } from "@thresholdkit/gateway";
+import { toSafeListener } from "@thresholdkit/utilities";
+import { type Context, Hono } from "hono";
+import { methodNotAllowed } from "hono/method-not-allowed";
+import { randomUUID } from "node:crypto";
+
+import type { Threshold } from "../instance/createThreshold";
+import type { ServedRoute } from "./servedRoute";
+
+import { toActionHandler } from "./actionHandler";
+import { type AppEnv, fail } from "./answers";
+import { headerNames } from "./headerNames";
+
+export type App = Hono<AppEnv>;
+
+// A path's segments, a param as 1. Hono takes the first route that matches, so a written segment goes before a param.
+const shapeOf = ({ path }: ServedRoute) =>
+  path
+    .split("/")
+    .map((segment) => (segment.startsWith(":") ? "1" : "0"))
+    .join("");
+
+// The HTTP app of one instance: every route of the outlet and of its composition's modules, each run through the Door.
+export const createApp = ({
+  onError,
+  threshold
+}: {
+  // Told about an unexpected error. The answer says nothing of it.
+  onError: (a: { error: Error; requestId: string }) => void;
+  threshold: Pick<Threshold, "act" | "composition">;
+}): App => {
+  const report = toSafeListener(onError);
+  const { access, routes } = threshold.composition;
+  const app: App = new Hono<AppEnv>();
+
+  app.use(async (c, next) => {
+    c.set("requestId", randomUUID());
+    await next();
+    c.header(headerNames.requestId, c.var.requestId);
+    c.header(headerNames.cacheControl, "no-store");
+  });
+  app.use(
+    methodNotAllowed({
+      app,
+      onMethodNotAllowed: (c: Context<AppEnv>, methods) => {
+        c.header(headerNames.allow, methods.join(", "));
+
+        return fail({ c, error: httpErrors.methodNotAllowed });
+      }
+    })
+  );
+
+  for (const route of [...outletRoutesOf(access), ...routes].toSorted((a, b) => shapeOf(a).localeCompare(shapeOf(b)))) {
+    app.on(route.method, route.path, toActionHandler({ route, threshold }));
+  }
+
+  app.notFound((c) => fail({ c, error: httpErrors.notFound }));
+  app.onError((error, c) => {
+    report({ error, requestId: c.var.requestId });
+
+    return fail({ c, error: httpErrors.internalError });
+  });
+
+  return app;
+};

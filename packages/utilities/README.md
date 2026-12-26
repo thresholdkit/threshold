@@ -1,6 +1,6 @@
 # @thresholdkit/utilities
 
-Small shared helpers for Threshold packages: result outputs, a helper for unique values, nullable and union types, and time constants.
+Small shared helpers for Threshold packages: result outputs, a helper for unique values, a wrapper for listeners, nullable and union types, and time constants.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/utilities.svg)](https://www.npmjs.com/package/@thresholdkit/utilities) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/utilities/LICENSE)
 

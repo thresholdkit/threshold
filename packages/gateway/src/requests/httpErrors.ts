@@ -1,0 +1,22 @@
+import { defineSystemErrors, failureStatuses, systemStatuses } from "../errors/defineErrors";
+
+// What HTTP itself adds to the errors of the gate and of the actions. It is declared here, so that the checks of a
+// composition hold these codes too.
+export const httpErrors = defineSystemErrors({
+  bodyTooLarge: {
+    code: "body_too_large",
+    status: systemStatuses.contentTooLarge,
+    summary: "The body of the request is too large."
+  },
+  internalError: {
+    code: "internal_error",
+    status: systemStatuses.internalError,
+    summary: "An unexpected error happened."
+  },
+  methodNotAllowed: {
+    code: "method_not_allowed",
+    status: systemStatuses.methodNotAllowed,
+    summary: "The path does not take this method."
+  },
+  notFound: { code: "not_found", status: failureStatuses.notFound, summary: "There is nothing at this path." }
+});

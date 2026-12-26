@@ -31,9 +31,9 @@ export type DoorCall = { credential: Nullable<string>; requestId: string; target
 
 export type DoorOutput<Result> = SuccessOutput<{ notices: readonly Notice[]; result: Result }> | GateRefusal;
 
-// What `act` gets from the function that reads an action's input: the input, or that the request has none.
-export type ActionInput =
-  | SuccessOutput<{ input: unknown }>
+// What a method of the Door gets from the function that reads a request's input: the input, or that it has none.
+export type DoorInput<Input = unknown> =
+  | SuccessOutput<{ input: Input }>
   | FailureOutput<{ code: typeof actionErrors.invalidInput.code }>;
 
 export type ApplyResult =
@@ -45,7 +45,7 @@ export type Door = {
   // `input` is called once, after the gate has admitted the caller, so nothing reads a refused request. It returns
   // `invalid_input` for a request it cannot read, which the answer carries. What it throws, `act` throws.
   act: (
-    a: DoorCall & { action: string; input: () => Promise<ActionInput> }
+    a: DoorCall & { action: string; input: () => Promise<DoorInput> }
   ) => Promise<DoorOutput<ActionOutput<unknown>>>;
   apply: (a: DoorCall & { input: unknown; signal: AbortSignal }) => Promise<DoorOutput<ApplyResult>>;
   run: <Command extends RunCommand>(a: DoorCall & { command: Command }) => Promise<DoorOutput<RunResult<Command>>>;

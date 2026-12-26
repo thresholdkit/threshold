@@ -4,7 +4,8 @@ The server side of one Threshold instance. This package is responsible for:
 
 - reading the settings of an instance and saying everything that is wrong with them,
 - reading its secrets, and picking up a changed secret file,
-- wiring one instance from your composition, the settings and the secrets, and closing it.
+- wiring one instance from your composition, the settings and the secrets, and closing it,
+- turning the routes of your composition into an HTTP app.
 
 It leaves the rest to others:
 
@@ -12,7 +13,7 @@ It leaves the rest to others:
 - [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
 - [`postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): connections, transactions and migrations.
 
-It does not serve HTTP, and it migrates nothing.
+It does not listen on a port yet, and it migrates nothing.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
 
@@ -113,11 +114,64 @@ Other clients may not check the certificate with `require`; this server always d
 
 `createThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request). The composition's tenancy is the one it uses.
 
-- It returns the Door's `act`, `apply` and `run`, and `close`.
+- It returns the Door's `act`, `apply` and `run`, `close` and the `composition`.
 - It serves with the `DATABASE_URL` connection. Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables).
 - No connection is opened until a call needs one.
 - The password is read when a connection is opened. A password that changed in the database and in its file is in use with the next connection. Until the file holds it, a new connection fails with `28P01`; no restart is needed after.
 - `close` waits for the work that holds a connection, then ends every connection.
+
+## Serve the routes
+
+`createApp` makes a [Hono](https://hono.dev) app that serves the [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet), which is the routes on keys, roles, role bindings and ownership, and the routes of the composition's modules. With the instance from [above](#start-an-instance), before it is closed:
+
+```ts
+import { createApp } from "@thresholdkit/server";
+
+const app = createApp({
+  // Told about an unexpected error, with the id that the answer carried.
+  onError: ({ error, requestId }) => console.error(`${requestId}: ${error.message}`),
+  threshold
+});
+
+const response = await app.request("/threshold/v1/roles", { headers: { Authorization: `Bearer ${apiKey}` } });
+```
+
+`app.fetch` takes a web `Request` and gives a `Response`. Listening on a port is not part of this package yet.
+
+### Request
+
+| Part       | Rule                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Credential | `Authorization: Bearer <key>`. A missing or repeated header, or another scheme, is no credential. Never in the query     |
+| Target     | `Threshold-Target: instance` or `<kind>:<id>`. Some routes take it from their path, and a header that differs is refused |
+| Body       | JSON with `Content-Type: application/json`, at most 64 KiB. `GET` and `DELETE` bodies are not read                       |
+
+The credential is checked first. A caller without a valid key learns nothing about its target, query or body, and the body is read only after the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request) has let the request through.
+
+### Answer
+
+A success is `200` with the action's output, or what the route's `respond` returns. Every other answer is `{ "code", "message", "requestId" }`, with `fields` for `invalid_input` and `reason` for `admission_denied`. `message` is the error's declared summary, a fixed sentence with no values. `fields` holds the path of each refused field, never a value. The paths are those of the body or query, or of the action's input when the route's `input` builds it.
+
+Each error is declared once, with its `code`, status and summary. These are all that a route can answer:
+
+| Errors of                   | Declared in                                                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any request                 | `gateErrors`, `actionErrors` and `httpErrors` of the gateway                                                                                      |
+| A route that runs an action | `action.errors` of the route, from [`defineErrors`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#add-an-action) |
+
+- `401` comes with `WWW-Authenticate: Bearer`, and `405` with `Allow`.
+- The answer to an unexpected error is `internal_error`, also when an action returns a code that it does not declare. The cause goes to `onError` only.
+
+Every answer has `Threshold-Request-Id`, made by the server, and `Cache-Control: no-store`. An admitted request has one `Threshold-Notice` header for each notice, as `<code>; severity=<severity>[; at=<time>]`, with the code percent-encoded.
+
+`HEAD` runs the `GET` of the same path, with its key, and answers without the body. A trailing slash makes another path, so `/threshold/v1/roles/` is `404`.
+
+### When an answer is lost
+
+A request can succeed while its answer is lost, for example when the connection drops. Repeating it does not give these two answers again:
+
+- `POST /threshold/v1/keys` (`keys.create`): the secret of the new key is in that answer only. List the keys, revoke the one that nobody holds and create another.
+- `POST /threshold/v1/keys/revoke` with `takeOver` (`keys.revoke`): the key is revoked and its scopes belong to the instance owner, but a repeated call answers with an empty list.
 
 ## Tests
 

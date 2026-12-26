@@ -45,6 +45,7 @@ jobs:
               postgres-testkit) echo 8d6e63 ;;
               utilities) echo 808080 ;;
               server) echo 6a1b9a ;;
+              setup) echo 4527a0 ;;
               tsconfig) echo 2c3e50 ;;
               docs) echo 00b4d8 ;;
               ci) echo ff8c00 ;;

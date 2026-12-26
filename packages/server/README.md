@@ -9,17 +9,25 @@ The server side of one Threshold instance. This package is responsible for:
 
 It leaves the rest to others:
 
+- [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md): preparing a PostgreSQL database for an instance.
 - [`gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): what your app is made of, and who may run a request.
 - [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
 - [`postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): connections, transactions and migrations.
 
-It does not listen on a port yet, and it migrates nothing.
+It does not listen on a port yet. Starting an instance migrates nothing: [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
 
 ## Start an instance
 
-Three steps: settings, secrets, instance. Before that, the database must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner).
+Three steps: settings, secrets, instance. Before that, the database must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner). The [setup](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does both, which in this repository is `vp run setup`.
+
+The package is not published to npm yet, so run the example from a checkout: after that setup, save it as `apps/backend/src/example.ts` and run it from the root with the settings and the owner's key:
+
+```sh
+cd apps/backend
+vpx --env-file=../../.env src/example.ts "$(cat ../../owner.key)"
+```
 
 ```ts
 import { catalogCommands } from "@thresholdkit/engine";

@@ -1,6 +1,6 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
-import type { Nullable, UnionOf } from "@thresholdkit/utilities";
 
+import { type Nullable, type UnionOf, unique } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 // Null for a value that is not percent-encoded correctly.
@@ -79,7 +79,7 @@ const partsSchema = z.object({
 // A repeated parameter becomes a list, which no parameter accepts.
 const toQuery = (parameters: URLSearchParams) =>
   Object.fromEntries(
-    [...new Set(parameters.keys())].map((name) => {
+    unique(parameters.keys()).map((name) => {
       const values = parameters.getAll(name);
 
       return [name, values.length === 1 ? values[0] : values];

@@ -1,0 +1,54 @@
+{
+  "name": "@thresholdkit/setup",
+  "version": "0.1.0-alpha.13",
+  "private": true,
+  "description": "Threshold setup: prepares a PostgreSQL database for an instance, as a command or from code.",
+  "keywords": [
+    "entitlements",
+    "postgres",
+    "setup",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/setup#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/setup"
+  },
+  "bin": {
+    "threshold-setup": "./dist/bin.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "catalog:",
+    "@thresholdkit/gateway": "workspace:*",
+    "@thresholdkit/postgres": "workspace:*",
+    "@thresholdkit/server": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*",
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@thresholdkit/postgres-testkit": "workspace:*"
+  }
+}

@@ -9,6 +9,7 @@ allowBuilds:
   ssh2: false
 
 catalog:
+  "@inquirer/prompts": ^10.0.2
   "@testcontainers/postgresql": 12.2.3
   "@types/node": ^26.6.11
   "@types/pg": ^8.23.1

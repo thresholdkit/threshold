@@ -7,15 +7,15 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
-    "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/server": "workspace:*",
-    "kysely": "catalog:",
+    "@thresholdkit/setup": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@thresholdkit/engine": "workspace:*",
+    "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/postgres-testkit": "workspace:*",
-    "@thresholdkit/utilities": "workspace:*"
+    "kysely": "catalog:"
   }
 }

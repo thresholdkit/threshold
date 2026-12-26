@@ -2,20 +2,31 @@
 
 The open backend app. It declares its composition, its tenancy and the migration tracks it runs. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
 
-This app is private: it is never published to npm, and it does not start a server yet.
+This app is private: it is never published to npm, and it does not start a server yet. Its [setup](#set-up-the-database) prepares a database for it.
 
 ## What it does
 
 - `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineComposition` refuses a combination that does not fit.
 - With no modules, the composition has no `routes`. The [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet) has those on keys, roles, role bindings and ownership. [`createApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#serve-the-routes) makes the HTTP app that serves them, and nothing listens on a port yet.
 - `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
-- `src/tracks.ts` builds the migration tracks in the order they run: the engine's, the gateway's, then the track of each module in `modules`.
+- `src/setup.ts` runs [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) for this composition. The command of that package, `threshold-setup`, has the composition of this app written out in `packages/setup/src/bin.ts`: change the two together.
 
 ## How to
 
+### Set up the database
+
+You need a running PostgreSQL, 15 or later, and the login of an administrator that may create logins and databases. From the root of the repository:
+
+```sh
+vp install
+vp run setup
+```
+
+It asks what it needs, creates the logins and the database, writes the settings to `.env` and the key of the first owner to `owner.key`, both in the root of the repository and ignored by Git. The README of [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) says what it asks, how it runs without a terminal and what it gives each login.
+
 ### Run a request
 
-Migrate the database with `tracks`, and make the [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner). Then [start the instance](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) once, with `composition`:
+To run a request in your own process and without HTTP, on a database that is [set up](#set-up-the-database), [start the instance](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) once, with `composition`:
 
 ```ts
 const threshold = createThreshold({ composition, config, onPoolError, secrets });
@@ -29,15 +40,13 @@ const answer = await threshold.run({
 });
 ```
 
-Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), and migrate and make the first owner with the owner's.
-
 `threshold.act` runs a gateway action, such as `composition.access.keys.create.name`, and `threshold.apply` applies migrations. An apply starts when its first message is read. Read all of them: stopping early rolls back the apply, unless it has passed its last authorization check, after which it commits. `threshold.close` ends the connections.
 
 ### Add a module to the composition
 
 1. Declare the module with `defineModule` from `@thresholdkit/gateway`.
 2. Add it to `modules` in `src/composition.ts`. Its scope kinds must all exist in the structure. The app's structure is `instanceOnly`, so a module may use only the instance scope until the structure changes.
-3. If the module has a `track`, it runs with the others: `tracksOf` in `src/tracks.ts` adds it after the built-in tracks. A migration name is a ledger id, so never rename an applied migration: databases then treat it as unapplied.
+3. If the module has a `track`, it runs with the others: `composition.tracks` has it after the built-in tracks. A migration name is a ledger id, so never rename an applied migration: databases then treat it as unapplied.
 
 ## Tests
 
@@ -60,15 +69,15 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 ```
 apps/backend/
 ├── src/
+│   ├── setup.ts                              # the setup entry of the process
 │   ├── composition.ts                        # the composition: modules, structure and tenancy
 │   ├── tenancy.ts                            # the tenancy declaration
 │   ├── tenancy.test.ts                       # a call keeps the app's null tenant
-│   ├── tracks.ts                             # the migration tracks, in run order
-│   ├── tracks.test.ts                        # the track order and the module tracks
 │   ├── door.integration.test.ts              # integration tests: keys, ownership and apply through the instance
 │   ├── documentedRights.integration.test.ts  # integration test: the rights that the gateway's README lists are enough
 │   ├── http.integration.test.ts              # integration tests: the HTTP routes with a real key
 │   ├── engineRuntime.integration.test.ts     # integration tests: the tracks and the engine against PostgreSQL
+│   ├── database.testUtils.ts                 # a migrated database with its first owner and a server's login
 │   └── runtime.testUtils.ts                  # the apply request, the pool and the instance of the integration tests
 ├── package.json
 └── vite.config.ts
@@ -84,6 +93,7 @@ apps/backend/
 - [`@thresholdkit/engine`](https://github.com/thresholdkit/threshold/blob/main/packages/engine/README.md)
 - [`@thresholdkit/postgres`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md)
 - [`@thresholdkit/server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md)
+- [`@thresholdkit/setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md)
 - [`@thresholdkit/postgres-testkit`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres-testkit/README.md)
 
 ## License

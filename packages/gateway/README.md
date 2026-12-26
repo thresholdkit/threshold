@@ -50,7 +50,7 @@ export const app = defineComposition({
 });
 ```
 
-`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with two more members: [`access`](#the-outlet), the gateway's own actions, and `routes`, the routes of every module under their full paths.
+`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with three more members: [`access`](#the-outlet), the gateway's own actions, `routes`, the routes of every module under their full paths, and `tracks`, the migration tracks of the engine, the gateway and the modules in the order they run.
 
 ### Add an action
 
@@ -817,6 +817,8 @@ Here `open`, `rename` and `writeFile` come from `node:fs/promises`, `dirname` fr
 | failure `root_key_output_missing` | there is no owner, no `seedKeyHash` and `deliver` is null            |
 | failure `seed_key_inactive`       | the key with `seedKeyHash` was revoked, has expired or has an expiry |
 
+The three outcomes are the values of `bootstrapOutcomes`, such as `bootstrapOutcomes.minted`.
+
 Any number of processes may call it at once: one makes the owner, and the others get `already_bootstrapped`.
 
 - **A new key:** `deliver` is called once, with the only copy of the key, before the transaction commits. It must not log it. `deliver` must return only once the key is stored durably, because after the commit no other copy exists and the next start does not make a new one. If it throws, nothing is stored and the error is thrown on. If the commit fails after `deliver`, the key may or may not have been stored: the reply to a commit can be lost. Keep the delivered key until you have tried it, or until the next start answers: `already_bootstrapped` leaves it in place, and `minted` delivers a new one.
@@ -861,23 +863,15 @@ Row level security does not apply to the owner of a table, to a superuser or to 
 - **The owner of the tables** migrates with `prepareStorage`, and runs `bootstrapOwner` and `recoverOwner`.
 - **The server's login** serves requests: `defineDoor`, its actions and `createScopeRoles`.
 
-The server's login needs these rights on the `gateway` schema. Here `threshold_owner` owns the tables and `threshold_server` is the server's login:
+The server's login needs these rights, and no more. Here `threshold_owner` owns the tables and `threshold_server` is the server's login:
 
 ```sql
-grant usage on schema gateway to threshold_server;
-grant select, insert, update, delete on all tables in schema gateway to threshold_server;
-alter default privileges for role threshold_owner in schema gateway
-  grant select, insert, update, delete on tables to threshold_server;
-```
-
-It needs rights on the `engine` schema and on your own schemas too. A server that runs `prepareStorage` in `check` mode with its own login also reads the migration ledger:
-
-```sql
-grant usage on schema threshold_migrations to threshold_server;
+grant usage on schema gateway, engine, threshold_migrations to threshold_server;
+grant select, insert, update, delete on all tables in schema gateway, engine to threshold_server;
 grant select on all tables in schema threshold_migrations to threshold_server;
-alter default privileges for role threshold_owner in schema threshold_migrations
-  grant select on tables to threshold_server;
 ```
+
+The rights on `threshold_migrations`, the migration ledger, are for a server that runs `prepareStorage` in `check` mode with its own login. Grant rights on your own schemas too. A grant covers the tables that exist, so run these again after a migration that adds one. [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does all of this, and takes the schemas from the tracks of your composition.
 
 The package exports no way to name rows, so your server reads the gateway tables through its functions and not through queries of its own.
 

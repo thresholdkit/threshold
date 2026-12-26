@@ -17,6 +17,7 @@ What works today:
 - The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
 - A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
+- The Community Edition [sets up its database](apps/backend#set-up-the-database) with `vp run setup`: the logins, the database, the rights of the server's login and the first owner.
 - The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, and applies migrations as a stream of JSON lines.
 
 What does not work yet:
@@ -29,12 +30,13 @@ What does not work yet:
 
 ## How the packages fit together
 
-An app declares its shape with `gateway` and starts it with `server`. Each package below uses only packages further down the list.
+An app declares its shape with `gateway`, prepares its database with `setup` and starts with `server`. Each package below uses only packages further down the list.
 
-1. [`server`](packages/server#readme) reads settings and secrets, wires one instance, and serves its routes.
-2. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
-3. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
-4. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
+1. [`setup`](packages/setup#readme) prepares a PostgreSQL database for an app's composition.
+2. [`server`](packages/server#readme) reads settings and secrets, wires one instance, and serves its routes.
+3. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
+4. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
+5. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
 
 ## Packages
 
@@ -48,6 +50,7 @@ An app declares its shape with `gateway` and starts it with `server`. Each packa
 | [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks, tenant transactions and row level security     | AGPL-3.0-only |
 | [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
 | [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance and serves its routes. Not published yet                                | AGPL-3.0-only |
+| [`@thresholdkit/setup`](packages/setup#readme)                                                       | Prepares a PostgreSQL database for an instance. Not published yet                           | AGPL-3.0-only |
 | [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                                          | MIT           |
 | [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                                | MIT           |
 
@@ -75,12 +78,12 @@ Still to come, with no order or date promised:
 
 ## Repository layout
 
-| Path        | Contents                                                                |
-| ----------- | ----------------------------------------------------------------------- |
-| `apps/`     | Apps built from the packages. Never published to npm                    |
-| `packages/` | Libraries under `@thresholdkit/*`, published to npm except `server`     |
-| `tools/`    | Scripts for code generation, releases and test runs                     |
-| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md) |
+| Path        | Contents                                                                        |
+| ----------- | ------------------------------------------------------------------------------- |
+| `apps/`     | Apps built from the packages. Never published to npm                            |
+| `packages/` | Libraries under `@thresholdkit/*`, published to npm except `server` and `setup` |
+| `tools/`    | Scripts for code generation, releases and test runs                             |
+| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md)         |
 
 ## Development
 
@@ -104,4 +107,4 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 
 ## License
 
-The server-side packages (`engine`, `gateway`, `postgres` and `server`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+The server-side packages (`engine`, `gateway`, `postgres`, `server` and `setup`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.

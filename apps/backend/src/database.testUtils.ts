@@ -1,13 +1,13 @@
-// A migrated database with a first owner, and the login of a server on it.
-import { ENGINE_SCHEMA } from "@thresholdkit/engine";
-import { bootstrapOwner, GATEWAY_SCHEMA } from "@thresholdkit/gateway";
-import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
+// A login for a server, and a database that the setup prepared for it.
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { setupInstance } from "@thresholdkit/setup";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { assert } from "vite-plus/test";
 
-import { tenancy } from "./tenancy";
-import { tracks } from "./tracks";
+import { composition } from "./composition";
 
 type ActivityTable = { usename: string; wait_event_type: string | null; xact_start: Date | null };
 
@@ -21,37 +21,32 @@ export const transactionsOf = async ({ db, user }: { db: TestDatabase["db"]; use
     .where("xact_start", "is not", null)
     .execute();
 
+// It has no right on any table, and is dropped after the fixtures that use it are done, so they close what they open.
+const itWithServerLogin = itWithDatabase.extend<{ serverLogin: TestDatabase["connection"] }>({
+  serverLogin: async ({ database }, use) =>
+    withServerLogin({ database, schemas: [], work: async ({ connection }) => use(connection) })
+});
+
 export type Instance = { connection: TestDatabase["connection"]; ownerKey: string };
 
-// The login is dropped after the fixtures that use it are done, so they close what they open first.
-export const itWithOwnedInstance = itWithDatabase.extend<{ instance: Instance }>({
-  instance: async ({ database }, use) => {
-    const prepared = await prepareStorage({
-      components: tracks,
-      db: database.db,
-      mode: reconcileModes.apply,
-      scoping: tenancy.scoping
-    });
+export const itWithOwnedInstance = itWithServerLogin.extend<{ instance: Instance }>({
+  instance: async ({ database, serverLogin }, use) => {
+    const directory = await mkdtemp(join(tmpdir(), "instance-"));
+    const keyFile = join(directory, "owner.key");
 
-    assert(prepared.ok);
+    try {
+      const result = await setupInstance({
+        composition,
+        db: database.db,
+        keyFile,
+        report: () => undefined,
+        serverLogin: serverLogin.user
+      });
 
-    await withServerLogin({
-      database,
-      schemas: [ENGINE_SCHEMA, GATEWAY_SCHEMA],
-      work: async ({ connection }) => {
-        const delivered: string[] = [];
-        await bootstrapOwner({
-          db: database.db,
-          deliver: async (key) => {
-            delivered.push(key);
-          },
-          seedKeyHash: null
-        });
-        const [ownerKey] = delivered;
-
-        assert(ownerKey);
-        await use({ connection, ownerKey });
-      }
-    });
+      assert(result.ok);
+      await use({ connection: serverLogin, ownerKey: await readFile(keyFile, "utf8") });
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
   }
 });

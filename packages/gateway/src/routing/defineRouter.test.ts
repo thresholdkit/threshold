@@ -24,7 +24,7 @@ it("adds nothing to a router when the result of a call is dropped", () => {
 
 it("prefixes the routes of a group with its path, through nested groups", () => {
   const router = defineRouter((router) =>
-    router.group("/:boardId", (board) =>
+    router.group("/:boardId", { target: { kind: "board", param: "boardId" } }, (board) =>
       board.post("/", pageActions.create).group("/pages", (pages) => pages.get("/all", pageActions.list, { query }))
     )
   );
@@ -33,7 +33,7 @@ it("prefixes the routes of a group with its path, through nested groups", () => 
 });
 
 const collectedQuery = (route: RouteDefinition | undefined) => {
-  if (!(route?.query instanceof z.ZodType)) {
+  if (!(route?.query instanceof z.ZodObject)) {
     throw new TypeError("The route has no query.");
   }
 
@@ -72,6 +72,98 @@ it("joins the queries of two nested groups", () => {
   expect(query.safeParse({ draftId: "d" }).success).toBe(false);
 });
 
+const draftQuery = z.object({ draftId: z.string() });
+const pageQuery = z.object({ page: z.coerce.number() });
+const refusal = "refused";
+
+it.each([
+  {
+    group: draftQuery.refine(({ draftId }) => draftId !== refusal, "group"),
+    own: pageQuery,
+    refused: { draftId: refusal, page: "1" },
+    side: "the group's"
+  },
+  {
+    group: draftQuery,
+    own: pageQuery.refine(({ page }) => page !== 0, "own"),
+    refused: { draftId: "d", page: "0" },
+    side: "the route's own"
+  },
+  {
+    group: draftQuery.refine(async ({ draftId }) => draftId !== refusal, "group"),
+    own: pageQuery,
+    refused: { draftId: refusal, page: "1" },
+    side: "the group's async"
+  },
+  {
+    group: draftQuery,
+    own: pageQuery.refine(async ({ page }) => page !== 0, "own"),
+    refused: { draftId: "d", page: "0" },
+    side: "the route's own async"
+  }
+])("keeps $side refinement of a joined query", async ({ group, own, refused }) => {
+  const { routes } = defineRouter((router) =>
+    router.group("/:boardId", { query: group }, (board) =>
+      board.get("/pages", pageActions.list, { input: ({ query }) => ({ page: query.page }), query: own })
+    )
+  );
+  const query = collectedQuery(routes[0]);
+
+  await expect(z.safeParseAsync(query, { draftId: "d", page: "1" })).resolves.toMatchObject({ success: true });
+  await expect(z.safeParseAsync(query, refused)).resolves.toMatchObject({ success: false });
+});
+
+it("reports the refinement of each side of a joined query", async () => {
+  const { routes } = defineRouter((router) =>
+    router.group("/:boardId", { query: draftQuery.refine(() => false, "group") }, (board) =>
+      board.get("/pages", pageActions.list, {
+        input: ({ query }) => ({ page: query.page }),
+        query: pageQuery.refine(() => false, "own")
+      })
+    )
+  );
+  const parsed = await z.safeParseAsync(collectedQuery(routes[0]), { draftId: "d", page: "1" });
+
+  expect(parsed.error?.issues.map(({ message }) => message)).toStrictEqual(["group", "own"]);
+});
+
+it("keeps the refinement of every level of groups", async () => {
+  const { routes } = defineRouter((router) =>
+    router.group("/:boardId", { query: draftQuery.refine(() => false, "outer") }, (board) =>
+      board.group("/drafts", { query: z.object({ view: z.string() }).refine(async () => false, "inner") }, (drafts) =>
+        drafts.get("/pages", pageActions.list, {
+          input: ({ query }) => ({ page: query.page }),
+          query: pageQuery.refine(() => false, "own")
+        })
+      )
+    )
+  );
+  const parsed = await z.safeParseAsync(collectedQuery(routes[0]), { draftId: "d", page: "1", view: "v" });
+
+  // The async one answers last.
+  expect(parsed.error?.issues.map(({ message }) => message).toSorted()).toStrictEqual(["inner", "outer", "own"]);
+});
+
+it.each([
+  { group: z.strictObject(draftQuery.shape), own: z.strictObject(pageQuery.shape), success: false },
+  { group: z.strictObject(draftQuery.shape), own: pageQuery, success: false },
+  { group: draftQuery, own: z.strictObject(pageQuery.shape), success: false },
+  { group: draftQuery, own: pageQuery, success: true },
+  { group: z.strictObject(draftQuery.shape), own: z.looseObject(pageQuery.shape), success: false },
+  { group: draftQuery.catchall(z.string()), own: z.strictObject(pageQuery.shape), success: false },
+  { group: draftQuery.catchall(z.string()), own: pageQuery, success: false },
+  { group: draftQuery, own: pageQuery.catchall(z.string()), success: false }
+])("refuses a param that neither query declares when either is strict", ({ group, own, success }) => {
+  const { routes } = defineRouter((router) =>
+    router.group("/:boardId", { query: group }, (board) =>
+      board.get("/pages", pageActions.list, { input: ({ query }) => ({ page: query.page }), query: own })
+    )
+  );
+  const extra = { draftId: "d", other: ["x"], page: "1" };
+
+  expect(z.safeParse(collectedQuery(routes[0]), extra).success).toBe(success);
+});
+
 it("gives the target of a group to the routes of the groups inside it", () => {
   const target = { kind: "board", param: "boardId" } as const;
   const { routes } = defineRouter((router) =>
@@ -89,7 +181,7 @@ it("keeps the target of a route, or of a nearer group, over the target of a grou
       board
         .post("/", pageActions.create, { target: { kind: "workspace", param: "boardId" } })
         .group("/pages/:pageId", { target: { kind: "page", param: "pageId" } }, (page) =>
-          page.post("/", pageActions.create)
+          page.post("/", pageActions.create, { input: ({ params }) => ({ name: params.boardId }) })
         )
     )
   );

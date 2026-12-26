@@ -17,7 +17,7 @@ const examplesOf = (schema: z.core.$ZodType): readonly unknown[] => {
 const ignore = () => {};
 
 // Why a schema refuses an example. A request's example is parsed, and an answer's is encoded, which checks it as what
-// comes out of the schema. Two cases cannot be checked and pass: an async step, since this runs while the app loads, and
+// comes out of the schema. Two cases cannot be checked and pass: an async step, since the check is synchronous, and
 // in an answer a one-way transform, which cannot be run backwards.
 const refusalsOf = ({ example, schema, side }: Example): readonly { message: string; path: PropertyKey[] }[] => {
   try {

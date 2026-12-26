@@ -62,25 +62,30 @@ export const empty = defineModule({
 });
 
 expectTypeOf<ReturnType<NonNullable<typeof router.names>>>().toEqualTypeOf<"pages.create" | "pages.list">();
+// The router knows the kinds of its targets, also when a chain is returned as it is.
+expectTypeOf<ReturnType<NonNullable<typeof router.kinds>>>().toEqualTypeOf<"board" | "page">();
 
 const boardQueries = defineRouter((router) =>
-  router.group("/:boardId", { query: z.object({ page: z.coerce.number() }) }, (board) =>
-    board
-      // The shared query is the action's input, so it goes to the action as it is.
-      .get("/", pageActions.list)
-      .group("/pages", { query: z.object({ view: z.string() }) }, (pages) =>
-        pages.get("/:pageId", pageActions.list, {
-          input: ({ params, query }) => {
-            expectTypeOf(params).toEqualTypeOf<Record<"boardId", string> & Record<"pageId", string>>();
-            expectTypeOf(query.page).toEqualTypeOf<number>();
-            expectTypeOf(query.view).toEqualTypeOf<string>();
-            expectTypeOf(query.draftId).toEqualTypeOf<string>();
+  router.group(
+    "/:boardId",
+    { query: z.object({ page: z.coerce.number() }), target: { kind: "board", param: "boardId" } },
+    (board) =>
+      board
+        // The shared query is the action's input, so it goes to the action as it is.
+        .get("/", pageActions.list)
+        .group("/pages", { query: z.object({ view: z.string() }) }, (pages) =>
+          pages.get("/:pageId", pageActions.list, {
+            input: ({ params, query }) => {
+              expectTypeOf(params).toEqualTypeOf<Record<"boardId", string> & Record<"pageId", string>>();
+              expectTypeOf(query.page).toEqualTypeOf<number>();
+              expectTypeOf(query.view).toEqualTypeOf<string>();
+              expectTypeOf(query.draftId).toEqualTypeOf<string>();
 
-            return { page: query.page };
-          },
-          query: z.object({ draftId: z.string() })
-        })
-      )
+              return { page: query.page };
+            },
+            query: z.object({ draftId: z.string() })
+          })
+        )
   )
 );
 
@@ -92,3 +97,23 @@ defineRouter((router) =>
     board.group("/pages", { target: { kind: "board", param: "boardId" } }, (all) => all)
   )
 );
+
+// A param is taken by the target of its route or of a group, or by `input`. Routes may share a name at one place, and a
+// fixed segment may stand beside a param.
+defineRouter((router) =>
+  router
+    .get("/new-1/b2", pageActions.list, { query })
+    .get("/:pageId", pageActions.list, { input: () => ({ page: 1 }) })
+    .post("/:pageId/cards/:cardId", pageActions.create, { input: () => ({ name: "x" }) })
+    .group("/:pageId", { target: { kind: "page", param: "pageId" } }, (page) =>
+      page.post("/", pageActions.create).group("/copies", (copies) => copies.post("/", pageActions.create))
+    )
+);
+
+// What is not written as a literal cannot be checked here.
+declare const somePath: `/${string}`;
+declare const someName: string;
+
+defineRouter((router) => router.get(somePath, pageActions.list, { query }));
+defineModule({ name: someName, scopeKinds: ["instance"] });
+defineModule({ name: "Pages-2_b", scopeKinds: ["instance"] });

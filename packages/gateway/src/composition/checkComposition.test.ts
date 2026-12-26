@@ -6,8 +6,7 @@ import { z } from "zod";
 import { ruleErrors } from "../authorization/rules";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { type ActionError, failureStatuses } from "../errors/defineErrors";
-import { apiVersions } from "../routing/composedRoutes";
-import { type CollectedRouter, defineRouter } from "../routing/defineRouter";
+import { defineRouter } from "../routing/defineRouter";
 import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
@@ -40,13 +39,6 @@ const moduleOf = (name: string) => {
     scopeKinds: ["instance"]
   });
 };
-
-// A route of `actions.list` as a router holds it, so that a test can break what the types would refuse.
-const listRoute = { action: actions.list, method: "GET", path: "/" } as const;
-
-// A module that no type has checked, as a cast or a spread copy can make one.
-const unchecked = (router: CollectedRouter) =>
-  ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies Module;
 
 const problemsOf = (module: Module) => checkComposition({ modules: [module], scopeKinds: ["instance"] });
 
@@ -110,33 +102,6 @@ describe("checkComposition", () => {
     ]);
   });
 
-  it("reports a route listed twice", () => {
-    const route = { ...listRoute, input: () => ({ page: 1 }) };
-
-    expect(problemsOf(unchecked({ groups: [], routes: [route, route] }))).toStrictEqual([
-      `more than one route is declared for "GET /${apiVersions[0]}/a"`
-    ]);
-  });
-
-  it("reports two names for the param at one place, and accepts a fixed segment beside a param", () => {
-    const input = () => ({ page: 1 });
-    const module = defineModule({
-      actions,
-      name: "a",
-      router: defineRouter((router) =>
-        router
-          .get("/new", actions.list, { input })
-          .get("/:pageId", actions.list, { input })
-          .get("/:id/cards", actions.list, { input })
-      ),
-      scopeKinds: ["instance"]
-    });
-
-    expect(problemsOf(module)).toStrictEqual([
-      `the params ":pageId" and ":id" are at one place, after "/${apiVersions[0]}/a"`
-    ]);
-  });
-
   it("reports a permission that is built in", () => {
     const module = defineModule({
       name: "a",
@@ -182,6 +147,17 @@ describe("checkComposition", () => {
       'module name "keys" is reserved for the gateway'
     ]);
   });
+
+  it.each(["catalog/ledger", "roles/:x", "*", ""])(
+    'reports a module name that is not one plain path segment, "%s"',
+    (name) => {
+      const module = { name, scopeKinds: ["instance"] } as const satisfies Module;
+
+      expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
+        `module name "${name}" is not one plain path segment`
+      ]);
+    }
+  );
 
   it("reports an action whose prefix is reserved for the gateway", () => {
     const own = defineActions({ actions: { list: listPages }, commands: createCommands("keys", ["list"]) });

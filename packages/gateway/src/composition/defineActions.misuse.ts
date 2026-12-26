@@ -6,7 +6,7 @@ import { defineRouter } from "../routing/defineRouter";
 import { createWorkspace, listPages } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
-import { defineThresholdModule } from "./defineThresholdModule";
+import { defineModule } from "./defineModule";
 
 const pageCommands = createCommands("pages", ["create", "list"]);
 
@@ -49,8 +49,8 @@ const router = defineRouter((router) =>
 );
 
 // @ts-expect-error no field of the module declares "pages:archive"
-defineThresholdModule({ actions: archiving, name: "pages", router, scopeKinds: ["instance"] });
-defineThresholdModule({
+defineModule({ actions: archiving, name: "pages", router, scopeKinds: ["instance"] });
+defineModule({
   // @ts-expect-error the module declares another permission
   actions: archiving,
   name: "pages",
@@ -58,7 +58,7 @@ defineThresholdModule({
   router,
   scopeKinds: ["instance"]
 });
-defineThresholdModule({
+defineModule({
   // @ts-expect-error no field of the module declares "pages:archive", with the set written in place
   actions: defineActions({
     actions: { create: archive, list: listPages },
@@ -74,4 +74,4 @@ const reserved = defineActions({ actions: { list: listPages }, commands: createC
 const reservedRouter = defineRouter((router) => router.get("/", reserved.list, { query: pageQuery }));
 
 // @ts-expect-error a reserved action prefix
-defineThresholdModule({ actions: reserved, name: "pages", router: reservedRouter, scopeKinds: ["instance"] });
+defineModule({ actions: reserved, name: "pages", router: reservedRouter, scopeKinds: ["instance"] });

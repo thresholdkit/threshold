@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { createWorkspace, listPages } from "../composition/composition.testUtils";
 import { defineActions } from "../composition/defineActions";
-import { type ThresholdModule, defineThresholdModule } from "../composition/defineThresholdModule";
+import { type Module, defineModule } from "../composition/defineModule";
 import { routingProblems } from "./checkRoutes";
 import { apiVersions } from "./composedRoutes";
 import { type CollectedRouter, defineRouter, successStatuses } from "./defineRouter";
@@ -17,7 +17,7 @@ const listRoute = { action: actions.list, method: "GET", path: "/" } as const;
 
 // A module that no type has checked, as a cast or a spread copy can make one.
 const unchecked = (router: CollectedRouter) =>
-  ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies ThresholdModule;
+  ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies Module;
 
 describe("routingProblems", () => {
   it("reports an action without a route", () => {
@@ -52,7 +52,7 @@ describe("routingProblems", () => {
 
   it("reports a GET of an action that does more than read", () => {
     const own = defineActions({ actions: { create: createWorkspace }, commands: createCommands("a", ["create"]) });
-    const module = defineThresholdModule({
+    const module = defineModule({
       actions: own,
       name: "a",
       permissions: { "workspaces:create": ["instance"] },
@@ -100,7 +100,7 @@ describe("routingProblems", () => {
   });
 
   it("reports a path param that neither the target nor the input takes", () => {
-    const module = defineThresholdModule({
+    const module = defineModule({
       actions,
       name: "a",
       router: defineRouter((router) =>
@@ -121,7 +121,7 @@ describe("routingProblems", () => {
     { kind: "board", problem: 'which module "a" does not list' },
     { kind: "instance", problem: "which has no id" }
   ])("reports a target of kind $kind", ({ kind, problem }) => {
-    const module = defineThresholdModule({
+    const module = defineModule({
       actions,
       name: "a",
       router: defineRouter((router) =>
@@ -136,7 +136,7 @@ describe("routingProblems", () => {
   });
 
   it("reports a param that a path names twice, also through a group", () => {
-    const module = defineThresholdModule({
+    const module = defineModule({
       actions,
       name: "a",
       router: defineRouter((router) =>

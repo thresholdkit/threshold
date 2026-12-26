@@ -10,7 +10,7 @@ import { checkComposition } from "./checkComposition";
 import { createWorkspace, listPages, ownerStore, workspaceModule } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
-import { type ThresholdModule, defineThresholdModule } from "./defineThresholdModule";
+import { type Module, defineModule } from "./defineModule";
 
 const FIXTURE_SCHEMA = "a";
 
@@ -31,7 +31,7 @@ const shared = {
 const moduleOf = (name: string) => {
   const own = defineActions({ actions: { list: listPages }, commands: createCommands(name, ["list"]) });
 
-  return defineThresholdModule({
+  return defineModule({
     actions: own,
     name,
     router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
@@ -44,9 +44,9 @@ const listRoute = { action: actions.list, method: "GET", path: "/" } as const;
 
 // A module that no type has checked, as a cast or a spread copy can make one.
 const unchecked = (router: CollectedRouter) =>
-  ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies ThresholdModule;
+  ({ actions, name: "a", router, scopeKinds: ["instance"] }) as const satisfies Module;
 
-const problemsOf = (module: ThresholdModule) => checkComposition({ modules: [module], scopeKinds: ["instance"] });
+const problemsOf = (module: Module) => checkComposition({ modules: [module], scopeKinds: ["instance"] });
 
 describe("checkComposition", () => {
   it("accepts a valid composition", () => {
@@ -60,7 +60,7 @@ describe("checkComposition", () => {
   });
 
   it.each(["work:space", "work space", ""])("reports the scope kind %j, which no request can name", (kind) => {
-    const module = defineThresholdModule({ name: "a", owners: { [kind]: ownerStore }, scopeKinds: [kind] });
+    const module = defineModule({ name: "a", owners: { [kind]: ownerStore }, scopeKinds: [kind] });
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance", kind] })).toStrictEqual([
       `the structure has scope kind "${kind}", which no request can name`
@@ -68,7 +68,7 @@ describe("checkComposition", () => {
   });
 
   it("reports names two modules share", () => {
-    const modules = [defineThresholdModule({ ...shared, name: "a" }), defineThresholdModule({ ...shared, name: "b" })];
+    const modules = [defineModule({ ...shared, name: "a" }), defineModule({ ...shared, name: "b" })];
 
     expect(checkComposition({ modules, scopeKinds })).toStrictEqual([
       'more than one action is named "a.list"',
@@ -88,7 +88,7 @@ describe("checkComposition", () => {
       actions: { again: listPages, list: listPages },
       commands: { again: "a.list", list: "a.list" }
     });
-    const module = defineThresholdModule({
+    const module = defineModule({
       actions: own,
       name: "a",
       router: defineRouter((router) =>
@@ -101,7 +101,7 @@ describe("checkComposition", () => {
   });
 
   it("reports a module listed twice", () => {
-    const quota = defineThresholdModule({ name: "quota", scopeKinds: ["instance"] });
+    const quota = defineModule({ name: "quota", scopeKinds: ["instance"] });
 
     expect(checkComposition({ modules: [quota, quota], scopeKinds: ["instance"] })).toStrictEqual([
       'more than one module is named "quota"'
@@ -118,7 +118,7 @@ describe("checkComposition", () => {
 
   it("reports two names for the param at one place, and accepts a fixed segment beside a param", () => {
     const input = () => ({ page: 1 });
-    const module = defineThresholdModule({
+    const module = defineModule({
       actions,
       name: "a",
       router: defineRouter((router) =>
@@ -136,7 +136,7 @@ describe("checkComposition", () => {
   });
 
   it("reports a permission that is built in", () => {
-    const module = defineThresholdModule({
+    const module = defineModule({
       name: "a",
       permissions: { "keys:manage": ["instance"] },
       scopeKinds: ["instance"]
@@ -148,7 +148,7 @@ describe("checkComposition", () => {
   });
 
   it("reports a track that takes the gateway's name and schema", () => {
-    const module = defineThresholdModule({
+    const module = defineModule({
       name: "a",
       scopeKinds: ["instance"],
       track: { name: "gateway", provider, schema: GATEWAY_SCHEMA, tenancy: "instance" }
@@ -161,12 +161,12 @@ describe("checkComposition", () => {
   });
 
   it("reports a module that declares the owner of the instance, which the gateway owns", () => {
-    // defineThresholdModule refuses this at compile time, so the check is reached only by untyped callers.
+    // defineModule refuses this at compile time, so the check is reached only by untyped callers.
     const module = {
       name: "a",
       owners: { instance: ownerStore },
       scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
+    } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'a module declares the owner of scope kind "instance", which the gateway already owns'
@@ -174,7 +174,7 @@ describe("checkComposition", () => {
   });
 
   it("reports a module whose name is reserved for the gateway", () => {
-    const module = { name: "keys", scopeKinds: ["instance"] } as const satisfies ThresholdModule;
+    const module = { name: "keys", scopeKinds: ["instance"] } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'module name "keys" is reserved for the gateway'
@@ -188,7 +188,7 @@ describe("checkComposition", () => {
       name: "a",
       router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
+    } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'action "keys.list" uses a name reserved for the gateway'
@@ -205,7 +205,7 @@ describe("checkComposition", () => {
       name: "workspaces",
       router: defineRouter((router) => router.post("/", own.create)),
       scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
+    } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'action "workspaces.create" needs permission "workspaces:create", which module "workspaces" does not declare'
@@ -230,7 +230,7 @@ describe("checkComposition", () => {
       name: "constructor",
       router: defineRouter((router) => router.post("/", own.keys).get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
+    } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([]);
   });
@@ -245,7 +245,7 @@ describe("checkComposition", () => {
       name: "pages",
       router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
+    } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'action "pages.list" has a blank summary'
@@ -253,7 +253,7 @@ describe("checkComposition", () => {
   });
 
   it("reports a module scope kind that the structure does not have", () => {
-    const module = defineThresholdModule({ name: "regions", scopeKinds: ["instance", "region"] });
+    const module = defineModule({ name: "regions", scopeKinds: ["instance", "region"] });
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'module "regions" uses scope kind "region", which the structure does not have'
@@ -265,7 +265,7 @@ describe("checkComposition", () => {
       name: "x",
       owners: { workspace: ownerStore },
       scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
+    } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'module "x" declares the owner of scope kind "workspace", which is not one of its scope kinds'
@@ -277,7 +277,7 @@ describe("checkComposition", () => {
       name: "x",
       permissions: { "x:do": ["workspace"] },
       scopeKinds: ["instance"]
-    } as const satisfies ThresholdModule;
+    } as const satisfies Module;
 
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'permission "x:do" applies at scope kind "workspace", which module "x" does not list'

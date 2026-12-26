@@ -7,7 +7,7 @@ import type { DefinedModule } from "../composition/definedModule";
 
 import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineModule } from "../composition/defineModule";
 import { defineRouter } from "../routing/defineRouter";
 import { createPermissions } from "./createPermissions";
 
@@ -27,7 +27,7 @@ const actions = defineActions({
   commands: createCommands("pages", ["create"])
 });
 
-export const pages = defineThresholdModule({
+export const pages = defineModule({
   actions,
   name: "pages",
   permissions: { [pagePermissions.archive]: ["instance"], [pagePermissions.create]: ["instance"] },

@@ -1,7 +1,7 @@
 // Every case here must fail to compile. An unused directive fails `vp check`, so a check that stops refusing is noticed.
 import { z } from "zod";
 
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineModule } from "../composition/defineModule";
 import { defineRouter } from "./defineRouter";
 import { boardActions, pageActions } from "./defineRouter.testUtils";
 
@@ -131,10 +131,10 @@ const foreign = defineRouter((router) =>
 );
 
 // @ts-expect-error an action without a route
-defineThresholdModule({ actions: pageActions, name: "pages", router: unrouted, scopeKinds: ["instance"] });
+defineModule({ actions: pageActions, name: "pages", router: unrouted, scopeKinds: ["instance"] });
 // @ts-expect-error actions and no router
-defineThresholdModule({ actions: pageActions, name: "pages", scopeKinds: ["instance"] });
+defineModule({ actions: pageActions, name: "pages", scopeKinds: ["instance"] });
 // @ts-expect-error a call that is not chained adds no route
-defineThresholdModule({ actions: pageActions, name: "pages", router: dropped, scopeKinds: ["instance"] });
+defineModule({ actions: pageActions, name: "pages", router: dropped, scopeKinds: ["instance"] });
 // @ts-expect-error a route to another module's action
-defineThresholdModule({ actions: pageActions, name: "pages", router: foreign, scopeKinds: ["instance"] });
+defineModule({ actions: pageActions, name: "pages", router: foreign, scopeKinds: ["instance"] });

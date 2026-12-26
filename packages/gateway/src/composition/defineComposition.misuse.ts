@@ -24,8 +24,8 @@ import {
 import { defineAction } from "./defineAction";
 // Every case here must fail to compile. An unused directive fails `vp check`, so a check that stops refusing is noticed.
 import { defineActions } from "./defineActions";
-import { defineThresholdComposition } from "./defineThresholdComposition";
-import { defineThresholdModule } from "./defineThresholdModule";
+import { defineComposition } from "./defineComposition";
+import { defineModule } from "./defineModule";
 
 const pageQuery = z.object({ page: z.coerce.number() });
 
@@ -33,26 +33,26 @@ declare const db: Kysely<unknown>;
 declare const typedTx: Transaction<{ workspaces: { id: string } }>;
 
 // @ts-expect-error another tenant type
-defineThresholdComposition({ modules: [workspaceModule], structure: workspaces, tenancy: regionTenancy });
+defineComposition({ modules: [workspaceModule], structure: workspaces, tenancy: regionTenancy });
 // @ts-expect-error a tenant type with the same fields and another brand
-defineThresholdComposition({ modules: [workspaceModule], structure: workspaces, tenancy: lookalikeTenancy });
+defineComposition({ modules: [workspaceModule], structure: workspaces, tenancy: lookalikeTenancy });
 // @ts-expect-error a structure with tenants and a tenancy without
-defineThresholdComposition({ modules: [workspaceModule], structure: workspaces, tenancy: noTenancy });
+defineComposition({ modules: [workspaceModule], structure: workspaces, tenancy: noTenancy });
 // @ts-expect-error a structure without tenants and a tenancy with
-defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy: workspaceTenancy });
+defineComposition({ modules: [], structure: instanceOnly, tenancy: workspaceTenancy });
 // @ts-expect-error a module kind the structure does not have
-defineThresholdComposition({ modules: [workspaceModule], structure: instanceOnly, tenancy: noTenancy });
+defineComposition({ modules: [workspaceModule], structure: instanceOnly, tenancy: noTenancy });
 // @ts-expect-error one of two module kinds the structure does not have
-defineThresholdComposition({ modules: [regionModule], structure: workspaces, tenancy: workspaceTenancy });
+defineComposition({ modules: [regionModule], structure: workspaces, tenancy: workspaceTenancy });
 // @ts-expect-error nobody stores the workspace owner
-defineThresholdComposition({ modules: [quotaModule], structure: workspaces, tenancy: workspaceTenancy });
+defineComposition({ modules: [quotaModule], structure: workspaces, tenancy: workspaceTenancy });
 // @ts-expect-error nobody stores the region owner
-defineThresholdComposition({ modules: [workspaceModule], structure: regions, tenancy: regionTenancy });
+defineComposition({ modules: [workspaceModule], structure: regions, tenancy: regionTenancy });
 // @ts-expect-error nobody stores the region owner, beside a module without owners
-defineThresholdComposition({ modules: [workspaceModule, quotaModule], structure: regions, tenancy: regionTenancy });
-defineThresholdComposition({
+defineComposition({ modules: [workspaceModule, quotaModule], structure: regions, tenancy: regionTenancy });
+defineComposition({
   // @ts-expect-error nobody stores the workspace owner, with the module written in place
-  modules: [defineThresholdModule({ name: "w", scopeKinds: ["instance", "workspace"] })],
+  modules: [defineModule({ name: "w", scopeKinds: ["instance", "workspace"] })],
   structure: workspaces,
   tenancy: workspaceTenancy
 });
@@ -80,27 +80,27 @@ defineStructure({
 });
 
 // @ts-expect-error a reserved name
-defineThresholdModule({ name: "keys", scopeKinds: ["instance"] });
+defineModule({ name: "keys", scopeKinds: ["instance"] });
 const catalogActions = defineActions({ actions: { drop: listPages }, commands: createCommands("catalog", ["drop"]) });
 const catalogRouter = defineRouter((router) => router.get("/", catalogActions.drop, { query: pageQuery }));
 
 // @ts-expect-error a reserved action prefix
-defineThresholdModule({ actions: catalogActions, name: "x", router: catalogRouter, scopeKinds: ["instance"] });
-defineThresholdModule({
+defineModule({ actions: catalogActions, name: "x", router: catalogRouter, scopeKinds: ["instance"] });
+defineModule({
   name: "x",
   // @ts-expect-error a permission kind outside the module
   permissions: { "x:do": ["workspace"] },
   scopeKinds: ["instance"]
 });
 // @ts-expect-error an owned kind outside the module
-defineThresholdModule({ name: "x", owners: { workspace: ownerStore }, scopeKinds: ["instance"] });
+defineModule({ name: "x", owners: { workspace: ownerStore }, scopeKinds: ["instance"] });
 // @ts-expect-error the instance owner is built in
-defineThresholdModule({ name: "x", owners: { instance: ownerStore }, scopeKinds: ["instance"] });
+defineModule({ name: "x", owners: { instance: ownerStore }, scopeKinds: ["instance"] });
 const misspelledActions = defineActions({
   actions: { create: createWorkspace },
   commands: createCommands("x", ["create"])
 });
-defineThresholdModule({
+defineModule({
   // @ts-expect-error a policy permission the module misspells
   actions: misspelledActions,
   name: "x",
@@ -110,13 +110,13 @@ defineThresholdModule({
 });
 
 // A plain object has the module's shape but not its brand, so the composition refuses it.
-defineThresholdComposition({
+defineComposition({
   // @ts-expect-error a literal module with an otherwise valid shape
   modules: [{ name: "quota", scopeKinds: ["instance"] }],
   structure: instanceOnly,
   tenancy: noTenancy
 });
-defineThresholdComposition({
+defineComposition({
   // @ts-expect-error a literal module with a reserved name
   modules: [{ name: "keys", scopeKinds: ["instance"] }],
   structure: instanceOnly,

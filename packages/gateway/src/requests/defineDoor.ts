@@ -5,8 +5,8 @@ import { type ApplyMessage, applyRequestSchema } from "@thresholdkit/migration-p
 import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 import { match } from "ts-pattern";
 
-import type { Composition } from "../composition/defineThresholdComposition";
-import type { Notice } from "../composition/defineThresholdModule";
+import type { Composition } from "../composition/defineComposition";
+import type { Notice } from "../composition/defineModule";
 
 import { checkNewOwner } from "../access/checkNewOwner";
 import { defineComposedAuthorizer, toOwnerStores } from "../authorization/authorizer";

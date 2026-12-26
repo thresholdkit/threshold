@@ -4,7 +4,7 @@ import { describe, expect } from "vite-plus/test";
 
 import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaces } from "../composition/composition.testUtils";
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineModule } from "../composition/defineModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { createKey } from "../identity/keyFormat";
@@ -19,7 +19,7 @@ const openOperation = { ...operation, policy: { list: true } } as const;
 
 type Holder = "member" | "outsider" | "stranger" | "viewer";
 
-const pages = defineThresholdModule({
+const pages = defineModule({
   name: "pages",
   owners: {
     workspace: {

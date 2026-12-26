@@ -2,8 +2,8 @@ import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
-import { defineThresholdComposition } from "../composition/defineThresholdComposition";
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineComposition } from "../composition/defineComposition";
+import { defineModule } from "../composition/defineModule";
 import { apiVersions } from "./composedRoutes";
 import { defineRouter, type RouteDefinition } from "./defineRouter";
 import { pageActions } from "./defineRouter.testUtils";
@@ -102,7 +102,7 @@ it("keeps the target of a route, or of a nearer group, over the target of a grou
 
 it("lists every module's routes on the composition under the module's name, with their mapping", () => {
   const target = { kind: "workspace", param: "workspaceId" } as const;
-  const pages = defineThresholdModule({
+  const pages = defineModule({
     actions: pageActions,
     name: "pages",
     owners: { workspace: ownerStore },
@@ -112,7 +112,7 @@ it("lists every module's routes on the composition under the module's name, with
     scopeKinds: ["instance", "workspace"]
   });
 
-  const { routes } = defineThresholdComposition({
+  const { routes } = defineComposition({
     modules: [pages],
     structure: workspaces,
     tenancy: workspaceTenancy

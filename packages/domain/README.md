@@ -21,13 +21,13 @@ Sort migration names with the shared comparator, and use the typed error codes:
 ```ts
 import { applyErrorCodes, compareMigrationNames, MAX_KEY_LENGTH, type ApplyErrorCode } from "@thresholdkit/domain";
 
-const migrations = [{ name: "2026_add_seat_limit" }, { name: "2026_add_api_limit" }];
-
-const sorted = migrations.toSorted(compareMigrationNames);
-
 const code: ApplyErrorCode = applyErrorCodes.headMismatch;
 
-console.log(sorted.map(({ name }) => name));
+console.log(
+  [{ name: "2026_add_seat_limit" }, { name: "2026_add_api_limit" }]
+    .toSorted(compareMigrationNames)
+    .map(({ name }) => name)
+);
 console.log(code, MAX_KEY_LENGTH);
 ```
 

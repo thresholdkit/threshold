@@ -68,6 +68,7 @@ The goal is that every business scenario and its edge cases are covered, not tha
 ## Writing tests
 
 - Write literal expected values, not internal constants, so a changed constant fails the test.
+- No condition in `expect(...)` or in its matcher: write the expected value in the table of cases, or split the cases.
 - The exception is a database schema name: use its constant, in tests too. One test per schema writes the name out, so an accidental rename fails there: `engineTrack.test.ts` for `ENGINE_SCHEMA`, `gatewayTrack.test.ts` for `GATEWAY_SCHEMA` and `migrateTracks.test.ts` for `LEDGER_SCHEMA`.
 - Use fictional names and data.
 - Comment only a non-obvious why.

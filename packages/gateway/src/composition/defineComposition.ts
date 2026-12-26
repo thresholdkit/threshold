@@ -6,7 +6,6 @@ import type { Tenancy } from "../tenancy/defineTenancy";
 import type { DefinedModule } from "./definedModule";
 
 import { type AccessActions, defineAccessActions } from "../access/accessActions";
-import { toAccessModules } from "../access/accessRouters";
 import { toOwnerStores } from "../authorization/authorizer";
 import { toPermissionCatalog } from "../authorization/permissionCatalog";
 import { routesOf } from "../routing/composedRoutes";
@@ -35,7 +34,7 @@ export type Composition<TenantRef, Kind extends string> = {
   // The gateway's own actions on keys, roles, role bindings and ownership.
   access: AccessActions;
   modules: readonly DefinedModule[];
-  // The routes of the gateway's own actions and of every module, with their full paths.
+  // The routes of every module, with their full paths. The outlet is not among them: `outletRoutesOf` has its routes.
   routes: readonly RouteDefinition[];
   structure: Structure<TenantRef, Kind>;
   tenancy: Tenancy<TenantRef>;
@@ -64,12 +63,11 @@ export const defineComposition = <
     owners: toOwnerStores(modules),
     scopeKinds: structure.scopeKinds
   });
-  const builtIn = toAccessModules(access);
   const problems = checkComposition({ modules, scopeKinds: structure.scopeKinds });
 
   if (problems.length > 0) {
     throw new TypeError(`The composition is invalid: ${problems.join("; ")}.`);
   }
 
-  return { ...composition, access, routes: [...builtIn, ...modules].flatMap((module) => routesOf(module)) };
+  return { ...composition, access, routes: modules.flatMap((module) => routesOf(module)) };
 };

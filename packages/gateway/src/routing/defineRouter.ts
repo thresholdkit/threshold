@@ -6,15 +6,16 @@ import type { Widened } from "../shared/literals";
 import type { Refused } from "../shared/refused";
 import type { GrammarRefusal, ParamOf, ParamsOf, RouteRefusal } from "./pathFits";
 
+import { type ROOT_PATH, type GroupOptions, placeRoute } from "./placeRoute";
+
+export { ROOT_PATH } from "./placeRoute";
+
 export const routeMethods = { delete: "DELETE", get: "GET", patch: "PATCH", post: "POST", put: "PUT" } as const;
 
 export type RouteMethod = UnionOf<typeof routeMethods>;
 
 /** The statuses a route may answer a success with. A `noContent` answer (204) has no body. */
 export const successStatuses = { accepted: 202, created: 201, noContent: 204, ok: 200 } as const;
-
-// The path of a module itself, and of a group's first route.
-export const ROOT_PATH = "/";
 
 // The path parameter that holds the id of the scope a request is for, and the kind of that scope.
 export type RouteTarget<Param extends string = string, Kind extends string = string> = { kind: Kind; param: Param };
@@ -330,44 +331,7 @@ export type Router<
   put: AddRoute<Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.put>;
 };
 
-type GroupOptions = { query?: z.ZodObject; target?: RouteTarget };
 type Build = (router: unknown) => CollectedRouter;
-
-// The query of a group and that of a route under it as one object schema, which keeps the checks of both. They have no
-// param in common. A param that neither declares is refused when either is strict.
-const joinQueries = ({ inner, outer }: { inner: z.ZodObject; outer: z.ZodObject }): z.ZodObject => {
-  // Zod has no method that takes the checks of one schema over to another: `safeExtend` keeps only those of the schema
-  // that it is called on. A check is typed by the object that it came from, and here it gets that object's params too.
-  const innerChecks = (inner._zod.def.checks ?? []) as z.core.$ZodCheck<Record<string, unknown>>[];
-  const joined = outer.safeExtend(inner.shape).check(...innerChecks);
-  const { catchall } = inner._zod.def;
-
-  return catchall && outer._zod.def.catchall?._zod.def.type !== "never" ? joined.catchall(catchall) : joined;
-};
-
-// A route as a group leaves it: under the group's path, with the group's query and, when it has none, its target. An
-// inner group has placed the route first, so the nearest target stays, as a whole.
-const placeRoute = ({
-  options: { query, target },
-  prefix,
-  route
-}: {
-  options: GroupOptions;
-  prefix: string;
-  route: RouteDefinition;
-}): RouteDefinition => {
-  const placed: RouteDefinition = { ...route, path: route.path === ROOT_PATH ? prefix : `${prefix}${route.path}` };
-
-  if (target && !placed.target) {
-    placed.target = target;
-  }
-
-  if (query) {
-    placed.query = placed.query === undefined ? query : joinQueries({ inner: placed.query, outer: query });
-  }
-
-  return placed;
-};
 
 const createRouter = (routes: readonly RouteDefinition[]) => {
   const add = (method: RouteMethod) => (path: string, action: NamedAction, options?: object) =>

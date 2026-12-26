@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ruleErrors } from "../authorization/rules";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
-import { reservedName } from "../composition/reservedNames";
+import { reservedPrefix } from "../composition/reservedPrefixes";
 import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";
 import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
@@ -17,7 +17,7 @@ import { INSTANCE_KIND, membershipScopeOf } from "../structure/defineStructure";
 import { scopeIdOf } from "../structure/scopeId";
 import { checkMembership, checkOwnerKeys, newOwnerErrors } from "./checkNewOwner";
 
-const ownershipCommands = createCommands(reservedName.ownership, ["transfer"]);
+const ownershipCommands = createCommands(reservedPrefix.ownership, ["transfer"]);
 
 const transferInput = z.strictObject({
   to: subjectSchema.meta({

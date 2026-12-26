@@ -50,7 +50,7 @@ export const app = defineComposition({
 });
 ```
 
-`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with two more members: [`access`](#routes-of-the-built-in-actions), the gateway's own actions, and `routes`, the routes of those actions and of every module under their full paths.
+`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with two more members: [`access`](#the-outlet), the gateway's own actions, and `routes`, the routes of every module under their full paths.
 
 ### Add an action
 
@@ -274,7 +274,7 @@ Before you start:
 - **Every route runs an action** through the [Door](#run-a-request), so the policy and admission always apply. A router takes no other handler and no middleware, and every action of a module needs a route.
 - **A wrong route does not compile.** The types check the path, the action and the target: a path is `/`, or segments of lowercase letters, digits and `-`, or `:name`; a `get` runs only an action of class `read`; a `get` or a `delete` without `input` and `query` runs only an action whose input is an object schema; one place in a path has one param name; a param is taken by a target or by `input`; and a target is of a kind that the module lists, never the instance. Nothing checks this again when the app loads, so write paths, names and kinds as literals: one typed as `string` passes.
 - **Chain the calls.** A router never changes: each call returns a new one, so a call whose result is dropped adds nothing.
-- **The app's HTTP layer serves the routes.** It reads them from `routes` of the composition. For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
+- **The app's HTTP layer serves the routes.** It reads the modules' from `routes` of the composition, beside those of [the outlet](#the-outlet). For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
 
 ### Run a request
 
@@ -524,24 +524,36 @@ The scope kind `workspace` must be in the database already, as [a module adds it
 
 Write owned roles only after every replica runs a version that knows role owners, because an older one lets such a role grant wherever it is bound. The migration that added owners refuses to be reversed while a role has one.
 
-### Routes of the built-in actions
+### The outlet
 
-The actions on keys, roles, role bindings and ownership are the gateway's own, so every composition has their routes, with or without modules. Paths are shown without the API version, which the gateway puts first, as for a module's routes.
+The outlet is the routes that every server has, whatever its modules are, so a client that is given only a host can rely on them. The gateway declares it, and `outletRoutesOf(app.access)` lists its routes with their full paths. They are not among the `routes` of the composition, which are those of the modules.
 
-| Route                         | Action               |
-| ----------------------------- | -------------------- |
-| `GET /bindings`               | `bindings.list`      |
-| `POST /bindings`              | `bindings.grant`     |
-| `DELETE /bindings/:bindingId` | `bindings.revoke`    |
-| `GET /keys`                   | `keys.list`          |
-| `POST /keys`                  | `keys.create`        |
-| `POST /keys/revoke`           | `keys.revoke`        |
-| `POST /ownership/transfer`    | `ownership.transfer` |
-| `GET /roles`                  | `roles.list`         |
-| `POST /roles`                 | `roles.create`       |
-| `DELETE /roles/:roleId`       | `roles.delete`       |
+Every path of the outlet starts with `/threshold/v1`: `threshold`, then the version of the outlet. A module's routes start with their own version, `/v1/<module>`, so the two never meet, whatever a module is called. The outlet and the modules' routes are versioned apart: a new version of one says nothing about the other.
+
+| Route                                      | Action               |
+| ------------------------------------------ | -------------------- |
+| `GET /threshold/v1/bindings`               | `bindings.list`      |
+| `POST /threshold/v1/bindings`              | `bindings.grant`     |
+| `DELETE /threshold/v1/bindings/:bindingId` | `bindings.revoke`    |
+| `GET /threshold/v1/keys`                   | `keys.list`          |
+| `POST /threshold/v1/keys`                  | `keys.create`        |
+| `POST /threshold/v1/keys/revoke`           | `keys.revoke`        |
+| `POST /threshold/v1/ownership/transfer`    | `ownership.transfer` |
+| `GET /threshold/v1/roles`                  | `roles.list`         |
+| `POST /threshold/v1/roles`                 | `roles.create`       |
+| `DELETE /threshold/v1/roles/:roleId`       | `roles.delete`       |
 
 No path names a scope: the request gives its target beside the path. The body of a `POST` is the action's input, and a `DELETE` takes its input from the path. `keys.revoke` is a `POST` because it takes `takeOver`, and a revoked key stays stored.
+
+The catalog commands are not actions and have no route here.
+
+The gateway declares the outlet in two places. `outlet.ts` writes out what each name runs, and `defineOutlet` gives each name its method and path, in groups as [a module's router](#declare-routes) has them: `/threshold`, the version, then the part. The version of the outlet is the current one of `outletVersions`.
+
+- **A new action** needs a line in `outlet.ts`, or the gateway does not compile, and its route in `defineOutlet`, or a test fails.
+- **Two actions that are swapped** do not compile.
+- **The outlet has one version today.** An older one would stand beside the current one as `legacy`.
+
+This covers which actions the outlet runs, not the shapes of requests and answers. Those are the actions' own schemas.
 
 `access` of the composition holds the actions, so code takes a name, an input or an output schema from there instead of typing it:
 
@@ -554,8 +566,6 @@ await door.act({
   target: null
 });
 ```
-
-The catalog commands are not actions and have no route here.
 
 ### Manage roles
 
@@ -1025,7 +1035,6 @@ The load-time messages are below.
 - `more than one module declares the owner of scope kind "workspace"`
 - `a module declares the owner of scope kind "instance", which the gateway already owns`
 - `no module declares the owner of scope kind "workspace"`
-- `module name "keys" is reserved for the gateway`
 - `module name "roles/:x" is not one plain path segment`
 - `action "keys.list" uses a name reserved for the gateway`
 - `action "pages.list" has a blank summary`

@@ -9,7 +9,7 @@ import { accessPermissions } from "../authorization/permissions";
 import { checkNewRole, ruleErrors } from "../authorization/rules";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
-import { reservedName } from "../composition/reservedNames";
+import { reservedPrefix } from "../composition/reservedPrefixes";
 import { defineNameSchema } from "../shared/defineNameSchema";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
@@ -20,7 +20,7 @@ import { deleteRole, insertRole, listRoles } from "./roleStore";
 // The width of the column.
 const ROLE_NAME_LENGTH = 64;
 
-const roleCommands = createCommands(reservedName.roles, ["create", "delete", "list"]);
+const roleCommands = createCommands(reservedPrefix.roles, ["create", "delete", "list"]);
 
 const createInput = z.strictObject({
   name: defineNameSchema(ROLE_NAME_LENGTH),

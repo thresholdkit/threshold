@@ -1,9 +1,9 @@
 import { expect, it } from "vite-plus/test";
 
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineModule } from "../composition/defineModule";
 import { toPermissionCatalog } from "./permissionCatalog";
 
-const module = defineThresholdModule({
+const module = defineModule({
   name: "workspaces",
   permissions: { "workspaces:delete": ["instance"] },
   scopeKinds: ["instance", "workspace"]

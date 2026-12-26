@@ -4,7 +4,7 @@ import {
   GATEWAY_SCHEMA,
   bootstrapOwner,
   defineTenancy,
-  defineThresholdComposition,
+  defineComposition,
   gatewayTrack,
   instanceOnly
 } from "@thresholdkit/gateway";
@@ -21,10 +21,10 @@ import { z } from "zod";
 import { createSecrets } from "../config/createSecrets";
 import { readConfig } from "../config/readConfig";
 import { settingNames } from "../config/settingNames";
-import { defineThreshold } from "./defineThreshold";
+import { createThreshold } from "./createThreshold";
 
 const tenancy = defineTenancy({ schema: z.null() });
-const composition = defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy });
+const composition = defineComposition({ modules: [], structure: instanceOnly, tenancy });
 const listedRolesSchema = z.object({ roles: z.object({ id: z.string(), name: z.string() }).array() });
 const APPLIES_AT_ONCE = 3;
 const CHECKSUM_LENGTH = 64;
@@ -76,7 +76,7 @@ const startInstance = async ({
   assert(read.ok);
 
   const onPoolError = vi.fn();
-  const threshold = defineThreshold({
+  const threshold = createThreshold({
     composition,
     config: settings.config,
     onPoolError,

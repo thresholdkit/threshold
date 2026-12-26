@@ -17,8 +17,8 @@ import type { OwnerStore } from "../ownership/defineOwnerStore";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { type ActionContext, actionErrorCodes, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
-import { defineThresholdComposition } from "../composition/defineThresholdComposition";
-import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineComposition } from "../composition/defineComposition";
+import { type AdmissionCheck, type Notice, defineModule } from "../composition/defineModule";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
@@ -88,7 +88,7 @@ const createFixture = ({
     summary: "A test action."
   });
   const actions = defineActions({ actions: { read }, commands: createCommands("pages", ["read"]) });
-  const pages = defineThresholdModule({
+  const pages = defineModule({
     actions,
     admission,
     name: "pages",
@@ -106,7 +106,7 @@ const createFixture = ({
   const messages = (async function* messages(): AsyncGenerator<ApplyMessage> {})();
   const engineApply = vi.spyOn(engine, "apply").mockReturnValue(messages);
   const door = defineDoor({
-    composition: defineThresholdComposition({
+    composition: defineComposition({
       modules: [pages],
       structure: { ...workspaces, resolve },
       tenancy: workspaceTenancy

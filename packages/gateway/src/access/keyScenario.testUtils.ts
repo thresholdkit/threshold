@@ -6,8 +6,8 @@ import { defineEngine } from "@thresholdkit/engine";
 import { ok } from "@thresholdkit/utilities";
 
 import { ownerStore, workspaceTenancy, workspaces } from "../composition/composition.testUtils";
-import { defineThresholdComposition } from "../composition/defineThresholdComposition";
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineComposition } from "../composition/defineComposition";
+import { defineModule } from "../composition/defineModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { defineDoor } from "../requests/defineDoor";
@@ -16,7 +16,7 @@ import { insertKey } from "../testing/accessRows.testUtils";
 export const WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 export const atWorkspace = `workspace:${WORKSPACE_ID}`;
 
-const pages = defineThresholdModule({
+const pages = defineModule({
   name: "pages",
   owners: { workspace: ownerStore },
   scopeKinds: ["instance", "workspace"]
@@ -33,7 +33,7 @@ export const defineTestDoor = ({
   structure?: typeof workspaces;
 }) =>
   defineDoor({
-    composition: defineThresholdComposition({ modules: [pages], structure, tenancy: workspaceTenancy }),
+    composition: defineComposition({ modules: [pages], structure, tenancy: workspaceTenancy }),
     db,
     ...defineEngine<TenantRef>({
       instanceGate: { tryShared: async () => true },

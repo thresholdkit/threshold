@@ -5,7 +5,7 @@ import { MS_PER_SECOND } from "@thresholdkit/utilities";
 import { Kysely, PostgresDialect } from "kysely";
 
 import type { Secrets } from "../config/createSecrets";
-import type { ThresholdConfig } from "../config/readConfig";
+import type { Config } from "../config/readConfig";
 
 import { settingNames } from "../config/settingNames";
 
@@ -20,7 +20,7 @@ export type Threshold = Door & {
 };
 
 // One instance of Threshold. It opens no connection until a call needs one.
-export const defineThreshold = <TenantRef, Kind extends string>({
+export const createThreshold = <TenantRef, Kind extends string>({
   composition,
   config: {
     database: { connection },
@@ -30,7 +30,7 @@ export const defineThreshold = <TenantRef, Kind extends string>({
   secrets
 }: {
   composition: Pick<Composition<TenantRef, Kind>, "access" | "modules" | "structure" | "tenancy">;
-  config: Pick<ThresholdConfig, "database" | "poolSize">;
+  config: Pick<Config, "database" | "poolSize">;
   // Told about an error on an idle connection, for example when the database server restarts.
   onPoolError: (error: Error) => void;
   secrets: Secrets<typeof settingNames.databasePassword>;

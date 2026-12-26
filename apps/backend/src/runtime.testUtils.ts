@@ -2,7 +2,7 @@ import type { ApplyCommand } from "@thresholdkit/engine";
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 
 import { createPool } from "@thresholdkit/postgres";
-import { createSecrets, defineThreshold, readConfig, settingNames } from "@thresholdkit/server";
+import { createSecrets, createThreshold, readConfig, settingNames } from "@thresholdkit/server";
 import { assert } from "vite-plus/test";
 
 import { composition } from "./composition";
@@ -51,7 +51,7 @@ export const startTestThreshold = async ({ database, host, password, port, user 
 
   assert(read.ok);
 
-  return defineThreshold({
+  return createThreshold({
     composition,
     config: settings.config,
     onPoolError: () => undefined,

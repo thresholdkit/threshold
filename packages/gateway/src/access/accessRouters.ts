@@ -1,5 +1,5 @@
 import type { NamedAction } from "../composition/defineAction";
-import type { ThresholdModule } from "../composition/defineThresholdModule";
+import type { Module } from "../composition/defineModule";
 import type { RoutesFit } from "../routing/routesFit";
 import type { AccessActions } from "./accessActions";
 
@@ -65,14 +65,14 @@ const toAccessModule = <Actions extends Readonly<Record<string, NamedAction>>, R
   actions: Actions;
   name: ReservedName;
   router: CollectedRouter<Routed>;
-} & RoutesFit<Actions[keyof Actions]["name"], Routed>): ThresholdModule => ({
+} & RoutesFit<Actions[keyof Actions]["name"], Routed>): Module => ({
   actions,
   name,
   router,
   scopeKinds: [INSTANCE_KIND]
 });
 
-export const toAccessModules = ({ bindings, keys, ownership, roles }: AccessActions): readonly ThresholdModule[] => [
+export const toAccessModules = ({ bindings, keys, ownership, roles }: AccessActions): readonly Module[] => [
   toAccessModule({ actions: bindings, name: reservedName.bindings, router: bindingRouter(bindings) }),
   toAccessModule({ actions: keys, name: reservedName.keys, router: keyRouter(keys) }),
   toAccessModule({ actions: ownership, name: reservedName.ownership, router: ownershipRouter(ownership) }),

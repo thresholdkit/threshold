@@ -5,7 +5,7 @@ import type { Kysely } from "kysely";
 import { arrayAgg } from "@thresholdkit/postgres";
 import { assert, describe, expect, vi } from "vite-plus/test";
 
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineModule } from "../composition/defineModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { findCaller } from "../identity/callerReader";
@@ -52,7 +52,7 @@ const compositionWith = (pauses: Pauses) => {
   const owners = defineScopeOwners(pauses);
 
   return {
-    modules: [defineThresholdModule({ name: "pages", owners, scopeKinds: SCOPE_KINDS })],
+    modules: [defineModule({ name: "pages", owners, scopeKinds: SCOPE_KINDS })],
     structure: { scopeKinds: SCOPE_KINDS }
   };
 };
@@ -105,7 +105,7 @@ const countedOwners = () => {
   return {
     calls: () => spies.map(({ mock }) => mock.calls.length),
     composition: {
-      modules: [defineThresholdModule({ name: "pages", owners, scopeKinds: SCOPE_KINDS })],
+      modules: [defineModule({ name: "pages", owners, scopeKinds: SCOPE_KINDS })],
       structure: { scopeKinds: SCOPE_KINDS }
     }
   };

@@ -18,32 +18,32 @@ import {
 } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
-import { type Composition, defineThresholdComposition } from "./defineThresholdComposition";
-import { defineThresholdModule } from "./defineThresholdModule";
+import { type Composition, defineComposition } from "./defineComposition";
+import { defineModule } from "./defineModule";
 
 // Structures with no, one and two kinds beside the instance.
-export const none = defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy: noTenancy });
-export const one = defineThresholdComposition({
+export const none = defineComposition({ modules: [], structure: instanceOnly, tenancy: noTenancy });
+export const one = defineComposition({
   modules: [workspaceModule, quotaModule],
   structure: workspaces,
   tenancy: workspaceTenancy
 });
-export const two = defineThresholdComposition({ modules: [regionModule], structure: regions, tenancy: regionTenancy });
+export const two = defineComposition({ modules: [regionModule], structure: regions, tenancy: regionTenancy });
 
 // A module without owners, declared apart or in place.
-const declared = defineThresholdModule({ name: "quota", scopeKinds: ["instance"] });
+const declared = defineModule({ name: "quota", scopeKinds: ["instance"] });
 
-export const apart = defineThresholdComposition({ modules: [declared], structure: instanceOnly, tenancy: noTenancy });
-export const inPlace = defineThresholdComposition({
-  modules: [defineThresholdModule({ name: "quota", scopeKinds: ["instance"] })],
+export const apart = defineComposition({ modules: [declared], structure: instanceOnly, tenancy: noTenancy });
+export const inPlace = defineComposition({
+  modules: [defineModule({ name: "quota", scopeKinds: ["instance"] })],
   structure: instanceOnly,
   tenancy: noTenancy
 });
 
 // A module with owners and permissions declared in place.
-export const owned = defineThresholdComposition({
+export const owned = defineComposition({
   modules: [
-    defineThresholdModule({
+    defineModule({
       name: "w",
       owners: { workspace: ownerStore },
       permissions: { "w:do": ["workspace"] },
@@ -69,7 +69,7 @@ const builtIn = defineActions({
   commands: createCommands("x", ["keys"])
 });
 
-export const asksBuiltIn = defineThresholdModule({
+export const asksBuiltIn = defineModule({
   actions: builtIn,
   name: "x",
   router: defineRouter((router) => router.post("/", builtIn.keys)),

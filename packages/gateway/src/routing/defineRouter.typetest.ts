@@ -1,7 +1,7 @@
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineModule } from "../composition/defineModule";
 import { defineRouter } from "./defineRouter";
 import { pageActions } from "./defineRouter.testUtils";
 
@@ -47,7 +47,7 @@ const router = defineRouter((router) =>
     })
 );
 
-export const pages = defineThresholdModule({
+export const pages = defineModule({
   actions: pageActions,
   name: "pages",
   router,
@@ -55,7 +55,7 @@ export const pages = defineThresholdModule({
 });
 
 // A module without actions takes an empty router.
-export const empty = defineThresholdModule({
+export const empty = defineModule({
   name: "empty",
   router: defineRouter((router) => router),
   scopeKinds: ["instance"]

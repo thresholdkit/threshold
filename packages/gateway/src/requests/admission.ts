@@ -1,7 +1,7 @@
 import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 
 import type { ActionClass } from "../composition/defineAction";
-import type { Notice, ThresholdModule } from "../composition/defineThresholdModule";
+import type { Notice, Module } from "../composition/defineModule";
 import type { ScopeChain } from "../structure/defineStructure";
 
 type AdmissionOutput =
@@ -19,7 +19,7 @@ export const checkAdmission = async ({
   action: string;
   actionClass: ActionClass;
   chain: ScopeChain;
-  modules: readonly ThresholdModule[];
+  modules: readonly Module[];
   now: Date;
 }): Promise<AdmissionOutput> => {
   const notices: Notice[] = [];

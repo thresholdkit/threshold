@@ -122,8 +122,7 @@ const itWithLibrary = createItWithServerLogin({
 });
 
 itWithLibrary("shows the server only the open shelf", async ({ server }) => {
-  const books = sql.id(LIBRARY_SCHEMA, "books");
-  const { rows } = await sql`select title from ${books}`.execute(server.db);
+  const { rows } = await sql`select title from ${sql.id(LIBRARY_SCHEMA, "books")}`.execute(server.db);
 
   expect(rows).toStrictEqual([{ title: "Atlas" }]);
 });

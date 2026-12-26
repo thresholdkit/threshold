@@ -2,7 +2,7 @@ import type { MaintenanceDb } from "@thresholdkit/postgres";
 
 import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok, unique } from "@thresholdkit/utilities";
 
-import type { Composition } from "../composition/defineThresholdComposition";
+import type { Composition } from "../composition/defineComposition";
 import type { DeliverRootKey } from "./bootstrapOwner";
 
 import { toOwnerStores } from "../authorization/authorizer";

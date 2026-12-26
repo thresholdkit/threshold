@@ -39,16 +39,18 @@ npm install @thresholdkit/gateway
 The smallest working app has no tenants and no modules. Its only scope is the instance.
 
 ```ts
-import { defineTenancy, defineThresholdComposition, instanceOnly } from "@thresholdkit/gateway";
+import { defineTenancy, defineComposition, instanceOnly } from "@thresholdkit/gateway";
 import { z } from "zod";
 
-// The schema is z.null(), so the tenancy takes no binding and no scoping.
-const tenancy = defineTenancy({ schema: z.null() });
-
-export const app = defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy });
+export const app = defineComposition({
+  modules: [],
+  structure: instanceOnly,
+  // The schema is z.null(), so the tenancy takes no binding and no scoping.
+  tenancy: defineTenancy({ schema: z.null() })
+});
 ```
 
-`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineThresholdComposition` returns what it was given, after it has checked it, with two more members: [`access`](#routes-of-the-built-in-actions), the gateway's own actions, and `routes`, the routes of those actions and of every module under their full paths.
+`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with two more members: [`access`](#routes-of-the-built-in-actions), the gateway's own actions, and `routes`, the routes of those actions and of every module under their full paths.
 
 ### Add an action
 
@@ -63,37 +65,34 @@ import {
   defineNameSchema,
   defineRouter,
   defineTenancy,
-  defineThresholdComposition,
-  defineThresholdModule,
+  defineComposition,
+  defineModule,
   instanceOnly,
   INSTANCE_KIND
 } from "@thresholdkit/gateway";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-// A name that a person types, at most as long as its column.
-const NAME_LENGTH = 100;
-const workspaceName = defineNameSchema(NAME_LENGTH);
-
-// { create: "workspaces.create" } and { create: "workspaces:create" }
-const workspaceCommands = createCommands("workspaces", ["create"]);
+// { create: "workspaces:create" }
 const workspacePermissions = createPermissions("workspaces", ["create"]);
 
 const workspaceActions = defineActions({
   actions: {
     create: defineAction({
       class: "management",
-      input: z.object({ name: workspaceName }),
+      // A name that a person types, at most as long as its column.
+      input: z.object({ name: defineNameSchema(100) }),
       output: z.object({ name: z.string() }),
       policy: { permission: workspacePermissions.create },
       run: async ({ input }) => ok({ output: { name: input.name } }),
       summary: "Creates a workspace."
     })
   },
-  commands: workspaceCommands
+  // { create: "workspaces.create" }
+  commands: createCommands("workspaces", ["create"])
 });
 
-const workspaces = defineThresholdModule({
+const workspaces = defineModule({
   actions: workspaceActions,
   name: "workspaces",
   permissions: { [workspacePermissions.create]: [INSTANCE_KIND] },
@@ -101,7 +100,7 @@ const workspaces = defineThresholdModule({
   scopeKinds: [INSTANCE_KIND]
 });
 
-export const app = defineThresholdComposition({
+export const app = defineComposition({
   modules: [workspaces],
   structure: instanceOnly,
   tenancy: defineTenancy({ schema: z.null() })
@@ -156,9 +155,15 @@ const boardActions = defineActions({
       policy: { list: true },
       run: async ({ context }) => {
         const visibility = await context.visibility();
-        const scopes = visibility.everything ? null : [...visibility.bound, ...(await visibility.owned())];
 
-        return ok({ output: { boards: await readBoards({ db: context.db, scopes }) } });
+        return ok({
+          output: {
+            boards: await readBoards({
+              db: context.db,
+              scopes: visibility.everything ? null : [...visibility.bound, ...(await visibility.owned())]
+            })
+          }
+        });
       },
       summary: "Lists the boards that the caller may see."
     })
@@ -181,7 +186,7 @@ import {
   defineAction,
   defineActions,
   defineRouter,
-  defineThresholdModule
+  defineModule
 } from "@thresholdkit/gateway";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
@@ -211,28 +216,26 @@ const pageActions = defineActions({
   commands: createCommands("pages", ["create", "list"])
 });
 
-const pageRouter = defineRouter((router) =>
-  router.group("/:boardId", { target: { kind: scopeKinds.board, param: "boardId" } }, (board) =>
-    board
-      .get("/", pageActions.list, {
-        query: z.object({ limit: z.coerce.number() }),
-        input: ({ params, query }) => ({ boardId: params.boardId, limit: query.limit })
-      })
-      .post("/", pageActions.create, {
-        body: z.strictObject({ name: z.string() }),
-        input: ({ body }) => ({ title: body.name }),
-        response: z.strictObject({ pageId: z.string() }),
-        respond: ({ id }) => ({ status: 201, body: { pageId: id } }),
-        failures: { title_taken: 409 }
-      })
-  )
-);
-
-export const pages = defineThresholdModule({
+export const pages = defineModule({
   actions: pageActions,
   name: "pages",
   permissions: { [pagePermissions.create]: [scopeKinds.instance] },
-  router: pageRouter,
+  router: defineRouter((router) =>
+    router.group("/:boardId", { target: { kind: scopeKinds.board, param: "boardId" } }, (board) =>
+      board
+        .get("/", pageActions.list, {
+          query: z.object({ limit: z.coerce.number() }),
+          input: ({ params, query }) => ({ boardId: params.boardId, limit: query.limit })
+        })
+        .post("/", pageActions.create, {
+          body: z.strictObject({ name: z.string() }),
+          input: ({ body }) => ({ title: body.name }),
+          response: z.strictObject({ pageId: z.string() }),
+          respond: ({ id }) => ({ status: 201, body: { pageId: id } }),
+          failures: { title_taken: 409 }
+        })
+    )
+  ),
   scopeKinds: scopeKinds.all()
 });
 ```
@@ -253,7 +256,7 @@ Before you start:
 import type { Kysely } from "kysely";
 
 import { ENGINE_SCHEMA, catalogCommands, defineEngine } from "@thresholdkit/engine";
-import { defineDoor, defineTenancy, defineThresholdComposition, instanceOnly } from "@thresholdkit/gateway";
+import { defineDoor, defineTenancy, defineComposition, instanceOnly } from "@thresholdkit/gateway";
 import { createTenantStorage, instanceGate } from "@thresholdkit/postgres";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -264,14 +267,18 @@ declare const pool: Parameters<typeof createTenantStorage>[0]["pool"];
 declare const apiKey: string;
 
 const tenancy = defineTenancy({ schema: z.null() });
-const composition = defineThresholdComposition({ modules: [], structure: instanceOnly, tenancy });
 
 const { engine, issue } = defineEngine({
   instanceGate,
   storage: createTenantStorage({ binding: tenancy.binding, pool, schema: ENGINE_SCHEMA })
 });
 
-const door = defineDoor({ composition, db, engine, issue });
+const door = defineDoor({
+  composition: defineComposition({ modules: [], structure: instanceOnly, tenancy }),
+  db,
+  engine,
+  issue
+});
 
 const answer = await door.run({
   command: { type: catalogCommands.ledger },
@@ -307,18 +314,16 @@ declare const door: Door;
 declare const apiKey: string;
 declare const body: string;
 
-const parseBody = (text: string) => {
-  try {
-    return ok({ input: JSON.parse(text) as unknown });
-  } catch {
-    return nook({ code: actionErrorCodes.invalidInput });
-  }
-};
-
 await door.act({
   action: "pages.create",
   credential: apiKey,
-  input: async () => parseBody(body),
+  input: async () => {
+    try {
+      return ok({ input: JSON.parse(body) as unknown });
+    } catch {
+      return nook({ code: actionErrorCodes.invalidInput });
+    }
+  },
   requestId: "request-1",
   target: null
 });
@@ -357,23 +362,11 @@ import {
   defineOwnerStore,
   defineStructure,
   defineTenancy,
-  defineThresholdComposition,
-  defineThresholdModule
+  defineComposition,
+  defineModule
 } from "@thresholdkit/gateway";
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
-
-// Stub for the example. A real one reads the app's table and returns the id as stored, or null.
-const findWorkspaceId = async ({ id }: { db: Kysely<unknown>; id: string }) =>
-  z.uuid().safeParse(id).success ? id.toLowerCase() : null;
-
-// Stub for the example. A real store reads and changes the owner in its own table.
-const ownerStore = defineOwnerStore({
-  ownedBy: async () => [],
-  ownerOf: async () => null,
-  transfer: async () => ok(),
-  transferAll: async () => []
-});
 
 const scopeKinds = createScopeKinds(["workspace"]);
 
@@ -384,7 +377,8 @@ const workspaces = defineStructure({
       return ok({ resolution: { chain: [scope], target: { kind: "tenant", tenant: null } } });
     }
 
-    const id = await findWorkspaceId({ db, id: scope.id });
+    // Stub for the example. A real one reads the app's table and returns the id as stored, or null.
+    const id = z.uuid().safeParse(scope.id).success ? scope.id.toLowerCase() : null;
 
     return id === null
       ? nook({ code: "scope_unavailable" })
@@ -398,14 +392,22 @@ const workspaces = defineStructure({
   scopeKinds: scopeKinds.all()
 });
 
-const workspaceOwners = defineThresholdModule({
-  name: "workspaces",
-  owners: { [scopeKinds.workspace]: ownerStore },
-  scopeKinds: scopeKinds.all()
-});
-
-export const app = defineThresholdComposition({
-  modules: [workspaceOwners],
+export const app = defineComposition({
+  modules: [
+    defineModule({
+      name: "workspaces",
+      // Stub for the example. A real store reads and changes the owner in its own table.
+      owners: {
+        [scopeKinds.workspace]: defineOwnerStore({
+          ownedBy: async () => [],
+          ownerOf: async () => null,
+          transfer: async () => ok(),
+          transferAll: async () => []
+        })
+      },
+      scopeKinds: scopeKinds.all()
+    })
+  ],
   structure: workspaces,
   tenancy: defineTenancy({ schema: z.null() })
 });
@@ -863,10 +865,9 @@ import {
   defineOwnerStore,
   defineStructure,
   defineTenancy,
-  defineThresholdComposition,
-  defineThresholdModule,
-  targetKinds,
-  type TenantSeparation
+  defineComposition,
+  defineModule,
+  targetKinds
 } from "@thresholdkit/gateway";
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
@@ -879,15 +880,9 @@ declare const scoping: TrackScoping;
 // Reads the app's table and returns the id as stored, or null.
 declare const findWorkspaceId: (a: { db: Kysely<unknown>; id: string }) => Promise<string | null>;
 
-const separatedBy: TenantSeparation<"workspaceId"> = { binding, fields: { workspaceId: true }, scoping };
-
-export const tenancy = defineTenancy({ schema: workspaceSchema, separatedBy });
-
-const ownerStore = defineOwnerStore({
-  ownedBy: async () => [],
-  ownerOf: async () => null,
-  transfer: async () => ok(),
-  transferAll: async () => []
+export const tenancy = defineTenancy({
+  schema: workspaceSchema,
+  separatedBy: { binding, fields: { workspaceId: true }, scoping }
 });
 
 const scopeKinds = createScopeKinds(["workspace"]);
@@ -899,8 +894,7 @@ const workspaces = defineStructure({
       return ok({ resolution: { chain: [scope], target: { kind: targetKinds.instance } } });
     }
 
-    const id = await findWorkspaceId({ db, id: scope.id });
-    const tenant = workspaceSchema.safeParse({ workspaceId: id });
+    const tenant = workspaceSchema.safeParse({ workspaceId: await findWorkspaceId({ db, id: scope.id }) });
 
     return tenant.success
       ? ok({
@@ -914,13 +908,24 @@ const workspaces = defineStructure({
   scopeKinds: scopeKinds.all()
 });
 
-const workspaceOwners = defineThresholdModule({
-  name: "workspaces",
-  owners: { [scopeKinds.workspace]: ownerStore },
-  scopeKinds: scopeKinds.all()
+export const app = defineComposition({
+  modules: [
+    defineModule({
+      name: "workspaces",
+      owners: {
+        [scopeKinds.workspace]: defineOwnerStore({
+          ownedBy: async () => [],
+          ownerOf: async () => null,
+          transfer: async () => ok(),
+          transferAll: async () => []
+        })
+      },
+      scopeKinds: scopeKinds.all()
+    })
+  ],
+  structure: workspaces,
+  tenancy
 });
-
-export const app = defineThresholdComposition({ modules: [workspaceOwners], structure: workspaces, tenancy });
 ```
 
 ### When a composition is refused
@@ -935,39 +940,43 @@ The gateway refuses a composition in two places.
 import {
   createScopeKinds,
   defineOwnerStore,
-  defineThresholdComposition,
+  defineComposition,
   defineTenancy,
-  defineThresholdModule,
+  defineModule,
   instanceOnly,
   INSTANCE_KIND
 } from "@thresholdkit/gateway";
 import { ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
-const ownerStore = defineOwnerStore({
-  ownedBy: async () => [],
-  ownerOf: async () => null,
-  transfer: async () => ok(),
-  transferAll: async () => []
-});
-
 const tenancy = defineTenancy({ schema: z.null() });
 const scopeKinds = createScopeKinds(["region"]);
 
-const regions = defineThresholdModule({
+const regions = defineModule({
   name: "regions",
-  owners: { [scopeKinds.region]: ownerStore },
+  owners: {
+    [scopeKinds.region]: defineOwnerStore({
+      ownedBy: async () => [],
+      ownerOf: async () => null,
+      transfer: async () => ok(),
+      transferAll: async () => []
+    })
+  },
   scopeKinds: scopeKinds.all()
 });
 
 // @ts-expect-error: the structure has no `region` kind, so the composition does not compile.
-defineThresholdComposition({ modules: [regions], structure: instanceOnly, tenancy });
-
-const workspaces = defineThresholdModule({ name: "workspaces", scopeKinds: [INSTANCE_KIND] });
-const workspacesCopy = defineThresholdModule({ name: "workspaces", scopeKinds: [INSTANCE_KIND] });
+defineComposition({ modules: [regions], structure: instanceOnly, tenancy });
 
 try {
-  defineThresholdComposition({ modules: [workspaces, workspacesCopy], structure: instanceOnly, tenancy });
+  defineComposition({
+    modules: [
+      defineModule({ name: "workspaces", scopeKinds: [INSTANCE_KIND] }),
+      defineModule({ name: "workspaces", scopeKinds: [INSTANCE_KIND] })
+    ],
+    structure: instanceOnly,
+    tenancy
+  });
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
 }

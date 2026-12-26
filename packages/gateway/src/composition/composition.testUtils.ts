@@ -9,7 +9,7 @@ import { defineTenancy } from "../tenancy/defineTenancy";
 import { separationOf } from "../testing/separation.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
-import { defineThresholdModule } from "./defineThresholdModule";
+import { defineModule } from "./defineModule";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
 const lookalikeSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Lookalike">();
@@ -103,7 +103,7 @@ const workspaceActions = defineActions({
 
 const pageQuery = z.object({ page: z.coerce.number() });
 
-export const workspaceModule = defineThresholdModule({
+export const workspaceModule = defineModule({
   actions: workspaceActions,
   name: "workspaces",
   owners: { workspace: ownerStore },
@@ -114,13 +114,13 @@ export const workspaceModule = defineThresholdModule({
   scopeKinds: ["instance", "workspace"]
 });
 
-export const regionModule = defineThresholdModule({
+export const regionModule = defineModule({
   name: "regions",
   owners: { region: ownerStore, workspace: ownerStore },
   scopeKinds: ["instance", "region", "workspace"]
 });
 
-export const quotaModule = defineThresholdModule({
+export const quotaModule = defineModule({
   admission: async () => ok({ notices: [] }),
   bootCheck: async () => ok({ warnings: [] }),
   name: "quota",

@@ -1,6 +1,6 @@
 import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 
-import type { ThresholdModule } from "./defineThresholdModule";
+import type { Module } from "./defineModule";
 
 import { accessPermissions } from "../authorization/permissions";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
@@ -17,12 +17,12 @@ const builtInPermissions: ReadonlySet<string> = new Set(Object.values(accessPerm
 const isReservedActionName = (action: string) =>
   action.includes(".") && reservedNames.has(action.slice(0, action.indexOf(".")));
 
-const isPermissionDeclared = ({ module, permission }: { module: ThresholdModule; permission: string }) =>
+const isPermissionDeclared = ({ module, permission }: { module: Module; permission: string }) =>
   builtInPermissions.has(permission) || Object.hasOwn(module.permissions ?? {}, permission);
 
-const actionsOf = ({ actions = {} }: ThresholdModule) => Object.values(actions);
+const actionsOf = ({ actions = {} }: Module) => Object.values(actions);
 
-const scopeKindProblems = ({ module, scopeKinds }: { module: ThresholdModule; scopeKinds: readonly string[] }) =>
+const scopeKindProblems = ({ module, scopeKinds }: { module: Module; scopeKinds: readonly string[] }) =>
   module.scopeKinds.flatMap((kind) =>
     !scopeKinds.includes(kind)
       ? [`module "${module.name}" uses scope kind "${kind}", which the structure does not have`]
@@ -30,14 +30,14 @@ const scopeKindProblems = ({ module, scopeKinds }: { module: ThresholdModule; sc
   );
 
 // The instance owner has its own message, so it is not repeated here.
-const ownerKindProblems = (module: ThresholdModule) =>
+const ownerKindProblems = (module: Module) =>
   Object.keys(module.owners ?? {}).flatMap((kind) =>
     kind !== INSTANCE_KIND && !module.scopeKinds.includes(kind)
       ? [`module "${module.name}" declares the owner of scope kind "${kind}", which is not one of its scope kinds`]
       : []
   );
 
-const permissionKindProblems = (module: ThresholdModule) =>
+const permissionKindProblems = (module: Module) =>
   Object.entries(module.permissions ?? {}).flatMap(([permission, kinds]) =>
     kinds.flatMap((kind) =>
       !module.scopeKinds.includes(kind)
@@ -50,7 +50,7 @@ const moduleProblems = ({
   module,
   scopeKinds
 }: {
-  module: ThresholdModule;
+  module: Module;
   scopeKinds: readonly string[];
 }): readonly string[] => {
   const { name } = module;
@@ -88,8 +88,8 @@ export const checkComposition = ({
   scopeKinds
 }: {
   // The gateway's own sets of actions. Their names are the reserved ones, so only their routes are checked.
-  builtIn?: readonly ThresholdModule[];
-  modules: readonly ThresholdModule[];
+  builtIn?: readonly Module[];
+  modules: readonly Module[];
   scopeKinds: readonly string[];
 }): readonly string[] => {
   const ownedKinds = modules.flatMap(({ owners = {} }) => Object.keys(owners));

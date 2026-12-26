@@ -23,10 +23,8 @@ import { nook, ok, type Nullable } from "@thresholdkit/utilities";
 
 type Account = { id: string; tier: string };
 
-const accounts: readonly Account[] = [{ id: "acc_1", tier: "pro" }];
-
 const findAccount = ({ id }: { id: string }): Nullable<Account> =>
-  accounts.find((account) => account.id === id) ?? null;
+  [{ id: "acc_1", tier: "pro" }].find((account) => account.id === id) ?? null;
 
 export const lookupTier = ({ id }: { id: string }) => {
   const account = findAccount({ id });

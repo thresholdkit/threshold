@@ -1,4 +1,4 @@
-import type { ThresholdModule } from "../composition/defineThresholdModule";
+import type { Module } from "../composition/defineModule";
 
 import { actionClasses, type NamedAction } from "../composition/defineAction";
 import { repeated } from "../shared/repeated";
@@ -15,7 +15,7 @@ const isParam = (segment: string) => segment.startsWith(":");
 const nameOfRoute = ({ method, path }: RouteDefinition) => `${method} ${path}`;
 
 // The id in a request's target comes from the route, so the kind is one of the module's that has ids.
-const targetKindProblems = ({ module, route }: { module: ThresholdModule; route: RouteDefinition }) => {
+const targetKindProblems = ({ module, route }: { module: Module; route: RouteDefinition }) => {
   const kind = route.target?.kind;
 
   if (kind === undefined) {
@@ -105,7 +105,7 @@ const paramPlaces = (path: string) => {
   );
 };
 
-export const paramNameProblems = (modules: readonly ThresholdModule[]) => {
+export const paramNameProblems = (modules: readonly Module[]) => {
   const namesByPlace = new Map<string, Set<string>>();
 
   for (const { place, segment } of modules.flatMap(routesOf).flatMap(({ path }) => paramPlaces(path))) {
@@ -118,7 +118,7 @@ export const paramNameProblems = (modules: readonly ThresholdModule[]) => {
 };
 
 // Every action has a route, and every route runs an action of its own module.
-export const routingProblems = (module: ThresholdModule) => {
+export const routingProblems = (module: Module) => {
   const actions = Object.values(module.actions ?? {});
   const declared: ReadonlySet<NamedAction> = new Set(actions);
   const routes = routesOf(module);
@@ -141,4 +141,4 @@ export const routingProblems = (module: ThresholdModule) => {
 };
 
 // "<method> <path>" of every route of the modules, for the check that none is declared twice.
-export const routeNamesOf = (modules: readonly ThresholdModule[]) => modules.flatMap(routesOf).map(nameOfRoute);
+export const routeNamesOf = (modules: readonly Module[]) => modules.flatMap(routesOf).map(nameOfRoute);

@@ -5,7 +5,7 @@ How to name a function that builds something. `define*` is the default.
 | Prefix    | The function                                  | Examples                                        |
 | --------- | --------------------------------------------- | ----------------------------------------------- |
 | `define*` | puts parts together, or declares one part     | `defineEngine`, `defineTenancy`, `defineAction` |
-| `create*` | brings something new into existence each call | `createKey`, `createPool`, `createMessageQueue` |
+| `create*` | brings something new into existence each call | `createKey`, `createPool`, `createThreshold`    |
 
 ## How to choose
 

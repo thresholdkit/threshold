@@ -1,12 +1,12 @@
 # @thresholdkit/backend
 
-The open backend app. It declares its composition, its tenancy and the migration tracks it runs. [`defineThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
+The open backend app. It declares its composition, its tenancy and the migration tracks it runs. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
 
 This app is private: it is never published to npm, and it does not start a server yet.
 
 ## What it does
 
-- `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineThresholdComposition` refuses a combination that does not fit.
+- `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineComposition` refuses a combination that does not fit.
 - With no modules, the composition's `routes` are those of the gateway's own actions on [keys, roles, role bindings and ownership](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#routes-of-the-built-in-actions). Nothing serves them yet.
 - `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
 - `src/tracks.ts` builds the migration tracks in the order they run: the engine's, the gateway's, then the track of each module in `modules`.
@@ -18,7 +18,7 @@ This app is private: it is never published to npm, and it does not start a serve
 Migrate the database with `tracks`, and make the [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner). Then [start the instance](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) once, with `composition`:
 
 ```ts
-const threshold = defineThreshold({ composition, config, onPoolError, secrets });
+const threshold = createThreshold({ composition, config, onPoolError, secrets });
 
 const answer = await threshold.run({
   command: { type: catalogCommands.ledger },
@@ -34,7 +34,7 @@ Give it a [login that does not own the tables](https://github.com/thresholdkit/t
 
 ### Add a module to the composition
 
-1. Declare the module with `defineThresholdModule` from `@thresholdkit/gateway`.
+1. Declare the module with `defineModule` from `@thresholdkit/gateway`.
 2. Add it to `modules` in `src/composition.ts`. Its scope kinds must all exist in the structure. The app's structure is `instanceOnly`, so a module may use only the instance scope until the structure changes.
 3. If the module has a `track`, it runs with the others: `tracksOf` in `src/tracks.ts` adds it after the built-in tracks. A migration name is a ledger id, so never rename an applied migration: databases then treat it as unapplied.
 

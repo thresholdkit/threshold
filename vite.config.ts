@@ -7,10 +7,10 @@ import {
   engineOverrides,
   postgresOverrides,
   storageOverrides,
-  thresholdLintOverrides,
-  thresholdLintPlugin,
-  thresholdLintPlugins,
-  thresholdLintRules
+  lintOverrides,
+  lintPlugin,
+  lintPlugins,
+  lintRules
 } from "@thresholdkit/lint/config";
 import { join } from "node:path";
 import { defineConfig } from "vite-plus";
@@ -48,15 +48,15 @@ export default defineConfig({
       node: true
     },
     ignorePatterns: ["dist/**", "node_modules/**", "**/fixtures/**"],
-    jsPlugins: [thresholdLintPlugin, boundariesLintPlugin],
+    jsPlugins: [lintPlugin, boundariesLintPlugin],
     options: {
       typeAware: true,
       typeCheck: true
     },
-    overrides: [...thresholdLintOverrides, ...engineOverrides, ...postgresOverrides, ...storageOverrides],
-    plugins: thresholdLintPlugins,
+    overrides: [...lintOverrides, ...engineOverrides, ...postgresOverrides, ...storageOverrides],
+    plugins: lintPlugins,
     rules: {
-      ...thresholdLintRules,
+      ...lintRules,
       "boundaries/dependencies": createBoundariesRule({ policies: createBoundariesPolicies({ packagesDir }) })
     },
     settings: {

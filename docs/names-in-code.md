@@ -27,7 +27,7 @@ const pageActions = defineActions({
   commands: pageCommands
 });
 
-export const pages = defineThresholdModule({
+export const pages = defineModule({
   actions: pageActions,
   name: "pages",
   permissions: { [pagePermissions.create]: [INSTANCE_KIND] },

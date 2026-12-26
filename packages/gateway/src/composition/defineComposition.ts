@@ -41,7 +41,7 @@ export type Composition<TenantRef, Kind extends string> = {
   tenancy: Tenancy<TenantRef>;
 };
 
-export const defineThresholdComposition = <
+export const defineComposition = <
   StructureRef,
   TenancyRef,
   const Kind extends string,

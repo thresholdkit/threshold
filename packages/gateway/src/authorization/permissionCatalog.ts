@@ -1,6 +1,6 @@
 import { unique } from "@thresholdkit/utilities";
 
-import type { ThresholdModule } from "../composition/defineThresholdModule";
+import type { Module } from "../composition/defineModule";
 
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { accessPermissions } from "./permissions";
@@ -12,7 +12,7 @@ export const toPermissionCatalog = ({
   modules,
   structure: { membershipKind, scopeKinds }
 }: {
-  modules: readonly ThresholdModule[];
+  modules: readonly Module[];
   structure: { membershipKind: string; scopeKinds: readonly string[] };
 }): PermissionCatalog =>
   new Map([

@@ -46,24 +46,22 @@ pool.on("error", (error) => {
   console.error("idle client error", error);
 });
 
-const tenancy = defineTenancy({ schema: z.null() });
-
 const { engine, issue } = defineEngine({
   instanceGate,
-  storage: createTenantStorage({ binding: tenancy.binding, pool, schema: ENGINE_SCHEMA })
+  storage: createTenantStorage({ binding: defineTenancy({ schema: z.null() }).binding, pool, schema: ENGINE_SCHEMA })
 });
 
 // Call issue() only after your own code has authenticated the caller. run() returns an unauthorized_call failure for any call that issue() did not return.
-const call = issue({
-  actor: "ops-user-1",
-  command: { type: "catalog.read", version: null },
-  requestId: randomUUID(),
-  tenant: null
-});
-
-const result = await engine.run(call);
-
-console.log(result);
+console.log(
+  await engine.run(
+    issue({
+      actor: "ops-user-1",
+      command: { type: "catalog.read", version: null },
+      requestId: randomUUID(),
+      tenant: null
+    })
+  )
+);
 ```
 
 ## Exports

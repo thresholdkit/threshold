@@ -22,16 +22,10 @@ Three steps: settings, secrets, instance. Before that, the database must be [mig
 
 ```ts
 import { catalogCommands } from "@thresholdkit/engine";
-import { defineTenancy, defineThresholdComposition, instanceOnly } from "@thresholdkit/gateway";
-import { createSecrets, defineThreshold, readConfig, settingNames } from "@thresholdkit/server";
+import { defineTenancy, defineComposition, instanceOnly } from "@thresholdkit/gateway";
+import { createSecrets, createThreshold, readConfig, settingNames } from "@thresholdkit/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-
-const composition = defineThresholdComposition({
-  modules: [],
-  structure: instanceOnly,
-  tenancy: defineTenancy({ schema: z.null() })
-});
 
 // 1. Settings. A refused configuration names every setting that is wrong.
 const settings = readConfig(process.env);
@@ -53,21 +47,25 @@ if (!read.ok) {
 }
 
 // 3. The instance.
-const threshold = defineThreshold({
-  composition,
+const threshold = createThreshold({
+  composition: defineComposition({
+    modules: [],
+    structure: instanceOnly,
+    tenancy: defineTenancy({ schema: z.null() })
+  }),
   config: settings.config,
   onPoolError: (error) => console.error(error.message),
   secrets: read.secrets
 });
 
-const answer = await threshold.run({
-  command: { type: catalogCommands.ledger },
-  credential: process.argv[2] ?? null,
-  requestId: randomUUID(),
-  target: null
-});
-
-console.log(answer);
+console.log(
+  await threshold.run({
+    command: { type: catalogCommands.ledger },
+    credential: process.argv[2] ?? null,
+    requestId: randomUUID(),
+    target: null
+  })
+);
 await threshold.close();
 ```
 
@@ -113,7 +111,7 @@ Other clients may not check the certificate with `require`; this server always d
 
 ## The instance
 
-`defineThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request). The composition's tenancy is the one it uses.
+`createThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request). The composition's tenancy is the one it uses.
 
 - It returns the Door's `act`, `apply` and `run`, and `close`.
 - It serves with the `DATABASE_URL` connection. Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables).

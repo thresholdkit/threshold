@@ -6,8 +6,8 @@ import { isDeepStrictEqual } from "node:util";
 import type { Authorizer } from "../authorization/authorizer";
 import type { ScopeAccess } from "../authorization/rules";
 import type { ActionClass, Policy } from "../composition/defineAction";
-import type { Composition } from "../composition/defineThresholdComposition";
-import type { Notice } from "../composition/defineThresholdModule";
+import type { Composition } from "../composition/defineComposition";
+import type { Notice } from "../composition/defineModule";
 import type { Subject } from "../identity/subject";
 import type { ResolvedTarget, Resolution } from "../structure/defineStructure";
 

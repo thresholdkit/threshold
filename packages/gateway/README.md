@@ -115,9 +115,9 @@ A module takes one set of actions, with one command prefix. Actions for another 
 
 `defineNameSchema(maxLength)` is the gateway's own schema for a name: 1 to `maxLength` characters, with no control or format character, no half of a surrogate pair and no space at either end.
 
-`summary` is one line saying what the action does, for people who read an API document. It cannot be blank. A request and an answer are JSON, so take a date as `z.iso.datetime()`, not `z.date()`, which refuses the text of one, and a large integer as a string, not `bigint`.
+`summary` is one line saying what the action does. It is the summary of the action's operation in the [API document](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#api-document). It cannot be blank. A request and an answer are JSON, so take a date as `z.iso.datetime()`, not `z.date()`, which refuses the text of one, and a large integer as a string, not `bigint`.
 
-Describe a field where the name does not say it all with `.meta`, such as `z.string().meta({ description: "Shown above the page.", examples: ["Roadmap"] })`. Nothing checks an example against its schema, so check it in a test.
+Describe a field where the name does not say it all with `.meta`, such as `z.string().meta({ description: "Shown above the page.", examples: ["Roadmap"] })`. The description and the examples are those of the field in the API document. Nothing checks an example against its schema, so check it in a test. Give each body and answer schema, and a nested one worth a name, `.meta({ id: "PascalCaseName" })`: it is the name of the component in the document. The ids are shared by the whole process, so start each with the name of what it belongs to, such as `PageList`.
 
 `defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
@@ -1039,7 +1039,7 @@ The load-time messages are below.
 - `action "keys.list" uses a name reserved for the gateway`
 - `action "pages.list" has a blank summary`
 
-**In a test**, check what neither of the two sees: that every schema of a route holds only what JSON can carry and accepts its own `.meta` examples.
+**In a test**, check what neither of the two sees: that every schema of a route holds only what JSON can carry and accepts its own `.meta` examples. An app that serves its API document stops at start on a schema that the document cannot describe. A date, a `bigint` and `undefined` are [not among them](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#api-document).
 
 ## Requirements
 

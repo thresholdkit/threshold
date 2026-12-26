@@ -1,8 +1,8 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
-import type { z } from "zod";
 
 import { MAX_ACTIVE_APPLIES } from "@thresholdkit/engine";
 import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import { z } from "zod";
 
 import type { SecretLocation } from "./secretLocation";
 
@@ -30,6 +30,8 @@ export const withSource = ({ sourceName, text }: { sourceName: string | undefine
 export type DatabaseConfig = { connection: PoolConnection; password: SecretLocation };
 
 export type Config = {
+  // Whether the API document and what shows it are served.
+  apiDocs: boolean;
   database: DatabaseConfig;
   maintenance: DatabaseConfig;
   poolSize: number;
@@ -54,6 +56,7 @@ const DEFAULT_POOL_SIZE = 10;
 const DEFAULT_PORT = 3000;
 
 const restSchemas = {
+  [settingNames.apiDocs]: z.stringbool({ error: "must be true or false" }),
   [settingNames.databasePoolSize]: wholeNumber({
     message: `must be a whole number of at least ${MIN_POOL_SIZE}`,
     min: MIN_POOL_SIZE
@@ -149,6 +152,7 @@ export const readConfig = (
 
   return ok({
     config: {
+      apiDocs: restOf({ name: settingNames.apiDocs }) ?? true,
       database: database.config,
       maintenance: maintenance.config,
       poolSize: restOf({ name: settingNames.databasePoolSize }) ?? DEFAULT_POOL_SIZE,

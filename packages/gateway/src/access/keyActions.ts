@@ -18,6 +18,7 @@ import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { isSameScope, scopeKeyOf } from "../structure/scopeId";
 import { accessErrors } from "./accessErrors";
+import { scopeSchema } from "./answerSchemas";
 import { insertBinding } from "./bindingStore";
 import { hasKey, insertKey, listKeys, readKeyBindings, revokeKey } from "./keyStore";
 import { revokeAndTakeOver } from "./revokeAndTakeOver";
@@ -28,54 +29,63 @@ const keyCommands = createCommands(reservedPrefix.keys, ["create", "list", "revo
 // The width of the column.
 const KEY_NAME_LENGTH = 100;
 
-const createInput = z.strictObject({
-  // UTC, and cut to milliseconds: Postgres rounds a finer fraction, which can reach a year of five digits that the list
-  // cannot answer with. It has no year 0.
-  expiresAt: z.iso
-    .datetime()
-    .regex(/^(?!0000)/)
-    .transform((time) => new Date(time).toISOString())
-    .optional()
-    .meta({
-      description: "When the key stops working, in UTC. Without it the key does not expire.",
-      examples: ["2030-01-01T00:00:00Z"]
-    }),
-  name: defineNameSchema(KEY_NAME_LENGTH),
-  roleId: z.guid().meta({ description: "The role that the key gets at the scope of the request." })
-});
+const createInput = z
+  .strictObject({
+    // UTC, and cut to milliseconds: Postgres rounds a finer fraction, which can reach a year of five digits that the list
+    // cannot answer with. It has no year 0.
+    expiresAt: z.iso
+      .datetime()
+      .regex(/^(?!0000)/)
+      .transform((time) => new Date(time).toISOString())
+      .optional()
+      .meta({
+        description: "When the key stops working, in UTC. Without it the key does not expire.",
+        examples: ["2030-01-01T00:00:00Z"]
+      }),
+    name: defineNameSchema(KEY_NAME_LENGTH).meta({ description: "The name that the key is listed under." }),
+    roleId: z.guid().meta({ description: "The role that the key gets at the scope of the request." })
+  })
+  .meta({ id: "CreateKeyRequest" });
 // `key` is the plaintext. It is given here once and stored nowhere.
-const createOutput = z.object({
-  id: z.string(),
-  key: z.string().meta({ description: "The secret of the key. No later answer has it.", examples: ["th_sk_EXAMPLE"] })
-});
+const createOutput = z
+  .object({
+    id: z.string().meta({ description: "The id of the key, which revoking it takes." }),
+    key: z.string().meta({ description: "The secret of the key. No later answer has it.", examples: ["th_sk_EXAMPLE"] })
+  })
+  .meta({ id: "CreatedKey" });
 const listInput = z.strictObject({});
-const listedKey = z.object({
-  createdAt: z.iso.datetime(),
-  expiresAt: z.iso.datetime().nullable().meta({ description: "Null when the key does not expire." }),
-  id: z.string(),
-  lastFour: z.string().nullable().meta({ description: "The end of the secret, to tell keys apart, or null." }),
-  name: z.string(),
-  revokedAt: z.iso.datetime().nullable().meta({ description: "Null while the key is not revoked." })
-});
-const listOutput = z.object({ keys: z.array(listedKey) });
+const listedKey = z
+  .object({
+    createdAt: z.iso.datetime().meta({ description: "When the key was created." }),
+    expiresAt: z.iso.datetime().nullable().meta({ description: "Null when the key does not expire." }),
+    id: z.string().meta({ description: "The id of the key." }),
+    lastFour: z.string().nullable().meta({ description: "The end of the secret, to tell keys apart, or null." }),
+    name: z.string().meta({ description: "The name that the key was created with." }),
+    revokedAt: z.iso.datetime().nullable().meta({ description: "Null while the key is not revoked." })
+  })
+  .meta({ id: "Key" });
+const listOutput = z.object({ keys: z.array(listedKey) }).meta({ id: "KeyList" });
 // In the database's spelling: the key is also compared as text, with the caller and with the subjects of bindings.
-const revokeInput = z.strictObject({
-  keyId: z.guid().toLowerCase(),
-  takeOver: z
-    .literal(true)
-    .optional()
-    .meta({
-      description:
-        "Also move every scope that the key owns to the instance owner. Only the instance owner may ask for it.",
-      examples: [true]
-    })
-});
-const movedScope = z.object({ id: z.string(), kind: z.string() });
-const revokeOutput = z.object({
-  transferred: z
-    .array(movedScope)
-    .meta({ description: "The scopes that moved to the instance owner, empty without `takeOver`." })
-});
+const revokeInput = z
+  .strictObject({
+    keyId: z.guid().toLowerCase().meta({ description: "The id of the key to revoke." }),
+    takeOver: z
+      .literal(true)
+      .optional()
+      .meta({
+        description:
+          "Also move every scope that the key owns to the instance owner. Only the instance owner may ask for it.",
+        examples: [true]
+      })
+  })
+  .meta({ id: "RevokeKeyRequest" });
+const revokeOutput = z
+  .object({
+    transferred: z
+      .array(scopeSchema)
+      .meta({ description: "The scopes that moved to the instance owner, empty without `takeOver`." })
+  })
+  .meta({ id: "RevokedKey" });
 
 const toIsoString = (date: Nullable<Date>) => date?.toISOString() ?? null;
 

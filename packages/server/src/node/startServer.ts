@@ -6,6 +6,7 @@ import { type Environment, readConfig, withSource } from "../config/readConfig";
 import { settingNames } from "../config/settingNames";
 import { createApp } from "../http/createApp";
 import { createThreshold } from "../instance/createThreshold";
+import { withDocs } from "../openapi/withDocs";
 import { serveApp } from "./serveApp";
 import { stopOnSignals } from "./stopOnSignals";
 
@@ -66,7 +67,7 @@ export const startServer = async <TenantRef, Kind extends string>({
 
   try {
     const server = await serveApp({
-      app,
+      app: config.apiDocs ? withDocs(app, { composition }) : app,
       draining,
       onError: ({ error }) => output.error(error),
       port: config.port,

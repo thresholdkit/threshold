@@ -43,7 +43,8 @@
     "hono": "catalog:",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "zod-openapi": "catalog:"
   },
   "devDependencies": {
     "@thresholdkit/postgres-testkit": "workspace:*"

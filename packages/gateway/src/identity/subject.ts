@@ -7,10 +7,9 @@ const userId = z.string().regex(/^[!-~]{1,59}$/);
 
 export const subjectPrefixes = { key: "key:", user: "user:" } as const;
 
-export const subjectSchema = z.union([
-  z.templateLiteral([subjectPrefixes.key, keyId]),
-  z.templateLiteral([subjectPrefixes.user, userId])
-]);
+export const subjectSchema = z
+  .union([z.templateLiteral([subjectPrefixes.key, keyId]), z.templateLiteral([subjectPrefixes.user, userId])])
+  .meta({ id: "Subject" });
 
 export type Subject = z.output<typeof subjectSchema>;
 

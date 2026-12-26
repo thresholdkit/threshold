@@ -7,7 +7,7 @@ This app is private: it is never published to npm, and it does not start a serve
 ## What it does
 
 - `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineComposition` refuses a combination that does not fit.
-- With no modules, the composition's `routes` are those of the gateway's own actions on [keys, roles, role bindings and ownership](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#routes-of-the-built-in-actions). Nothing serves them yet.
+- With no modules, the composition has no `routes`. The [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet) has those on keys, roles, role bindings and ownership. Nothing serves them yet.
 - `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
 - `src/tracks.ts` builds the migration tracks in the order they run: the engine's, the gateway's, then the track of each module in `modules`.
 
@@ -60,7 +60,6 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 apps/backend/
 ├── src/
 │   ├── composition.ts                        # the composition: modules, structure and tenancy
-│   ├── composition.test.ts                   # the routes of the composition
 │   ├── tenancy.ts                            # the tenancy declaration
 │   ├── tenancy.test.ts                       # a call keeps the app's null tenant
 │   ├── tracks.ts                             # the migration tracks, in run order

@@ -42,7 +42,7 @@ packages/gateway/src/
 │   └── subject.ts
 ├── ownership/                  owner stores
 │   └── defineOwnerStore.ts
-├── routing/                    a module's HTTP routes and the types that check them
+├── routing/                    HTTP routes: the types that check them, and the outlet
 │   ├── defineRouter.ts
 │   └── pathFits.ts
 ├── shared/                     used by several folders, owned by none (rule 7)

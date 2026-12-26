@@ -140,14 +140,6 @@ describe("checkComposition", () => {
     ]);
   });
 
-  it("reports a module whose name is reserved for the gateway", () => {
-    const module = { name: "keys", scopeKinds: ["instance"] } as const satisfies Module;
-
-    expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
-      'module name "keys" is reserved for the gateway'
-    ]);
-  });
-
   it.each(["catalog/ledger", "roles/:x", "*", ""])(
     'reports a module name that is not one plain path segment, "%s"',
     (name) => {

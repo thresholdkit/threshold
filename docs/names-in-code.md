@@ -49,15 +49,15 @@ Avoid each of these:
 
 ## Where each name comes from
 
-| Name                      | Source                                                    |
-| ------------------------- | --------------------------------------------------------- |
-| Action                    | `createCommands`, then the member of `defineActions`      |
-| Permission of a module    | `createPermissions`                                       |
-| Permission of the gateway | `accessPermissions`                                       |
-| Scope kind                | `createScopeKinds`, or `INSTANCE_KIND`                    |
-| Action class              | `actionClasses`                                           |
-| Database schema           | the constant or the track that owns it, also in tests     |
-| Error code, status        | an `as const` object beside the code that owns the values |
+| Name                      | Source                                                |
+| ------------------------- | ----------------------------------------------------- |
+| Action                    | `createCommands`, then the member of `defineActions`  |
+| Permission of a module    | `createPermissions`                                   |
+| Permission of the gateway | `accessPermissions`                                   |
+| Scope kind                | `createScopeKinds`, or `INSTANCE_KIND`                |
+| Action class              | `actionClasses`                                       |
+| Database schema           | the constant or the track that owns it, also in tests |
+| Error code, status        | `defineErrors` beside the code that returns the error |
 
 For a new kind of name, start with an `as const` object. Write a helper such as `createPermissions` when the names share a prefix and more than one module declares them.
 

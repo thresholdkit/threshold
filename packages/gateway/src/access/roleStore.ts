@@ -12,7 +12,7 @@ import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "../identity/expressions/array";
 import { INSTANCE_KIND } from "../structure/defineStructure";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 
 // The foreign key between a binding and its role: it keeps a bound role, and refuses a binding to a deleted one.
 export const BOUND_ROLE_CONSTRAINT = "role_bindings_role_fk";
@@ -69,7 +69,7 @@ export const insertRole = async ({
   });
 
   if (inserted === undefined) {
-    return nook({ code: accessErrorCodes.conflict });
+    return nook({ code: accessErrors.conflict.code });
   }
 
   if (permissions.length > 0) {
@@ -110,10 +110,10 @@ export const deleteRole = async ({
           .executeTakeFirst()
     });
 
-    return deleted === undefined ? nook({ code: accessErrorCodes.roleNotFound }) : ok();
+    return deleted === undefined ? nook({ code: accessErrors.roleNotFound.code }) : ok();
   } catch (error) {
     if (getErrorConstraint(error) === BOUND_ROLE_CONSTRAINT) {
-      return nook({ code: accessErrorCodes.roleInUse });
+      return nook({ code: accessErrors.roleInUse.code });
     }
 
     throw error;

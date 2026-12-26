@@ -121,6 +121,34 @@ Describe a field where the name does not say it all with `.meta`, such as `z.str
 
 `defineAction` parses the input with the `input` schema before `run` is called. If the input does not match, the action returns `nook({ code: "invalid_input" })` and `run` is not called. A successful output is parsed with the `output` schema, so fields that an object schema does not declare are dropped, and an output that does not match throws. `ok` and `nook` come from `@thresholdkit/utilities`, which the app installs too.
 
+An action can answer errors of its own. Declare each one once with `defineErrors`, and list on the action those that `run` may return:
+
+```ts
+import { actionClasses, defineAction, defineErrors, failureStatuses } from "@thresholdkit/gateway";
+import { nook, ok } from "@thresholdkit/utilities";
+import { z } from "zod";
+
+const pageErrors = defineErrors({
+  titleTaken: { code: "title_taken", status: failureStatuses.conflict, summary: "Another page has this title." }
+});
+
+export const createPage = defineAction({
+  class: actionClasses.management,
+  errors: [pageErrors.titleTaken],
+  input: z.strictObject({ title: z.string() }),
+  output: z.object({ title: z.string() }),
+  policy: { list: true },
+  run: async ({ input }) =>
+    input.title === "Home" ? nook({ code: pageErrors.titleTaken.code }) : ok({ output: { title: input.title } }),
+  summary: "Creates a page."
+});
+```
+
+- `code` is what a caller tells the error by, in snake_case. `status` is one of `failureStatuses`. `summary` is one sentence for people, which holds no values and cannot be blank.
+- `run` returns a declared code or `invalid_input`, which every action has and none lists. Another code does not compile.
+- One code means one thing. A composition that declares a code with two statuses or summaries is refused, also when one of them is the gateway's own. So share the declaration instead of writing it again. The gateway exports its own, such as `ruleErrors.forbidden`.
+- `all()` of a set lists its errors in the order written, and `all` is not a name for an error. An action that calls `context.checkNewOwner` lists `errors: newOwnerErrors.all()`, or spreads it beside others.
+
 The policy says who may run the action. The [Door](#run-a-request) checks it before the action runs:
 
 - `{ permission: workspacePermissions.create }`: the caller must hold that permission at the scope.
@@ -231,8 +259,7 @@ export const pages = defineModule({
           body: z.strictObject({ name: z.string() }),
           input: ({ body }) => ({ title: body.name }),
           response: z.strictObject({ pageId: z.string() }),
-          respond: ({ id }) => ({ status: 201, body: { pageId: id } }),
-          failures: { title_taken: 409 }
+          respond: ({ id }) => ({ status: 201, body: { pageId: id } })
         })
     )
   ),
@@ -307,7 +334,7 @@ Every request first looks up the caller. When `db` uses a pool from `createPool`
 `input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, `act` throws. This runs a `pages.create` action:
 
 ```ts
-import { type Door, actionErrorCodes } from "@thresholdkit/gateway";
+import { type Door, actionErrors } from "@thresholdkit/gateway";
 import { nook, ok } from "@thresholdkit/utilities";
 
 declare const door: Door;
@@ -321,7 +348,7 @@ await door.act({
     try {
       return ok({ input: JSON.parse(body) as unknown });
     } catch {
-      return nook({ code: actionErrorCodes.invalidInput });
+      return nook({ code: actionErrors.invalidInput.code });
     }
   },
   requestId: "request-1",

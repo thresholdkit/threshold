@@ -11,7 +11,7 @@ import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 import { array } from "../identity/expressions/array";
 import { type ScopeWithId, storedScopeIdOf } from "../structure/scopeId";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { BOUND_ROLE_CONSTRAINT, isUnownedOrOwnedBy, namedRolesOf } from "./roleStore";
 
 // Bound at exactly this scope. `is` and `=`, so the index on the scope id is used.
@@ -97,11 +97,11 @@ export const insertBinding = async ({
           .executeTakeFirst()
     });
 
-    return inserted === undefined ? nook({ code: accessErrorCodes.conflict }) : ok({ id: inserted.id });
+    return inserted === undefined ? nook({ code: accessErrors.conflict.code }) : ok({ id: inserted.id });
   } catch (error) {
     // The role was deleted after it was read.
     if (getErrorConstraint(error) === BOUND_ROLE_CONSTRAINT) {
-      return nook({ code: accessErrorCodes.roleNotFound });
+      return nook({ code: accessErrors.roleNotFound.code });
     }
 
     throw error;
@@ -170,7 +170,7 @@ export const deleteBinding = async ({
   });
 
   // Another request removed it after it was read.
-  return deleted === undefined ? nook({ code: accessErrorCodes.bindingNotFound }) : ok();
+  return deleted === undefined ? nook({ code: accessErrors.bindingNotFound.code }) : ok();
 };
 
 export const hasBindingAt = async ({

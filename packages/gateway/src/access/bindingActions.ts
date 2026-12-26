@@ -5,13 +5,13 @@ import { z } from "zod";
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
 
 import { accessPermissions } from "../authorization/permissions";
-import { checkRevoke } from "../authorization/rules";
+import { checkRevoke, ruleErrors } from "../authorization/rules";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";
 import { writeTransaction } from "../shared/writeTransaction";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { deleteBinding, insertBinding, listBindings, readBoundRole } from "./bindingStore";
 import { writeGrant } from "./writeGrant";
 
@@ -37,6 +37,14 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
     actions: {
       grant: defineAction({
         class: actionClasses.management,
+        errors: [
+          ruleErrors.escalation,
+          ruleErrors.forbidden,
+          ruleErrors.kindMismatch,
+          accessErrors.conflict,
+          accessErrors.roleNotFound,
+          accessErrors.subjectNotFound
+        ],
         input: grantInput,
         output: grantOutput,
         policy: { permission: accessPermissions.bindingsManage },
@@ -49,7 +57,7 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
             write: async ({ live, tx }) => {
               // After the grant check, so only a caller that may grant the role learns whether a key exists.
               if (!live.has(input.subject)) {
-                return nook({ code: accessErrorCodes.subjectNotFound });
+                return nook({ code: accessErrors.subjectNotFound.code });
               }
 
               return insertBinding({ roleId: input.roleId, scope: target, subject: input.subject, tx });
@@ -74,6 +82,7 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
       }),
       revoke: defineAction({
         class: actionClasses.security,
+        errors: [ruleErrors.escalation, ruleErrors.forbidden, accessErrors.bindingNotFound],
         input: revokeInput,
         output: revokeOutput,
         policy: { permission: accessPermissions.bindingsManage },
@@ -86,7 +95,7 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
               const role = await readBoundRole({ bindingId: input.bindingId, scope: target, tx });
 
               if (role === undefined) {
-                return nook({ code: accessErrorCodes.bindingNotFound });
+                return nook({ code: accessErrors.bindingNotFound.code });
               }
 
               const checked = checkRevoke({ access, catalog, role, targetKind: target.kind });

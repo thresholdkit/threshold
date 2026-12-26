@@ -3,7 +3,9 @@ import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { ruleErrors } from "../authorization/rules";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
+import { type ActionError, failureStatuses } from "../errors/defineErrors";
 import { apiVersions } from "../routing/composedRoutes";
 import { type CollectedRouter, defineRouter } from "../routing/defineRouter";
 import { checkComposition } from "./checkComposition";
@@ -250,6 +252,72 @@ describe("checkComposition", () => {
     expect(checkComposition({ modules: [module], scopeKinds: ["instance"] })).toStrictEqual([
       'action "pages.list" has a blank summary'
     ]);
+  });
+
+  const gone = { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." } as const;
+
+  // A module of its own name, with one action that declares `errors`.
+  const failingModule = ({ errors, name }: { errors: readonly ActionError[]; name: string }) => {
+    const failing = defineAction({
+      class: "read",
+      errors,
+      input: pageQuery,
+      output: z.array(z.string()),
+      policy: { list: true },
+      run: async () => ok({ output: [] }),
+      summary: "A test action."
+    });
+    const set = defineActions({ actions: { failing }, commands: createCommands(name, ["failing"]) });
+
+    return defineModule({
+      actions: set,
+      name,
+      router: defineRouter((router) => router.get("/", set.failing, { query: pageQuery })),
+      scopeKinds: ["instance"]
+    });
+  };
+
+  it.each([
+    {
+      error: { ...gone, summary: " " },
+      problem: 'action "a.failing" has error "page_gone" with a blank summary',
+      what: "a blank summary"
+    },
+    {
+      error: { ...gone, code: "pageGone" },
+      problem: 'action "a.failing" has an error code "pageGone" that is not snake_case',
+      what: "a code that is not snake_case"
+    }
+  ])("reports an error with $what", ({ error, problem }) => {
+    expect(problemsOf(failingModule({ errors: [error], name: "a" }))).toStrictEqual([problem]);
+  });
+
+  it.each([
+    { other: { ...gone, status: failureStatuses.notFound }, what: "statuses" },
+    { other: { ...gone, summary: "The page is gone." }, what: "summaries" }
+  ])("reports one code declared with two $what", ({ other }) => {
+    const modules = [failingModule({ errors: [gone], name: "a" }), failingModule({ errors: [other], name: "b" })];
+
+    expect(checkComposition({ modules, scopeKinds: ["instance"] })).toStrictEqual([
+      'error "page_gone" is declared with different statuses or summaries'
+    ]);
+  });
+
+  it("reports a module that gives a code of the gateway another meaning", () => {
+    const error = { code: "forbidden", status: failureStatuses.forbidden, summary: "No." };
+
+    expect(problemsOf(failingModule({ errors: [error], name: "a" }))).toStrictEqual([
+      'error "forbidden" is declared with different statuses or summaries'
+    ]);
+  });
+
+  it("accepts one declaration that two actions share, and one of the gateway", () => {
+    const modules = [
+      failingModule({ errors: [gone, ruleErrors.forbidden], name: "a" }),
+      failingModule({ errors: [gone], name: "b" })
+    ];
+
+    expect(checkComposition({ modules, scopeKinds: ["instance"] })).toStrictEqual([]);
   });
 
   it("reports a module scope kind that the structure does not have", () => {

@@ -71,13 +71,6 @@ defineRouter((router) =>
   })
 );
 
-defineRouter((router) =>
-  router.post("/", pageActions.create, {
-    // @ts-expect-error a failure answered with a success status
-    failures: { title_taken: 200 }
-  })
-);
-
 const shared = z.object({ page: z.coerce.number() });
 const draft = z.object({ draftId: z.string() });
 

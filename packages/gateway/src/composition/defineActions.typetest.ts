@@ -1,13 +1,14 @@
 import { createCommands } from "@thresholdkit/engine";
-import { ok } from "@thresholdkit/utilities";
+import { nook, ok } from "@thresholdkit/utilities";
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
 import type { DefinedModule } from "./definedModule";
 
+import { defineErrors, failureStatuses } from "../errors/defineErrors";
 import { defineRouter } from "../routing/defineRouter";
 import { listPages } from "./composition.testUtils";
-import { defineAction } from "./defineAction";
+import { actionErrors, defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
 
@@ -102,3 +103,22 @@ export const inPlaceWithoutPermission = defineModule({
   router: defineRouter((router) => router.post("/", withoutPermission.create).get("/", withoutPermission.list)),
   scopeKinds: ["instance"]
 });
+
+const pageErrors = defineErrors({
+  pageGone: { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." }
+});
+
+// A declared code, and `invalid_input`, which no action lists.
+export const failing = defineAction({
+  class: "read",
+  errors: [pageErrors.pageGone],
+  input: z.object({ page: z.number() }),
+  output: z.object({}),
+  policy: { list: true },
+  run: async ({ input }) =>
+    input.page === 0 ? nook({ code: actionErrors.invalidInput.code }) : nook({ code: pageErrors.pageGone.code }),
+  summary: "A test action."
+});
+
+// A code keeps its literal type.
+expectTypeOf(pageErrors.pageGone.code).toEqualTypeOf<"page_gone">();

@@ -3,7 +3,7 @@ import { vi } from "vite-plus/test";
 
 import type { Subject } from "../identity/subject";
 
-import { type OwnerStore, ownershipErrorCodes } from "../ownership/defineOwnerStore";
+import { type OwnerStore, ownershipErrors } from "../ownership/defineOwnerStore";
 
 // A module's store over owners kept in memory, one per scope id. `steps` records every call, in order.
 export const createMemoryOwnerStore = ({
@@ -22,7 +22,7 @@ export const createMemoryOwnerStore = ({
     transfer: vi.fn<OwnerStore["transfer"]>(async ({ from, scopeId, to }) => {
       steps.push(["transfer", kind, scopeId, from, to]);
 
-      return owners[scopeId] === from ? ok() : nook({ code: ownershipErrorCodes.ownerChanged });
+      return owners[scopeId] === from ? ok() : nook({ code: ownershipErrors.ownerChanged.code });
     }),
     transferAll: vi.fn<OwnerStore["transferAll"]>(async ({ previousOwners, to, within }) => {
       steps.push(["transferAll", kind, within, previousOwners, to]);

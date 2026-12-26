@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
 
 import { accessPermissions } from "../authorization/permissions";
-import { checkNewRole } from "../authorization/rules";
+import { checkNewRole, ruleErrors } from "../authorization/rules";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
@@ -14,7 +14,7 @@ import { defineNameSchema } from "../shared/defineNameSchema";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { scopesWithId, scopeWithIdOrNull } from "../structure/scopeId";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { deleteRole, insertRole, listRoles } from "./roleStore";
 
 // The width of the column.
@@ -62,6 +62,14 @@ export const defineRoleActions = ({
     actions: {
       create: defineAction({
         class: actionClasses.management,
+        errors: [
+          ruleErrors.escalation,
+          ruleErrors.forbidden,
+          ruleErrors.kindMismatch,
+          ruleErrors.permissionNotApplicable,
+          ruleErrors.unknownPermission,
+          accessErrors.conflict
+        ],
         input: createInput,
         output: createOutput,
         policy: { permission: accessPermissions.rolesManage },
@@ -72,7 +80,7 @@ export const defineRoleActions = ({
           const createdAt = input.scopeKind === INSTANCE_KIND ? INSTANCE_KIND : membershipKind;
 
           if (!scopeKinds.includes(input.scopeKind) || target.kind !== createdAt) {
-            return nook({ code: accessErrorCodes.kindMismatch });
+            return nook({ code: ruleErrors.kindMismatch.code });
           }
 
           const checked = checkNewRole({ access: await context.access(), catalog, role: input });
@@ -92,6 +100,7 @@ export const defineRoleActions = ({
       }),
       delete: defineAction({
         class: actionClasses.management,
+        errors: [accessErrors.roleInUse, accessErrors.roleNotFound],
         input: deleteInput,
         output: deleteOutput,
         policy: { permission: accessPermissions.rolesManage },

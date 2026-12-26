@@ -18,7 +18,7 @@ import {
   type ActionDef,
   type ActionOutput,
   type NamedAction,
-  actionErrorCodes
+  actionErrors
 } from "../composition/defineAction";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { once } from "../shared/once";
@@ -34,11 +34,11 @@ export type DoorOutput<Result> = SuccessOutput<{ notices: readonly Notice[]; res
 // What `act` gets from the function that reads an action's input: the input, or that the request has none.
 export type ActionInput =
   | SuccessOutput<{ input: unknown }>
-  | FailureOutput<{ code: typeof actionErrorCodes.invalidInput }>;
+  | FailureOutput<{ code: typeof actionErrors.invalidInput.code }>;
 
 export type ApplyResult =
   | SuccessOutput<{ messages: AsyncIterable<ApplyMessage> }>
-  | FailureOutput<{ code: typeof actionErrorCodes.invalidInput }>;
+  | FailureOutput<{ code: typeof actionErrors.invalidInput.code }>;
 
 // Each answer says what the gate decided and what the work returned, and nothing else about the caller.
 export type Door = {
@@ -213,7 +213,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
       const request = applyRequestSchema.safeParse(input);
 
       if (!request.success) {
-        return ok({ notices, result: nook({ code: actionErrorCodes.invalidInput }) });
+        return ok({ notices, result: nook({ code: actionErrors.invalidInput.code }) });
       }
 
       const call = issue({

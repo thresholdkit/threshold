@@ -4,14 +4,36 @@ import type { Kysely, Transaction } from "kysely";
 import type { Subject } from "../identity/subject";
 import type { ScopeRef } from "../structure/defineStructure";
 
-export const ownershipErrorCodes = {
-  ownerChanged: "owner_changed",
-  ownerInactive: "owner_inactive",
-  ownerKeyExpires: "owner_key_expires",
-  ownerNotMember: "owner_not_member",
-  ownershipBusy: "ownership_busy",
-  sameOwner: "same_owner"
-} as const;
+import { defineErrors, failureStatuses } from "../errors/defineErrors";
+
+export const ownershipErrors = defineErrors({
+  ownerChanged: {
+    code: "owner_changed",
+    status: failureStatuses.conflict,
+    summary: "The owner of the scope changed. Read it again and retry."
+  },
+  ownerInactive: {
+    code: "owner_inactive",
+    status: failureStatuses.conflict,
+    summary: "The new owner must be a live API key."
+  },
+  ownerKeyExpires: {
+    code: "owner_key_expires",
+    status: failureStatuses.conflict,
+    summary: "The new owner's key has an expiry, and the key of an owner must not expire."
+  },
+  ownerNotMember: {
+    code: "owner_not_member",
+    status: failureStatuses.conflict,
+    summary: "The new owner is not a member of a scope that it has to belong to."
+  },
+  ownershipBusy: {
+    code: "ownership_busy",
+    status: failureStatuses.conflict,
+    summary: "Ownership changed while this ran. Try again."
+  },
+  sameOwner: { code: "same_owner", status: failureStatuses.conflict, summary: "The new owner owns the scope already." }
+});
 
 // One store per scope kind, so a scope id is enough. The instance's id is "instance".
 // Handles are untyped: a store adds its own tables with $extendTables, and Kysely refuses a typed handle here.
@@ -30,7 +52,7 @@ export type OwnerStore = OwnerReader & {
     scopeId: string;
     to: Subject;
     tx: Transaction<unknown>;
-  }) => Promise<SuccessOutput | FailureOutput<{ code: typeof ownershipErrorCodes.ownerChanged }>>;
+  }) => Promise<SuccessOutput | FailureOutput<{ code: typeof ownershipErrors.ownerChanged.code }>>;
   // Moves every scope of this kind that any of `previousOwners` owns and returns their ids. With `within`, only the
   // scopes inside that scope move, so a kind whose scopes are never inside it moves nothing. An empty `previousOwners`
   // moves nothing. `to` has been checked by the caller and is never in `previousOwners`.

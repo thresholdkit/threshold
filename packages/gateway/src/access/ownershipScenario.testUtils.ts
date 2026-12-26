@@ -14,13 +14,13 @@ import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { createKey } from "../identity/keyFormat";
 import { type Subject, subjectSchema } from "../identity/subject";
-import { defineOwnerStore, ownershipErrorCodes } from "../ownership/defineOwnerStore";
+import { defineOwnerStore, ownershipErrors } from "../ownership/defineOwnerStore";
 import { defineDoor } from "../requests/defineDoor";
 import { defineRouter } from "../routing/defineRouter";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, defineStructure } from "../structure/defineStructure";
 import { sessionIdOf, waitForBlocked } from "./blockedSessions.testUtils";
-import { checkNewOwner } from "./checkNewOwner";
+import { checkNewOwner, newOwnerErrors } from "./checkNewOwner";
 
 export const WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 export const OTHER_WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
@@ -65,7 +65,7 @@ export type Pauses = {
 };
 
 const transferred = (rows: readonly unknown[]) =>
-  rows.length === 0 ? nook({ code: ownershipErrorCodes.ownerChanged }) : ok();
+  rows.length === 0 ? nook({ code: ownershipErrors.ownerChanged.code }) : ok();
 
 const toSubject = (row: { owner: string } | undefined) => (row === undefined ? null : subjectSchema.parse(row.owner));
 
@@ -253,6 +253,7 @@ const createInput = z.strictObject({ owner: subjectSchema });
 const defineCreate = ({ pauses, policy }: { pauses: Pauses; policy: Policy<typeof accessPermissions.keysManage> }) =>
   defineAction({
     class: "management",
+    errors: newOwnerErrors.all(),
     input: createInput,
     output: z.object({}),
     policy,

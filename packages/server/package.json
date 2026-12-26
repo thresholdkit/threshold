@@ -35,6 +35,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@hono/node-server": "catalog:",
     "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",

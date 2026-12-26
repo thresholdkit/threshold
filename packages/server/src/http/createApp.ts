@@ -12,6 +12,7 @@ import { type AppEnv, fail } from "./answers";
 import { versionsInstead } from "./apiVersion";
 import { toCatalogHandler } from "./catalogHandler";
 import { headerNames } from "./headerNames";
+import { addStatus, createDatabaseCheck, systemStates } from "./status";
 
 export type App = Hono<AppEnv>;
 
@@ -22,14 +23,18 @@ const shapeOf = ({ path }: ServedRoute) =>
     .map((segment) => (segment.startsWith(":") ? "1" : "0"))
     .join("");
 
-// The HTTP app of one instance: every route of the outlet and of its composition's modules, each run through the Door.
+// The HTTP app of one instance: every route of the outlet and of its composition's modules, each run through the Door,
+// and the status of the process.
 export const createApp = ({
+  isDraining = () => false,
   onError,
   threshold
 }: {
+  // Whether the process is about to stop, so that `/status` sends no new work to it.
+  isDraining?: () => boolean;
   // Told about an unexpected error. The answer says nothing of it.
   onError: (a: { error: Error; requestId: string }) => void;
-  threshold: Pick<Threshold, "act" | "apply" | "composition" | "run">;
+  threshold: Pick<Threshold, "act" | "apply" | "composition" | "ping" | "run">;
 }): App => {
   const report = toSafeListener(onError);
   const { access, routes } = threshold.composition;
@@ -41,6 +46,11 @@ export const createApp = ({
     await next();
     c.header(headerNames.requestId, c.var.requestId);
     c.header(headerNames.cacheControl, "no-store");
+
+    // A connection that stays open after its answer would hold a stop.
+    if (isDraining()) {
+      c.header(headerNames.connection, "close");
+    }
   });
   app.use(
     methodNotAllowed({
@@ -52,6 +62,18 @@ export const createApp = ({
       }
     })
   );
+
+  // Outside every version, so no module can take these paths. They ask for no key and never reach the Door.
+  addStatus({
+    app,
+    systems: {
+      db: createDatabaseCheck(threshold.ping),
+      // Whether the process takes new requests.
+      requests: async () => (isDraining() ? systemStates.down : systemStates.up),
+      // Up for as long as the process answers, also while it drains, so that a liveness probe lets a stop finish.
+      system: async () => systemStates.up
+    }
+  });
 
   for (const route of served.toSorted((a, b) => shapeOf(a).localeCompare(shapeOf(b)))) {
     app.on(

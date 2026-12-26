@@ -2,13 +2,14 @@
 
 The open backend app. It declares its composition, its tenancy and the migration tracks it runs. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
 
-This app is private: it is never published to npm, and it does not start a server yet. Its [setup](#set-up-the-database) prepares a database for it.
+This app is private: it is never published to npm. It [starts a server](#start-it) over HTTP. The server does not migrate its database or create the first owner: the [setup](#set-up-the-database) does.
 
 ## What it does
 
 - `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineComposition` refuses a combination that does not fit.
-- With no modules, the composition has no `routes`. The [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet) has those on keys, roles, role bindings and ownership. [`createApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#serve-the-routes) makes the HTTP app that serves them, and nothing listens on a port yet.
+- With no modules, the composition has no `routes`. The [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet) has those on keys, roles, role bindings and ownership. [`serveApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) serves them over HTTP.
 - `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
+- `src/main.ts` runs the [start of `server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) for this composition: it reads the settings and the password, serves the instance and stops on `SIGTERM` and `SIGINT`.
 - `src/setup.ts` runs [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) for this composition. The command of that package, `threshold-setup`, has the composition of this app written out in `packages/setup/src/bin.ts`: change the two together.
 
 ## How to
@@ -23,6 +24,25 @@ vp run setup
 ```
 
 It asks what it needs, creates the logins and the database, writes the settings to `.env` and the key of the first owner to `owner.key`, both in the root of the repository and ignored by Git. The README of [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) says what it asks, how it runs without a terminal and what it gives each login.
+
+### Start it
+
+On a database that is [set up](#set-up-the-database), from the root:
+
+```sh
+vp run start
+```
+
+`vp run start` builds the packages and runs the app from its source, with the settings of the environment and of `.env`, the environment first. With `--env-file`, the file that it names takes the place of `.env` and comes before the environment. It prints `Listening on port 3000`, or the port of `PORT`. Then, in another terminal, from the root:
+
+```sh
+curl http://localhost:3000/status
+curl -H "Authorization: Bearer $(cat owner.key)" http://localhost:3000/threshold/v1/roles
+```
+
+Move the key to a safe place and delete the file.
+
+`vp run start` is for development: a `SIGTERM` to it does not reach the server, which keeps running. Ctrl+C in its terminal stops both. The app has no entry that runs without Vite+ until there is an image.
 
 ### Run a request
 
@@ -69,6 +89,7 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 ```
 apps/backend/
 ├── src/
+│   ├── main.ts                               # the start entry of the process
 │   ├── setup.ts                              # the setup entry of the process
 │   ├── composition.ts                        # the composition: modules, structure and tenancy
 │   ├── tenancy.ts                            # the tenancy declaration
@@ -77,7 +98,11 @@ apps/backend/
 │   ├── documentedRights.integration.test.ts  # integration test: the rights that the gateway's README lists are enough
 │   ├── http.integration.test.ts              # integration tests: the HTTP routes with a real key
 │   ├── engineRuntime.integration.test.ts     # integration tests: the tracks and the engine against PostgreSQL
+│   ├── serve.integration.test.ts             # integration tests: applies and `/status` over a socket
+│   ├── main.integration.test.ts              # integration tests: the start, with its settings and its stop
+│   ├── port.testUtils.ts                     # a free port
 │   ├── database.testUtils.ts                 # a migrated database with its first owner and a server's login
+│   ├── proxy.testUtils.ts                    # a way to the database that a test can cut or stall
 │   └── runtime.testUtils.ts                  # the apply request, the pool and the instance of the integration tests
 ├── package.json
 └── vite.config.ts

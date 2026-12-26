@@ -19,14 +19,27 @@ What works today:
 - An instance starts from settings and secrets, and runs requests in the process that made it.
 - The Community Edition [sets up its database](apps/backend#set-up-the-database) with `vp run setup`: the logins, the database, the rights of the server's login and the first owner.
 - The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, and applies migrations as a stream of JSON lines.
+- The Community Edition [starts as a server](#start-the-community-edition) over HTTP, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way.
 
 What does not work yet:
 
 - **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
 - **No entitlement checks.** You cannot ask what a customer may use.
-- **No server to run.** The routes are served by an app in code, but nothing listens on a port.
+- **No Docker image.** You run it from this repository with Vite+, and the server does not migrate its database or create the first owner by itself: `vp run setup` does.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.
+
+## Start the Community Edition
+
+It runs from this repository, with Node.js 26.10 or later, [Vite+](docs/vite-plus.md) and a PostgreSQL database:
+
+```sh
+vp install
+vp run setup   # asks for the PostgreSQL administrator, creates what is missing and the first owner's key
+vp run start
+```
+
+[apps/backend](apps/backend#set-up-the-database) says what the setup asks for, and [then](apps/backend#start-it) what to request.
 
 ## How the packages fit together
 
@@ -73,7 +86,7 @@ Still to come, with no order or date promised:
 
 - operations that change the catalog, and catalog reads that return it;
 - entitlement and usage checks;
-- a server that listens on a port and serves the declared routes;
+- an image to run the server;
 - the `threshold` CLI and a TypeScript SDK, where every migration is checked by the compiler before it reaches your data.
 
 ## Repository layout

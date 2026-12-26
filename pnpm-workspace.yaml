@@ -9,6 +9,7 @@ allowBuilds:
   ssh2: false
 
 catalog:
+  "@hono/node-server": ^2.2.0
   "@inquirer/prompts": ^10.0.2
   "@testcontainers/postgresql": 12.2.3
   "@types/node": ^26.6.11

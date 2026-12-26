@@ -18,5 +18,10 @@ export const httpErrors = defineSystemErrors({
     status: systemStatuses.methodNotAllowed,
     summary: "The path does not take this method."
   },
-  notFound: { code: "not_found", status: failureStatuses.notFound, summary: "There is nothing at this path." }
+  notFound: { code: "not_found", status: failureStatuses.notFound, summary: "There is nothing at this path." },
+  unsupportedApiVersion: {
+    code: "unsupported_api_version",
+    status: failureStatuses.notFound,
+    summary: "The server does not have this version of the API."
+  }
 });

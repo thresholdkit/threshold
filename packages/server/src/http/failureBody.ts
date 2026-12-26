@@ -14,7 +14,10 @@ const failureBodySchema = z.strictObject({
   }),
   message: z.string().meta({ description: "The summary of the error, a fixed sentence." }),
   reason: z.string().optional().meta({ description: "With `admission_denied`: which rule refused the request." }),
-  requestId: z.string().meta({ description: "The id of the request, as in `Threshold-Request-Id`." })
+  requestId: z.string().meta({ description: "The id of the request, as in `Threshold-Request-Id`." }),
+  supportedVersions: z.array(z.string()).optional().meta({
+    description: "With `unsupported_api_version`: the versions of the API that the server has."
+  })
 });
 
 export type FailureBody = Omit<z.infer<typeof failureBodySchema>, "fields"> & { fields?: readonly FieldPath[] };

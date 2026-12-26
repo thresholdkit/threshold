@@ -661,7 +661,7 @@ describe("failures", () => {
 });
 
 describe("paths and methods", () => {
-  it.each(["/", "/v1", "/v1/pages/", "/v2/pages", "/v1/pages/p1/boards"])("answers 404 to %s", async (path) => {
+  it.each(["/", "/v1", "/v1/pages/", "/v1/pages/p1/boards"])("answers 404 to %s", async (path) => {
     const { app, calls } = startApp();
     const response = await app.request(path);
 

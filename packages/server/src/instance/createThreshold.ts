@@ -1,5 +1,5 @@
 import { ENGINE_SCHEMA, defineEngine } from "@thresholdkit/engine";
-import { type Composition, type Door, defineDoor } from "@thresholdkit/gateway";
+import { type Composition, type Door, defineDoor, type Structure } from "@thresholdkit/gateway";
 import { createPool, createTenantStorage, instanceGate } from "@thresholdkit/postgres";
 import { MS_PER_SECOND, toSafeListener } from "@thresholdkit/utilities";
 import { Kysely, PostgresDialect } from "kysely";
@@ -21,8 +21,10 @@ export type Threshold = Door & {
   // Resolves when the database answers a query. It has a connection of its own, so it does not wait for the pool that
   // serves requests.
   ping: () => Promise<void>;
-  // What an app serves: the composition that the instance was made of.
-  composition: Pick<Composition<unknown, string>, "access" | "routes">;
+  // What an app serves and describes: the composition that the instance was made of.
+  composition: Pick<Composition<unknown, string>, "access" | "modules" | "routes"> & {
+    structure: Pick<Structure<unknown, string>, "defaultScope" | "scopeKinds">;
+  };
 };
 
 // One instance of Threshold. It opens no connection until a call needs one.

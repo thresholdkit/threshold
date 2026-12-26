@@ -9,6 +9,7 @@ export * from "./shared/errorCode";
 export * from "./instance/createThreshold";
 export * from "./http/createApp";
 export type { FailureBody } from "./http/failureBody";
+export * from "./openapi/withDocs";
 export { type SystemState, systemStates } from "./http/status";
 export * from "./node/serveApp";
 export * from "./node/stopOnSignals";

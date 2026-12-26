@@ -15,6 +15,7 @@ import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { scopesWithId, scopeWithIdOrNull } from "../structure/scopeId";
 import { accessErrors } from "./accessErrors";
+import { emptyAnswerSchema, scopeSchema } from "./answerSchemas";
 import { deleteRole, insertRole, listRoles } from "./roleStore";
 
 // The width of the column.
@@ -22,32 +23,36 @@ const ROLE_NAME_LENGTH = 64;
 
 const roleCommands = createCommands(reservedPrefix.roles, ["create", "delete", "list"]);
 
-const createInput = z.strictObject({
-  name: defineNameSchema(ROLE_NAME_LENGTH),
-  permissions: z
-    .array(z.string())
-    .transform(unique)
-    .meta({ description: "The permissions that the role grants.", examples: [[accessPermissions.catalogRead]] }),
-  scopeKind: z
-    .string()
-    .meta({ description: "The kind of scope that the role can be bound at.", examples: [INSTANCE_KIND] })
-});
-const createOutput = z.object({ id: z.string() });
+const createInput = z
+  .strictObject({
+    name: defineNameSchema(ROLE_NAME_LENGTH).meta({ description: "The name of the role." }),
+    permissions: z
+      .array(z.string())
+      .transform(unique)
+      .meta({ description: "The permissions that the role grants.", examples: [[accessPermissions.catalogRead]] }),
+    scopeKind: z
+      .string()
+      .meta({ description: "The kind of scope that the role can be bound at.", examples: [INSTANCE_KIND] })
+  })
+  .meta({ id: "CreateRoleRequest" });
+const createOutput = z
+  .object({ id: z.string().meta({ description: "The id of the role, which a grant takes." }) })
+  .meta({ id: "CreatedRole" });
 const listInput = z.strictObject({});
-const listedRole = z.object({
-  id: z.string(),
-  name: z.string(),
-  ownerScope: z
-    .object({ id: z.string(), kind: z.string() })
-    .nullable()
-    .meta({ description: "The scope that owns the role, or null for a role that no scope owns." }),
-  permissions: z.array(z.string()),
-  predefined: z.boolean().meta({ description: "Whether the role came with the app, not from a request." }),
-  scopeKind: z.string().meta({ description: "The kind of scope that the role can be bound at." })
-});
-const listOutput = z.object({ roles: z.array(listedRole) });
-const deleteInput = z.strictObject({ roleId: z.guid() });
-const deleteOutput = z.object({});
+const listedRole = z
+  .object({
+    id: z.string().meta({ description: "The id of the role." }),
+    name: z.string().meta({ description: "The name of the role." }),
+    ownerScope: scopeSchema
+      .nullable()
+      .meta({ description: "The scope that owns the role, or null for a role that no scope owns." }),
+    permissions: z.array(z.string()).meta({ description: "The permissions that the role grants." }),
+    predefined: z.boolean().meta({ description: "Whether the role came with the app, not from a request." }),
+    scopeKind: z.string().meta({ description: "The kind of scope that the role can be bound at." })
+  })
+  .meta({ id: "Role" });
+const listOutput = z.object({ roles: z.array(listedRole) }).meta({ id: "RoleList" });
+const deleteInput = z.strictObject({ roleId: z.guid().meta({ description: "The id of the role to delete." }) });
 
 export const defineRoleActions = ({
   catalog,
@@ -96,13 +101,13 @@ export const defineRoleActions = ({
 
           return inserted.ok ? ok({ output: { id: inserted.id } }) : inserted;
         },
-        summary: "Creates a role for a scope kind."
+        summary: "Creates a role: a set of permissions that can be granted at one kind of scope."
       }),
       delete: defineAction({
         class: actionClasses.management,
         errors: [accessErrors.roleInUse, accessErrors.roleNotFound],
         input: deleteInput,
-        output: deleteOutput,
+        output: emptyAnswerSchema,
         policy: { permission: accessPermissions.rolesManage },
         run: async ({ context, input }) => {
           const [target] = context.resolution.chain;
@@ -113,7 +118,7 @@ export const defineRoleActions = ({
 
           return deleted.ok ? ok({ output: {} }) : deleted;
         },
-        summary: "Deletes a role that the scope owns."
+        summary: "Deletes a role that the scope of the request owns. A role that is still granted is not deleted."
       }),
       list: defineAction({
         class: actionClasses.read,

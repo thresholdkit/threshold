@@ -28,6 +28,7 @@ catalog:
   vite-plus: 1.12.0
   vitest: 5.1.2
   zod: ^4.6.7
+  zod-openapi: ^6.0.3
 
 minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-core@8.4.4001 || 8.4.5000"

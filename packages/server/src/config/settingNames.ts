@@ -1,6 +1,7 @@
 import type { UnionOf } from "@thresholdkit/utilities";
 
 export const settingNames = {
+  apiDocs: "API_DOCS",
   databaseHost: "DATABASE_HOST",
   databaseMaintenancePassword: "DATABASE_MAINTENANCE_PASSWORD",
   databaseMaintenancePasswordFile: "DATABASE_MAINTENANCE_PASSWORD_FILE",

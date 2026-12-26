@@ -6,6 +6,7 @@ The server side of one Threshold instance. This package is responsible for:
 - reading its secrets, and picking up a changed secret file,
 - wiring one instance from your composition, the settings and the secrets, and closing it,
 - turning the routes of your composition into an HTTP app,
+- describing that API as an [OpenAPI document](#api-document),
 - serving that app over Node HTTP, and stopping it after the work under way.
 
 It leaves the rest to others:
@@ -95,6 +96,7 @@ await threshold.close();
 | `DATABASE_MAINTENANCE_URL`                                            | The connection for work that spans the whole database | the connection that serves |
 | `DATABASE_MAINTENANCE_USER`                                           | The login of that connection                          | the login that serves      |
 | `DATABASE_MAINTENANCE_PASSWORD`, `DATABASE_MAINTENANCE_PASSWORD_FILE` | Its password                                          |                            |
+| `API_DOCS`                                                            | `false` turns the [API document](#api-document) off   | true                       |
 | `DATABASE_POOL_SIZE`                                                  | Connections that serve requests, at least 7           | 10                         |
 | `PORT`                                                                | The port to serve on                                  | 3000                       |
 
@@ -216,6 +218,43 @@ A request can succeed while its answer is lost, for example when the connection 
 
 - `POST /threshold/v1/keys` (`keys.create`): the secret of the new key is in that answer only. List the keys, revoke the one that nobody holds and create another.
 - `POST /threshold/v1/keys/revoke` with `takeOver` (`keys.revoke`): the key is revoked and its scopes belong to the instance owner, but a repeated call answers with an empty list.
+
+### API document
+
+There is an OpenAPI 3.1 document for each version of each set of routes, served without a key and holding nothing of the settings or the database. The two sets are versioned apart:
+
+| Route                            | Describes                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /threshold/v1/openapi.json` | The [outlet](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-outlet) |
+| `GET /v1/openapi.json`           | The routes of the modules, only when the composition has routes                                         |
+
+An app has none until you add it with `withDocs`, before it is served:
+
+```ts
+import { withDocs } from "@thresholdkit/server";
+
+withDocs(app, { composition: threshold.composition });
+```
+
+Each document is made then, once.
+
+It is built from what the app already declares, so nothing is written for it:
+
+| In the document             | Comes from                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Operations                  | The routes of its set, the [catalog](#catalog) among those of the outlet. No status paths            |
+| `operationId` and `summary` | The action's name and summary. A second route of an action has `.2` after its name                   |
+| Tags                        | The name of the module, or of the outlet's group, such as `keys`                                     |
+| Parameters and request body | The schemas of the route, or of its action, as a request is written                                  |
+| Successful answers          | The route's `response`, or the action's `output`. A route with `respond` lists 200, 201, 202 and 204 |
+| Errors                      | Every [declared error](#answer) that the route can answer, by status, with its code and summary      |
+| Descriptions and examples   | `.meta` on the schemas                                                                               |
+
+A route does not declare which status its `respond` returns, so the document lists all four that it could.
+
+The document is made with [`zod-openapi`](https://github.com/samchungy/zod-openapi), which turns every schema into it. `withDocs` throws, and so stops the start, on a schema that the library cannot describe, such as a custom type or a transform in an answer, with a message that holds the path and method of the route. Two different schemas with the same `.meta` `id` stop it too, also when one of them is this library's, and then the message names the `id`. Some schemas it writes without complaint: a date as a string, which is how JSON carries one, a `bigint` as an integer, which `JSON.stringify` cannot write, and `undefined` as a value that nothing fits. So take a date in a request as `z.iso.datetime()`, and a large integer as a string. An example is not checked against its schema.
+
+The `API_DOCS` setting is `config.apiDocs`: call `withDocs` only when it is on.
 
 ### Status
 

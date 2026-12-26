@@ -11,22 +11,26 @@ export const keySchema = z.string().min(MIN_KEY_LENGTH).max(MAX_KEY_LENGTH);
 
 export const opIdSchema = z.int().min(MIN_OP_ID);
 
-export const checksumSchema = z.string().regex(CHECKSUM_PATTERN);
+export const checksumSchema = z.string().regex(CHECKSUM_PATTERN).meta({ id: "Checksum" });
 
-export const issuePathSchema = z.array(
-  z.strictObject({
-    key: keySchema,
-    kind: z.enum(pathSegmentKinds)
+export const issuePathSchema = z
+  .array(
+    z.strictObject({
+      key: keySchema,
+      kind: z.enum(pathSegmentKinds)
+    })
+  )
+  .meta({ id: "IssuePath" });
+
+export const issueSchema = z
+  .strictObject({
+    code: z.string(),
+    message: z.string(),
+    opId: opIdSchema.optional(),
+    params: z.record(z.string(), issueParamSchema),
+    path: issuePathSchema
   })
-);
-
-export const issueSchema = z.strictObject({
-  code: z.string(),
-  message: z.string(),
-  opId: opIdSchema.optional(),
-  params: z.record(z.string(), issueParamSchema),
-  path: issuePathSchema
-});
+  .meta({ id: "Issue" });
 
 export const nullableIntSchema = z.int().nullable();
 

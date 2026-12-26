@@ -5,7 +5,7 @@
     ".": {
       "entry": ["tools/**/*.ts", "vite.integration.config.ts", "vite.benchmark.config.ts"]
     },
-    "apps/*": { "entry": ["src/**/*.integration.test.ts"] },
+    "apps/*": { "entry": ["src/setup.ts", "src/**/*.integration.test.ts"] },
     "packages/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/engine": { "entry": ["kysely.config.ts", "src/**/*.misuse.ts"] },
     "packages/postgres": { "entry": ["src/**/*.misuse.ts", "src/**/*.typetest.ts", "src/**/*.integration.test.ts"] },

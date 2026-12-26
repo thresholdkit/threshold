@@ -21,7 +21,12 @@ import { findKeyId, insertKey, readKeyId } from "./keyStore";
 // runs, and no timeout applies by default.
 export type DeliverRootKey = (plaintext: string) => Promise<void>;
 
-const outcomes = { alreadyBootstrapped: "already_bootstrapped", minted: "minted", seeded: "seeded" } as const;
+// What a successful `bootstrapOwner` did.
+export const bootstrapOutcomes = {
+  alreadyBootstrapped: "already_bootstrapped",
+  minted: "minted",
+  seeded: "seeded"
+} as const;
 const errorCodes = { rootKeyOutputMissing: "root_key_output_missing", seedKeyInactive: "seed_key_inactive" } as const;
 // Another call made the owner first. A failure, so that what this one wrote is rolled back.
 const lost = "owner_exists" as const;
@@ -29,14 +34,14 @@ const lost = "owner_exists" as const;
 const ROOT_KEY_NAME = "root";
 const SEED_KEY_NAME = "seed";
 
-type CreatedOutcome = typeof outcomes.minted | typeof outcomes.seeded;
+type CreatedOutcome = typeof bootstrapOutcomes.minted | typeof bootstrapOutcomes.seeded;
 type BootstrapOutput =
   | SuccessOutput<{ outcome: CreatedOutcome }>
-  | SuccessOutput<{ outcome: typeof outcomes.alreadyBootstrapped; seedKeyIgnored: boolean }>
+  | SuccessOutput<{ outcome: typeof bootstrapOutcomes.alreadyBootstrapped; seedKeyIgnored: boolean }>
   | FailureOutput<{ code: UnionOf<typeof errorCodes> }>;
 type WriteOutput =
   | SuccessOutput<{ outcome: CreatedOutcome }>
-  | SuccessOutput<{ outcome: typeof outcomes.alreadyBootstrapped }>
+  | SuccessOutput<{ outcome: typeof bootstrapOutcomes.alreadyBootstrapped }>
   | FailureOutput<{ code: UnionOf<typeof errorCodes> }>
   | FailureOutput<{ code: typeof lost }>;
 
@@ -85,7 +90,7 @@ const seedOwner = async ({ seedKeyHash, tx }: { seedKeyHash: Buffer; tx: Transac
     return nook({ code: errorCodes.seedKeyInactive });
   }
 
-  return (await claimInstance({ subject, tx })) ? ok({ outcome: outcomes.seeded }) : nook({ code: lost });
+  return (await claimInstance({ subject, tx })) ? ok({ outcome: bootstrapOutcomes.seeded }) : nook({ code: lost });
 };
 
 // The new row is this transaction's own, so it is live and nothing else can change it before the commit.
@@ -105,7 +110,7 @@ const mintOwner = async ({ deliver, tx }: { deliver: DeliverRootKey; tx: Transac
   // Only the call that owns the instance delivers, and before the commit: a delivery that fails leaves nothing behind.
   await deliver(plaintext);
 
-  return ok({ outcome: outcomes.minted });
+  return ok({ outcome: bootstrapOutcomes.minted });
 };
 
 // Whether the seed key has no effect: no key has its hash, or the owner is another key. A key that is revoked or
@@ -123,7 +128,7 @@ const isSeedKeyIgnored = async ({ db, seedKeyHash }: { db: Kysely<unknown>; seed
 
 // Read outside the transaction, so that it judges the owner that won, also when this call lost the race.
 const answerAlreadyBootstrapped = async ({ db, seedKeyHash }: { db: Kysely<unknown>; seedKeyHash: Nullable<Buffer> }) =>
-  ok({ outcome: outcomes.alreadyBootstrapped, seedKeyIgnored: await isSeedKeyIgnored({ db, seedKeyHash }) });
+  ok({ outcome: bootstrapOutcomes.alreadyBootstrapped, seedKeyIgnored: await isSeedKeyIgnored({ db, seedKeyHash }) });
 
 // Makes the instance's first owner: the seed key when its hash is given, or else a new key, whose plaintext `deliver`
 // receives once. Safe to run on every start and by several processes at once. A `deliver` that throws is thrown on.
@@ -143,7 +148,7 @@ export const bootstrapOwner = async ({
       await turnRowSecurityOff({ tx });
 
       if ((await instanceOwnerStore.ownerOf({ db: tx, scopeId: INSTANCE_KIND })) !== null) {
-        return ok({ outcome: outcomes.alreadyBootstrapped });
+        return ok({ outcome: bootstrapOutcomes.alreadyBootstrapped });
       }
 
       if (seedKeyHash !== null) {
@@ -155,7 +160,7 @@ export const bootstrapOwner = async ({
   });
 
   return match(written)
-    .with(P.union({ code: lost }, { outcome: outcomes.alreadyBootstrapped }), () =>
+    .with(P.union({ code: lost }, { outcome: bootstrapOutcomes.alreadyBootstrapped }), () =>
       answerAlreadyBootstrapped({ db, seedKeyHash })
     )
     .otherwise((output) => output);

@@ -79,6 +79,7 @@ export default defineConfig({
         ]
       },
       knip: { cache: false, command: "vp exec knip" },
+      setup: { cache: false, command: ["vp run -r build", "vpx apps/backend/src/setup.ts"] },
       "test:all": {
         cache: false,
         command: ["vp test", "vp run test:integration"]

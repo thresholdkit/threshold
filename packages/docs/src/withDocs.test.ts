@@ -41,7 +41,12 @@ const withPages = defineComposition({ modules: [pages], structure: instanceOnly,
 const statuses = { notFound: 404, ok: 200 } as const;
 
 // What `withDocs` adds.
-const addedPaths = ["/threshold/v1/openapi.json", "/v1/openapi.json"];
+const addedPaths = [
+  "/threshold/v1/openapi.json",
+  "/v1/openapi.json",
+  "/docs",
+  "/docs/swagger-ui-dist/swagger-ui-bundle.js"
+];
 
 describe("withDocs", () => {
   it.each(addedPaths)("serves %s", async (path) => {
@@ -54,5 +59,11 @@ describe("withDocs", () => {
     const response = await withDocs(composition).docs?.().request("/v1/openapi.json");
 
     expect(response?.status).toBe(statuses.notFound);
+  });
+
+  it("answers /docs with a page", async () => {
+    const response = await withDocs(composition).docs?.().request("/docs");
+
+    expect(response?.headers.get("Content-Type")).toContain("text/html");
   });
 });

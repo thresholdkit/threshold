@@ -7,3 +7,4 @@ export * from "./printProblems";
 export * from "./readArguments";
 export * from "./readSettings";
 export * from "./errorCode";
+export * from "./serverEnv";

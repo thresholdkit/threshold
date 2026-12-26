@@ -70,6 +70,14 @@ export default defineConfig({
         cache: false,
         command: ["vp check", "vp test", "vp exec knip"]
       },
+      dev: {
+        cache: false,
+        command: [
+          "vp run -r build",
+          // A restart does not wait for the stop of the server, which lets requests arrive for 5 more seconds.
+          "vpx --watch --kill-signal=SIGKILL --env-file-if-exists=.env apps/backend/src/main.ts"
+        ]
+      },
       "gen:db": {
         cache: false,
         command: [
@@ -79,6 +87,7 @@ export default defineConfig({
         ]
       },
       knip: { cache: false, command: "vp exec knip" },
+      start: { cache: false, command: "node apps/backend/dist/main.mjs" },
       "test:all": {
         cache: false,
         command: ["vp test", "vp run test:integration"]

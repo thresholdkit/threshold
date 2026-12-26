@@ -18,5 +18,6 @@ export const systemStatuses = {
   contentTooLarge: 413,
   internalError: 500,
   methodNotAllowed: 405,
+  serviceUnavailable: 503,
   unauthorized: 401
 } as const;

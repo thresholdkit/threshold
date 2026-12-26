@@ -183,9 +183,15 @@ settings:
 
 catalogs:
   default:
+    '@hono/node-server':
+      specifier: ^2.2.0
+      version: 2.2.0
     '@inquirer/prompts':
       specifier: ^10.0.2
       version: 10.0.3
+    '@t3-oss/env-core':
+      specifier: ^0.13.11
+      version: 0.13.11
     '@testcontainers/postgresql':
       specifier: 12.2.3
       version: 12.2.3
@@ -303,12 +309,18 @@ importers:
 
   apps/backend:
     dependencies:
+      '@t3-oss/env-core':
+        specifier: 'catalog:'
+        version: 0.13.11(typescript@7.1.2)(zod@4.6.7)
       '@thresholdkit/community':
         specifier: workspace:*
         version: link:../../packages/community
       '@thresholdkit/server':
         specifier: workspace:*
         version: link:../../packages/server
+      '@thresholdkit/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
     devDependencies:
       '@thresholdkit/engine':
         specifier: workspace:*
@@ -322,9 +334,6 @@ importers:
       '@thresholdkit/postgres-testkit':
         specifier: workspace:*
         version: link:../../packages/postgres-testkit
-      '@thresholdkit/settings':
-        specifier: workspace:*
-        version: link:../../packages/settings
       '@thresholdkit/setup-kit':
         specifier: workspace:*
         version: link:../../packages/setup-kit
@@ -482,6 +491,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@hono/node-server':
+        specifier: 'catalog:'
+        version: 2.2.0(hono@5.0.5)
       '@thresholdkit/engine':
         specifier: workspace:*
         version: link:../engine
@@ -534,6 +546,10 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+    devDependencies:
+      '@t3-oss/env-core':
+        specifier: 'catalog:'
+        version: 0.13.11(typescript@7.1.2)(zod@4.6.7)
 
   packages/setup:
     dependencies:
@@ -675,6 +691,12 @@ packages:
     resolution: {integrity: sha512-wtF6h+DY6M3YaDBPAmvuuA6jV8Sif9MjtOI5euKFWRgCDl5PeDpPsHR9u2l6St5ceY8AZgoNDww5+HvEsXFsGg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  '@hono/node-server@2.2.0':
+    resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      hono: ^4 || ^5.0.0-0
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1380,6 +1402,23 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@t3-oss/env-core@0.13.11':
+    resolution: {integrity: sha512-sM7GYY+KL7H/Hl0BE0inWfk3nRHZOLhmVn7sHGxaZt9FAR6KqREXAE+6TqKfiavfXmpRxO/OZ2QgKRd+oiBYRQ==}
+    peerDependencies:
+      arktype: ^2.1.0
+      typescript: '>=5.0.0'
+      valibot: ^1.0.0-beta.7 || ^1.0.0
+      zod: ^3.24.0 || ^4.0.0
+    peerDependenciesMeta:
+      arktype:
+        optional: true
+      typescript:
+        optional: true
+      valibot:
+        optional: true
+      zod:
+        optional: true
 
   '@testcontainers/postgresql@12.2.3':
     resolution: {integrity: sha512-Tv1Vu9zK5oagQ9oszzS2qrsNsdmNvPoyVWGbe95U3bqw8aM+hRW86k9nn00JOQi2dZ/BjRC4NoFW774kLLWgWg==}
@@ -3281,6 +3320,10 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
+  '@hono/node-server@2.2.0(hono@5.0.5)':
+    dependencies:
+      hono: 5.0.5
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -3711,6 +3754,11 @@ snapshots:
   '@protobufjs/utf8@1.1.2': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@t3-oss/env-core@0.13.11(typescript@7.1.2)(zod@4.6.7)':
+    optionalDependencies:
+      typescript: 7.1.2
+      zod: 4.6.7
 
   '@testcontainers/postgresql@12.2.3(bare-buffer@3.7.4)(supports-color@7.2.0)':
     dependencies:

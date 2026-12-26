@@ -1,16 +1,15 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
 import type { z } from "zod";
 
-import { MAX_ACTIVE_APPLIES } from "@thresholdkit/engine";
 import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 
 import type { SecretLocation } from "./secretLocation";
 
 import { maintenanceSchema, serverSchema } from "./connectionSettings";
 import { namesSslMode } from "./databaseUrl";
+import { DEFAULT_POOL_SIZE, DEFAULT_PORT, instanceSchemas } from "./instanceSettings";
 import { connectionProblems, type InvalidValue, mergeConnections } from "./mergeConnections";
 import { type SettingName, settingNames } from "./settingNames";
-import { portSchema, wholeNumber } from "./wholeNumber";
 
 // The setting that gave a value, and the place of its source among the sources.
 export type Origin = { setting: SettingName; source: number };
@@ -45,23 +44,6 @@ export type ConfigResult =
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
-// An apply holds one connection for its transaction and takes a second one to check the caller again.
-const CONNECTIONS_PER_APPLY = 2;
-const CONNECTIONS_FOR_REQUESTS = 1;
-// Fewer would let the applies take every connection, and no other request would get an answer.
-const MIN_POOL_SIZE = MAX_ACTIVE_APPLIES * CONNECTIONS_PER_APPLY + CONNECTIONS_FOR_REQUESTS;
-// Leaves a few connections for requests while every apply slot is taken.
-const DEFAULT_POOL_SIZE = 10;
-const DEFAULT_PORT = 3000;
-
-const restSchemas = {
-  [settingNames.databasePoolSize]: wholeNumber({
-    message: `must be a whole number of at least ${MIN_POOL_SIZE}`,
-    min: MIN_POOL_SIZE
-  }),
-  [settingNames.port]: portSchema
-} as const;
-
 // Compose files and shells often pass a variable that was never set as an empty string, so it counts as not set.
 // Each setting is read on its own, so that a wrong one does not hide what the others say.
 const readValues = <Schemas extends Record<string, z.ZodType>>({
@@ -95,7 +77,7 @@ const readValues = <Schemas extends Record<string, z.ZodType>>({
 
 const readSource = (source: Environment) => {
   const maintenance = readValues({ schemas: maintenanceSchema.shape, source });
-  const rest = readValues({ schemas: restSchemas, source });
+  const rest = readValues({ schemas: instanceSchemas, source });
   const server = readValues({ schemas: serverSchema.shape, source });
 
   return {
@@ -118,13 +100,13 @@ export const readConfig = (
   } = {}
 ): ConfigResult => {
   const read = sources.map(readSource);
-  const restOf = <Name extends keyof typeof restSchemas>({ name, until }: { name: Name; until?: number }) =>
+  const restOf = <Name extends keyof typeof instanceSchemas>({ name, until }: { name: Name; until?: number }) =>
     read.slice(0, until).find(({ rest }) => rest.values[name] !== undefined)?.rest.values[name];
   const problems = [
     ...connectionProblems(read),
     ...read.flatMap(({ rest }, source) =>
       rest.invalid.flatMap((problem) =>
-        restOf({ name: problem.setting as keyof typeof restSchemas, until: source }) === undefined
+        restOf({ name: problem.setting as keyof typeof instanceSchemas, until: source }) === undefined
           ? [{ ...problem, source }]
           : []
       )

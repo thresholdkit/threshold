@@ -39,5 +39,8 @@
     "@thresholdkit/utilities": "workspace:*",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@t3-oss/env-core": "catalog:"
   }
 }

@@ -4,7 +4,7 @@ import { type Nullable, type UnionOf, unique } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 // Null for a value that is not percent-encoded correctly.
-export const decode = (value: string): Nullable<string> => {
+const decode = (value: string): Nullable<string> => {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -12,7 +12,7 @@ export const decode = (value: string): Nullable<string> => {
   }
 };
 
-const DEFAULT_PORT = "5432";
+export const DEFAULT_DATABASE_PORT = 5432;
 
 // libpq's allow, prefer and verify-ca are left out: pg 8 reads the last two as verify-full, and libpq checks less than
 // that.
@@ -59,22 +59,26 @@ const sslModeMessage = `has an unsupported sslmode: use one of ${Object.values(s
 // A parameter's name comes from the URL too, where a wrongly encoded password can end up, so it is not repeated.
 const unknownParameterMessage = "has an unsupported parameter, only sslmode is allowed";
 
+export const hostSchema = z.string("is required").regex(/^[^%/@]+$/, "needs a host name or an IP address");
+
+export const sslModeSchema = z.enum(sslModes, { error: sslModeMessage }).transform((mode) => sslByMode[mode]);
+
 const partsSchema = z.object({
   database: required("needs a database that is percent-encoded correctly"),
-  host: z.string().regex(/^[^%]+$/, "needs a host name or an IP address"),
+  host: hostSchema,
   password: encoded("has a password that is not percent-encoded correctly"),
   port: z.string().transform(Number).pipe(z.number().min(1, "has port 0")),
   query: z.strictObject(
     {
-      sslmode: z
-        .enum(sslModes, { error: sslModeMessage })
-        .default(sslModes.disable)
-        .transform((mode) => sslByMode[mode])
+      sslmode: sslModeSchema.optional()
     },
     { error: ({ code }) => (code === "unrecognized_keys" ? unknownParameterMessage : undefined) }
   ),
   user: required("needs a user that is percent-encoded correctly")
 });
+
+// Whether the text of a URL, which may be one that cannot be read, has an sslmode.
+export const namesSslMode = (value: string) => /[?&]sslmode\b/i.test(value);
 
 // A repeated parameter becomes a list, which no parameter accepts.
 const toQuery = (parameters: URLSearchParams) =>
@@ -94,22 +98,21 @@ const toParts = (value: string) => {
     // An IPv6 address keeps its brackets in a URL.
     host: hostname.replace(/^\[|\]$/g, ""),
     password,
-    port: port || DEFAULT_PORT,
+    port: port || String(DEFAULT_DATABASE_PORT),
     query: toQuery(searchParams),
     user: username
   };
 };
 
-// The password is only checked here: which setting gives the password is a rule of the connection.
+// The parts of a connection that the URL names. Without a port it means the default one, as everywhere. A password and an
+// sslmode are left out when it has none.
 export const databaseUrlSchema = z
-  .url({
-    error: ({ input }) => (input === undefined ? "is required" : unreadable),
-    protocol: /^postgres(?:ql)?$/
-  })
+  .url({ error: unreadable, protocol: /^postgres(?:ql)?$/ })
   .pipe(z.string().regex(SEPARATORS_IN_PLACE, unreadable))
   .transform(toParts)
   .pipe(partsSchema)
-  .transform(
-    ({ database, host, port, query: { sslmode }, user }) =>
-      ({ database, host, port, ssl: sslmode, user }) satisfies PoolConnection
-  );
+  .transform(({ password, query: { sslmode }, ...address }) => ({
+    ...address,
+    ...(password !== "" && { password }),
+    ...(sslmode !== undefined && { ssl: sslmode })
+  }));

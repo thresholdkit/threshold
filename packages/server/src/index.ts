@@ -1,6 +1,8 @@
 export * from "./config/readConfig";
+export * from "./config/secretLocation";
 export * from "./config/settingNames";
 export * from "./config/createSecrets";
+export { connectionSettings } from "./config/connectionSettings";
 export * from "./config/printProblems";
 export * from "./config/readSettingsFile";
 export * from "./shared/errorCode";

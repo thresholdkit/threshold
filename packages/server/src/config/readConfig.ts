@@ -1,20 +1,31 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
+import type { z } from "zod";
 
 import { MAX_ACTIVE_APPLIES } from "@thresholdkit/engine";
-import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
-import { z } from "zod";
+import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 
-import { databaseUrlSchema, decode } from "./databaseUrl";
-import { settingNames } from "./settingNames";
+import type { SecretLocation } from "./secretLocation";
 
-export type SettingName = UnionOf<typeof settingNames>;
+import { maintenanceSchema, serverSchema } from "./connectionSettings";
+import { namesSslMode } from "./databaseUrl";
+import { connectionProblems, type InvalidValue, mergeConnections } from "./mergeConnections";
+import { type SettingName, settingNames } from "./settingNames";
+import { portSchema, wholeNumber } from "./wholeNumber";
 
-export const secretOrigins = { environment: "environment", file: "file" } as const;
+// The setting that gave a value, and the place of its source among the sources.
+export type Origin = { setting: SettingName; source: number };
 
-// `setting` names where the secret came from, so that a later failure can say it.
-export type SecretLocation =
-  | { from: typeof secretOrigins.environment; setting: SettingName; value: string }
-  | { from: typeof secretOrigins.file; path: string; setting: SettingName };
+// Where every value of a connection and its password came from.
+export type ConnectionOrigins = {
+  database: readonly Origin[];
+  maintenance: readonly Origin[];
+  // Those of the passwords alone.
+  passwords: { database: Origin; maintenance: Origin };
+};
+
+// A text about a value, with the name of the source that gave it, when the source has one.
+export const withSource = ({ sourceName, text }: { sourceName: string | undefined; text: string }) =>
+  sourceName === undefined ? text : `${text} (from ${sourceName})`;
 
 export type DatabaseConfig = { connection: PoolConnection; password: SecretLocation };
 
@@ -27,7 +38,9 @@ export type Config = {
 
 export type ConfigProblem = { message: string; setting: string };
 
-export type ConfigResult = SuccessOutput<{ config: Config }> | FailureOutput<{ problems: readonly ConfigProblem[] }>;
+export type ConfigResult =
+  | SuccessOutput<{ config: Config; origins: ConnectionOrigins }>
+  | FailureOutput<{ problems: readonly ConfigProblem[] }>;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -39,124 +52,112 @@ const MIN_POOL_SIZE = MAX_ACTIVE_APPLIES * CONNECTIONS_PER_APPLY + CONNECTIONS_F
 // Leaves a few connections for requests while every apply slot is taken.
 const DEFAULT_POOL_SIZE = 10;
 const DEFAULT_PORT = 3000;
-const MAX_PORT = 65_535;
 
-type ConnectionSettings = { file: SettingName; password: SettingName; url: SettingName };
-
-const runtimeSettings = {
-  file: settingNames.databasePasswordFile,
-  password: settingNames.databasePassword,
-  url: settingNames.databaseUrl
-} as const satisfies ConnectionSettings;
-
-const maintenanceSettings = {
-  file: settingNames.databaseMaintenancePasswordFile,
-  password: settingNames.databaseMaintenancePassword,
-  url: settingNames.databaseMaintenanceUrl
-} as const satisfies ConnectionSettings;
-
-// A connection takes its password from exactly one place, and each place is one flavour.
-const passwordSchema = ({ file, password, url }: ConnectionSettings) =>
-  z.union(
-    [
-      z.strictObject({ inUrl: z.string() }).transform(({ inUrl }): SecretLocation => ({
-        from: secretOrigins.environment,
-        setting: url,
-        // A badly encoded one is reported by the URL.
-        value: decode(inUrl) ?? inUrl
-      })),
-      z.strictObject({ inSetting: z.string() }).transform(({ inSetting }): SecretLocation => ({
-        from: secretOrigins.environment,
-        setting: password,
-        value: inSetting
-      })),
-      z
-        .strictObject({ inFile: z.string() })
-        .transform(({ inFile }): SecretLocation => ({ from: secretOrigins.file, path: inFile, setting: file }))
-    ],
-    { error: `set the password in exactly one of ${url}, ${password}, ${file}` }
-  );
-
-const connectionSchema = (settings: ConnectionSettings) =>
-  z
-    .object({ password: passwordSchema(settings), url: databaseUrlSchema })
-    .transform(({ password, url }): DatabaseConfig => ({ connection: url, password }));
-
-const wholeNumber = ({ max = Number.MAX_SAFE_INTEGER, message, min }: { max?: number; message: string; min: number }) =>
-  z.coerce.number({ error: message }).int(message).min(min, message).max(max, message);
-
-const withoutEmpty = (env: Environment): Environment =>
-  Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined && value !== ""));
-
-// The settings of one connection, with only the password places that are set.
-const toConnection = ({
-  env,
-  settings: { file, password, url }
-}: {
-  env: Environment;
-  settings: ConnectionSettings;
-}) => ({
-  password: withoutEmpty({
-    inFile: env[file],
-    inSetting: env[password],
-    inUrl: URL.parse(env[url] ?? "")?.password
-  }),
-  url: env[url]
-});
-
-// Compose files and shells often pass a variable that was never set as an empty string, so it counts as not set.
-const toSettings = (input: Environment) => {
-  const env = withoutEmpty(input);
-  const hasMaintenance = Object.values(maintenanceSettings).some((name) => name in env);
-
-  return {
-    database: toConnection({ env, settings: runtimeSettings }),
-    maintenance: hasMaintenance ? toConnection({ env, settings: maintenanceSettings }) : undefined,
-    [settingNames.databasePoolSize]: env[settingNames.databasePoolSize],
-    [settingNames.port]: env[settingNames.port]
-  };
-};
-
-const settingsSchema = z.object({
-  database: connectionSchema(runtimeSettings),
-  // Its own connection, or none of its settings, which means the runtime one.
-  maintenance: connectionSchema(maintenanceSettings).optional(),
+const restSchemas = {
   [settingNames.databasePoolSize]: wholeNumber({
     message: `must be a whole number of at least ${MIN_POOL_SIZE}`,
     min: MIN_POOL_SIZE
-  }).default(DEFAULT_POOL_SIZE),
-  [settingNames.port]: wholeNumber({ max: MAX_PORT, message: `must be a port from 1 to ${MAX_PORT}`, min: 1 }).default(
-    DEFAULT_PORT
-  )
-});
+  }),
+  [settingNames.port]: portSchema
+} as const;
 
-// A problem of a connection is reported under its URL.
-const urlSettings = new Map<PropertyKey, SettingName>([
-  ["database", runtimeSettings.url],
-  ["maintenance", maintenanceSettings.url]
-]);
+// Compose files and shells often pass a variable that was never set as an empty string, so it counts as not set.
+// Each setting is read on its own, so that a wrong one does not hide what the others say.
+const readValues = <Schemas extends Record<string, z.ZodType>>({
+  schemas,
+  source
+}: {
+  schemas: Schemas;
+  source: Environment;
+}) => {
+  const invalid: InvalidValue[] = [];
+  const values: Record<string, unknown> = {};
 
-const toProblem = ({ message, path: [first = ""] }: z.core.$ZodIssue): ConfigProblem => ({
-  message,
-  setting: urlSettings.get(first) ?? String(first)
-});
+  for (const [setting, schema] of Object.entries(schemas)) {
+    const value = source[setting];
 
-// Takes a plain record and reads nothing else, so the caller decides where the settings come from.
-export const readConfig = (env: Environment): ConfigResult => {
-  const settings = settingsSchema.safeParse(toSettings(env));
+    if (value !== undefined && value !== "") {
+      const read = schema.safeParse(value);
 
-  if (!settings.success) {
-    return nook({ problems: settings.error.issues.map(toProblem) });
+      if (read.success) {
+        values[setting] = read.data;
+      } else {
+        invalid.push(
+          ...read.error.issues.map(({ message }) => ({ message, namesSslMode: namesSslMode(value), setting }))
+        );
+      }
+    }
   }
 
-  const { database, maintenance = database } = settings.data;
+  return { invalid, values: values as { [Name in keyof Schemas]?: z.output<Schemas[Name]> } };
+};
+
+const readSource = (source: Environment) => {
+  const maintenance = readValues({ schemas: maintenanceSchema.shape, source });
+  const rest = readValues({ schemas: restSchemas, source });
+  const server = readValues({ schemas: serverSchema.shape, source });
+
+  return {
+    invalid: [...maintenance.invalid, ...server.invalid],
+    maintenance: maintenance.values,
+    rest,
+    server: server.values
+  };
+};
+
+// Merges the sources value by value, the strongest first, such as the environment before a file; `mergeConnections` says
+// how. Takes plain records and reads nothing else, so the caller decides where the settings come from.
+export const readConfig = (
+  sources: readonly Environment[],
+  {
+    sourceNames = []
+  }: {
+    // What the problem of a value calls its source, in the order of `sources`.
+    sourceNames?: readonly string[];
+  } = {}
+): ConfigResult => {
+  const read = sources.map(readSource);
+  const restOf = <Name extends keyof typeof restSchemas>({ name, until }: { name: Name; until?: number }) =>
+    read.slice(0, until).find(({ rest }) => rest.values[name] !== undefined)?.rest.values[name];
+  const problems = [
+    ...connectionProblems(read),
+    ...read.flatMap(({ rest }, source) =>
+      rest.invalid.flatMap((problem) =>
+        restOf({ name: problem.setting as keyof typeof restSchemas, until: source }) === undefined
+          ? [{ ...problem, source }]
+          : []
+      )
+    )
+  ];
+
+  if (problems.length > 0) {
+    return nook({
+      problems: problems.map(({ message, setting, source }) => ({
+        message: withSource({ sourceName: sourceNames[source], text: message }),
+        setting
+      }))
+    });
+  }
+
+  const merged = mergeConnections(read);
+
+  if (!merged.ok) {
+    return merged;
+  }
+
+  const { database, maintenance } = merged;
 
   return ok({
     config: {
-      database,
-      maintenance,
-      poolSize: settings.data[settingNames.databasePoolSize],
-      port: settings.data[settingNames.port]
+      database: database.config,
+      maintenance: maintenance.config,
+      poolSize: restOf({ name: settingNames.databasePoolSize }) ?? DEFAULT_POOL_SIZE,
+      port: restOf({ name: settingNames.port }) ?? DEFAULT_PORT
+    },
+    origins: {
+      database: database.origins,
+      maintenance: maintenance.origins,
+      passwords: { database: database.passwordOrigin, maintenance: maintenance.passwordOrigin }
     }
   });
 };

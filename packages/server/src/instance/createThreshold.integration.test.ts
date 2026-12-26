@@ -60,11 +60,13 @@ const startInstance = async ({
 }) => {
   const path = join(directory, "password");
   await writeFile(path, `${password}\n`);
-  const settings = readConfig({
-    [settingNames.databasePasswordFile]: path,
-    [settingNames.databasePoolSize]: "7",
-    [settingNames.databaseUrl]: `postgres://${user}@${host}:${port}/${database}`
-  });
+  const settings = readConfig([
+    {
+      [settingNames.databasePasswordFile]: path,
+      [settingNames.databasePoolSize]: "7",
+      [settingNames.databaseUrl]: `postgres://${user}@${host}:${port}/${database}`
+    }
+  ]);
 
   assert(settings.ok);
 

@@ -41,8 +41,17 @@ export const describeCause = (cause: unknown) => {
 // For the operator to run. It holds no password.
 const createLoginText = (login: string) => `create role "${login.replaceAll('"', '""')}" login;`;
 
-// `source` names where the connection of the setup came from: a setting, or the address that was typed.
-export const describeProblem = ({ problem, source }: { problem: SetupProblem; source: string }) =>
+// `source` names where the connection of the setup came from: its settings, or the address that was typed.
+// `serverSource` does the same for the server's login.
+export const describeProblem = ({
+  problem,
+  serverSource = settingNames.databaseUrl,
+  source
+}: {
+  problem: SetupProblem;
+  serverSource?: string;
+  source: string;
+}) =>
   match(problem)
     .returnType<ConfigProblem>()
     .with({ cause: P.select(), code: setupRefusals.databaseUnreachable }, (cause) => ({
@@ -73,7 +82,7 @@ export const describeProblem = ({ problem, source }: { problem: SetupProblem; so
     }))
     .with({ code: setupRefusals.serverLoginMissing, login: P.select() }, (login) => ({
       message: `the login ${login} does not exist. Create it, give it a password and run the setup again:\n${createLoginText(login)}`,
-      setting: settingNames.databaseUrl
+      setting: serverSource
     }))
     .with({ code: setupRefusals.settingsFileInTheWay, settingsFile: P.select() }, (settingsFile) => ({
       message: `is in the way: it has no ${settingNames.databaseUrl}, and the setup never replaces a file. Move it. Nothing was changed.`,

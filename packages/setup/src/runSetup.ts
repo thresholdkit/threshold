@@ -1,14 +1,28 @@
-import { type Environment, readSettingsFile, settingNames } from "@thresholdkit/server";
+import {
+  type Environment,
+  type Origin,
+  connectionSettings,
+  readSettingsFile,
+  settingNames
+} from "@thresholdkit/server";
+import { nook } from "@thresholdkit/utilities";
+import { basename } from "node:path";
 
 import type { SetupComposition } from "./setupInstance";
 import type { SetupPrompts } from "./setupPrompts";
 
 import { setupByAsking } from "./setupByAsking";
-import { setupFromSettings } from "./setupFromSettings";
+import { settingsOf, setupFromSettings } from "./setupFromSettings";
 
-// Asks only on a terminal: for everything when nothing says where the database is, and for a yes when the environment
-// says it. A variable of the environment wins over
-// the same setting of the file, as with `node --env-file`.
+// Any of them says where the database is.
+const placeSettings = [
+  settingNames.databaseUrl,
+  settingNames.databaseMaintenanceUrl,
+  settingNames.databaseHost
+] as const;
+
+// Asks for everything on a terminal when nothing says where the database is. Otherwise it works on settings, and a
+// variable of the environment wins over the same setting of the file.
 export const runSetup = async ({
   composition,
   env,
@@ -27,30 +41,43 @@ export const runSetup = async ({
   settingsFile: string;
 }) => {
   const file = await readSettingsFile(settingsFile);
-  const settings = { ...file, ...env };
-  const isKnown = Boolean(settings[settingNames.databaseUrl] || settings[settingNames.databaseMaintenanceUrl]);
+  const sources = [env, file];
+  const sourceNames = ["the environment", basename(settingsFile)];
+  const isAddressed = placeSettings.some((name) => sources.some((source) => source[name]));
 
-  if (!isTerminal) {
-    return setupFromSettings({ composition, env: settings, keyFile, report });
-  }
+  if (isTerminal && !isAddressed) {
+    // What is asked makes the whole connection, so a setting beside it would later be merged over what was written.
+    const problems = connectionSettings.flatMap((setting) => {
+      const source = sources.findIndex((values) => values[setting]);
 
-  if (isKnown) {
-    // The addresses that are not the file's: a variable left over from another project would go unnoticed.
-    const fromEnvironment = [settingNames.databaseUrl, settingNames.databaseMaintenanceUrl].filter(
-      (name) => env[name] && env[name] !== file[name]
-    );
-
-    return setupFromSettings({
-      composition,
-      confirm:
-        fromEnvironment.length === 0
-          ? undefined
-          : async (target) => prompts.confirmAddress({ ...target, settings: fromEnvironment }),
-      env: settings,
-      keyFile,
-      report
+      return source === -1
+        ? []
+        : [
+            {
+              message: `is already set in ${sourceNames[source]}, and the setup would ask for the whole connection. Remove it, or set ${settingNames.databaseUrl} or ${settingNames.databaseHost}. Nothing was changed.`,
+              setting
+            }
+          ];
     });
+
+    return problems.length > 0
+      ? nook({ problems })
+      : setupByAsking({ composition, keyFile, prompts, report, settingsFile });
   }
 
-  return setupByAsking({ composition, keyFile, prompts, report, settingsFile });
+  // A variable left over from another project would go unnoticed. One that the file holds too is the file's.
+  const isUnnoticed = ({ setting, source }: Origin) => sources[source] === env && env[setting] !== file[setting];
+
+  return setupFromSettings({
+    composition,
+    confirm: async ({ origins, target }) => {
+      const settings = settingsOf(origins.filter(isUnnoticed));
+
+      return !isTerminal || settings.length === 0 || prompts.confirmAddress({ ...target, settings });
+    },
+    keyFile,
+    report,
+    sourceNames,
+    sources
+  });
 };

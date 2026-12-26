@@ -34,7 +34,7 @@ process.exitCode = await runSetupCommand({ composition });
 
 `runSetupCommand` works with the environment and the terminal of the process, and with `.env` and `owner.key` in its current directory. It returns the exit code: `0` when it is done, or when you do not agree to what it shows, `1` when it refuses, after printing each problem with the name of its setting, and `130` after Ctrl+C.
 
-On a terminal it asks for:
+On a terminal, when no setting says where the database is, the setup asks for the whole connection. A setting of the connection that is set all the same, such as `DATABASE_NAME`, is named, and nothing is asked. Otherwise it asks for:
 
 - the administrator's host, port, name and password, of a login that may create logins and databases,
 - the name of the database, `threshold` unless you give another,
@@ -50,7 +50,7 @@ The server's login gets the right to read and write the tables of every [track](
 
 ## Without a terminal, or with your own settings
 
-When `DATABASE_URL` or `DATABASE_MAINTENANCE_URL` is set, in the environment or in `.env`, or when there is no terminal, the setup asks for nothing. A variable of the environment wins over the same setting of `.env`. On a terminal, an address that the environment gives and `.env` does not is shown first, and nothing changes until you say yes. The setup creates no login and no database: it migrates, gives the login of `DATABASE_URL` its rights and creates the first owner, and it names what is missing. A container runs it this way. With two logins that exist and own nothing else, in this repository:
+When `DATABASE_URL`, `DATABASE_MAINTENANCE_URL` or `DATABASE_HOST` is set, in the environment or in `.env`, or when there is no terminal, the setup asks for nothing. The environment and `.env` are [merged](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#how-sources-merge), the environment first. Before it connects, it says where it connects and which setting gave the password. That line, and every message about the connection, names where each setting came from, such as `DATABASE_URL (from the environment)`. On a terminal, an address that the environment gives and `.env` does not is shown first, and nothing changes until you say yes. The setup creates no login and no database: it migrates, gives the login of `DATABASE_URL` its rights and creates the first owner, and it names what is missing. A container runs it this way. With two logins that exist and own nothing else, in this repository:
 
 ```sh
 export DATABASE_URL=postgres://threshold_server@localhost:5432/threshold DATABASE_PASSWORD=...

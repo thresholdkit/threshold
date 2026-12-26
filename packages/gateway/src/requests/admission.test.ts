@@ -1,7 +1,7 @@
 import { nook, ok } from "@thresholdkit/utilities";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { AdmissionCheck, Notice, ThresholdModule } from "../composition/defineThresholdModule";
+import type { AdmissionCheck, Notice, Module } from "../composition/defineModule";
 
 import { checkAdmission } from "./admission";
 
@@ -15,7 +15,7 @@ const call = {
 } as const;
 
 const moduleWith = ({ admission, name }: { admission?: AdmissionCheck; name: string }) =>
-  ({ admission, name, scopeKinds: ["instance"] }) satisfies ThresholdModule;
+  ({ admission, name, scopeKinds: ["instance"] }) satisfies Module;
 const admitting = (notice: Notice) => vi.fn<AdmissionCheck>(async () => ok({ notices: [notice] }));
 
 describe("checkAdmission", () => {

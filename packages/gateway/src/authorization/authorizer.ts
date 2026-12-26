@@ -3,8 +3,8 @@ import type { Kysely } from "kysely";
 import { P, match } from "ts-pattern";
 
 import type { Policy } from "../composition/defineAction";
-import type { Composition } from "../composition/defineThresholdComposition";
-import type { ThresholdModule } from "../composition/defineThresholdModule";
+import type { Composition } from "../composition/defineComposition";
+import type { Module } from "../composition/defineModule";
 import type { Caller } from "../identity/callerReader";
 import type { OwnerReader } from "../ownership/defineOwnerStore";
 
@@ -100,7 +100,7 @@ export const defineAuthorizer = ({
   };
 };
 
-export const toOwnerStores = (modules: readonly ThresholdModule[]) =>
+export const toOwnerStores = (modules: readonly Module[]) =>
   Object.fromEntries(modules.flatMap(({ owners = {} }) => Object.entries(owners)));
 
 export const defineComposedAuthorizer = <TenantRef, Kind extends string>({

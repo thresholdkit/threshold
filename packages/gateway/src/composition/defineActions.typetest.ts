@@ -9,7 +9,7 @@ import { defineRouter } from "../routing/defineRouter";
 import { listPages } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
-import { defineThresholdModule } from "./defineThresholdModule";
+import { defineModule } from "./defineModule";
 
 const pageCommands = createCommands("pages", ["create", "list"]);
 
@@ -34,7 +34,7 @@ expectTypeOf<z.output<typeof actions.list.output>>().toEqualTypeOf<string[]>();
 
 const pageQuery = z.object({ page: z.coerce.number() });
 
-export const pages = defineThresholdModule({
+export const pages = defineModule({
   actions,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
@@ -63,7 +63,7 @@ const inPlaceActions = defineActions({
   commands: pageCommands
 });
 
-export const inPlace = defineThresholdModule({
+export const inPlace = defineModule({
   actions: inPlaceActions,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
@@ -96,7 +96,7 @@ const withoutPermission = defineActions({
   commands: pageCommands
 });
 
-export const inPlaceWithoutPermission = defineThresholdModule({
+export const inPlaceWithoutPermission = defineModule({
   actions: withoutPermission,
   name: "pages",
   router: defineRouter((router) => router.post("/", withoutPermission.create).get("/", withoutPermission.list)),

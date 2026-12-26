@@ -12,6 +12,7 @@ A PR that changes exports, usage, commands, requirements, limits or frozen names
 
 - What it is for, and what it does and does not do yet.
 - How to do the main tasks, with short examples from real code.
+- In an example, here or in `docs/`, write a value that is used once where it is used. Name it only when it is used again, is what the example shows, is exported, or is a result to check with `ok`.
 - How to run its tests, and related packages.
 - Do not describe every type or list every export: a reader who needs a type reads it in the code.
 - No milestones or task ids.

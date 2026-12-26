@@ -17,21 +17,16 @@ npm install --save-dev @thresholdkit/lint
 Register the plugin and rules in `vite.config.ts`. The example uses `vite-plus`, which runs Oxlint:
 
 ```ts
-import {
-  thresholdLintOverrides,
-  thresholdLintPlugin,
-  thresholdLintPlugins,
-  thresholdLintRules
-} from "@thresholdkit/lint/config";
+import { lintOverrides, lintPlugin, lintPlugins, lintRules } from "@thresholdkit/lint/config";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   lint: {
-    jsPlugins: [thresholdLintPlugin],
+    jsPlugins: [lintPlugin],
     options: { typeAware: true, typeCheck: true },
-    overrides: thresholdLintOverrides,
-    plugins: thresholdLintPlugins,
-    rules: thresholdLintRules
+    overrides: lintOverrides,
+    plugins: lintPlugins,
+    rules: lintRules
   }
 });
 ```
@@ -40,16 +35,16 @@ export default defineConfig({
 
 | Export                                                                                                   | What it does                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `@thresholdkit/lint` (default export)                                                                    | The Oxlint JS plugin with its rules; `thresholdLintPlugin` registers it as `threshold`          |
-| `thresholdLintPlugin`, `thresholdLintPlugins`                                                            | The JS plugin entry and the built-in Oxlint plugins that the rules need                         |
-| `thresholdLintRules`                                                                                     | Rule settings for the Threshold rules and the ESLint and TypeScript rules they use              |
-| `thresholdLintOverrides`, `engineOverrides`, `postgresOverrides`, `storageOverrides`                     | Per-path overrides for the engine, postgres and gateway package directories                     |
+| `@thresholdkit/lint` (default export)                                                                    | The Oxlint JS plugin with its rules; `lintPlugin` registers it as `threshold`                   |
+| `lintPlugin`, `lintPlugins`                                                                              | The JS plugin entry and the built-in Oxlint plugins that the rules need                         |
+| `lintRules`                                                                                              | Rule settings for the Threshold rules and the ESLint and TypeScript rules they use              |
+| `lintOverrides`, `engineOverrides`, `postgresOverrides`, `storageOverrides`                              | Per-path overrides for the engine, postgres and gateway package directories                     |
 | `createBoundariesRule`, `createBoundariesPolicies`, `createBoundariesElements`, `boundariesLintSettings` | Helpers for `eslint-plugin-boundaries` settings and import policies for a `packages/*` monorepo |
 
 ## Requirements
 
 - Node.js 26.10 or later, the minimum in the repository's `engines` field.
-- The configuration uses `vite-plus`, and the rule settings expect the built-in Oxlint plugins listed in `thresholdLintPlugins`.
+- The configuration uses `vite-plus`, and the rule settings expect the built-in Oxlint plugins listed in `lintPlugins`.
 
 ## Related packages
 

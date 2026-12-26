@@ -18,7 +18,7 @@ export type SecretLocation =
 
 export type DatabaseConfig = { connection: PoolConnection; password: SecretLocation };
 
-export type ThresholdConfig = {
+export type Config = {
   database: DatabaseConfig;
   maintenance: DatabaseConfig;
   poolSize: number;
@@ -27,9 +27,7 @@ export type ThresholdConfig = {
 
 export type ConfigProblem = { message: string; setting: string };
 
-export type ConfigResult =
-  | SuccessOutput<{ config: ThresholdConfig }>
-  | FailureOutput<{ problems: readonly ConfigProblem[] }>;
+export type ConfigResult = SuccessOutput<{ config: Config }> | FailureOutput<{ problems: readonly ConfigProblem[] }>;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 

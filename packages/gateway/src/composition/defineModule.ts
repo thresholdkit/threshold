@@ -29,7 +29,7 @@ export type BootCheck = (a: {
   now: Date;
 }) => Promise<SuccessOutput<{ warnings: readonly string[] }> | FailureOutput<{ code: string }>>;
 
-export type ThresholdModule<
+export type Module<
   Name extends string = string,
   Kind extends string = string,
   OwnedKind extends string = string,
@@ -64,8 +64,8 @@ type ModuleFits<
   : Refused<"the module name or an action prefix is reserved">;
 
 // The defaults are `never`: with `string`, a module that leaves a field out would claim every name.
-// NoInfer keeps the surrounding type, as in an inline `modules: [defineThresholdModule(...)]`, from widening them back.
-export const defineThresholdModule = <
+// NoInfer keeps the surrounding type, as in an inline `modules: [defineModule(...)]`, from widening them back.
+export const defineModule = <
   const Name extends string,
   const Kind extends string,
   OwnedKind extends string = never,
@@ -73,6 +73,5 @@ export const defineThresholdModule = <
   Action extends string = never,
   Routed extends string = never
 >(
-  module: ThresholdModule<Name, Kind, OwnedKind, Permission, Action, Routed> &
-    ModuleFits<Name, Kind, OwnedKind, Action, Routed>
+  module: Module<Name, Kind, OwnedKind, Permission, Action, Routed> & ModuleFits<Name, Kind, OwnedKind, Action, Routed>
 ): NoInfer<DefinedModule<Name, Kind, OwnedKind, Permission, Action>> => brandModule(module);

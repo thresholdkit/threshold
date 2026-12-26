@@ -8,8 +8,8 @@ import { accessPermissions } from "../authorization/permissions";
 import { workspaceTenancy } from "../composition/composition.testUtils";
 import { type Policy, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
-import { defineThresholdComposition } from "../composition/defineThresholdComposition";
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineComposition } from "../composition/defineComposition";
+import { defineModule } from "../composition/defineModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { createKey } from "../identity/keyFormat";
@@ -299,7 +299,7 @@ const defineScopeActions = (pauses: Pauses) =>
 const defineScopeModule = (pauses: Pauses) => {
   const actions = defineScopeActions(pauses);
 
-  return defineThresholdModule({
+  return defineModule({
     actions,
     name: "pages",
     owners: defineScopeOwners(pauses),
@@ -313,7 +313,7 @@ const defineScopeModule = (pauses: Pauses) => {
 // No ownership action reaches the engine.
 const defineTestDoor = ({ db, pauses }: { db: Kysely<unknown>; pauses: Pauses }) =>
   defineDoor({
-    composition: defineThresholdComposition({
+    composition: defineComposition({
       modules: [defineScopeModule(pauses)],
       structure,
       tenancy: workspaceTenancy

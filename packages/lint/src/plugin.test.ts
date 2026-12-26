@@ -7,10 +7,10 @@ import {
   engineOverrides,
   postgresOverrides,
   storageOverrides,
-  thresholdLintOverrides,
-  thresholdLintPlugin,
-  thresholdLintPlugins,
-  thresholdLintRules
+  lintOverrides,
+  lintPlugin,
+  lintPlugins,
+  lintRules
 } from "./config";
 import plugin from "./plugin";
 
@@ -68,7 +68,7 @@ describe("@thresholdkit/lint plugin", () => {
 
   it("configures only rules the plugin registers", () => {
     const configuredKeys = [
-      ...Object.keys(thresholdLintRules),
+      ...Object.keys(lintRules),
       ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
       ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
       ...storageOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
@@ -82,22 +82,22 @@ describe("@thresholdkit/lint plugin", () => {
     for (const name of configuredNames) {
       expect(plugin.rules, name).toHaveProperty([name]);
     }
-    expect(thresholdLintPlugin).toEqual({ name: "threshold", specifier: "@thresholdkit/lint" });
+    expect(lintPlugin).toEqual({ name: "threshold", specifier: "@thresholdkit/lint" });
   });
 
   it("lists the oxlint plugins the shared rules need", () => {
-    expect(thresholdLintPlugins).toStrictEqual(["eslint", "typescript", "unicorn", "oxc", "import"]);
+    expect(lintPlugins).toStrictEqual(["eslint", "typescript", "unicorn", "oxc", "import"]);
   });
 
   it("enables a plugin for every configured rule prefix", () => {
     const configuredRuleKeys = [
-      ...Object.keys(thresholdLintRules),
-      ...thresholdLintOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
+      ...Object.keys(lintRules),
+      ...lintOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
       ...engineOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
       ...postgresOverrides.flatMap(({ rules }) => Object.keys(rules ?? {})),
       ...storageOverrides.flatMap(({ rules }) => Object.keys(rules ?? {}))
     ];
-    const enabledPrefixes = new Set<string>([...thresholdLintPlugins, thresholdLintPlugin.name]);
+    const enabledPrefixes = new Set<string>([...lintPlugins, lintPlugin.name]);
 
     for (const key of configuredRuleKeys) {
       const prefix = key.slice(0, key.indexOf("/"));
@@ -126,7 +126,7 @@ describe("@thresholdkit/lint plugin", () => {
 
   it("allows file names with a timestamp for the migrations of both packages under src/database/migrations", () => {
     const allowedFor = (file: string) =>
-      thresholdLintOverrides.filter(
+      lintOverrides.filter(
         ({ files, rules }) =>
           rules?.["unicorn/filename-case"] === "off" && files.some((pattern) => matchesGlob(file, pattern))
       );
@@ -158,9 +158,7 @@ describe("@thresholdkit/lint plugin", () => {
 
   it("turns the literal-type rules off for test files", () => {
     const testFile = "packages/lint/src/rules/example.test.ts";
-    const testOverrides = thresholdLintOverrides.filter(({ files }) =>
-      files.some((pattern) => matchesGlob(testFile, pattern))
-    );
+    const testOverrides = lintOverrides.filter(({ files }) => files.some((pattern) => matchesGlob(testFile, pattern)));
 
     expect(testOverrides).not.toHaveLength(0);
 

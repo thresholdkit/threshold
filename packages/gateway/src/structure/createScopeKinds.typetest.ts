@@ -4,7 +4,7 @@ import { expectTypeOf } from "vite-plus/test";
 import type { DefinedModule } from "../composition/definedModule";
 
 import { createPermissions } from "../authorization/createPermissions";
-import { defineThresholdModule } from "../composition/defineThresholdModule";
+import { defineModule } from "../composition/defineModule";
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
 import { type ScopeKindOf, createScopeKinds } from "./createScopeKinds";
 import { defineStructure, targetKinds } from "./defineStructure";
@@ -29,7 +29,7 @@ export const structure = defineStructure({
 
 expectTypeOf<(typeof structure.scopeKinds)[number]>().toEqualTypeOf<"board" | "instance" | "workspace">();
 
-export const pages = defineThresholdModule({
+export const pages = defineModule({
   name: "pages",
   owners: { [scopeKinds.board]: store },
   permissions: { [pagePermissions.create]: [scopeKinds.instance, scopeKinds.board] },

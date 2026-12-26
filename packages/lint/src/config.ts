@@ -6,16 +6,10 @@ import { join } from "node:path";
 type Overrides = NonNullable<OxlintConfig["overrides"]>;
 export type OxlintOverride = Overrides[number];
 
-export const thresholdLintPlugin = { name: "threshold", specifier: "@thresholdkit/lint" };
+export const lintPlugin = { name: "threshold", specifier: "@thresholdkit/lint" };
 
 // Oxlint built-in plugins the shared rules require.
-export const thresholdLintPlugins: NonNullable<OxlintConfig["plugins"]> = [
-  "eslint",
-  "typescript",
-  "unicorn",
-  "oxc",
-  "import"
-];
+export const lintPlugins: NonNullable<OxlintConfig["plugins"]> = ["eslint", "typescript", "unicorn", "oxc", "import"];
 
 export const boundariesLintPlugin = "eslint-plugin-boundaries";
 
@@ -155,7 +149,7 @@ export const createBoundariesPolicies = ({ packagesDir }: { packagesDir: string 
   }
 ];
 
-export const thresholdLintRules = {
+export const lintRules = {
   "eslint/capitalized-comments": "off",
   "eslint/id-length": "off",
   "eslint/max-statements": "off",
@@ -258,7 +252,7 @@ export const postgresOverrides: OxlintOverride[] = [
   }
 ];
 
-export const thresholdLintOverrides: Overrides = [
+export const lintOverrides: Overrides = [
   {
     files: [
       "**/*.test.{ts,tsx}",

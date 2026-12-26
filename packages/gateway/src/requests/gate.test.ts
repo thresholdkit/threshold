@@ -7,7 +7,7 @@ import type { Structure } from "../structure/defineStructure";
 
 import { defineComposedAuthorizer } from "../authorization/authorizer";
 import { workspaces } from "../composition/composition.testUtils";
-import { type AdmissionCheck, type Notice, defineThresholdModule } from "../composition/defineThresholdModule";
+import { type AdmissionCheck, type Notice, defineModule } from "../composition/defineModule";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
 import { createUserSubject } from "../identity/subject";
@@ -65,7 +65,7 @@ const createFixture = ({
 
     return admits ? ok({ notices: [notice] }) : nook({ notices: [notice], reason: "suspended" });
   });
-  const pages = defineThresholdModule({
+  const pages = defineModule({
     admission,
     name: "pages",
     owners: {

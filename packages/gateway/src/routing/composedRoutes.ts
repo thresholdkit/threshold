@@ -1,4 +1,4 @@
-import type { ThresholdModule } from "../composition/defineThresholdModule";
+import type { Module } from "../composition/defineModule";
 
 import { ROOT_PATH, type RouteDefinition } from "./defineRouter";
 
@@ -6,7 +6,7 @@ import { ROOT_PATH, type RouteDefinition } from "./defineRouter";
 export const apiVersions = ["v1"] as const;
 
 // A module's routes with their full paths.
-export const routesOf = ({ name, router }: ThresholdModule): readonly RouteDefinition[] =>
+export const routesOf = ({ name, router }: Module): readonly RouteDefinition[] =>
   apiVersions.flatMap((version) =>
     (router?.routes ?? []).map((route) => ({
       ...route,

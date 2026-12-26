@@ -7,9 +7,11 @@ allowBuilds:
   cpu-features: false
   protobufjs: false
   ssh2: false
+  "@scarf/scarf": false
 
 catalog:
   "@hono/node-server": ^2.2.0
+  "@hono/swagger-ui": ^0.6.5
   "@inquirer/prompts": ^10.0.2
   "@testcontainers/postgresql": 12.2.3
   "@types/node": ^26.6.11
@@ -22,6 +24,7 @@ catalog:
   kysely-codegen: ^0.20.0
   kysely-ctl: ^0.22.0
   pg: ^8.23.1
+  swagger-ui-dist: ^5.36.0
   ts-pattern: ^5.9.2
   typescript: ^7.1.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.5000

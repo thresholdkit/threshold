@@ -41,7 +41,7 @@ curl -H "Authorization: Bearer $(cat owner.key)" http://localhost:3000/threshold
 curl http://localhost:3000/threshold/v1/openapi.json
 ```
 
-Move the key to a safe place and delete the file. The last request gives the [API document of the outlet](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#api-document). `API_DOCS=false` turns it off.
+Move the key to a safe place and delete the file. The last request gives the [API document of the outlet](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#api-document). Open http://localhost:3000/docs for the [API page](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#api-page), where you can try requests with your key. `API_DOCS=false` turns both off.
 
 `vp run start` is for development: a `SIGTERM` to it does not reach the server, which keeps running. Ctrl+C in its terminal stops both. The app has no entry that runs without Vite+ until there is an image.
 

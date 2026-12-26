@@ -186,6 +186,9 @@ catalogs:
     '@hono/node-server':
       specifier: ^2.2.0
       version: 2.2.0
+    '@hono/swagger-ui':
+      specifier: ^0.6.5
+      version: 0.6.5
     '@inquirer/prompts':
       specifier: ^10.0.2
       version: 10.0.2
@@ -222,6 +225,9 @@ catalogs:
     pg:
       specifier: ^8.23.1
       version: 8.23.1
+    swagger-ui-dist:
+      specifier: ^5.36.0
+      version: 5.36.0
     ts-pattern:
       specifier: ^5.9.2
       version: 5.9.2
@@ -455,6 +461,9 @@ importers:
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.2.0(hono@5.0.5)
+      '@hono/swagger-ui':
+        specifier: 'catalog:'
+        version: 0.6.5(hono@5.0.5)
       '@thresholdkit/engine':
         specifier: workspace:*
         version: link:../engine
@@ -473,6 +482,9 @@ importers:
       kysely:
         specifier: 'catalog:'
         version: 0.29.10
+      swagger-ui-dist:
+        specifier: 'catalog:'
+        version: 5.36.0
       ts-pattern:
         specifier: 'catalog:'
         version: 5.9.2
@@ -618,6 +630,11 @@ packages:
     engines: {node: '>=22.12.0'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
+
+  '@hono/swagger-ui@0.6.5':
+    resolution: {integrity: sha512-2zTQSYn68kMs4kHRe6JgjwOIQ5aw2LEp8ceomQIM20CMb9vcgqh3mbz2Y3B9bu7qRoYGXN3pJ0SZTJNaWfacbw==}
+    peerDependencies:
+      hono: '>=4.0.0'
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1320,6 +1337,9 @@ packages:
 
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
+
+  '@scarf/scarf@1.4.0':
+    resolution: {integrity: sha512-xxeapPiUXdZAE3che6f3xogoJPeZgig6omHEy1rIY5WVsB3H2BHNnZH+gHG6x91SCWyQCzWGsuL2Hh3ClO5/qQ==}
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -2874,6 +2894,9 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
+  swagger-ui-dist@5.36.0:
+    resolution: {integrity: sha512-Lt6/Kb0gXmLdiabLhvso4VdJP9V7qJWB0zh0gzeXUV3+CMOTzMmvpJRSXN7EAjfwixwmoi9ezDbLHiexC7lA9A==}
+
   tar-fs@2.1.6:
     resolution: {integrity: sha512-vsdruOmnweDIXJXWpfc5aszWMVOj6qFI+dXxNuprh6Kt+WrGJh1MQL/2xYUEzI3EX86o9b2Rop8ziIF5Ol/UoQ==}
 
@@ -3231,6 +3254,10 @@ snapshots:
       yargs: 17.7.3
 
   '@hono/node-server@2.2.0(hono@5.0.5)':
+    dependencies:
+      hono: 5.0.5
+
+  '@hono/swagger-ui@0.6.5(hono@5.0.5)':
     dependencies:
       hono: 5.0.5
 
@@ -3662,6 +3689,8 @@ snapshots:
   '@protobufjs/pool@1.1.0': {}
 
   '@protobufjs/utf8@1.1.2': {}
+
+  '@scarf/scarf@1.4.0': {}
 
   '@standard-schema/spec@1.1.0': {}
 
@@ -5043,6 +5072,10 @@ snapshots:
       has-flag: 4.0.0
 
   supports-preserve-symlinks-flag@1.0.0: {}
+
+  swagger-ui-dist@5.36.0:
+    dependencies:
+      '@scarf/scarf': 1.4.0
 
   tar-fs@2.1.6:
     dependencies:

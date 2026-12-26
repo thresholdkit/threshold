@@ -9,6 +9,7 @@ import type { ServedRoute } from "./servedRoute";
 
 import { toActionHandler } from "./actionHandler";
 import { type AppEnv, fail } from "./answers";
+import { versionsInstead } from "./apiVersion";
 import { toCatalogHandler } from "./catalogHandler";
 import { headerNames } from "./headerNames";
 
@@ -62,7 +63,14 @@ export const createApp = ({
     );
   }
 
-  app.notFound((c) => fail({ c, error: httpErrors.notFound }));
+  // No route of an unsupported version exists, so this answers every method, and reads no key.
+  app.notFound((c) => {
+    const supportedVersions = versionsInstead(c.req.path);
+
+    return supportedVersions
+      ? fail({ c, error: httpErrors.unsupportedApiVersion, supportedVersions: [...supportedVersions] })
+      : fail({ c, error: httpErrors.notFound });
+  });
   app.onError((error, c) => {
     report({ error, requestId: c.var.requestId });
 

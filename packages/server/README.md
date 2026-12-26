@@ -161,8 +161,10 @@ Each error is declared once, with its `code`, status and summary. These are all 
 | Any request                 | `gateErrors`, `actionErrors` and `httpErrors` of the gateway                                                                                      |
 | A route that runs an action | `action.errors` of the route, from [`defineErrors`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#add-an-action) |
 | A catalog route             | `errors` of the route in `outletRoutesOf`                                                                                                         |
+| A path of another version   | `httpErrors.unsupportedApiVersion`                                                                                                                |
 
 - `401` comes with `WWW-Authenticate: Bearer`, and `405` with `Allow`.
+- A path with a version that the server does not have answers `404` `unsupported_api_version` with `supportedVersions`, such as `["v1"]`. For `/threshold/v2/roles` they are the versions of the outlet, and for `/v2/pages` those of the modules' routes: the two are versioned apart. No key is needed. Another unknown path is `not_found`.
 - The answer to an unexpected error is `internal_error`, also when an action returns a code that it does not declare. The cause goes to `onError` only.
 
 Every answer has `Threshold-Request-Id`, made by the server, and `Cache-Control: no-store`. An admitted request has one `Threshold-Notice` header for each notice, as `<code>; severity=<severity>[; at=<time>]`, with the code percent-encoded.

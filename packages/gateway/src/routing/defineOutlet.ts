@@ -5,7 +5,7 @@ import type { CatalogRoute, OutletRoute } from "./catalogRoute";
 import { defineRouter, ROOT_PATH, type RouteDefinition, routeMethods } from "./defineRouter";
 
 // The first segment of every path of the outlet.
-const outletPath = "/threshold";
+export const outletPath = "/threshold";
 
 // The versions of the outlet, which have nothing to do with those of the modules' routes. An older one would stand beside
 // the current one as `legacy`.

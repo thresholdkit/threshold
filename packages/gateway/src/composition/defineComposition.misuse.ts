@@ -100,8 +100,6 @@ defineStructure({
   scopeKinds: ["instance"]
 });
 
-// @ts-expect-error a reserved name
-defineModule({ name: "keys", scopeKinds: ["instance"] });
 const catalogActions = defineActions({ actions: { drop: listPages }, commands: createCommands("catalog", ["drop"]) });
 const catalogRouter = defineRouter((router) => router.get("/", catalogActions.drop, { query: pageQuery }));
 

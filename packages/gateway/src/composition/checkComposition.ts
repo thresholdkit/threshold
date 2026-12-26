@@ -14,13 +14,13 @@ import { isNameableKind } from "../requests/targetScope";
 import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { actionErrors } from "./defineAction";
-import { reservedNames } from "./reservedNames";
+import { reservedPrefixes } from "./reservedPrefixes";
 
 const builtInTracks = ["engine", "gateway"];
 const builtInSchemas = [ENGINE_SCHEMA, GATEWAY_SCHEMA];
 
 const isReservedActionName = (action: string) =>
-  action.includes(".") && reservedNames.has(action.slice(0, action.indexOf(".")));
+  action.includes(".") && reservedPrefixes.has(action.slice(0, action.indexOf(".")));
 
 const actionsOf = ({ actions = {} }: Module) => Object.values(actions);
 
@@ -50,13 +50,8 @@ const conflictingCodes = (errors: readonly ErrorDefinition[]) => {
 // A module's routes are under its name, so the name is one plain path segment.
 const MODULE_NAME = /^[A-Za-z][\w-]*$/u;
 
-const nameProblems = (name: string): readonly string[] => {
-  if (reservedNames.has(name)) {
-    return [`module name "${name}" is reserved for the gateway`];
-  }
-
-  return MODULE_NAME.test(name) ? [] : [`module name "${name}" is not one plain path segment`];
-};
+const nameProblems = (name: string): readonly string[] =>
+  MODULE_NAME.test(name) ? [] : [`module name "${name}" is not one plain path segment`];
 
 const moduleProblems = (module: Module): readonly string[] => {
   const actions = actionsOf(module);

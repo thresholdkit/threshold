@@ -9,7 +9,7 @@ import type { Alphanumeric, Named, Widened } from "../shared/literals";
 import type { Refused } from "../shared/refused";
 import type { InstanceKind, ScopeChain } from "../structure/defineStructure";
 import type { ActionClass, NamedAction } from "./defineAction";
-import type { ReservedName } from "./reservedNames";
+import type { ReservedPrefix } from "./reservedPrefixes";
 
 import { brandModule, type DefinedModule } from "./definedModule";
 
@@ -73,7 +73,7 @@ type ModuleFits<
   Action extends string,
   Routed extends string,
   Targeted extends string
-> = [Extract<Name, ReservedName> | Extract<Action, `${ReservedName}.${string}`>] extends [never]
+> = [Extract<Action, `${ReservedPrefix}.${string}`>] extends [never]
   ? PlainName<Name> extends true
     ? [Exclude<OwnedKind, Exclude<Kind, InstanceKind>>] extends [never]
       ? unknown extends RoutesFit<Action, Routed>

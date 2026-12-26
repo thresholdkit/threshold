@@ -8,14 +8,14 @@ import { accessPermissions } from "../authorization/permissions";
 import { checkRevoke, ruleErrors } from "../authorization/rules";
 import { actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
-import { reservedName } from "../composition/reservedNames";
+import { reservedPrefix } from "../composition/reservedPrefixes";
 import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";
 import { writeTransaction } from "../shared/writeTransaction";
 import { accessErrors } from "./accessErrors";
 import { deleteBinding, insertBinding, listBindings, readBoundRole } from "./bindingStore";
 import { writeGrant } from "./writeGrant";
 
-const bindingCommands = createCommands(reservedName.bindings, ["grant", "list", "revoke"]);
+const bindingCommands = createCommands(reservedPrefix.bindings, ["grant", "list", "revoke"]);
 
 const grantInput = z.strictObject({
   roleId: z.guid(),

@@ -8,7 +8,7 @@ import { accessPermissions } from "../authorization/permissions";
 import { type ScopeAccess, checkRevoke, ruleErrors } from "../authorization/rules";
 import { type ActionContext, actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
-import { reservedName } from "../composition/reservedNames";
+import { reservedPrefix } from "../composition/reservedPrefixes";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject, type Subject } from "../identity/subject";
 import { ownershipErrors } from "../ownership/defineOwnerStore";
@@ -23,7 +23,7 @@ import { hasKey, insertKey, listKeys, readKeyBindings, revokeKey } from "./keySt
 import { revokeAndTakeOver } from "./revokeAndTakeOver";
 import { writeGrant } from "./writeGrant";
 
-const keyCommands = createCommands(reservedName.keys, ["create", "list", "revoke"]);
+const keyCommands = createCommands(reservedPrefix.keys, ["create", "list", "revoke"]);
 
 // The width of the column.
 const KEY_NAME_LENGTH = 100;

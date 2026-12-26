@@ -10,7 +10,7 @@ import { turnRowSecurityOff } from "../database/turnRowSecurityOff";
 import { createKey } from "../identity/keyFormat";
 import { lockKeys, splitSubjects } from "../identity/lockKeys";
 import { createKeySubject } from "../identity/subject";
-import { ownershipErrorCodes } from "../ownership/defineOwnerStore";
+import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { instanceOwnerStore } from "../ownership/instanceOwnerStore";
 import { lockInstance } from "../ownership/lockInstance";
 import { moveScopes } from "../ownership/moveOwnedScopes";
@@ -19,7 +19,7 @@ import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { insertKey, readLiveInstanceKeys, revokeLockedKeys } from "./keyStore";
 
-const errorCodes = { notBootstrapped: "not_bootstrapped", ownershipBusy: ownershipErrorCodes.ownershipBusy } as const;
+const errorCodes = { notBootstrapped: "not_bootstrapped", ownershipBusy: ownershipErrors.ownershipBusy.code } as const;
 
 const RECOVERY_KEY_NAME = "recovery";
 

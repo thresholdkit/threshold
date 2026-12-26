@@ -1,7 +1,7 @@
 import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
-import { gateErrorCodes } from "./gateErrorCodes";
+import { gateErrors } from "./gateErrors";
 
 // A kind or an id in a target. No colon and no white space, so that a value has one reading only.
 const TARGET_PART = String.raw`[^\s:]+`;
@@ -14,9 +14,9 @@ type TargetScopeOutput<Kind extends string> =
   | SuccessOutput<{ scope: ScopeRef<Kind> }>
   | FailureOutput<{
       code:
-        | typeof gateErrorCodes.scopeUnavailable
-        | typeof gateErrorCodes.targetInvalid
-        | typeof gateErrorCodes.targetMissing;
+        | typeof gateErrors.scopeUnavailable.code
+        | typeof gateErrors.targetInvalid.code
+        | typeof gateErrors.targetMissing.code;
     }>;
 
 // `target` is `instance` or `<kind>:<id>`. The default stands in only for an absent value, never for a bad one.
@@ -30,7 +30,7 @@ export const toTargetScope = <Kind extends string>({
   target: Nullable<string>;
 }): TargetScopeOutput<Kind> => {
   if (target === null) {
-    return defaultScope === undefined ? nook({ code: gateErrorCodes.targetMissing }) : ok({ scope: defaultScope });
+    return defaultScope === undefined ? nook({ code: gateErrors.targetMissing.code }) : ok({ scope: defaultScope });
   }
 
   // The compiler cannot narrow ScopeRef for a generic Kind: the instance has no id, and every other kind has one.
@@ -41,12 +41,12 @@ export const toTargetScope = <Kind extends string>({
   const [, kind, id] = NAMED_SCOPE.exec(target) ?? [];
 
   if (kind === undefined || id === undefined || kind === INSTANCE_KIND) {
-    return nook({ code: gateErrorCodes.targetInvalid });
+    return nook({ code: gateErrors.targetInvalid.code });
   }
 
   const knownKind = scopeKinds.find((candidate) => candidate === kind);
 
   return knownKind === undefined
-    ? nook({ code: gateErrorCodes.scopeUnavailable })
+    ? nook({ code: gateErrors.scopeUnavailable.code })
     : ok({ scope: { id, kind: knownKind } as ScopeRef<Kind> });
 };

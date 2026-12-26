@@ -1,5 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 
+import { failureStatuses } from "@thresholdkit/routes";
 import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
@@ -9,6 +10,8 @@ import type { Visibility } from "../authorization/visibility";
 import type { Subject } from "../identity/subject";
 import type { Resolution, ScopeRef } from "../structure/defineStructure";
 import type { ActionClass } from "./actionClasses";
+
+import { type ActionError, defineErrors } from "../errors/defineErrors";
 
 export type Policy<Permission extends string = string> = { permission: Permission } | { owner: true } | { list: true };
 
@@ -40,9 +43,18 @@ export type ActionContext = {
   visibility: () => Promise<Visibility>;
 };
 
-export type ActionOutput<Output> = SuccessOutput<{ output: Output }> | FailureOutput<{ code: string }>;
+export type ActionOutput<Output, Code extends string = string> =
+  | SuccessOutput<{ output: Output }>
+  | FailureOutput<{ code: Code }>;
 
-export const actionErrorCodes = { invalidInput: "invalid_input" } as const;
+// Every action can answer this one, so no action lists it.
+export const actionErrors = defineErrors({
+  invalidInput: {
+    code: "invalid_input",
+    status: failureStatuses.badRequest,
+    summary: "The input of the request is not valid."
+  }
+});
 
 // Keeps the types of the input and the output, for whoever maps a request to an action. `run` still takes anything,
 // since it parses what it gets.
@@ -56,6 +68,8 @@ export type ActionDef<
    * request by it before the action runs. A `GET` route runs only a `read` action.
    */
   class: ActionClass;
+  /** The errors of its own that `run` may return. */
+  errors: readonly ActionError[];
   input: Input;
   output: Output;
   /** Who may run the action: a caller with a permission, an owner, or any caller that an open `list` admits. */
@@ -76,24 +90,32 @@ export type NamedAction<Name extends string = string, Permission extends string 
 export const defineAction = <
   Input extends z.core.$ZodType,
   Output extends z.core.$ZodType,
-  const Permission extends string = never
+  const Permission extends string = never,
+  const Errors extends readonly ActionError[] = readonly []
 >({
+  errors,
   run,
   ...action
-}: Omit<ActionDef<Permission>, "input" | "output" | "run"> & {
+}: Omit<ActionDef<Permission>, "errors" | "input" | "output" | "run"> & {
+  /** The errors that `run` may return, from `defineErrors`. It can return no other code, and may leave this out without one. */
+  errors?: Errors;
   /** The schema of what the action takes. `run` gets its parsed value. */
   input: Input;
   /** The schema of what the action answers a success with. Only what it declares is given back. */
   output: Output;
   /** What the action does. It is called with input that has passed `input`. */
-  run: (a: { context: ActionContext; input: z.output<Input> }) => Promise<ActionOutput<z.input<Output>>>;
+  run: (a: {
+    context: ActionContext;
+    input: z.output<Input>;
+  }) => Promise<ActionOutput<z.input<Output>, NoInfer<Errors[number]["code"]> | typeof actionErrors.invalidInput.code>>;
 }): ActionDef<NoInfer<Permission>, NoInfer<Input>, NoInfer<Output>> => ({
   ...action,
+  errors: errors ?? [],
   run: async ({ context, input }) => {
     const parsed = await z.safeParseAsync(action.input, input);
 
     if (!parsed.success) {
-      return nook({ code: actionErrorCodes.invalidInput });
+      return nook({ code: actionErrors.invalidInput.code });
     }
 
     const result = await run({ context, input: parsed.data });

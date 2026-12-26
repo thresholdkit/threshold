@@ -49,16 +49,16 @@ Avoid each of these:
 
 ## Where each name comes from
 
-| Name                      | Source                                                    |
-| ------------------------- | --------------------------------------------------------- |
-| Action                    | `createCommands`, then the member of `defineActions`      |
-| Permission of a module    | `createPermissions`                                       |
-| Permission of the gateway | `accessPermissions`                                       |
-| Scope kind                | `createScopeKinds`, or `INSTANCE_KIND`                    |
-| Action class              | `actionClasses`                                           |
-| Database schema           | the constant or the track that owns it, also in tests     |
-| Error code                | an `as const` object beside the code that owns the values |
-| HTTP status               | `successStatuses` and `failureStatuses` of `routes`       |
+| Name                      | Source                                                                |
+| ------------------------- | --------------------------------------------------------------------- |
+| Action                    | `createCommands`, then the member of `defineActions`                  |
+| Permission of a module    | `createPermissions`                                                   |
+| Permission of the gateway | `accessPermissions`                                                   |
+| Scope kind                | `createScopeKinds`, or `INSTANCE_KIND`                                |
+| Action class              | `actionClasses`                                                       |
+| Database schema           | the constant or the track that owns it, also in tests                 |
+| Error code                | `defineErrors` beside the code that returns the error                 |
+| HTTP status               | `successStatuses`, `failureStatuses` and `systemStatuses` of `routes` |
 
 For a new kind of name, start with an `as const` object. Write a helper such as `createPermissions` when the names share a prefix and more than one module declares them.
 

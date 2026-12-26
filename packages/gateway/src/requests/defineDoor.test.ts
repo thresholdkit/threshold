@@ -8,8 +8,9 @@ import { z } from "zod";
 import type { BoundRole } from "../authorization/effectivePermissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 
+import { accessErrors } from "../access/accessErrors";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
-import { type ActionContext, actionErrorCodes, defineAction } from "../composition/defineAction";
+import { type ActionContext, actionErrors, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { defineComposition } from "../composition/defineComposition";
 import { type AdmissionCheck, type Notice, defineModule } from "../composition/defineModule";
@@ -65,6 +66,7 @@ const createFixture = ({
   const contexts: ActionContext[] = [];
   const read = defineAction({
     class: "read",
+    errors: [accessErrors.conflict],
     input: z.object({
       name: z.string().transform((name) => {
         steps.push("parse");
@@ -77,7 +79,7 @@ const createFixture = ({
     run: async ({ context, input }) => {
       contexts.push(context);
 
-      return input.name === "taken" ? nook({ code: "conflict" }) : ok({ output: input.name });
+      return input.name === "taken" ? nook({ code: accessErrors.conflict.code }) : ok({ output: input.name });
     },
     summary: "A test action."
   });
@@ -262,7 +264,7 @@ describe("defineDoor", () => {
 
   it("answers invalid input, with the notices, when the request has none, and runs no action", async () => {
     const { contexts, door } = createFixture();
-    const input = async () => nook({ code: actionErrorCodes.invalidInput });
+    const input = async () => nook({ code: actionErrors.invalidInput.code });
 
     expect(await door.act({ ...act, input })).toStrictEqual({
       notices: [notice],

@@ -12,3 +12,11 @@ export const failureStatuses = {
   tooManyRequests: 429,
   unprocessableContent: 422
 } as const;
+
+/** The statuses of an answer that no action gives: the request did not get to one, or the server could not serve it. */
+export const systemStatuses = {
+  contentTooLarge: 413,
+  internalError: 500,
+  methodNotAllowed: 405,
+  unauthorized: 401
+} as const;

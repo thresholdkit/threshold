@@ -2,12 +2,19 @@ import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 
 import type { Module } from "./defineModule";
 
+import { accessErrors } from "../access/accessErrors";
 import { accessPermissions } from "../authorization/permissions";
+import { ruleErrors } from "../authorization/rules";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
+import { type ActionError, type ErrorDefinition } from "../errors/defineErrors";
+import { ownershipErrors } from "../ownership/defineOwnerStore";
+import { commandErrors } from "../requests/commandErrors";
+import { gateErrors } from "../requests/gateErrors";
 import { isNameableKind } from "../requests/targetScope";
 import { paramNameProblems, routeNamesOf, routingProblems } from "../routing/checkRoutes";
 import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
+import { actionErrors } from "./defineAction";
 import { reservedNames } from "./reservedNames";
 
 const builtInTracks = ["engine", "gateway"];
@@ -46,6 +53,29 @@ const permissionKindProblems = (module: Module) =>
     )
   );
 
+const SNAKE_CASE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/u;
+
+const errorProblems = ({ action, error: { code, summary } }: { action: string; error: ActionError }) => [
+  ...(SNAKE_CASE.test(code) ? [] : [`action "${action}" has an error code "${code}" that is not snake_case`]),
+  ...(summary.trim() === "" ? [`action "${action}" has error "${code}" with a blank summary`] : [])
+];
+
+const builtInErrors: readonly ErrorDefinition[] = [
+  accessErrors,
+  actionErrors,
+  commandErrors,
+  gateErrors,
+  ownershipErrors,
+  ruleErrors
+].flatMap((errors): readonly ErrorDefinition[] => errors.all());
+
+// A code means one thing: two declarations of it must agree. The gateway's own count too.
+const conflictingCodes = (errors: readonly ErrorDefinition[]) => {
+  const meanings = new Map(errors.map(({ code, status, summary }) => [JSON.stringify([code, status, summary]), code]));
+
+  return repeated([...meanings.values()]);
+};
+
 const moduleProblems = ({
   module,
   scopeKinds
@@ -64,6 +94,7 @@ const moduleProblems = ({
     ...actions.flatMap(({ name: action, summary }) =>
       summary.trim() === "" ? [`action "${action}" has a blank summary`] : []
     ),
+    ...actions.flatMap(({ errors, name: action }) => errors.flatMap((error) => errorProblems({ action, error }))),
     ...routingProblems(module),
     ...actions.flatMap(({ name: action, policy }) =>
       "permission" in policy && !isPermissionDeclared({ module, permission: policy.permission })
@@ -97,7 +128,11 @@ export const checkComposition = ({
   const instanceClash = ownedKinds.includes(INSTANCE_KIND)
     ? [`a module declares the owner of scope kind "${INSTANCE_KIND}", which the gateway already owns`]
     : [];
+  const declaredErrors = modules.flatMap((module) => actionsOf(module).flatMap(({ errors }) => errors));
   const duplicates = [
+    ...conflictingCodes([...builtInErrors, ...declaredErrors]).map(
+      (code) => `error "${code}" is declared with different statuses or summaries`
+    ),
     ...duplicatesOf({
       messageOf: (name) => `more than one action is named "${name}"`,
       names: modules.flatMap((module) => actionsOf(module).map(({ name }) => name))

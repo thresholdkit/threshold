@@ -18,7 +18,7 @@ What works today:
 - A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
 - The Community Edition [sets up its database](apps/backend#set-up-the-database) with `vp run setup`: the logins, the database, the rights of the server's login and the first owner.
-- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, and describes itself in an [OpenAPI document](packages/server#api-document).
+- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, describes itself in an [OpenAPI document](packages/server#api-document), and shows it on a [page](packages/server#api-page) at `/docs`.
 - The Community Edition [starts as a server](#start-the-community-edition) over HTTP, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way.
 
 What does not work yet:

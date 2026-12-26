@@ -6,7 +6,7 @@ The server side of one Threshold instance. This package is responsible for:
 - reading its secrets, and picking up a changed secret file,
 - wiring one instance from your composition, the settings and the secrets, and closing it,
 - turning the routes of your composition into an HTTP app,
-- describing that API as an [OpenAPI document](#api-document),
+- describing that API as an [OpenAPI document](#api-document), and serving a [page](#api-page) that shows it,
 - serving that app over Node HTTP, and stopping it after the work under way.
 
 It leaves the rest to others:
@@ -96,7 +96,7 @@ await threshold.close();
 | `DATABASE_MAINTENANCE_URL`                                            | The connection for work that spans the whole database | the connection that serves |
 | `DATABASE_MAINTENANCE_USER`                                           | The login of that connection                          | the login that serves      |
 | `DATABASE_MAINTENANCE_PASSWORD`, `DATABASE_MAINTENANCE_PASSWORD_FILE` | Its password                                          |                            |
-| `API_DOCS`                                                            | `false` turns the [API document](#api-document) off   | true                       |
+| `API_DOCS`                                                            | `false` turns the document and its page off           | true                       |
 | `DATABASE_POOL_SIZE`                                                  | Connections that serve requests, at least 7           | 10                         |
 | `PORT`                                                                | The port to serve on                                  | 3000                       |
 
@@ -255,6 +255,18 @@ A route does not declare which status its `respond` returns, so the document lis
 The document is made with [`zod-openapi`](https://github.com/samchungy/zod-openapi), which turns every schema into it. `withDocs` throws, and so stops the start, on a schema that the library cannot describe, such as a custom type or a transform in an answer, with a message that holds the path and method of the route. Two different schemas with the same `.meta` `id` stop it too, also when one of them is this library's, and then the message names the `id`. Some schemas it writes without complaint: a date as a string, which is how JSON carries one, a `bigint` as an integer, which `JSON.stringify` cannot write, and `undefined` as a value that nothing fits. So take a date in a request as `z.iso.datetime()`, and a large integer as a string. An example is not checked against its schema.
 
 The `API_DOCS` setting is `config.apiDocs`: call `withDocs` only when it is on.
+
+### API page
+
+`withDocs` also adds `GET /docs`, a page made with [Swagger UI](https://github.com/swagger-api/swagger-ui) that shows each [document](#api-document), the outlet's and that of the modules' routes, and sends requests to this server. It asks for no key, and it is outside every version, so no module can take its path.
+
+A real API key may be typed into the page, so it uses nothing of another host:
+
+- The server serves the page's script and styles itself, under `/docs/swagger-ui-dist/`, from the installed `swagger-ui-dist` package.
+- The page's `Content-Security-Policy` allows scripts, styles and requests of this server only, and no other page may frame it. The script that starts the page and the styles of its elements are inline.
+- The document is not sent to a validator, and a typed key is not stored: a reload forgets it.
+
+A proxy in front of the server must pass `/docs` and everything under it. `swagger-ui-dist` uses [Scarf](https://about.scarf.sh/): installing with a package manager that runs postinstall scripts reports the install to Scarf, and `SCARF_ANALYTICS=false` stops it.
 
 ### Status
 

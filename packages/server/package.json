@@ -36,12 +36,14 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
+    "@hono/swagger-ui": "catalog:",
     "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "hono": "catalog:",
     "kysely": "catalog:",
+    "swagger-ui-dist": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:",
     "zod-openapi": "catalog:"

@@ -5,7 +5,7 @@ import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 import { subjectSchema } from "../identity/subject";
 import { INSTANCE_KIND } from "../structure/defineStructure";
-import { defineOwnerStore, ownershipErrorCodes } from "./defineOwnerStore";
+import { defineOwnerStore, ownershipErrors } from "./defineOwnerStore";
 
 // The table holds one row, so the scope id is not needed.
 export const instanceOwnerStore = defineOwnerStore({
@@ -40,7 +40,7 @@ export const instanceOwnerStore = defineOwnerStore({
           .executeTakeFirstOrThrow()
     });
 
-    return numUpdatedRows === 0n ? nook({ code: ownershipErrorCodes.ownerChanged }) : ok();
+    return numUpdatedRows === 0n ? nook({ code: ownershipErrors.ownerChanged.code }) : ok();
   },
   transferAll: async ({ previousOwners, to, tx, within }) => {
     // The instance is inside no scope.

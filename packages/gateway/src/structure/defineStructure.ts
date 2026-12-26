@@ -1,5 +1,7 @@
-import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
+import type { FailureOutput, SuccessOutput } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
+
+import { type CodeOf, defineErrors, failureStatuses } from "../errors/defineErrors";
 
 export const INSTANCE_KIND = "instance";
 export type InstanceKind = typeof INSTANCE_KIND;
@@ -25,11 +27,17 @@ export type Resolution<TenantRef, Kind extends string> = {
   target: ResolvedTarget<TenantRef>;
 };
 
-export const structureErrorCodes = { scopeUnavailable: "scope_unavailable" } as const;
+export const structureErrors = defineErrors({
+  scopeUnavailable: {
+    code: "scope_unavailable",
+    status: failureStatuses.notFound,
+    summary: "The scope of the request is not available."
+  }
+});
 
 export type ResolveOutput<TenantRef, Kind extends string> =
   | SuccessOutput<{ resolution: Resolution<TenantRef, Kind> }>
-  | FailureOutput<{ code: UnionOf<typeof structureErrorCodes> }>;
+  | FailureOutput<{ code: CodeOf<typeof structureErrors> }>;
 
 export type Structure<TenantRef, Kind extends string> = {
   scopeKinds: readonly Kind[];

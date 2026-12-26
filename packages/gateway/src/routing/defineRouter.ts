@@ -12,23 +12,8 @@ export type RouteMethod = UnionOf<typeof routeMethods>;
 /** The statuses a route may answer a success with. A `noContent` answer (204) has no body. */
 export const successStatuses = { accepted: 202, created: 201, noContent: 204, ok: 200 } as const;
 
-/** The statuses a route may answer a failure with, so that a failure is never answered as a success. */
-export const failureStatuses = {
-  badRequest: 400,
-  conflict: 409,
-  forbidden: 403,
-  gone: 410,
-  notFound: 404,
-  paymentRequired: 402,
-  tooManyRequests: 429,
-  unprocessableContent: 422
-} as const;
-
 // The path of a module itself, and of a group's first route.
 export const ROOT_PATH = "/";
-
-// The HTTP status of each of an action's own failure codes that a route names.
-export type RouteFailures = Readonly<Record<string, UnionOf<typeof failureStatuses>>>;
 
 // The path parameter that holds the id of the scope a request is for, and the kind of that scope.
 export type RouteTarget<Param extends string = string> = { kind: string; param: Param };
@@ -48,7 +33,6 @@ export type RouteResponse<Body = unknown> =
 export type RouteDefinition = {
   action: NamedAction;
   body?: z.core.$ZodType;
-  failures?: RouteFailures;
   input?: (request: RouteRequest) => unknown;
   method: RouteMethod;
   // Relative to the module's path.
@@ -167,8 +151,6 @@ type RouteOptions<
 > = Response<Action, Schema> & {
   /** The schema of the request body. A `get` or a `delete` takes none. Without one the body is passed as it came. */
   body?: Method extends NoBody ? never : Body;
-  /** The HTTP status, one of `failureStatuses`, of each of the action's own failure codes that the route names. */
-  failures?: RouteFailures;
   /**
    * The schema of the query. The queries of the groups around the route are joined to it, and `input` gets both.
    * An id in a query is not authorized: the action checks it with `context.accessAt`.

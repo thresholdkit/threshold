@@ -14,12 +14,12 @@ import type { ResolvedTarget, Resolution } from "../structure/defineStructure";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { once } from "../shared/once";
 import { checkAdmission } from "./admission";
-import { type GateErrorCode, gateErrorCodes } from "./gateErrorCodes";
+import { type GateErrorCode, gateErrors } from "./gateErrors";
 import { toTargetScope } from "./targetScope";
 
 export type GateRefusal =
-  | FailureOutput<{ code: Exclude<GateErrorCode, typeof gateErrorCodes.admissionDenied> }>
-  | FailureOutput<{ code: typeof gateErrorCodes.admissionDenied; notices: readonly Notice[]; reason: string }>;
+  | FailureOutput<{ code: Exclude<GateErrorCode, typeof gateErrors.admissionDenied.code> }>
+  | FailureOutput<{ code: typeof gateErrors.admissionDenied.code; notices: readonly Notice[]; reason: string }>;
 
 export type GateOperation<TenantRef, Bound> = {
   actionClass: ActionClass;
@@ -64,12 +64,12 @@ export const defineGate = <TenantRef, Kind extends string>({
     const caller = await findCaller({ db, key: credential });
 
     if (caller === null) {
-      return nook({ code: gateErrorCodes.unauthenticated });
+      return nook({ code: gateErrors.unauthenticated.code });
     }
 
     // Only a known caller learns which names exist.
     if (operation === null) {
-      return nook({ code: gateErrorCodes.unknownAction });
+      return nook({ code: gateErrors.unknownAction.code });
     }
 
     const parsed = toTargetScope({
@@ -93,7 +93,7 @@ export const defineGate = <TenantRef, Kind extends string>({
     const access = once(() => authorizer.accessAt({ caller, chain: resolution.chain }));
 
     if (!(await authorizer.allows({ access, caller, chain: resolution.chain, policy: operation.policy }))) {
-      return nook({ code: gateErrorCodes.forbidden });
+      return nook({ code: gateErrors.forbidden.code });
     }
 
     return ok({ access, caller, operation, resolution });
@@ -112,7 +112,7 @@ export const defineGate = <TenantRef, Kind extends string>({
 
     // Before admission: a request that can never run is not put to the checks, and its refusal carries no notices.
     if (bound === null) {
-      return nook({ code: gateErrorCodes.tenantRequired });
+      return nook({ code: gateErrors.tenantRequired.code });
     }
 
     const admitted = await checkAdmission({
@@ -124,7 +124,7 @@ export const defineGate = <TenantRef, Kind extends string>({
     });
 
     if (!admitted.ok) {
-      return nook({ code: gateErrorCodes.admissionDenied, notices: admitted.notices, reason: admitted.reason });
+      return nook({ code: gateErrors.admissionDenied.code, notices: admitted.notices, reason: admitted.reason });
     }
 
     return ok({

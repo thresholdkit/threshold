@@ -5,18 +5,19 @@ import { z } from "zod";
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
 
 import { accessPermissions } from "../authorization/permissions";
-import { type ScopeAccess, checkRevoke } from "../authorization/rules";
+import { type ScopeAccess, checkRevoke, ruleErrors } from "../authorization/rules";
 import { type ActionContext, actionClasses, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { reservedName } from "../composition/reservedNames";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject, type Subject } from "../identity/subject";
+import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { type OwnerStores, withInstanceStore } from "../ownership/ownerStoreOf";
 import { defineNameSchema } from "../shared/defineNameSchema";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { isSameScope, scopeKeyOf } from "../structure/scopeId";
-import { accessErrorCodes } from "./accessErrorCodes";
+import { accessErrors } from "./accessErrors";
 import { insertBinding } from "./bindingStore";
 import { hasKey, insertKey, listKeys, readKeyBindings, revokeKey } from "./keyStore";
 import { revokeAndTakeOver } from "./revokeAndTakeOver";
@@ -94,13 +95,13 @@ const checkKeyRevoke = async ({
 
   // Before the key is read, so without the permission nothing is learned about it.
   if (!targetAccess.permissions.has(accessPermissions.keysManage)) {
-    return nook({ code: accessErrorCodes.forbidden });
+    return nook({ code: ruleErrors.forbidden.code });
   }
 
   const bindings = await readKeyBindings({ db: context.db, subject });
 
   if (target.kind !== INSTANCE_KIND && !bindings.some(({ scope }) => isSameScope(scope, target))) {
-    return nook({ code: accessErrorCodes.keyNotFound });
+    return nook({ code: accessErrors.keyNotFound.code });
   }
 
   const accessByScope = new Map<string, ScopeAccess>();
@@ -112,7 +113,7 @@ const checkKeyRevoke = async ({
     const access = accessByScope.get(name) ?? (await context.accessAt(scope));
 
     if (!access?.permissions.has(accessPermissions.keysManage)) {
-      return nook({ code: accessErrorCodes.forbidden });
+      return nook({ code: ruleErrors.forbidden.code });
     }
 
     accessByScope.set(name, access);
@@ -141,6 +142,14 @@ export const defineKeyActions = ({
     actions: {
       create: defineAction({
         class: actionClasses.management,
+        errors: [
+          ruleErrors.escalation,
+          ruleErrors.forbidden,
+          ruleErrors.kindMismatch,
+          accessErrors.conflict,
+          accessErrors.expiryInPast,
+          accessErrors.roleNotFound
+        ],
         input: createInput,
         output: createOutput,
         policy: { permission: accessPermissions.keysManage },
@@ -201,6 +210,13 @@ export const defineKeyActions = ({
       }),
       revoke: defineAction({
         class: actionClasses.security,
+        errors: [
+          ruleErrors.escalation,
+          ruleErrors.forbidden,
+          accessErrors.keyNotFound,
+          accessErrors.ownerKey,
+          ownershipErrors.ownershipBusy
+        ],
         input: revokeInput,
         output: revokeOutput,
         // Open, because every caller may revoke its own key. The rules for other keys are below.
@@ -213,7 +229,7 @@ export const defineKeyActions = ({
 
             // Asked again under the lock. Asking here keeps any other caller from taking that lock.
             if (!everything) {
-              return nook({ code: accessErrorCodes.forbidden });
+              return nook({ code: ruleErrors.forbidden.code });
             }
 
             const taken = await revokeAndTakeOver({
@@ -247,7 +263,9 @@ export const defineKeyActions = ({
               const revokedNow = await revokeKey({ keyId: input.keyId, tx });
 
               if (!revokedNow) {
-                return (await hasKey({ keyId: input.keyId, tx })) ? ok() : nook({ code: accessErrorCodes.keyNotFound });
+                return (await hasKey({ keyId: input.keyId, tx }))
+                  ? ok()
+                  : nook({ code: accessErrors.keyNotFound.code });
               }
 
               // One at a time: a transaction has one connection.
@@ -255,7 +273,7 @@ export const defineKeyActions = ({
                 const owned = await store.ownedBy({ db: tx, subjects: [subject] });
 
                 if (owned.length > 0) {
-                  return nook({ code: accessErrorCodes.ownerKey });
+                  return nook({ code: accessErrors.ownerKey.code });
                 }
               }
 

@@ -2,7 +2,16 @@ export * from "./access/createScopeRoles";
 export * from "./ownership/defineOwnerStore";
 export * from "./access/bootstrapOwner";
 export * from "./access/recoverOwner";
-export type { NewOwnerErrorCode } from "./access/checkNewOwner";
+export { type NewOwnerErrorCode, newOwnerErrors } from "./access/checkNewOwner";
+export { accessErrors } from "./access/accessErrors";
+export { ruleErrors } from "./authorization/rules";
+export {
+  type ActionError,
+  type CodeOf,
+  defineErrors,
+  type ErrorDefinition,
+  failureStatuses
+} from "./errors/defineErrors";
 export * from "./shared/writeTransaction";
 export * from "./shared/defineNameSchema";
 export * from "./authorization/createPermissions";
@@ -30,6 +39,7 @@ export * from "./structure/createScopeKinds";
 export * from "./structure/defineStructure";
 export * from "./tenancy/defineTenancy";
 export type { Visibility } from "./authorization/visibility";
+export { commandErrors } from "./requests/commandErrors";
 export * from "./requests/defineDoor";
 export type { GateRefusal } from "./requests/gate";
-export * from "./requests/gateErrorCodes";
+export * from "./requests/gateErrors";

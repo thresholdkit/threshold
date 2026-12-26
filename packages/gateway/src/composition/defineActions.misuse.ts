@@ -1,7 +1,9 @@
 import { createCommands } from "@thresholdkit/engine";
-import { ok } from "@thresholdkit/utilities";
+import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { defineErrors, failureStatuses } from "../errors/defineErrors";
+import { gateErrors } from "../requests/gateErrors";
 import { defineRouter } from "../routing/defineRouter";
 import { createWorkspace, listPages } from "./composition.testUtils";
 import { defineAction } from "./defineAction";
@@ -75,3 +77,34 @@ const reservedRouter = defineRouter((router) => router.get("/", reserved.list, {
 
 // @ts-expect-error a reserved action prefix
 defineModule({ actions: reserved, name: "pages", router: reservedRouter, scopeKinds: ["instance"] });
+
+const pageErrors = defineErrors({
+  pageGone: { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." }
+});
+const failing = { class: "read", input: z.object({}), output: z.object({}), policy: { list: true } } as const;
+
+defineAction({
+  ...failing,
+  errors: [pageErrors.pageGone],
+  // @ts-expect-error a code that the action does not declare
+  run: async () => nook({ code: "page_moved" }),
+  summary: "A test action."
+});
+
+defineAction({
+  ...failing,
+  // @ts-expect-error an action without errors returns none of its own
+  run: async () => nook({ code: pageErrors.pageGone.code }),
+  summary: "A test action."
+});
+
+defineAction({
+  ...failing,
+  // @ts-expect-error a status that only the gate and HTTP answer with
+  errors: [gateErrors.unauthenticated],
+  run: async () => ok({ output: {} }),
+  summary: "A test action."
+});
+
+// @ts-expect-error `defineErrors` takes no status that only the gate and HTTP answer with
+defineErrors({ broken: { code: "broken", status: 500, summary: "Broken." } });

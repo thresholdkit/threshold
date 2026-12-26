@@ -57,6 +57,27 @@ defineComposition({
   tenancy: workspaceTenancy
 });
 
+// What is built apart and passed on is refused like what is written in place.
+const builtApart = { name: "x", scopeKinds: ["instance", "region"] };
+defineComposition({
+  // @ts-expect-error a kind the structure does not have, with the module's fields built apart
+  modules: [defineModule(builtApart)],
+  structure: instanceOnly,
+  tenancy: noTenancy
+});
+const ownedOutside = { name: "x", owners: { workspace: ownerStore }, scopeKinds: ["instance"] } as const;
+// @ts-expect-error an owned kind outside the module, with its fields built apart
+defineModule(ownedOutside);
+const ownedInstance = { name: "x", owners: { instance: ownerStore }, scopeKinds: ["instance"] } as const;
+// @ts-expect-error the instance owner, with its fields built apart
+defineModule(ownedInstance);
+export const ownerMap: Record<string, typeof ownerStore> = { instance: ownerStore };
+// @ts-expect-error an owners map typed by `string`
+defineModule({ name: "x", owners: ownerMap, scopeKinds: ["instance"] });
+const appliesOutside = { "x:do": ["workspace"] } as const;
+// @ts-expect-error a permission kind outside the module, with the permissions built apart
+defineModule({ name: "x", permissions: appliesOutside, scopeKinds: ["instance"] });
+
 // @ts-expect-error a structure without the instance
 defineStructure({
   membershipKind: "workspace",

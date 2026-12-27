@@ -1,4 +1,5 @@
 import type { AccessActions } from "../access/accessActions";
+import type { catalogOperations } from "./catalogOperations";
 
 import { createRouter } from "../composition/createRouter";
 
@@ -8,9 +9,12 @@ const rootApiPath = "/threshold";
 // The versions of the root API, which have nothing to do with those of the modules' routes.
 const rootApiVersions = { current: "v1" } as const;
 
-// The router of the current version of the root API. The method and path of each action are here. The request names its
-// scope as the target, never in a path.
-const rootApiRouter = ({ bindings, keys, ownership, roles }: AccessActions) =>
+// What the root API runs, by name: each of the gateway's actions and catalog commands.
+type RootApiFunctions = AccessActions & { catalog: typeof catalogOperations };
+
+// The router of the current version of the root API. The method and path of each are here. The request names its scope
+// as the target, never in a path.
+const rootApiRouter = ({ bindings, catalog, keys, ownership, roles }: RootApiFunctions) =>
   createRouter((router) =>
     router.group(rootApiPath, (threshold) =>
       threshold.group(`/${rootApiVersions.current}`, (version) =>
@@ -20,6 +24,9 @@ const rootApiRouter = ({ bindings, keys, ownership, roles }: AccessActions) =>
               .get("/", bindings.list)
               .post("/", bindings.grant)
               .delete("/:bindingId", bindings.revoke, { input: ({ params }) => ({ bindingId: params.bindingId }) })
+          )
+          .group("/catalog", (group) =>
+            group.post("/apply", catalog.apply).get("/ledger", catalog.ledger).get("/", catalog.read)
           )
           .group("/keys", (group) =>
             group
@@ -45,7 +52,7 @@ declare const definedRootApi: unique symbol;
 // full paths, `/threshold/<version>/...`.
 export type RootApi = ReturnType<typeof rootApiRouter> & { readonly [definedRootApi]: true };
 
-/** Defines the root API from what it runs, each action under its name. */
-export const defineRootApi = (functions: AccessActions) =>
+/** Defines the root API from what it runs, each action and catalog command under its name. */
+export const defineRootApi = (functions: RootApiFunctions) =>
   // The brand exists only in types, so this cast adds nothing at runtime.
   rootApiRouter(functions) as RootApi;

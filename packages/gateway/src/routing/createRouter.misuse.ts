@@ -7,6 +7,7 @@ import { createRouter } from "../composition/createRouter";
 import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { defineModule } from "../composition/defineModule";
+import { catalogOperations } from "./catalogOperations";
 import { boardActions, pageActions } from "./createRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });
@@ -31,6 +32,8 @@ createRouter((outer) =>
 createRouter((router) => {
   router.get("/", pageActions.list, { query });
 });
+// @ts-expect-error a `GET` of an operation of the catalog that is not a read
+createRouter((router) => router.get("/apply", catalogOperations.apply, { input: ({ query }) => query }));
 // @ts-expect-error a function where an action goes
 createRouter((router) => router.get("/", () => "hello"));
 // @ts-expect-error a target from a param that the path does not have

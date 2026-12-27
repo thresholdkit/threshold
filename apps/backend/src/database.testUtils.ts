@@ -4,10 +4,23 @@ import { bootstrapOwner, GATEWAY_SCHEMA } from "@thresholdkit/gateway";
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { type Nullable } from "@thresholdkit/utilities";
 import { assert } from "vite-plus/test";
 
 import { tenancy } from "./tenancy";
 import { tracks } from "./tracks";
+
+type ActivityTable = { usename: string; wait_event_type: Nullable<string>; xact_start: Nullable<Date> };
+
+// What a login is doing in transactions, as PostgreSQL sees it.
+export const transactionsOf = async ({ db, user }: { db: TestDatabase["db"]; user: string }) =>
+  db
+    .withTables<{ pg_stat_activity: ActivityTable }>()
+    .selectFrom("pg_stat_activity")
+    .select("wait_event_type as waitEventType")
+    .where("usename", "=", user)
+    .where("xact_start", "is not", null)
+    .execute();
 
 export type Instance = { connection: TestDatabase["connection"]; ownerKey: string };
 

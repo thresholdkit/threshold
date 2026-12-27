@@ -1,4 +1,4 @@
-import { actionErrors, type RouteDefinition } from "@thresholdkit/gateway";
+import { actionErrors, type ActionRoute } from "@thresholdkit/gateway";
 import { successStatuses } from "@thresholdkit/routes";
 import { z } from "zod";
 
@@ -11,7 +11,7 @@ import { readInput } from "./readInput";
 import { readTarget } from "./readTarget";
 
 // The answer of an action that succeeded: what the route makes of the output, or the output itself.
-const succeed = async ({ c, output, route }: { c: AppContext; output: unknown; route: RouteDefinition }) => {
+const succeed = async ({ c, output, route }: { c: AppContext; output: unknown; route: ActionRoute }) => {
   if (route.respond === undefined) {
     return sendJson({ body: output, c, status: successStatuses.ok });
   }
@@ -28,7 +28,7 @@ const succeed = async ({ c, output, route }: { c: AppContext; output: unknown; r
 };
 
 export const toActionHandler =
-  ({ route, threshold }: { route: RouteDefinition; threshold: Pick<Threshold, "act"> }) =>
+  ({ route, threshold }: { route: ActionRoute; threshold: Pick<Threshold, "act"> }) =>
   async (c: AppContext) => {
     const params: Record<string, string> = c.req.param();
     const { input, refused } = toDoorInput(async () =>

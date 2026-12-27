@@ -211,8 +211,8 @@ Every action has a `class` from `actionClasses`. A module's admission check gets
 
 | Class        | What the action does                    | Such as                                |
 | ------------ | --------------------------------------- | -------------------------------------- |
-| `operation`  | Day-to-day use of what is set up        | Reading or applying the catalog        |
-| `read`       | Looks at how things are set up          | Listing keys, roles or bindings        |
+| `operation`  | Day-to-day use of what is set up        | Applying the catalog                   |
+| `read`       | Looks at how things are set up          | Listing keys, reading the catalog      |
 | `management` | Changes structure or access             | Creating a key, granting a role        |
 | `security`   | Takes access away or hands over control | Revoking a key, transferring ownership |
 
@@ -223,7 +223,7 @@ To choose, ask in this order and take the first that fits:
 3. Does it only look at how things are set up? `read`.
 4. Otherwise it uses what is set up: `operation`.
 
-This module refuses changes while the app is paused, and still lets people look and revoke a leaked key. The commands of the engine are `operation`, so they are refused too, also the ones that read the catalog.
+This module refuses changes while the app is paused, and still lets people look and revoke a leaked key. Applying the catalog is `operation`, so it is refused too, and reading the catalog is `read`, so it is not.
 
 ```ts
 import { type ActionClass, actionClasses, defineModule, INSTANCE_KIND } from "@thresholdkit/gateway";
@@ -350,8 +350,9 @@ const door = defineDoor({
 });
 
 const answer = await door.run({
-  command: { type: catalogCommands.ledger },
+  action: catalogCommands.ledger,
   credential: apiKey,
+  input: async () => ({ input: {}, ok: true }),
   requestId: randomUUID(),
   target: null
 });
@@ -363,17 +364,17 @@ if (answer.ok) {
 }
 ```
 
-The Door has three methods:
+The Door has three methods. Each takes `input` as a function, and calls it once, after the request has passed the steps below, so nothing reads a request that is refused.
 
-- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings), [key](#manage-keys) or [ownership](#transfer-ownership) action of the gateway, named by `action`, on what `input` returns. `input` is a function: the Door calls it once, after the request has passed the steps below, so nothing reads a request that is refused.
-- `run` runs an engine command that reads: `catalog.read` or `catalog.ledger`.
-- `apply` runs `catalog.apply`. It parses `input` as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. Before the commit, the Door looks up the key, the scope and the policy again, and the apply rolls back if the caller may no longer run it. That lookup needs a second database connection.
+- `act` runs a module action, or a [role](#manage-roles), [binding](#manage-role-bindings), [key](#manage-keys) or [ownership](#transfer-ownership) action of the gateway, named by `action`, on what `input` returns.
+- `run` runs an engine command that reads, named by `action`: `catalog.read`, whose input is `{ version }` with `null` for the newest, or `catalog.ledger`, whose input is `{}`.
+- `apply` runs `catalog.apply`. It parses what `input` returns as an apply request and returns the engine's messages. The transaction starts when the messages are read, so read them all. The request is read after the caller was admitted, so before the apply sends any progress, a dry run too, the Door looks up the key, the scope and the policy again, and once more before the commit. A caller that may no longer run it gets an `unauthorized` error, and what was applied rolls back. That lookup needs a second database connection. `onFailure`, when given, is told of an unexpected error as soon as the apply has ended, also when the messages are not read on. The messages still end with it.
 
 `credential` is the API key, or `null`. `target` is `instance` or `<kind>:<id>`, such as `workspace:<uuid>`. Pass `null` only when the request named no target: the structure's `defaultScope` then applies, and a bad value never falls back to it. The call holds the key, so do not log it.
 
 Every request first looks up the caller. When `db` uses a pool from `createPool`, that lookup is [prepared](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#prepared-statements); read what that needs from a pooler.
 
-`input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, `act` throws. This runs a `pages.create` action:
+`input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, the method throws. This runs a `pages.create` action:
 
 ```ts
 import { type Door, actionErrors } from "@thresholdkit/gateway";
@@ -571,11 +572,14 @@ The root API is the routes that every server has, whatever its modules are, so a
 
 Every path of the root API starts with `/threshold/v1`: `threshold`, then the version of the root API. A module's routes start with their own version, `/v1/<module>`, so the two never meet, whatever a module is called. The root API and the modules' routes are versioned apart: a new version of one says nothing about the other.
 
-| Route                                      | Action               |
+| Route                                      | Action or operation  |
 | ------------------------------------------ | -------------------- |
 | `GET /threshold/v1/bindings`               | `bindings.list`      |
 | `POST /threshold/v1/bindings`              | `bindings.grant`     |
 | `DELETE /threshold/v1/bindings/:bindingId` | `bindings.revoke`    |
+| `GET /threshold/v1/catalog`                | `catalog.read`       |
+| `POST /threshold/v1/catalog/apply`         | `catalog.apply`      |
+| `GET /threshold/v1/catalog/ledger`         | `catalog.ledger`     |
 | `GET /threshold/v1/keys`                   | `keys.list`          |
 | `POST /threshold/v1/keys`                  | `keys.create`        |
 | `POST /threshold/v1/keys/revoke`           | `keys.revoke`        |
@@ -586,14 +590,14 @@ Every path of the root API starts with `/threshold/v1`: `threshold`, then the ve
 
 No path names a scope: the request gives its target beside the path. The body of a `POST` is the action's input, and a `DELETE` takes its input from the path. `keys.revoke` is a `POST` because it takes `takeOver`, and a revoked key stays stored.
 
-The catalog commands are not actions and have no route here.
+The catalog's three routes run operations of the catalog, which the gateway describes as it does actions: each has a `name`, a `class`, `input` and `output` schemas and `errors`. They are routed like actions, and the server has the Door run them as commands of the engine: `run` for the two reads and `apply` for an apply. The output of `catalog.apply` is what one line of its answer holds. `matchRoute` tells the route of an action from the route of an operation.
 
 The gateway declares the root API in two places. `defineComposition` writes out what each name runs, and `defineRootApi` gives each name its method and path, in groups as [a module's router](#declare-routes) has them: `/threshold`, the version, then the part. The version is the current one of `rootApiVersions`, so no caller of `defineRootApi` gives it. The root API is built in: the gateway does not export `defineRootApi`, so an app cannot replace it.
 
-- **A new action** needs a line in `defineComposition`, or the gateway does not compile, and its route in `defineRootApi`, or a test fails.
-- **Two actions that are swapped** do not compile.
+- **A new action or catalog operation** needs a line in `defineComposition`, or the gateway does not compile, and its route in `defineRootApi`, or a test fails.
+- **Two names that are swapped** do not compile.
 
-This covers which actions the root API runs, not the shapes of requests and answers. Those are the actions' own schemas.
+This covers which actions and operations the root API runs, not the shapes of requests and answers. Those are the schemas that the actions and the operations have.
 
 `access` of the composition holds the actions, so code takes a name, an input or an output schema from there instead of typing it:
 

@@ -8,6 +8,7 @@ import type { DefinedModule } from "./definedModule";
 import { type AccessActions, defineAccessActions } from "../access/accessActions";
 import { toOwnerStores } from "../authorization/authorizer";
 import { toPermissionCatalog } from "../authorization/permissionCatalog";
+import { catalogOperations } from "../routing/catalogOperations";
 import { composeRouter } from "../routing/composedRoutes";
 import { defineRootApi, type RootApi } from "../routing/defineRootApi";
 import { checkComposition } from "./checkComposition";
@@ -67,9 +68,10 @@ export const defineComposition = <
     owners: toOwnerStores(modules),
     scopeKinds: structure.scopeKinds
   });
-  // Each name is written out, so that one without its action does not compile.
+  // Each name is written out, so that one without its action or command does not compile.
   const rootApi = defineRootApi({
     bindings: { grant: access.bindings.grant, list: access.bindings.list, revoke: access.bindings.revoke },
+    catalog: { apply: catalogOperations.apply, ledger: catalogOperations.ledger, read: catalogOperations.read },
     keys: { create: access.keys.create, list: access.keys.list, revoke: access.keys.revoke },
     ownership: { transfer: access.ownership.transfer },
     roles: { create: access.roles.create, delete: access.roles.delete, list: access.roles.list }

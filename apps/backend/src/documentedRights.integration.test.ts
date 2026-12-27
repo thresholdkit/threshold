@@ -83,14 +83,20 @@ describe("a server with the rights that the README lists", () => {
       })
     ).toMatchObject({ ok: true, result: { ok: true } });
 
-    const answer = await door.apply({ ...call, input: applyRequest, signal: new AbortController().signal });
+    const answer = await door.apply({
+      ...call,
+      input: async () => ({ input: applyRequest, ok: true }),
+      signal: new AbortController().signal
+    });
 
     assert(answer.ok && answer.result.ok);
 
     const messages = await Array.fromAsync(answer.result.messages);
 
     expect(messages.at(-1)).toMatchObject({ type: "done" });
-    expect(await door.run({ ...call, command: { type: catalogCommands.ledger } })).toMatchObject({
+    expect(
+      await door.run({ ...call, action: catalogCommands.ledger, input: async () => ({ input: {}, ok: true }) })
+    ).toMatchObject({
       result: { ok: true }
     });
   });

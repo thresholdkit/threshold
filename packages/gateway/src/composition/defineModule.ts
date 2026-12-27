@@ -15,6 +15,7 @@ import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { RoutesFit } from "../routing/routesFit";
 import type { InstanceKind, ScopeChain } from "../structure/defineStructure";
 import type { ActionClass } from "./actionClasses";
+import type { RoutedOperation } from "./createRouter";
 import type { NamedAction } from "./defineAction";
 import type { ReservedPrefix } from "./reservedPrefixes";
 
@@ -54,7 +55,7 @@ export type Module<
   owners?: Record<OwnedKind, OwnerStore>;
   permissions?: Record<Permission, readonly NoInfer<Kind>[]>;
   // Every action has a route here. The gateway mounts it at "/<name>", under the API version.
-  router?: CollectedRouter<NamedAction, Routed, Targeted>;
+  router?: CollectedRouter<RoutedOperation, Routed, Targeted>;
   scopeKinds: readonly Kind[];
   track?: ComponentDescriptor;
 };

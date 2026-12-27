@@ -11,12 +11,12 @@ import { componentTenancies, LEDGER_SCHEMA } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { createThreshold } from "@thresholdkit/server";
-import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
+import { createSecrets, readConfig, settingNames, type SettingName } from "@thresholdkit/settings";
 import { type Kysely, sql } from "kysely";
 import { randomUUID } from "node:crypto";
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseEnv } from "node:util";
 import { assert, describe, expect } from "vite-plus/test";
 import { z } from "zod";
@@ -207,12 +207,16 @@ const refusing: SetupPrompts = {
 const run = async ({
   app = composition,
   env = {},
+  envFile,
+  given,
   isTerminal = false,
   prompts = refusing,
   target: { keyFile, settingsFile }
 }: {
   app?: SetupComposition;
   env?: Record<string, string>;
+  envFile?: string;
+  given?: Readonly<Partial<Record<SettingName, string>>>;
   isTerminal?: boolean;
   prompts?: SetupPrompts;
   target: NewInstance;
@@ -221,6 +225,8 @@ const run = async ({
   const result = await runSetup({
     composition: app,
     env,
+    envFile,
+    given,
     isTerminal,
     keyFile,
     prompts,
@@ -415,6 +421,229 @@ describe("setting up by asking", () => {
     expect(ok).toBe(true);
     await nothingWasCreated({ db: database.db, target });
   });
+});
+
+describe("setting up with arguments", () => {
+  itWithNewInstance("asks nothing when they say it all", async ({ database, serverLogin, target }) => {
+    const { host, port, user } = database.connection;
+    const { ok, output } = await run({
+      env: {
+        APP_LOGIN: serverLogin.user,
+        APP_SECRET: serverLogin.password,
+        OWNER_SECRET: database.connection.password
+      },
+      given: {
+        [settingNames.databaseHost]: host,
+        [settingNames.databaseMaintenancePassword]: "{env:OWNER_SECRET}",
+        [settingNames.databaseMaintenanceUser]: user,
+        [settingNames.databaseName]: database.connection.database,
+        [settingNames.databasePassword]: "{env:APP_SECRET}",
+        [settingNames.databasePort]: String(port),
+        [settingNames.databaseUser]: "{env:APP_LOGIN}"
+      },
+      isTerminal: true,
+      target
+    });
+
+    expect(ok).toBe(true);
+    expect(output).toContain("Created the first owner.");
+    expect(output).not.toContain(serverLogin.password);
+    expect(await mayRead({ db: database.db, role: serverLogin.user })).toBe(true);
+  });
+
+  itWithNewInstance(
+    "on a terminal, asks before it uses a setting that was not among them",
+    async ({ database, serverLogin, target }) => {
+      const asked: AddressTarget[] = [];
+      const { output } = await run({
+        env: {
+          APP_URL: urlOf(serverLogin),
+          [settingNames.databaseMaintenanceUrl]: urlOf(database.connection)
+        },
+        given: { [settingNames.databaseUrl]: "{env:APP_URL}" },
+        isTerminal: true,
+        prompts: {
+          ...refusing,
+          confirmAddress: async (address) => {
+            asked.push(address);
+
+            return false;
+          }
+        },
+        target
+      });
+
+      expect(asked.map(({ settings }) => settings)).toStrictEqual([[settingNames.databaseMaintenanceUrl]]);
+      expect(output.split("\n").slice(1)).toStrictEqual(["Nothing was changed."]);
+      expect(await isMigrated(database.db)).toBe(false);
+    }
+  );
+
+  itWithNewInstance(
+    "one of them changes one value of the file, for both logins, and the terminal asks about the rest",
+    async ({ database, serverLogin, target }) => {
+      const { password } = database.connection;
+      const elsewhere = twoLogins({
+        owner: { ...database.connection, database: "no_such_database", password: SECRET },
+        server: { ...serverLogin, database: "no_such_database" }
+      });
+      await writeFile(
+        target.settingsFile,
+        Object.entries(elsewhere)
+          .map(([name, value]) => `${name}=${value}`)
+          .join("\n")
+      );
+      const asked: AddressTarget[] = [];
+      const { ok, output } = await run({
+        env: { OWNER_SECRET: password },
+        given: {
+          [settingNames.databaseMaintenancePassword]: "{env:OWNER_SECRET}",
+          [settingNames.databaseName]: database.connection.database
+        },
+        isTerminal: true,
+        prompts: {
+          ...refusing,
+          confirmAddress: async (address) => {
+            asked.push(address);
+
+            return true;
+          }
+        },
+        target
+      });
+
+      expect(asked).toMatchObject([
+        {
+          database: database.connection.database,
+          settings: [settingNames.databaseUrl, settingNames.databaseMaintenanceUrl]
+        }
+      ]);
+      expect(output).toContain("Created the first owner.");
+      expect(ok).toBe(true);
+      expect(await isMigrated(database.db)).toBe(true);
+    }
+  );
+
+  itWithNewInstance("on a terminal, names what they leave out and does not ask for it", async ({ target }) => {
+    const { ok, output } = await run({
+      given: { [settingNames.databaseHost]: "localhost" },
+      isTerminal: true,
+      target
+    });
+
+    expect(ok).toBe(false);
+    expect(output).toContain(`${settingNames.databaseUser}: is required`);
+  });
+
+  itWithNewInstance(
+    "on a terminal, asks about a variable that the file holds too, as about the file",
+    async ({ database, serverLogin, target }) => {
+      const settings = twoLogins({ owner: database.connection, server: serverLogin });
+      await writeFile(
+        target.settingsFile,
+        Object.entries(settings)
+          .map(([name, value]) => `${name}=${value}`)
+          .join("\n")
+      );
+      const asked: AddressTarget[] = [];
+      const { output } = await run({
+        env: settings,
+        given: { [settingNames.databaseHost]: database.connection.host },
+        isTerminal: true,
+        prompts: {
+          ...refusing,
+          confirmAddress: async (address) => {
+            asked.push(address);
+
+            return false;
+          }
+        },
+        target
+      });
+
+      expect(asked.map(({ settings: named }) => named)).toStrictEqual([
+        [settingNames.databaseUrl, settingNames.databaseMaintenanceUrl]
+      ]);
+      expect(output).toContain("Nothing was changed.");
+      expect(await isMigrated(database.db)).toBe(false);
+    }
+  );
+});
+
+const toFile = (settings: Record<string, string>) =>
+  Object.entries(settings)
+    .map(([name, value]) => `${name}=${value}`)
+    .join("\n");
+
+// A file that `--env-file` names, which is not the default one.
+const writeNamedFile = async ({ settings, target }: { settings: Record<string, string>; target: NewInstance }) => {
+  const path = join(dirname(target.settingsFile), "named.env");
+  await writeFile(path, toFile(settings));
+
+  return path;
+};
+
+// Where nothing answers.
+const leftover = (login: Connection) => urlOf({ ...login, database: "of_another_project", host: "127.0.0.1", port: 1 });
+
+const inParts = ({ owner, server }: { owner: Connection; server: Connection }) => ({
+  [settingNames.databaseHost]: owner.host,
+  [settingNames.databaseMaintenancePassword]: owner.password,
+  [settingNames.databaseMaintenanceUser]: owner.user,
+  [settingNames.databaseName]: owner.database,
+  [settingNames.databasePassword]: server.password,
+  [settingNames.databasePort]: String(owner.port),
+  [settingNames.databaseUser]: server.user
+});
+
+describe("setting up with a named file", () => {
+  itWithNewInstance("takes its parts over a URL left in the environment", async ({ database, serverLogin, target }) => {
+    const file = await writeNamedFile({
+      settings: inParts({ owner: database.connection, server: serverLogin }),
+      target
+    });
+
+    const { ok } = await run({
+      env: { [settingNames.databaseUrl]: leftover(serverLogin) },
+      envFile: file,
+      target
+    });
+
+    expect(ok).toBe(true);
+    expect(await isMigrated(database.db)).toBe(true);
+    expect(await mayRead({ db: database.db, role: serverLogin.user })).toBe(true);
+  });
+
+  itWithNewInstance(
+    "is not moved by a maintenance URL left in the environment, and takes from it what the file does not give",
+    async ({ database, serverLogin, target }) => {
+      const file = await writeNamedFile({
+        settings: { [settingNames.databaseUrl]: urlOf(serverLogin) },
+        target
+      });
+
+      const { ok } = await run({
+        env: { [settingNames.databaseMaintenanceUrl]: leftover(database.connection) },
+        envFile: file,
+        target
+      });
+
+      expect(ok).toBe(true);
+      expect(await isMigrated(database.db)).toBe(true);
+    }
+  );
+
+  itWithNewInstance(
+    "the environment still comes before the default file",
+    async ({ database, serverLogin, target }) => {
+      await writeFile(target.settingsFile, toFile(twoLogins({ owner: database.connection, server: serverLogin })));
+
+      const { output } = await run({ env: { [settingNames.databaseUrl]: leftover(serverLogin) }, target });
+
+      expect(output).toContain(`${settingNames.databaseUrl} (from the environment)`);
+      expect(await isMigrated(database.db)).toBe(false);
+    }
+  );
 });
 
 describe("setting up by asking, as an administrator that is no superuser", () => {

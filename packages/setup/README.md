@@ -20,7 +20,13 @@ vp run -r build
 npx @thresholdkit/setup
 ```
 
-On a terminal it asks what it needs, shows what it will do and waits for your yes. Without a terminal, or with a setting that already says where the database is, it asks nothing. It writes to its current directory. `--help`, or `-h`, says what it does, and it takes no other argument. [What it asks, what it does and what it gives each login](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md) are those of `setup-kit`, which this command is made of.
+It takes [arguments](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md#arguments), and `--help`, or `-h`, lists them:
+
+```sh
+npx @thresholdkit/setup@<version> --env-file=.env.staging
+```
+
+On a terminal it asks what it needs, shows what it will do and waits for your yes. With arguments, with a setting that already says where the database is, or without a terminal, it asks nothing. It writes to its current directory. [What it asks, what it does and what it gives each login](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md) are those of `setup-kit`, which this command is made of.
 
 ## Related packages
 

@@ -1,5 +1,11 @@
-import { printProblems } from "@thresholdkit/settings";
-import { defineCommand } from "citty";
+import {
+  argumentName,
+  connectionSettings,
+  envFileArguments,
+  printProblems,
+  readArguments
+} from "@thresholdkit/settings";
+import { defineCommand, type StringArgDef } from "citty";
 import { resolve } from "node:path";
 
 import type { SetupComposition } from "./setupInstance";
@@ -11,6 +17,23 @@ const KEY_FILE = "owner.key";
 const SETTINGS_FILE = ".env";
 const exitCodes = { failed: 1 } as const;
 
+const commandArguments: Record<string, StringArgDef> = {
+  ...envFileArguments,
+  ...Object.fromEntries(
+    connectionSettings.map((setting): [string, StringArgDef] => [
+      argumentName(setting),
+      { description: `Sets ${setting}`, type: "string" }
+    ])
+  )
+};
+
+const description = [
+  "Prepares a PostgreSQL database for this server. On a terminal and without arguments, it asks for what it needs.",
+  "Each value comes from the first that gives it: with --env-file an argument, that file, the environment; without it an argument, the environment, .env.",
+  "The parts of a URL count as values of their own, and a new address of the server holds for the maintenance connection too.",
+  "A value {env:NAME} is the variable NAME of the file or the environment, in that order. A password is taken only that way."
+].join("\n");
+
 // The command of the setup of one composition. A failure sets the exit code of the process.
 export const defineSetupCommand = ({
   composition,
@@ -21,21 +44,23 @@ export const defineSetupCommand = ({
   name: string;
 }) =>
   defineCommand({
-    meta: {
-      description:
-        "Prepares a PostgreSQL database for this server. On a terminal it asks for what it needs. Without one, or when a setting already says where the database is, it works from the environment and .env.",
-      name
-    },
-    run: async () => {
-      const result = await runSetup({
-        composition,
-        env: process.env,
-        isTerminal: process.stdin.isTTY && process.stdout.isTTY,
-        keyFile: resolve(KEY_FILE),
-        prompts: inquirerPrompts,
-        report: (line) => console.log(line),
-        settingsFile: resolve(SETTINGS_FILE)
-      });
+    args: commandArguments,
+    meta: { description, name },
+    run: async ({ args }) => {
+      const read = readArguments({ args, names: connectionSettings });
+      const result = read.ok
+        ? await runSetup({
+            composition,
+            env: process.env,
+            envFile: read.envFile,
+            given: read.given,
+            isTerminal: process.stdin.isTTY && process.stdout.isTTY,
+            keyFile: resolve(KEY_FILE),
+            prompts: inquirerPrompts,
+            report: (line) => console.log(line),
+            settingsFile: resolve(SETTINGS_FILE)
+          })
+        : read;
 
       if (!result.ok) {
         printProblems({ output: console, problems: result.problems });

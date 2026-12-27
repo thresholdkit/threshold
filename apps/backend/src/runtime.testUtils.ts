@@ -2,7 +2,8 @@ import type { ApplyCommand } from "@thresholdkit/engine";
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 
 import { createPool } from "@thresholdkit/postgres";
-import { createSecrets, createThreshold, readConfig, settingNames } from "@thresholdkit/server";
+import { createThreshold } from "@thresholdkit/server";
+import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
 import { assert } from "vite-plus/test";
 
 import { composition } from "./composition";

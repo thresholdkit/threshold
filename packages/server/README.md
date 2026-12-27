@@ -2,13 +2,12 @@
 
 The server side of one Threshold instance. This package is responsible for:
 
-- reading the settings of an instance and saying everything that is wrong with them,
-- reading its secrets, and picking up a changed secret file,
 - wiring one instance from your composition, the settings and the secrets, and closing it,
 - turning the routes of your composition into an HTTP app.
 
 It leaves the rest to others:
 
+- [`settings`](https://github.com/thresholdkit/threshold/tree/main/packages/settings#readme): reading the settings and secrets of an instance.
 - [`gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): what your app is made of, and who may run a request.
 - [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
 - [`postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): connections, transactions and migrations.
@@ -19,12 +18,13 @@ It does not listen on a port yet, and it migrates nothing.
 
 ## Start an instance
 
-Three steps: settings, secrets, instance. Before that, the database must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner).
+Three steps: settings, secrets, instance. The first two are those of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md). Before that, the database must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner).
 
 ```ts
 import { catalogCommands } from "@thresholdkit/engine";
 import { defineTenancy, defineComposition, instanceOnly } from "@thresholdkit/gateway";
-import { createSecrets, createThreshold, readConfig, settingNames } from "@thresholdkit/server";
+import { createThreshold } from "@thresholdkit/server";
+import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -71,46 +71,6 @@ console.log(
 );
 await threshold.close();
 ```
-
-## Settings
-
-`readConfig(env)` takes a record of settings and reads nothing else, so pass it `process.env` or your own object. It returns either the configuration or every problem at once, each with the name of its setting and never with a value.
-
-| Setting                                                               | Meaning                                               | Default                         |
-| --------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------- |
-| `DATABASE_URL`                                                        | The connection that serves requests                   | required                        |
-| `DATABASE_PASSWORD`, `DATABASE_PASSWORD_FILE`                         | Its password, when the URL holds none                 |                                 |
-| `DATABASE_MAINTENANCE_URL`                                            | The connection for work that spans the whole database | `DATABASE_URL` and its password |
-| `DATABASE_MAINTENANCE_PASSWORD`, `DATABASE_MAINTENANCE_PASSWORD_FILE` | The maintenance password, when its URL holds none     |                                 |
-| `DATABASE_POOL_SIZE`                                                  | Connections that serve requests, at least 7           | 10                              |
-| `PORT`                                                                | The port to serve on                                  | 3000                            |
-
-`DATABASE_MAINTENANCE_URL` defaults to `DATABASE_URL`. With only `DATABASE_URL`, one login owns the tables and serves requests, so row level security does not protect the gateway's tables. For [that protection](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), give `DATABASE_URL` a login that does not own the tables, and set `DATABASE_MAINTENANCE_URL` to the owner's.
-
-Give each connection its password in exactly one place. An empty setting counts as not set.
-
-The pool has a lowest size because a running migration apply holds two connections, and three applies can run at once. A smaller pool would leave no connection for any other request.
-
-### Database URL
-
-Percent-encode the user, the password and the database. `sslmode` is the only parameter; any other one is refused.
-
-| `sslmode`                | Connection                                               |
-| ------------------------ | -------------------------------------------------------- |
-| not set, `disable`       | Not encrypted                                            |
-| `no-verify`              | Encrypted, the server's certificate is not checked       |
-| `require`, `verify-full` | Encrypted, the certificate and the host name are checked |
-
-Other clients may not check the certificate with `require`; this server always does. For a private certificate authority set `NODE_EXTRA_CA_CERTS`, or choose `no-verify`. `allow`, `prefer` and `verify-ca` are refused, because `pg` and `libpq` read them differently.
-
-## Secrets
-
-`createSecrets` takes the place of each secret from the configuration and gives its value when asked.
-
-- It reads every secret once at the start. A file that is missing or empty stops this first read, and the result names each key and setting.
-- After that, a file is read on each `get`, so a changed file is in use with the next one. Nothing polls or watches it. One final newline is not part of the secret.
-- A value from the environment or from a URL is never read again.
-- When a later read fails or finds the file empty, the last value stays in use and `onReadError` is told.
 
 ## The instance
 

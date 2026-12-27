@@ -1,11 +1,8 @@
-import { ENGINE_SCHEMA } from "@thresholdkit/engine";
-
 import type { Module } from "./defineModule";
 
 import { accessErrors } from "../access/accessErrors";
 import { accessPermissions } from "../authorization/permissions";
 import { ruleErrors } from "../authorization/rules";
-import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { type ActionError, type ErrorDefinition } from "../errors/defineErrors";
 import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { commandErrors } from "../requests/commandErrors";
@@ -16,9 +13,7 @@ import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { actionErrors } from "./defineAction";
 import { reservedPrefixes } from "./reservedPrefixes";
-
-const builtInTracks = ["engine", "gateway"];
-const builtInSchemas = [ENGINE_SCHEMA, GATEWAY_SCHEMA];
+import { tracksOf } from "./tracksOf";
 
 const isReservedActionName = (action: string) =>
   action.includes(".") && reservedPrefixes.has(action.slice(0, action.indexOf(".")));
@@ -88,6 +83,7 @@ export const checkComposition = ({
   const instanceClash = ownedKinds.includes(INSTANCE_KIND)
     ? [`a module declares the owner of scope kind "${INSTANCE_KIND}", which the gateway already owns`]
     : [];
+  const tracks = tracksOf(modules);
   const declaredErrors = modules.flatMap((module) => actionsOf(module).flatMap(({ errors }) => errors));
   const duplicates = [
     ...conflictingCodes([...builtInErrors, ...declaredErrors]).map(
@@ -115,11 +111,11 @@ export const checkComposition = ({
     }),
     ...duplicatesOf({
       messageOf: (name) => `more than one migration track is named "${name}"`,
-      names: [...builtInTracks, ...modules.flatMap(({ track }) => track?.name ?? [])]
+      names: tracks.map(({ name }) => name)
     }),
     ...duplicatesOf({
       messageOf: (schema) => `more than one migration track uses the database schema "${schema}"`,
-      names: [...builtInSchemas, ...modules.flatMap(({ track }) => track?.schema ?? [])]
+      names: tracks.map(({ schema }) => schema)
     })
   ];
   const unowned = scopeKinds.filter((kind) => kind !== INSTANCE_KIND && !ownedKinds.includes(kind));

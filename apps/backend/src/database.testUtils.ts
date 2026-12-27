@@ -7,8 +7,7 @@ import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Nullable } from "@thresholdkit/utilities";
 import { assert } from "vite-plus/test";
 
-import { tenancy } from "./tenancy";
-import { tracks } from "./tracks";
+import { composition } from "./composition";
 
 type ActivityTable = { usename: string; wait_event_type: Nullable<string>; xact_start: Nullable<Date> };
 
@@ -28,10 +27,10 @@ export type Instance = { connection: TestDatabase["connection"]; ownerKey: strin
 export const itWithOwnedInstance = itWithDatabase.extend<{ instance: Instance }>({
   instance: async ({ database }, use) => {
     const prepared = await prepareStorage({
-      components: tracks,
+      components: composition.tracks,
       db: database.db,
       mode: reconcileModes.apply,
-      scoping: tenancy.scoping
+      scoping: composition.tenancy.scoping
     });
 
     assert(prepared.ok);

@@ -50,7 +50,7 @@ export const app = defineComposition({
 });
 ```
 
-`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with three more members: [`access`](#the-root-api), the gateway's own actions, `rootApi`, the [root API](#the-root-api) that runs them, and `router`, [one router](#declare-routes) of every route of the server.
+`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with four more members: [`access`](#the-root-api), the gateway's own actions, `rootApi`, the [root API](#the-root-api) that runs them, `router`, [one router](#declare-routes) of every route of the server, and `tracks`, the migration tracks of the engine, the gateway and the modules in the order they run.
 
 ### Add an action
 

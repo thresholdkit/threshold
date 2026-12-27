@@ -10,8 +10,8 @@ import { assert, describe, expect } from "vite-plus/test";
 
 import { composition } from "./composition";
 import { applyRequest, createTestPool, startTestThreshold } from "./runtime.testUtils";
-import { tenancy } from "./tenancy";
-import { tracks } from "./tracks";
+
+const { tenancy, tracks } = composition;
 
 const WRITE_RIGHTS = sql`select, insert, update, delete`;
 const READ_RIGHTS = sql`select`;

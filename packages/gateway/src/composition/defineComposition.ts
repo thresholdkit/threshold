@@ -1,3 +1,4 @@
+import type { ComponentDescriptor } from "@thresholdkit/postgres";
 import type { Refused } from "@thresholdkit/utilities";
 
 import type { OwnerStore } from "../ownership/defineOwnerStore";
@@ -12,6 +13,7 @@ import { catalogOperations } from "../routing/catalogOperations";
 import { composeRouter } from "../routing/composedRoutes";
 import { defineRootApi, type RootApi } from "../routing/defineRootApi";
 import { checkComposition } from "./checkComposition";
+import { tracksOf } from "./tracksOf";
 
 type Equals<Left, Right> =
   (<Probe>() => Probe extends Left ? 1 : 2) extends <Probe>() => Probe extends Right ? 1 : 2 ? true : false;
@@ -42,6 +44,8 @@ export type Composition<TenantRef, Kind extends string> = {
   router: ReturnType<typeof composeRouter>;
   structure: Structure<TenantRef, Kind>;
   tenancy: Tenancy<TenantRef>;
+  // The migration tracks of the engine, the gateway and the modules, in the order they run.
+  tracks: readonly ComponentDescriptor[];
 };
 
 export const defineComposition = <
@@ -60,6 +64,7 @@ export const defineComposition = <
   router: ReturnType<typeof composeRouter>;
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenancyRef>;
+  tracks: readonly ComponentDescriptor[];
 } => {
   const { modules, structure } = composition;
   const access = defineAccessActions({
@@ -82,5 +87,5 @@ export const defineComposition = <
     throw new TypeError(`The composition is invalid: ${problems.join("; ")}.`);
   }
 
-  return { ...composition, access, rootApi, router: composeRouter({ modules, rootApi }) };
+  return { ...composition, access, rootApi, router: composeRouter({ modules, rootApi }), tracks: tracksOf(modules) };
 };

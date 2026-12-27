@@ -1,4 +1,5 @@
 // The Community Edition's routes over its own composition and instance, against PostgreSQL, with a real key.
+import { composition } from "@thresholdkit/community";
 import { type EngineDB, ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { createApp, type App } from "@thresholdkit/server";
 import { type Nullable } from "@thresholdkit/utilities";
@@ -6,7 +7,6 @@ import { sql } from "kysely";
 import { assert, describe, expect, type Mock, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { composition } from "./composition";
 import { itWithOwnedInstance, transactionsOf } from "./database.testUtils";
 import { applyRequest, startTestThreshold } from "./runtime.testUtils";
 

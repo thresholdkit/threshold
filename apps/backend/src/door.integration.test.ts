@@ -1,5 +1,6 @@
 // These prove keys, ownership and apply through the app's instance against PostgreSQL. The Door runs with a login that does
 // not own the tables, as a server does; migration, bootstrap and recovery run with the owner's.
+import { composition } from "@thresholdkit/community";
 import { type EngineDB, ENGINE_SCHEMA, catalogCommands } from "@thresholdkit/engine";
 import { GATEWAY_SCHEMA, createKeySubject, bootstrapOwner, recoverOwner } from "@thresholdkit/gateway";
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
@@ -8,7 +9,6 @@ import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { assert, describe, expect } from "vite-plus/test";
 import { z } from "zod";
 
-import { composition } from "./composition";
 import { applyRequest, startTestThreshold } from "./runtime.testUtils";
 
 const { tenancy, tracks } = composition;

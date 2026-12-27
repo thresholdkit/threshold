@@ -1,9 +1,8 @@
+import { composition } from "@thresholdkit/community";
 import { engineTrack } from "@thresholdkit/engine";
 import { prepareStorage, reconcileModes, storageRefusals } from "@thresholdkit/postgres";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { describe, expect } from "vite-plus/test";
-
-import { composition } from "./composition";
 
 const { tenancy, tracks } = composition;
 

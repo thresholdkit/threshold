@@ -1,14 +1,13 @@
 # @thresholdkit/backend
 
-The open backend app. It declares its composition, its tenancy and the migration tracks it runs. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
+The open backend app. It runs the composition of the Community Edition, from [`@thresholdkit/community`](https://github.com/thresholdkit/threshold/blob/main/packages/community/README.md), with its migration tracks. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
 
 This app is private: it is never published to npm, and it does not start a server yet.
 
 ## What it does
 
-- `src/composition.ts` declares the composition: no modules, the instance-only structure and the app tenancy. `defineComposition` refuses a combination that does not fit.
+- The composition has no modules, the instance-only structure and a tenancy without tenants. `defineComposition` refuses a combination that does not fit.
 - With no modules, the composition's `router` has only the routes of the [root API](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-root-api), on keys, roles, role bindings and ownership. [`createApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#serve-the-routes) makes the HTTP app that serves them, and nothing listens on a port yet.
-- `src/tenancy.ts` declares the tenancy with `defineTenancy({ schema: z.null() })`: a deployment without tenants.
 
 ## How to
 
@@ -35,7 +34,7 @@ Give it a [login that does not own the tables](https://github.com/thresholdkit/t
 ### Add a module to the composition
 
 1. Declare the module with `defineModule` from `@thresholdkit/gateway`.
-2. Add it to `modules` in `src/composition.ts`. Its scope kinds must all exist in the structure. The app's structure is `instanceOnly`, so a module may use only the instance scope until the structure changes.
+2. Add it to `modules` in `packages/community/src/composition.ts`. Its scope kinds must all exist in the structure. The structure is `instanceOnly`, so a module may use only the instance scope until the structure changes.
 3. If the module has a `track`, it runs with the others: `composition.tracks` has it after the built-in tracks. A migration name is a ledger id, so never rename an applied migration: databases then treat it as unapplied.
 
 ## Tests
@@ -59,8 +58,6 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 ```
 apps/backend/
 ├── src/
-│   ├── composition.ts                        # the composition: modules, structure and tenancy
-│   ├── tenancy.ts                            # the tenancy declaration
 │   ├── tenancy.test.ts                       # a call keeps the app's null tenant
 │   ├── door.integration.test.ts              # integration tests: keys, ownership and apply through the instance
 │   ├── documentedRights.integration.test.ts  # integration test: the rights that the gateway's README lists are enough
@@ -77,6 +74,7 @@ apps/backend/
 
 ## Related packages
 
+- [`@thresholdkit/community`](https://github.com/thresholdkit/threshold/blob/main/packages/community/README.md)
 - [`@thresholdkit/gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md)
 - [`@thresholdkit/engine`](https://github.com/thresholdkit/threshold/blob/main/packages/engine/README.md)
 - [`@thresholdkit/postgres`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md)

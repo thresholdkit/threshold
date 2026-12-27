@@ -34,15 +34,20 @@ type ModulesFit<Modules extends readonly DefinedModule[], Kind extends string> =
     : Refused<"no module declares the owner of one of the structure's scope kinds">
   : Refused<"a module uses a scope kind the structure does not have">;
 
-export type Composition<TenantRef, Kind extends string> = {
+export type Composition<
+  TenantRef,
+  Kind extends string,
+  Modules extends readonly DefinedModule[] = readonly DefinedModule[],
+  StructureRef = TenantRef
+> = {
   // The gateway's own actions on keys, roles, role bindings and ownership.
   access: AccessActions;
-  modules: readonly DefinedModule[];
+  modules: Modules;
   // The routes that every server has, whatever its modules are, which run the actions of `access`.
   rootApi: RootApi;
   // Every route of the server, with its full path: the root API, then the routes of the modules.
   router: ReturnType<typeof composeRouter>;
-  structure: Structure<TenantRef, Kind>;
+  structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenantRef>;
   // The migration tracks of the engine, the gateway and the modules, in the order they run.
   tracks: readonly ComponentDescriptor[];
@@ -57,15 +62,7 @@ export const defineComposition = <
   modules: Modules & ModulesFit<Modules, Kind>;
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenancyRef> & SameRef<StructureRef, TenancyRef>;
-}): {
-  access: AccessActions;
-  modules: Modules;
-  rootApi: RootApi;
-  router: ReturnType<typeof composeRouter>;
-  structure: Structure<StructureRef, Kind>;
-  tenancy: Tenancy<TenancyRef>;
-  tracks: readonly ComponentDescriptor[];
-} => {
+}): Composition<TenancyRef, Kind, Modules, StructureRef> => {
   const { modules, structure } = composition;
   const access = defineAccessActions({
     catalog: toPermissionCatalog({ modules, structure }),

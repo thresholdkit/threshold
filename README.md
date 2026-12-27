@@ -31,17 +31,19 @@ What does not work yet:
 
 An app declares its shape with `gateway` and starts it with `server`. Each package below uses only packages further down the list.
 
-1. [`server`](packages/server#readme) wires one instance, and serves its routes.
-2. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
-3. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
-4. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
-5. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
-6. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
+1. [`community`](packages/community#readme) declares the composition of the Community Edition.
+2. [`server`](packages/server#readme) wires one instance, and serves its routes.
+3. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
+4. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
+5. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
+6. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
+7. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
 
 ## Packages
 
 | Package                                                                                              | What it is for                                                                              | License       |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
+| [`@thresholdkit/community`](packages/community#readme)                                               | The composition of the Community Edition                                                    | AGPL-3.0-only |
 | [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages                        | MIT           |
 | [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Migration applies, ledger reads and catalog reads for an authorized caller                  | AGPL-3.0-only |
 | [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Declares an app and its routes, checks and runs requests, manages keys, roles and ownership | AGPL-3.0-only |
@@ -108,4 +110,4 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 
 ## License
 
-The server-side packages (`engine`, `gateway`, `postgres`, `routes`, `server` and `settings`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+The server-side packages (`community`, `engine`, `gateway`, `postgres`, `routes`, `server` and `settings`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.

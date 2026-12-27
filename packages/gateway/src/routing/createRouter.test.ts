@@ -237,7 +237,7 @@ it.each([
   expect(methodsAndPaths(router.getRoutes())).toStrictEqual(expected);
 });
 
-it("lists every module's routes on the composition under the module's name, with their mapping", () => {
+it("lists every module's routes in the composition's router under the module's name, with their mapping", () => {
   const target = { kind: "workspace", param: "workspaceId" } as const;
   const pages = defineModule({
     actions: pageActions,
@@ -249,14 +249,14 @@ it("lists every module's routes on the composition under the module's name, with
     scopeKinds: ["instance", "workspace"]
   });
 
-  const { routes } = defineComposition({
+  const { router } = defineComposition({
     modules: [pages],
     structure: workspaces,
     tenancy: workspaceTenancy
   });
 
-  // The routes of the gateway's own actions are on the composition too.
-  expect(routes.filter(({ action }) => action.name.startsWith("pages."))).toStrictEqual([
+  // The root API comes before them, in the same router.
+  expect(router.getRoutes().filter(({ action }) => action.name.startsWith("pages."))).toStrictEqual([
     { action: pageActions.list, method: "GET", path: `/${apiVersions[0]}/pages`, query },
     { action: pageActions.create, method: "POST", path: `/${apiVersions[0]}/pages/:workspaceId`, target }
   ]);

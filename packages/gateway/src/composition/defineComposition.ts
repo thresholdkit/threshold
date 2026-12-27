@@ -3,13 +3,13 @@ import type { Refused } from "@thresholdkit/utilities";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { InstanceKind, Structure } from "../structure/defineStructure";
 import type { Tenancy } from "../tenancy/defineTenancy";
-import type { RouteDefinition } from "./createRouter";
 import type { DefinedModule } from "./definedModule";
 
 import { type AccessActions, defineAccessActions } from "../access/accessActions";
 import { toOwnerStores } from "../authorization/authorizer";
 import { toPermissionCatalog } from "../authorization/permissionCatalog";
-import { routesOf } from "../routing/composedRoutes";
+import { composeRouter } from "../routing/composedRoutes";
+import { defineRootApi, type RootApi } from "../routing/defineRootApi";
 import { checkComposition } from "./checkComposition";
 
 type Equals<Left, Right> =
@@ -35,8 +35,10 @@ export type Composition<TenantRef, Kind extends string> = {
   // The gateway's own actions on keys, roles, role bindings and ownership.
   access: AccessActions;
   modules: readonly DefinedModule[];
-  // The routes of every module, with their full paths. The outlet is not among them: `outletRoutesOf` has its routes.
-  routes: readonly RouteDefinition[];
+  // The routes that every server has, whatever its modules are, which run the actions of `access`.
+  rootApi: RootApi;
+  // Every route of the server, with its full path: the root API, then the routes of the modules.
+  router: ReturnType<typeof composeRouter>;
   structure: Structure<TenantRef, Kind>;
   tenancy: Tenancy<TenantRef>;
 };
@@ -53,7 +55,8 @@ export const defineComposition = <
 }): {
   access: AccessActions;
   modules: Modules;
-  routes: readonly RouteDefinition[];
+  rootApi: RootApi;
+  router: ReturnType<typeof composeRouter>;
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenancyRef>;
 } => {
@@ -64,11 +67,18 @@ export const defineComposition = <
     owners: toOwnerStores(modules),
     scopeKinds: structure.scopeKinds
   });
+  // Each name is written out, so that one without its action does not compile.
+  const rootApi = defineRootApi({
+    bindings: { grant: access.bindings.grant, list: access.bindings.list, revoke: access.bindings.revoke },
+    keys: { create: access.keys.create, list: access.keys.list, revoke: access.keys.revoke },
+    ownership: { transfer: access.ownership.transfer },
+    roles: { create: access.roles.create, delete: access.roles.delete, list: access.roles.list }
+  });
   const problems = checkComposition({ modules, scopeKinds: structure.scopeKinds });
 
   if (problems.length > 0) {
     throw new TypeError(`The composition is invalid: ${problems.join("; ")}.`);
   }
 
-  return { ...composition, access, routes: modules.flatMap((module) => routesOf(module)) };
+  return { ...composition, access, rootApi, router: composeRouter({ modules, rootApi }) };
 };

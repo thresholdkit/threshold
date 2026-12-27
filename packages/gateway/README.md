@@ -50,7 +50,7 @@ export const app = defineComposition({
 });
 ```
 
-`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with two more members: [`access`](#the-outlet), the gateway's own actions, and `routes`, the routes of every module under their full paths.
+`instanceOnly` is a ready-made structure with the instance as its only scope kind. `defineComposition` returns what it was given, after it has checked it, with three more members: [`access`](#the-root-api), the gateway's own actions, `rootApi`, the [root API](#the-root-api) that runs them, and `router`, [one router](#declare-routes) of every route of the server.
 
 ### Add an action
 
@@ -307,7 +307,7 @@ export const pages = defineModule({
 });
 ```
 
-This module serves `GET /pages/:boardId` and `POST /pages/:boardId`. A module's routes are under its name, and the gateway puts the API version before that: `routes` of the composition hold the full paths.
+This module serves `GET /pages/:boardId` and `POST /pages/:boardId`. A module's routes are under its name, and the gateway puts the API version before that. `router` of the composition uses the root API and then the router of each module under `/<version>/<module>`, so `app.router.getRoutes()` lists every route with its full path.
 
 Before you start:
 
@@ -315,7 +315,7 @@ Before you start:
 - **A wrong route does not compile.** The types check the path, the action and the target: a path is `/`, or segments of lowercase letters, digits and `-`, or `:name`; a `get` runs only an action of class `read`; a `get` or a `delete` without `input` and `query` runs only an action whose input is an object schema; one place in a path has one param name; a param is taken by a target or by `input`; and a target is of a kind that the module lists, never the instance. Nothing checks this again when the app loads, so write paths, names and kinds as literals: one typed as `string` passes.
 - **Chain the calls.** A router never changes: each call returns a new one, so a call whose result is dropped adds nothing.
 - **A router can use another.** `use(other)` adds the routes of a finished router at that place, and a group around it gives them a path. The types count them as the router's own, its names and target kinds too. A group with a query, a target or a param in its path takes no `use`, because the other router was typed without them.
-- **The app's HTTP layer serves the routes.** It reads the modules' from `routes` of the composition, beside those of [the outlet](#the-outlet). For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
+- **The app's HTTP layer serves the routes.** It reads them from `router` of the composition, those of [the root API](#the-root-api) and of the modules alike. For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
 
 ### Run a request
 
@@ -565,11 +565,11 @@ The scope kind `workspace` must be in the database already, as [a module adds it
 
 Write owned roles only after every replica runs a version that knows role owners, because an older one lets such a role grant wherever it is bound. The migration that added owners refuses to be reversed while a role has one.
 
-### The outlet
+### The root API
 
-The outlet is the routes that every server has, whatever its modules are, so a client that is given only a host can rely on them. The gateway declares it, and `outletRoutesOf(app.access)` lists its routes with their full paths. They are not among the `routes` of the composition, which are those of the modules.
+The root API is the routes that every server has, whatever its modules are, so a client that is given only a host can rely on them. The gateway declares it, and the composition holds it as `rootApi`: `app.rootApi.getRoutes()` lists its routes with their full paths. They are also the first routes in `router` of the composition, before those of the modules.
 
-Every path of the outlet starts with `/threshold/v1`: `threshold`, then the version of the outlet. A module's routes start with their own version, `/v1/<module>`, so the two never meet, whatever a module is called. The outlet and the modules' routes are versioned apart: a new version of one says nothing about the other.
+Every path of the root API starts with `/threshold/v1`: `threshold`, then the version of the root API. A module's routes start with their own version, `/v1/<module>`, so the two never meet, whatever a module is called. The root API and the modules' routes are versioned apart: a new version of one says nothing about the other.
 
 | Route                                      | Action               |
 | ------------------------------------------ | -------------------- |
@@ -588,13 +588,12 @@ No path names a scope: the request gives its target beside the path. The body of
 
 The catalog commands are not actions and have no route here.
 
-The gateway declares the outlet in two places. `outlet.ts` writes out what each name runs, and `defineOutlet` gives each name its method and path, in groups as [a module's router](#declare-routes) has them: `/threshold`, the version, then the part. The version of the outlet is the current one of `outletVersions`.
+The gateway declares the root API in two places. `defineComposition` writes out what each name runs, and `defineRootApi` gives each name its method and path, in groups as [a module's router](#declare-routes) has them: `/threshold`, the version, then the part. The version is the current one of `rootApiVersions`, so no caller of `defineRootApi` gives it. The root API is built in: the gateway does not export `defineRootApi`, so an app cannot replace it.
 
-- **A new action** needs a line in `outlet.ts`, or the gateway does not compile, and its route in `defineOutlet`, or a test fails.
+- **A new action** needs a line in `defineComposition`, or the gateway does not compile, and its route in `defineRootApi`, or a test fails.
 - **Two actions that are swapped** do not compile.
-- **The outlet has one version today.** An older one would stand beside the current one as `legacy`.
 
-This covers which actions the outlet runs, not the shapes of requests and answers. Those are the actions' own schemas.
+This covers which actions the root API runs, not the shapes of requests and answers. Those are the actions' own schemas.
 
 `access` of the composition holds the actions, so code takes a name, an input or an output schema from there instead of typing it:
 

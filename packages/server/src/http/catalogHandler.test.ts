@@ -125,6 +125,7 @@ const startApp = ({
     act: async (call: FakeCall) => answer({ call, work: ok({ output: {} }) }),
     apply: async (call: FakeCall) => answer({ call, work: ok({ messages: apply.messages }) }),
     composition,
+    ping: vi.fn(),
     run: async (call: FakeCall) => answer({ call, work: result })
   } as unknown as Threshold;
   const app = createApp({ onError, threshold });

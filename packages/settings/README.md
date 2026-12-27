@@ -39,6 +39,8 @@ if (!read.ok) {
 
 `readConfig(sources)` takes a list of records of settings, the strongest first, and reads nothing else: pass it `[process.env]`, or your own objects. It returns either the configuration, with the setting and the source that gave each value of its connections, or the problems, each with the name of its setting and never with a value.
 
+A server checks its own environment with `serverEnv`, the options of `createEnv` that are [in `server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#variables-of-the-environment). It reads the same settings by the same rules, without the maintenance connection.
+
 | Setting                                                               | Meaning                                               | Default                    |
 | --------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------- |
 | `DATABASE_URL`                                                        | The connection that serves requests                   | required, or its parts     |

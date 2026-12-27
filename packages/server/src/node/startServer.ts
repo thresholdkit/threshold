@@ -1,0 +1,76 @@
+import type { Composition } from "@thresholdkit/gateway";
+
+import { createSecrets, printProblems, type ServerConfig, settingNames } from "@thresholdkit/settings";
+
+import { createApp } from "../http/createApp";
+import { createThreshold } from "../instance/createThreshold";
+import { serveApp } from "./serveApp";
+import { stopOnSignals } from "./stopOnSignals";
+
+type Output = Pick<Console, "error" | "log">;
+
+const exitCodes = { failed: 1 } as const;
+
+// Reads the password, serves the instance over HTTP and stops on the signals that ask it to end. Gives nothing when it
+// cannot start, and then it has printed why and set the exit code of the process.
+export const startServer = async <TenantRef, Kind extends string>({
+  composition,
+  env,
+  output = console,
+  signals
+}: {
+  composition: Composition<TenantRef, Kind>;
+  // What `createEnv` made of the variables of the environment with `serverEnv`.
+  env: ServerConfig;
+  output?: Output;
+  signals?: Parameters<typeof stopOnSignals>[0]["signals"];
+}) => {
+  const read = await createSecrets({
+    locations: { [settingNames.databasePassword]: env.database.password },
+    onReadError: ({ error, setting }) => output.error(`${setting}: ${error.message}`)
+  });
+
+  if (!read.ok) {
+    printProblems({
+      output,
+      problems: read.missing.map(({ error, setting }) => ({ message: error.message, setting }))
+    });
+    process.exitCode = exitCodes.failed;
+    return;
+  }
+
+  const threshold = createThreshold({
+    composition,
+    config: env,
+    onPoolError: (error) => output.error(error.message),
+    secrets: read.secrets
+  });
+  const draining = new AbortController();
+  const app = createApp({
+    isDraining: () => draining.signal.aborted,
+    onError: ({ error, requestId }) => output.error(`Request ${requestId} failed`, error),
+    threshold
+  });
+
+  try {
+    const server = await serveApp({
+      app,
+      draining,
+      onError: ({ error }) => output.error(error),
+      port: env.port,
+      threshold
+    });
+
+    stopOnSignals({ onError: ({ error }) => output.error(error), server, signals });
+    output.log(`Listening on port ${server.port}`);
+
+    return server;
+  } catch (error) {
+    await threshold.close();
+    printProblems({
+      output,
+      problems: [{ message: error instanceof Error ? error.message : String(error), setting: settingNames.port }]
+    });
+    process.exitCode = exitCodes.failed;
+  }
+};

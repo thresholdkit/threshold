@@ -4,18 +4,20 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
+    "build": "vp pack",
     "test": "vp test run"
   },
   "dependencies": {
+    "@t3-oss/env-core": "catalog:",
     "@thresholdkit/community": "workspace:*",
-    "@thresholdkit/server": "workspace:*"
+    "@thresholdkit/server": "workspace:*",
+    "@thresholdkit/settings": "workspace:*"
   },
   "devDependencies": {
     "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/postgres-testkit": "workspace:*",
-    "@thresholdkit/settings": "workspace:*",
     "@thresholdkit/setup-kit": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "kysely": "catalog:",

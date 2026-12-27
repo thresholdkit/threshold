@@ -199,7 +199,7 @@ const startApp = ({
   const onError = vi.fn();
   const app = createApp({
     onError,
-    threshold: { act, apply: vi.fn(), composition, run: vi.fn() }
+    threshold: { act, apply: vi.fn(), composition, ping: vi.fn(), run: vi.fn() }
   });
 
   return { app, calls, inputs, onError };
@@ -593,7 +593,7 @@ describe("failures", () => {
         },
         apply: vi.fn(),
         composition,
-
+        ping: vi.fn(),
         run: vi.fn()
       }
     });
@@ -630,6 +630,7 @@ describe("failures", () => {
         },
         apply: vi.fn(),
         composition,
+        ping: vi.fn(),
         run: vi.fn()
       }
     });

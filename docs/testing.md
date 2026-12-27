@@ -11,6 +11,7 @@ The goal is that every business scenario and its edge cases are covered, not tha
 - Give each scenario and each edge case its own test, so the name of a failing test says what broke. Several assertions belong together when they describe one outcome, such as a refusal and the row that stayed unchanged.
 - Use `it.each` when the cases differ only in their data, with a title that names the case.
 - Do not test implementation details, what the compiler already proves, or what a library does.
+- Do not test third-party behaviour or generated documentation. Check only that our part is plugged in.
 - Run time is no reason to leave a business case out, integration tests included.
 - Edge cases to look for, where the scenario has them:
   - empty, one, many, and exactly at a limit
@@ -67,6 +68,7 @@ The goal is that every business scenario and its edge cases are covered, not tha
 
 ## Writing tests
 
+- A unit or integration test calls functions. It never runs a command or a built file, and never reaches into another package by path.
 - Write literal expected values, not internal constants, so a changed constant fails the test.
 - No condition in `expect(...)` or in its matcher: write the expected value in the table of cases, or split the cases.
 - The exception is a database schema name: use its constant, in tests too. One test per schema writes the name out, so an accidental rename fails there: `engineTrack.test.ts` for `ENGINE_SCHEMA`, `gatewayTrack.test.ts` for `GATEWAY_SCHEMA` and `migrateTracks.test.ts` for `LEDGER_SCHEMA`.

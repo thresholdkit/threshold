@@ -2,12 +2,13 @@
 
 The open backend app. It runs the composition of the Community Edition, from [`@thresholdkit/community`](https://github.com/thresholdkit/threshold/blob/main/packages/community/README.md), with its migration tracks. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
 
-This app is private: it is never published to npm, and it does not start a server yet. Its [setup](#set-up-the-database) prepares a database for it.
+This app is private: it is never published to npm. It [starts a server](#develop) over HTTP. The server does not migrate its database or create the first owner: the [setup](#set-up-the-database) does.
 
 ## What it does
 
 - The composition has no modules, the instance-only structure and a tenancy without tenants. `defineComposition` refuses a combination that does not fit.
-- With no modules, the composition's `router` has only the routes of the [root API](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-root-api), on keys, roles, role bindings and ownership. [`createApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#serve-the-routes) makes the HTTP app that serves them, and nothing listens on a port yet.
+- With no modules, the composition's `router` has only the routes of the [root API](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-root-api), on keys, roles, role bindings and ownership. [`serveApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) serves them over HTTP.
+- `src/main.ts` [starts the server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) for this composition, with the variables that `src/env.ts` checked: it reads the password, serves the instance and stops on `SIGTERM` and `SIGINT`.
 - The setup command, [`@thresholdkit/setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md), runs the same composition.
 
 ## How to
@@ -25,6 +26,41 @@ npx @thresholdkit/setup
 `npx` runs the setup that is built in this repository, so no version is written.
 
 It asks what it needs, creates the logins and the database, writes the settings to `.env` and the key of the first owner to `owner.key`, both in the root of the repository and ignored by Git. The README of [`setup-kit`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md) says what it asks, how it runs without a terminal and what it gives each login.
+
+### Develop
+
+On a database that is [set up](#set-up-the-database), from the root:
+
+```sh
+vp run dev
+```
+
+`vp run dev` builds the packages and runs `src/main.ts` with the variables of the environment and of `.env`; a variable of the environment wins. It prints `Listening on port 3000`, or the port of `PORT`. Then, in another terminal, from the root:
+
+```sh
+curl http://localhost:3000/status
+curl -H "Authorization: Bearer $(cat owner.key)" http://localhost:3000/threshold/v1/roles
+```
+
+Move the key to a safe place and delete the file.
+
+The server restarts by itself when a file that it uses changes. A package is used as it was built, so after a change in one run `vp run -r build`. A restart does not wait for requests under way, and an apply that has not committed is rolled back. Ctrl+C stops the server.
+
+### Production
+
+Build the app, then run it with Node.js, with its variables in the environment. It reads no file:
+
+```sh
+vp install
+vp run -r build
+node apps/backend/dist/main.mjs
+```
+
+Run `node` itself, so that a `SIGTERM` reaches the server: it then lets the requests under way finish and ends with code `0`. `vp run start` runs the same command on an earlier build. A `SIGTERM` to it does not reach the server, which keeps running.
+
+A variable that is missing or wrong stops the start: each one is printed by its name, never with its value, and the exit code is `1`.
+
+`src/env.ts` checks the variables. It is where the app adds [its own](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#variables-of-the-environment).
 
 ### Run a request
 
@@ -71,13 +107,19 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 ```
 apps/backend/
 ├── src/
+│   ├── env.ts                                # the variables of the environment, checked
+│   ├── main.ts                               # the entry of the server
 │   ├── tenancy.test.ts                       # a call keeps the app's null tenant
 │   ├── door.integration.test.ts              # integration tests: keys, ownership and apply through the instance
 │   ├── documentedRights.integration.test.ts  # integration test: the rights that the gateway's README lists are enough
 │   ├── http.integration.test.ts              # integration tests: the HTTP routes with a real key
 │   ├── engineRuntime.integration.test.ts     # integration tests: the tracks and the engine against PostgreSQL
-│   ├── database.testUtils.ts                 # an instance with its first owner, for the HTTP tests
+│   ├── serve.integration.test.ts             # integration tests: applies and `/status` over a socket
+│   ├── main.integration.test.ts              # integration tests: the start, with its settings and its stop
+│   ├── port.testUtils.ts                     # a free port
+│   ├── database.testUtils.ts                 # a migrated database with its first owner and a server's login
 │   ├── setup.testUtils.ts                    # a migrated database with its first owner and a server's login
+│   ├── proxy.testUtils.ts                    # a way to the database that a test can cut or stall
 │   └── runtime.testUtils.ts                  # the apply request, the pool and the instance of the integration tests
 ├── package.json
 └── vite.config.ts

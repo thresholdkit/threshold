@@ -1,0 +1,14 @@
+import type { ConfigProblem } from "./readConfig";
+
+// Expected problems, so no stack trace.
+export const printProblems = ({
+  output,
+  problems
+}: {
+  output: Pick<Console, "error">;
+  problems: readonly ConfigProblem[];
+}) => {
+  for (const { message, setting } of problems) {
+    output.error(`${setting}: ${message}`);
+  }
+};

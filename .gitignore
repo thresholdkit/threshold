@@ -19,6 +19,9 @@ logs
 .env.*
 !.env.example
 
+# the key of the first owner, written by `npx @thresholdkit/setup`
+owner.key
+
 # caches
 .cache
 .vitest/

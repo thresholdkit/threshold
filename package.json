@@ -23,6 +23,7 @@
     "@thresholdkit/lint": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/postgres-testkit": "workspace:*",
+    "@thresholdkit/setup": "workspace:*",
     "@thresholdkit/tsconfig": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "@types/node": "catalog:",

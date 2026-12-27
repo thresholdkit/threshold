@@ -8,16 +8,17 @@
   },
   "dependencies": {
     "@thresholdkit/community": "workspace:*",
-    "@thresholdkit/engine": "workspace:*",
-    "@thresholdkit/postgres": "workspace:*",
-    "@thresholdkit/server": "workspace:*",
-    "kysely": "catalog:"
+    "@thresholdkit/server": "workspace:*"
   },
   "devDependencies": {
+    "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
+    "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/postgres-testkit": "workspace:*",
     "@thresholdkit/settings": "workspace:*",
+    "@thresholdkit/setup-kit": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
+    "kysely": "catalog:",
     "zod": "catalog:"
   }
 }

@@ -32,7 +32,7 @@ export const fail = ({
   c,
   error,
   ...details
-}: Pick<FailureBody, "fields" | "reason"> & { c: AppContext; error: ErrorDefinition }) =>
+}: Pick<FailureBody, "fields" | "reason" | "supportedVersions"> & { c: AppContext; error: ErrorDefinition }) =>
   c.json(
     { code: error.code, message: error.summary, ...details, requestId: c.var.requestId } satisfies FailureBody,
     error.status

@@ -4,10 +4,10 @@ import type { catalogOperations } from "./catalogOperations";
 import { createRouter } from "../composition/createRouter";
 
 // The first segment of every path of the root API.
-const rootApiPath = "/threshold";
+export const rootApiPath = "/threshold";
 
 // The versions of the root API, which have nothing to do with those of the modules' routes.
-const rootApiVersions = { current: "v1" } as const;
+export const rootApiVersions = { current: "v1" } as const;
 
 // What the root API runs, by name: each of the gateway's actions and catalog commands.
 type RootApiFunctions = AccessActions & { catalog: typeof catalogOperations };

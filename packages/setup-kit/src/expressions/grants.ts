@@ -1,0 +1,14 @@
+import { sql } from "kysely";
+
+export const tableAccess = { read: "read", write: "write" } as const;
+
+export type TableAccess = keyof typeof tableAccess;
+
+// Kysely has no builder for grants.
+const rightsOf = { [tableAccess.read]: sql`select`, [tableAccess.write]: sql`select, insert, update, delete` } as const;
+
+export const grantSchemaUse = ({ role, schema }: { role: string; schema: string }) =>
+  sql`grant usage on schema ${sql.id(schema)} to ${sql.id(role)}`;
+
+export const grantTables = ({ access, role, schema }: { access: TableAccess; role: string; schema: string }) =>
+  sql`grant ${rightsOf[access]} on all tables in schema ${sql.id(schema)} to ${sql.id(role)}`;

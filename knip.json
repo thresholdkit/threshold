@@ -3,7 +3,9 @@
   "ignoreDependencies": ["@typescript/native-preview"],
   "workspaces": {
     ".": {
-      "entry": ["tools/**/*.ts", "vite.integration.config.ts", "vite.benchmark.config.ts"]
+      "entry": ["tools/**/*.ts", "vite.integration.config.ts", "vite.benchmark.config.ts"],
+      // Run with `npx` from the root, which no file imports.
+      "ignoreDependencies": ["@thresholdkit/setup"]
     },
     "apps/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/*": { "entry": ["src/**/*.integration.test.ts"] },

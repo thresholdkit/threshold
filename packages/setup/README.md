@@ -1,0 +1,33 @@
+# @thresholdkit/setup
+
+The setup command of the Threshold Community Edition, which has no modules and no tenants. It prepares a PostgreSQL database, 15 or later, for an instance: the logins, the database, the migrations, the rights of the server's login and the first owner. [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) then starts on it.
+
+**Status:** pre-1.0. APIs can change before 1.0.
+
+## Run it
+
+```sh
+npx @thresholdkit/setup@<version>
+```
+
+`vpx` and `pnpm dlx` run it the same way. **Always write the version, the one of the server that uses the database:** a newer setup migrates the database past what that server knows. The command is `threshold-setup` once the package is installed.
+
+In this repository `npx` takes the setup that is built from the source, so no version is written. From the root:
+
+```sh
+vp install
+vp run -r build
+npx @thresholdkit/setup
+```
+
+On a terminal it asks what it needs, shows what it will do and waits for your yes. Without a terminal, or with a setting that already says where the database is, it asks nothing. It writes to its current directory. `--help`, or `-h`, says what it does, and it takes no other argument. [What it asks, what it does and what it gives each login](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md) are those of `setup-kit`, which this command is made of.
+
+## Related packages
+
+- [`setup-kit`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md) does the work, and gives a composition of your own its command.
+- [`community`](https://github.com/thresholdkit/threshold/blob/main/packages/community/README.md) declares the composition that this command sets up.
+- [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) starts on the database that the setup prepared.
+
+## License
+
+[AGPL-3.0-only](./LICENSE)

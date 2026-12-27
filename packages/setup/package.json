@@ -1,0 +1,43 @@
+{
+  "name": "@thresholdkit/setup",
+  "version": "0.1.0-alpha.13",
+  "description": "Threshold setup: the command that prepares a PostgreSQL database for the Community Edition.",
+  "keywords": [
+    "entitlements",
+    "postgres",
+    "setup",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/setup#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/setup"
+  },
+  "bin": {
+    "threshold-setup": "./dist/bin.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/community": "workspace:*",
+    "@thresholdkit/setup-kit": "workspace:*"
+  }
+}

@@ -17,6 +17,7 @@ What works today:
 - The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
 - A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
+- The Community Edition [sets up its database](apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner.
 - The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, and applies migrations as a stream of JSON lines.
 
 What does not work yet:
@@ -29,15 +30,17 @@ What does not work yet:
 
 ## How the packages fit together
 
-An app declares its shape with `gateway` and starts it with `server`. Each package below uses only packages further down the list.
+An app declares its shape with `gateway`, prepares its database with `setup-kit` and starts with `server`. Each package below uses only packages further down the list.
 
-1. [`community`](packages/community#readme) declares the composition of the Community Edition.
-2. [`server`](packages/server#readme) wires one instance, and serves its routes.
-3. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
-4. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
-5. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
-6. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
-7. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
+1. [`setup`](packages/setup#readme) is the setup command of the Community Edition.
+2. [`setup-kit`](packages/setup-kit#readme) prepares a PostgreSQL database for an app's composition.
+3. [`community`](packages/community#readme) declares the composition of the Community Edition.
+4. [`server`](packages/server#readme) wires one instance, and serves its routes.
+5. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
+6. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
+7. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
+8. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
+9. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
 
 ## Packages
 
@@ -54,6 +57,8 @@ An app declares its shape with `gateway` and starts it with `server`. Each packa
 | [`@thresholdkit/routes`](packages/routes#readme)                                                     | Declares HTTP routes, each running one action, and checks them in the types                 | AGPL-3.0-only |
 | [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance and serves its routes. Not published yet                                | AGPL-3.0-only |
 | [`@thresholdkit/settings`](packages/settings#readme)                                                 | Reads the settings and secrets of an instance                                               | AGPL-3.0-only |
+| [`@thresholdkit/setup`](packages/setup#readme)                                                       | The setup command of the Community Edition                                                  | AGPL-3.0-only |
+| [`@thresholdkit/setup-kit`](packages/setup-kit#readme)                                               | Prepares a PostgreSQL database for an instance                                              | AGPL-3.0-only |
 | [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                                          | MIT           |
 | [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                                | MIT           |
 
@@ -110,4 +115,4 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 
 ## License
 
-The server-side packages (`community`, `engine`, `gateway`, `postgres`, `routes`, `server` and `settings`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+The server-side packages (`community`, `engine`, `gateway`, `postgres`, `routes`, `server`, `settings`, `setup` and `setup-kit`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.

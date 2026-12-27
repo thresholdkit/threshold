@@ -1,5 +1,5 @@
 import type { AccessActions } from "../access/accessActions";
-import type { RouteDefinition } from "../composition/defineRouter";
+import type { RouteDefinition } from "../composition/createRouter";
 
 import { type Outlet, type outletVersions } from "./defineOutlet";
 import { outlet } from "./outlet";

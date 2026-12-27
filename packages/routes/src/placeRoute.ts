@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import type { RouteDefinition, RouteTarget } from "./defineRouter";
+import type { RouteDefinition, RouteTarget } from "./createRouter";
 
 // The path of a module itself, and of a group's first route.
 export const ROOT_PATH = "/";

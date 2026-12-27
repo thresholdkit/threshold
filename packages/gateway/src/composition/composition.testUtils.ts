@@ -5,10 +5,10 @@ import { defineOwnerStore } from "../ownership/defineOwnerStore";
 import { defineStructure } from "../structure/defineStructure";
 import { defineTenancy } from "../tenancy/defineTenancy";
 import { separationOf } from "../testing/separation.testUtils";
+import { createRouter } from "./createRouter";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
-import { defineRouter } from "./defineRouter";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
 const lookalikeSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Lookalike">();
@@ -107,7 +107,7 @@ export const workspaceModule = defineModule({
   name: "workspaces",
   owners: { workspace: ownerStore },
   permissions: { "workspaces:create": ["instance"] },
-  router: defineRouter((router) =>
+  router: createRouter((router) =>
     router.post("/", workspaceActions.create).get("/all", workspaceActions.list, { query: pageQuery })
   ),
   scopeKinds: ["instance", "workspace"]

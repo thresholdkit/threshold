@@ -62,7 +62,7 @@ import {
   defineAction,
   defineActions,
   defineNameSchema,
-  defineRouter,
+  createRouter,
   defineTenancy,
   defineComposition,
   defineModule,
@@ -95,7 +95,7 @@ const workspaces = defineModule({
   actions: workspaceActions,
   name: "workspaces",
   permissions: { [workspacePermissions.create]: [INSTANCE_KIND] },
-  router: defineRouter((router) => router.post("/", workspaceActions.create)),
+  router: createRouter((router) => router.post("/", workspaceActions.create)),
   scopeKinds: [INSTANCE_KIND]
 });
 
@@ -252,7 +252,7 @@ import {
   createScopeKinds,
   defineAction,
   defineActions,
-  defineRouter,
+  createRouter,
   defineModule
 } from "@thresholdkit/gateway";
 import { failureStatuses, successStatuses } from "@thresholdkit/routes";
@@ -288,7 +288,7 @@ export const pages = defineModule({
   actions: pageActions,
   name: "pages",
   permissions: { [pagePermissions.create]: [scopeKinds.instance] },
-  router: defineRouter((router) =>
+  router: createRouter((router) =>
     router.group("/:boardId", { target: { kind: scopeKinds.board, param: "boardId" } }, (board) =>
       board
         .get("/", pageActions.list, {
@@ -314,6 +314,7 @@ Before you start:
 - **Every route runs an action** through the [Door](#run-a-request), so the policy and admission always apply. A router takes no other handler and no middleware, and every action of a module needs a route.
 - **A wrong route does not compile.** The types check the path, the action and the target: a path is `/`, or segments of lowercase letters, digits and `-`, or `:name`; a `get` runs only an action of class `read`; a `get` or a `delete` without `input` and `query` runs only an action whose input is an object schema; one place in a path has one param name; a param is taken by a target or by `input`; and a target is of a kind that the module lists, never the instance. Nothing checks this again when the app loads, so write paths, names and kinds as literals: one typed as `string` passes.
 - **Chain the calls.** A router never changes: each call returns a new one, so a call whose result is dropped adds nothing.
+- **A router can use another.** `use(other)` adds the routes of a finished router at that place, and a group around it gives them a path. The types count them as the router's own, its names and target kinds too. A group with a query, a target or a param in its path takes no `use`, because the other router was typed without them.
 - **The app's HTTP layer serves the routes.** It reads the modules' from `routes` of the composition, beside those of [the outlet](#the-outlet). For each request it matches the path, reads the target, has the Door check authentication, the policy and admission, and only then parses `query` and `body`, calls `input` and runs the action.
 
 ### Run a request

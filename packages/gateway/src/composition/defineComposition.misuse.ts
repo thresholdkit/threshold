@@ -19,12 +19,12 @@ import {
   workspaceTenancy,
   workspaces
 } from "./composition.testUtils";
+import { createRouter } from "./createRouter";
 import { defineAction } from "./defineAction";
 // Every case here must fail to compile. An unused directive fails `vp check`, so a check that stops refusing is noticed.
 import { defineActions } from "./defineActions";
 import { defineComposition } from "./defineComposition";
 import { defineModule } from "./defineModule";
-import { defineRouter } from "./defineRouter";
 
 const pageQuery = z.object({ page: z.coerce.number() });
 
@@ -100,7 +100,7 @@ defineStructure({
 });
 
 const catalogActions = defineActions({ actions: { drop: listPages }, commands: createCommands("catalog", ["drop"]) });
-const catalogRouter = defineRouter((router) => router.get("/", catalogActions.drop, { query: pageQuery }));
+const catalogRouter = createRouter((router) => router.get("/", catalogActions.drop, { query: pageQuery }));
 
 // @ts-expect-error a reserved action prefix
 defineModule({ actions: catalogActions, name: "x", router: catalogRouter, scopeKinds: ["instance"] });
@@ -123,7 +123,7 @@ defineModule({
   actions: misspelledActions,
   name: "x",
   permissions: { "workspaces:craete": ["instance"] },
-  router: defineRouter((router) => router.post("/", misspelledActions.create)),
+  router: createRouter((router) => router.post("/", misspelledActions.create)),
   scopeKinds: ["instance"]
 });
 

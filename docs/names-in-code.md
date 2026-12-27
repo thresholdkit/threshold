@@ -31,7 +31,7 @@ export const pages = defineModule({
   actions: pageActions,
   name: "pages",
   permissions: { [pagePermissions.create]: [INSTANCE_KIND] },
-  router: defineRouter((router) => router.post("/", pageActions.create)),
+  router: createRouter((router) => router.post("/", pageActions.create)),
   scopeKinds: [INSTANCE_KIND]
 });
 ```

@@ -7,10 +7,10 @@ import type { DefinedModule } from "./definedModule";
 
 import { defineErrors } from "../errors/defineErrors";
 import { listPages } from "./composition.testUtils";
+import { createRouter } from "./createRouter";
 import { actionErrors, defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
-import { defineRouter } from "./defineRouter";
 
 const pageCommands = createCommands("pages", ["create", "list"]);
 
@@ -39,7 +39,7 @@ export const pages = defineModule({
   actions,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
-  router: defineRouter((router) => router.post("/", actions.create).get("/", actions.list, { query: pageQuery })),
+  router: createRouter((router) => router.post("/", actions.create).get("/", actions.list, { query: pageQuery })),
   scopeKinds: ["instance"]
 });
 
@@ -68,7 +68,7 @@ export const inPlace = defineModule({
   actions: inPlaceActions,
   name: "pages",
   permissions: { "pages:create": ["instance"] },
-  router: defineRouter((router) =>
+  router: createRouter((router) =>
     router.post("/", inPlaceActions.create).get("/", inPlaceActions.list, { query: pageQuery })
   ),
   scopeKinds: ["instance"]
@@ -100,7 +100,7 @@ const withoutPermission = defineActions({
 export const inPlaceWithoutPermission = defineModule({
   actions: withoutPermission,
   name: "pages",
-  router: defineRouter((router) => router.post("/", withoutPermission.create).get("/", withoutPermission.list)),
+  router: createRouter((router) => router.post("/", withoutPermission.create).get("/", withoutPermission.list)),
   scopeKinds: ["instance"]
 });
 

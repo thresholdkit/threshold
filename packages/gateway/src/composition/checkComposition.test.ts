@@ -8,10 +8,10 @@ import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { type ActionError } from "../errors/defineErrors";
 import { checkComposition } from "./checkComposition";
 import { listPages, ownerStore, workspaceModule } from "./composition.testUtils";
+import { createRouter } from "./createRouter";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { type Module, defineModule } from "./defineModule";
-import { defineRouter } from "./defineRouter";
 
 const FIXTURE_SCHEMA = "a";
 
@@ -23,7 +23,7 @@ const shared = {
   actions,
   owners: { workspace: ownerStore },
   permissions: { "a:do": ["instance"] },
-  router: defineRouter((router) => router.get("/", actions.list, { query: pageQuery })),
+  router: createRouter((router) => router.get("/", actions.list, { query: pageQuery })),
   scopeKinds: ["instance", "workspace"],
   track: { name: "a", provider, schema: FIXTURE_SCHEMA, tenancy: "instance" }
 } as const;
@@ -35,7 +35,7 @@ const moduleOf = (name: string) => {
   return defineModule({
     actions: own,
     name,
-    router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
+    router: createRouter((router) => router.get("/", own.list, { query: pageQuery })),
     scopeKinds: ["instance"]
   });
 };
@@ -85,7 +85,7 @@ describe("checkComposition", () => {
     const module = defineModule({
       actions: own,
       name: "a",
-      router: defineRouter((router) =>
+      router: createRouter((router) =>
         router.get("/again", own.again, { query: pageQuery }).get("/", own.list, { query: pageQuery })
       ),
       scopeKinds: ["instance"]
@@ -156,7 +156,7 @@ describe("checkComposition", () => {
     const module = {
       actions: own,
       name: "a",
-      router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
+      router: createRouter((router) => router.get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
     } as const satisfies Module;
 
@@ -181,7 +181,7 @@ describe("checkComposition", () => {
     const module = {
       actions: own,
       name: "constructor",
-      router: defineRouter((router) => router.post("/", own.keys).get("/", own.list, { query: pageQuery })),
+      router: createRouter((router) => router.post("/", own.keys).get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
     } as const satisfies Module;
 
@@ -196,7 +196,7 @@ describe("checkComposition", () => {
     const module = {
       actions: own,
       name: "pages",
-      router: defineRouter((router) => router.get("/", own.list, { query: pageQuery })),
+      router: createRouter((router) => router.get("/", own.list, { query: pageQuery })),
       scopeKinds: ["instance"]
     } as const satisfies Module;
 
@@ -226,7 +226,7 @@ describe("checkComposition", () => {
     return defineModule({
       actions: set,
       name,
-      router: defineRouter((router) => router.get("/", set.failing, { query: pageQuery })),
+      router: createRouter((router) => router.get("/", set.failing, { query: pageQuery })),
       scopeKinds: ["instance"]
     });
   };

@@ -1,6 +1,6 @@
 import type { AccessActions } from "../access/accessActions";
 
-import { defineRouter, type RouteDefinition } from "../composition/defineRouter";
+import { createRouter, type RouteDefinition } from "../composition/createRouter";
 
 // The first segment of every path of the outlet.
 const outletPath = "/threshold";
@@ -24,7 +24,7 @@ export type Outlet<Version extends string> = {
  * are here. The request names its scope as the target, never in a path.
  */
 export const defineOutlet = ({ bindings, keys, ownership, roles }: AccessActions) => {
-  const { routes } = defineRouter((router) =>
+  const routes = createRouter((router) =>
     router.group(outletPath, (threshold) =>
       threshold.group(`/${outletVersions.current}`, (version) =>
         version
@@ -50,7 +50,7 @@ export const defineOutlet = ({ bindings, keys, ownership, roles }: AccessActions
           )
       )
     )
-  );
+  ).getRoutes();
 
   // The brand exists only in types, so this cast adds nothing at runtime.
   return { routes } as Outlet<typeof outletVersions.current>;

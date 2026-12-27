@@ -6,11 +6,11 @@ import { z } from "zod";
 
 import { accessPermissions } from "../authorization/permissions";
 import { workspaceTenancy } from "../composition/composition.testUtils";
+import { createRouter } from "../composition/createRouter";
 import { type Policy, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { defineComposition } from "../composition/defineComposition";
 import { defineModule } from "../composition/defineModule";
-import { defineRouter } from "../composition/defineRouter";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { createKey } from "../identity/keyFormat";
@@ -304,7 +304,7 @@ const defineScopeModule = (pauses: Pauses) => {
     actions,
     name: "pages",
     owners: defineScopeOwners(pauses),
-    router: defineRouter((router) =>
+    router: createRouter((router) =>
       router.post("/managed", actions.createAsManager).post("/owned", actions.createAsOwner)
     ),
     scopeKinds: SCOPE_KINDS

@@ -10,11 +10,11 @@ import type { OwnerStore } from "../ownership/defineOwnerStore";
 
 import { accessErrors } from "../access/accessErrors";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
+import { createRouter } from "../composition/createRouter";
 import { type ActionContext, actionErrors, defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { defineComposition } from "../composition/defineComposition";
 import { type AdmissionCheck, type Notice, defineModule } from "../composition/defineModule";
-import { defineRouter } from "../composition/defineRouter";
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
@@ -90,7 +90,7 @@ const createFixture = ({
     name: "pages",
     owners: { workspace: { ownedBy, ownerOf, transfer: async () => ok(), transferAll: async () => [] } },
     permissions: { "pages:read": ["instance", "workspace"] },
-    router: defineRouter((router) => router.post("/", actions.read)),
+    router: createRouter((router) => router.post("/", actions.read)),
     scopeKinds: ["instance", "workspace"]
   });
   const resolve = vi.fn(workspaces.resolve);

@@ -3,8 +3,8 @@ import type { Refused } from "@thresholdkit/utilities";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { InstanceKind, Structure } from "../structure/defineStructure";
 import type { Tenancy } from "../tenancy/defineTenancy";
+import type { RouteDefinition } from "./createRouter";
 import type { DefinedModule } from "./definedModule";
-import type { RouteDefinition } from "./defineRouter";
 
 import { type AccessActions, defineAccessActions } from "../access/accessActions";
 import { toOwnerStores } from "../authorization/authorizer";

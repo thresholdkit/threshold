@@ -21,8 +21,11 @@ export type ApplyCommand = { type: typeof catalogCommands.apply; request: ApplyR
 export type EngineCommand = ReadCommand | LedgerCommand | ApplyCommand;
 export type RunCommand = Exclude<EngineCommand, ApplyCommand>;
 
+// A catalog without an applied migration has no version.
+export const FIRST_CATALOG_VERSION = 1;
+
 export const catalogReadErrorCodes = {
-  versionNotFound: "versionNotFound"
+  versionNotFound: "version_not_found"
 } as const;
 
 export type CommandResult<Command extends RunCommand> = (Record<

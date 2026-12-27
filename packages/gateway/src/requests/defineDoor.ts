@@ -36,25 +36,53 @@ export type DoorInput<Input = unknown> =
   | SuccessOutput<{ input: Input }>
   | FailureOutput<{ code: typeof actionErrors.invalidInput.code }>;
 
-export type ApplyResult =
-  | SuccessOutput<{ messages: AsyncIterable<ApplyMessage> }>
-  | FailureOutput<{ code: typeof actionErrors.invalidInput.code }>;
+type InvalidInput = Extract<DoorInput, { ok: false }>;
+
+type RunCommands = { [Type in RunCommand["type"]]: Extract<RunCommand, { type: Type }> };
+
+// What each read command takes, besides its type.
+type RunInputs = { [Type in RunCommand["type"]]: Omit<RunCommands[Type], "type"> };
+
+// A read command with its input, one type for each command, so that a union of commands takes no input that only one of
+// them takes.
+type RunRequest = {
+  [Type in RunCommand["type"]]: { action: Type; input: () => Promise<DoorInput<RunInputs[Type]>> };
+}[RunCommand["type"]];
+
+export type ApplyResult = SuccessOutput<{ messages: AsyncIterable<ApplyMessage> }> | InvalidInput;
 
 // Each answer says what the gate decided and what the work returned, and nothing else about the caller.
+//
+// `input` is called once, after the gate has admitted the caller, so nothing reads a refused request. It returns
+// `invalid_input` for a request it cannot read, which the answer carries. What it throws, the method throws.
 export type Door = {
-  // `input` is called once, after the gate has admitted the caller, so nothing reads a refused request. It returns
-  // `invalid_input` for a request it cannot read, which the answer carries. What it throws, `act` throws.
   act: (
     a: DoorCall & { action: string; input: () => Promise<DoorInput> }
   ) => Promise<DoorOutput<ActionOutput<unknown>>>;
-  apply: (a: DoorCall & { input: unknown; signal: AbortSignal }) => Promise<DoorOutput<ApplyResult>>;
-  run: <Command extends RunCommand>(a: DoorCall & { command: Command }) => Promise<DoorOutput<RunResult<Command>>>;
+  // The input is an apply request, which the Door parses.
+  apply: (
+    a: DoorCall & {
+      input: () => Promise<DoorInput>;
+      // As `Engine.apply` takes it.
+      onFailure?: (error: unknown) => void;
+      signal: AbortSignal;
+    }
+  ) => Promise<DoorOutput<ApplyResult>>;
+  run: <Type extends RunCommand["type"]>(
+    a: DoorCall & { action: Type; input: () => Promise<DoorInput<RunInputs[Type]>> } & RunRequest
+  ) => Promise<DoorOutput<InvalidInput | RunResult<RunCommands[Type]>>>;
 };
 
 const runPolicies = {
   [catalogCommands.ledger]: commandPolicies[catalogCommands.ledger],
   [catalogCommands.read]: commandPolicies[catalogCommands.read]
 } satisfies Record<RunCommand["type"], unknown>;
+
+// Each takes only the fields of its command, so the command that runs is the one whose policy the gate asked.
+const runCommands: { [Type in RunCommand["type"]]: (input: RunInputs[Type]) => RunCommands[Type] } = {
+  [catalogCommands.ledger]: () => ({ type: catalogCommands.ledger }),
+  [catalogCommands.read]: ({ version }) => ({ type: catalogCommands.read, version })
+};
 
 // A Map, so a name such as "constructor" is never found on Object.prototype.
 const runPoliciesByType = new Map(Object.entries(runPolicies));
@@ -196,7 +224,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
 
       return ok({ notices, result: await bound.run({ context, input: read.input }) });
     },
-    apply: async ({ credential, input, requestId, signal, target }) => {
+    apply: async ({ credential, input, onFailure, requestId, signal, target }) => {
       const passed = await gate({
         action: catalogCommands.apply,
         credential,
@@ -210,7 +238,13 @@ export const defineDoor = <TenantRef, Kind extends string>({
       }
 
       const { bound, notices, principal, recheck } = passed;
-      const request = applyRequestSchema.safeParse(input);
+      const read = await input();
+
+      if (!read.ok) {
+        return ok({ notices, result: read });
+      }
+
+      const request = applyRequestSchema.safeParse(read.input);
 
       if (!request.success) {
         return ok({ notices, result: nook({ code: actionErrors.invalidInput.code }) });
@@ -223,12 +257,12 @@ export const defineDoor = <TenantRef, Kind extends string>({
         tenant: bound.tenant
       });
 
-      return ok({ notices, result: ok({ messages: engine.apply({ call, guard: { recheck }, signal }) }) });
+      return ok({ notices, result: ok({ messages: engine.apply({ call, guard: { recheck }, onFailure, signal }) }) });
     },
-    run: async ({ command, credential, requestId, target }) => {
-      const policy = runPoliciesByType.get(command.type);
+    run: async ({ action, credential, input, requestId, target }) => {
+      const policy = runPoliciesByType.get(action);
       const passed = await gate({
-        action: command.type,
+        action,
         credential,
         now: new Date(),
         operation: policy === undefined ? null : toCommandOperation<TenantRef>(policy),
@@ -240,6 +274,13 @@ export const defineDoor = <TenantRef, Kind extends string>({
       }
 
       const { bound, notices, principal } = passed;
+      const read = await input();
+
+      if (!read.ok) {
+        return ok({ notices, result: read });
+      }
+
+      const command = runCommands[action](read.input);
       const call = issue({ actor: principal, command, requestId, tenant: bound.tenant });
 
       return ok({ notices, result: await engine.run(call) });

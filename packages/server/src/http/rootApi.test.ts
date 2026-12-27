@@ -53,7 +53,9 @@ const startApp = (given: Threshold["composition"] = composition) => {
     onError: vi.fn(),
     threshold: {
       act: async ({ action }) => refuse(action),
-      composition: given
+      apply: async () => refuse("catalog.apply"),
+      composition: given,
+      run: async ({ action }: Parameters<Threshold["run"]>[0]) => refuse(action)
     }
   });
 

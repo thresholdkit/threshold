@@ -1,7 +1,7 @@
 import type { ApplyMessage } from "@thresholdkit/migration-protocol";
 
 import { type ApplyErrorCode, applyErrorCodes, applyMessageTypes, doneStatuses } from "@thresholdkit/domain";
-import { MINUTE, type Nullable, type UnionOf, nook, ok } from "@thresholdkit/utilities";
+import { MINUTE, type Nullable, type UnionOf, nook, ok, toSafeListener } from "@thresholdkit/utilities";
 
 import type { EngineDB } from "../database/engineDb";
 import type { ApplyCommand } from "../runtime/engineCommand";
@@ -158,6 +158,12 @@ export const createApply = <TenantRef>({
       }
     };
 
+    const refuseUnlessAuthorized = async () => {
+      if (!(await recheckUnlessStopped({ guard, stop }))) {
+        throw new ApplyRefusedError({ code: applyErrorCodes.unauthorized, detail: applyErrorDetails.unauthorized });
+      }
+    };
+
     const applyFile = async ({
       expectedHead,
       file,
@@ -223,6 +229,9 @@ export const createApply = <TenantRef>({
       }
 
       throwIfStopped();
+      // The request is read after the caller is admitted, which can take long, so ask again before anything is sent.
+      // Under the catalog lock only one apply takes the second connection that this needs.
+      await refuseUnlessAuthorized();
 
       if (request.dryRun) {
         return applyDryRun({ files: request.files, store });
@@ -232,9 +241,7 @@ export const createApply = <TenantRef>({
       const [file] = request.files;
       const applied = await applyFile({ expectedHead: request.expectedHeadVersion, file, store });
 
-      if (!(await recheckUnlessStopped({ guard, stop }))) {
-        throw new ApplyRefusedError({ code: applyErrorCodes.unauthorized, detail: applyErrorDetails.unauthorized });
-      }
+      await refuseUnlessAuthorized();
 
       // From here an abort has no effect: the commit follows.
       return applied;
@@ -258,6 +265,7 @@ export const createApply = <TenantRef>({
   const run = async function* run({
     call,
     guard,
+    onFailure,
     signal,
     stop
   }: Parameters<Engine<TenantRef>["apply"]>[0] & { stop: StopControl }): AsyncGenerator<ApplyMessage, void> {
@@ -328,6 +336,10 @@ export const createApply = <TenantRef>({
       }
 
       queue.close();
+
+      if (failure !== null && onFailure) {
+        toSafeListener(onFailure)(failure.error);
+      }
 
       return failure;
     })();

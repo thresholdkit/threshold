@@ -21,8 +21,9 @@ Migrate the database with `tracks`, and make the [first owner](https://github.co
 const threshold = createThreshold({ composition, config, onPoolError, secrets });
 
 const answer = await threshold.run({
-  command: { type: catalogCommands.ledger },
+  action: catalogCommands.ledger,
   credential: apiKey,
+  input: async () => ({ input: {}, ok: true }),
   requestId: randomUUID(),
   target: null
 });
@@ -30,7 +31,7 @@ const answer = await threshold.run({
 
 Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), and migrate and make the first owner with the owner's.
 
-`threshold.act` runs a gateway action, such as `composition.access.keys.create.name`, and `threshold.apply` applies migrations. An apply starts when its first message is read. Read all of them: stopping early rolls back an apply that has not committed yet. `threshold.close` ends the connections.
+`threshold.act` runs a gateway action, such as `composition.access.keys.create.name`, and `threshold.apply` applies migrations. An apply starts when its first message is read. Read all of them: stopping early rolls back the apply, unless it has passed its last authorization check, after which it commits. `threshold.close` ends the connections.
 
 ### Add a module to the composition
 

@@ -5,10 +5,12 @@ import { ownerStore, workspaceTenancy, workspaces } from "../composition/composi
 import { createRouter, type RouteDefinition } from "../composition/createRouter";
 import { defineComposition } from "../composition/defineComposition";
 import { defineModule } from "../composition/defineModule";
+import { catalogOperations } from "./catalogOperations";
 import { apiVersions } from "./composedRoutes";
 import { pageActions } from "./createRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });
+const { apply, read } = catalogOperations;
 
 const methodsAndPaths = (routes: readonly RouteDefinition[]) => routes.map(({ method, path }) => `${method} ${path}`);
 
@@ -256,8 +258,20 @@ it("lists every module's routes in the composition's router under the module's n
   });
 
   // The root API comes before them, in the same router.
-  expect(router.getRoutes().filter(({ action }) => action.name.startsWith("pages."))).toStrictEqual([
+  expect(router.getRoutes().filter((route) => route.action.name.startsWith("pages."))).toStrictEqual([
     { action: pageActions.list, method: "GET", path: `/${apiVersions[0]}/pages`, query },
     { action: pageActions.create, method: "POST", path: `/${apiVersions[0]}/pages/:workspaceId`, target }
   ]);
+});
+
+it.each([
+  { expected: ["GET /catalog catalog.read"], router: createRouter((router) => router.get("/catalog", read)) },
+  {
+    expected: ["POST /apply catalog.apply"],
+    router: createRouter((router) => router.post("/apply", apply, { input: ({ body }) => apply.input.parse(body) }))
+  }
+])("routes an operation of the catalog as an action: $expected", ({ expected, router }) => {
+  const lines = router.getRoutes().map(({ action, method, path }) => `${method} ${path} ${action.name}`);
+
+  expect(lines).toStrictEqual(expected);
 });

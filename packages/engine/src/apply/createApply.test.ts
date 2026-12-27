@@ -17,6 +17,7 @@ const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
 const SECRET_DETAIL = "relation secret_table is broken";
 const QUERY_CANCELED = "57014";
 const RECHECK_TAIL = 2;
+const authorized = async () => true;
 const RUNNING_BEFORE_RECHECK = 3;
 const NEVER = new Promise<never>(() => undefined);
 
@@ -78,7 +79,9 @@ const collect = async (messages: AsyncIterable<ApplyMessage>) => {
   return { failure, received };
 };
 
+// `atStart` answers the check before an apply reads or sends anything, and `recheck` the one before its commit.
 const setUp = ({
+  atStart = authorized,
   beforeCommitSettles,
   beforeRollbackSettles,
   ledger = [],
@@ -86,6 +89,7 @@ const setUp = ({
   overridesFor,
   recheck
 }: {
+  atStart?: () => Promise<boolean>;
   beforeCommitSettles?: () => Promise<void>;
   beforeRollbackSettles?: () => Promise<void>;
   ledger?: LedgerEntry[];
@@ -147,11 +151,29 @@ const setUp = ({
   });
   const apply = ({
     call,
+    onFailure,
     signal = controller.signal
   }: {
     call: Authorized<ApplyCommand, TestTenantRef>;
+    onFailure?: (error: unknown) => void;
     signal?: AbortSignal;
-  }) => applyWith({ call: issuer.issue(call), guard, signal });
+  }) => {
+    let asked = false;
+    const perApply = {
+      recheck: async () => {
+        if (asked) {
+          return guard.recheck();
+        }
+
+        asked = true;
+        calls.push("recheck");
+
+        return atStart();
+      }
+    };
+
+    return applyWith({ call: issuer.issue(call), guard: perApply, onFailure, signal });
+  };
 
   return { apply, applyWith, calls, controller, guard, issuer, storage };
 };
@@ -224,7 +246,14 @@ describe("createApply", () => {
 
     await collect(apply({ call: realCall({ file: first }) }));
 
-    expect(calls).toStrictEqual(["tryInstanceGate", "tryCatalogLock", "readLedger", "openVersion", "recheck"]);
+    expect(calls).toStrictEqual([
+      "tryInstanceGate",
+      "tryCatalogLock",
+      "recheck",
+      "readLedger",
+      "openVersion",
+      "recheck"
+    ]);
   });
 
   it("an already aborted signal never opens a transaction", async () => {
@@ -286,7 +315,7 @@ describe("createApply", () => {
     expect(storage.rollbackCount()).toBe(1);
   });
 
-  it("rechecks once, after the last file's ledger row and ops", async () => {
+  it("rechecks once more before the commit, after the last file's ledger row and ops", async () => {
     const { apply, calls, guard } = setUp();
 
     await collect(apply({ call: realCall({ file: first }) }));
@@ -295,7 +324,20 @@ describe("createApply", () => {
     expect(calls.slice(-RECHECK_TAIL)).toStrictEqual(["openVersion", "recheck"]);
   });
 
-  it("a dry run never rechecks", async () => {
+  it.each([
+    { call: realCall({ file: first }), what: "an apply" },
+    { call: dryCall({ files: [first] }), what: "a dry run" }
+  ])("answers only unauthorized to $what of a caller that may no longer run it", async ({ call }) => {
+    const { apply, calls, storage } = setUp({ atStart: async () => false });
+
+    const { received } = await collect(apply({ call }));
+
+    expect(received).toStrictEqual([{ code: "unauthorized", detail: "This call is not authorized", type: "error" }]);
+    expect(calls).toStrictEqual(["tryInstanceGate", "tryCatalogLock", "recheck"]);
+    expect(storage.commitCount()).toBe(0);
+  });
+
+  it("a dry run does not recheck before it ends", async () => {
     const { apply, guard } = setUp();
 
     await collect(apply({ call: dryCall({ files: [first] }) }));
@@ -417,6 +459,53 @@ describe("createApply", () => {
     expect(failure).toBe(original);
     expect(received.map(({ type }) => type)).toStrictEqual(["ready", "result", "result", "error"]);
     expect(received.at(-1)).toMatchObject({ code: "internalError", detail: "The migration failed unexpectedly" });
+  });
+
+  it("ends as always with a listener that rejects", async () => {
+    const original = new Error(SECRET_DETAIL);
+    const { apply } = setUp({
+      beforeCommitSettles: async () => {
+        throw original;
+      }
+    });
+    const onFailure = vi.fn(async () => Promise.reject(new Error("the listener failed too")));
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }), onFailure }));
+
+    expect(failure).toBe(original);
+    expect(received.at(-1)).toMatchObject({ code: "internalError", type: "error" });
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(original);
+  });
+
+  it("tells onFailure when the apply ends, without the messages being read on", async () => {
+    const original = new Error(SECRET_DETAIL);
+    const onFailure = vi.fn(() => {
+      throw new Error("the listener failed too");
+    });
+    const { apply } = setUp({
+      beforeCommitSettles: async () => {
+        throw original;
+      }
+    });
+    const messages = apply({ call: realCall({ file: first }), onFailure })[Symbol.asyncIterator]();
+
+    await messages.next();
+    await untilCalled(onFailure);
+
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(original);
+    await messages.next();
+    await messages.next();
+    await messages.next();
+    await expect(messages.next()).rejects.toBe(original);
+  });
+
+  it("does not tell onFailure of a refusal", async () => {
+    const onFailure = vi.fn();
+    const { apply } = setUp({ recheck: async () => false });
+
+    await collect(apply({ call: realCall({ file: first }), onFailure }));
+
+    expect(onFailure).not.toHaveBeenCalled();
   });
 
   it("pushes an error line only after the rollback has settled", async () => {

@@ -1,4 +1,4 @@
-import { httpErrors } from "@thresholdkit/gateway";
+import { httpErrors, matchRoute } from "@thresholdkit/gateway";
 import { toSafeListener } from "@thresholdkit/utilities";
 import { Hono } from "hono";
 import { methodNotAllowed } from "hono/method-not-allowed";
@@ -9,6 +9,7 @@ import type { ServedRoute } from "./servedRoute";
 
 import { toActionHandler } from "./actionHandler";
 import { type AppContext, type AppEnv, fail } from "./answers";
+import { toCatalogHandler } from "./catalogHandler";
 import { headerNames } from "./headerNames";
 
 export type App = Hono<AppEnv>;
@@ -27,10 +28,11 @@ export const createApp = ({
 }: {
   // Told about an unexpected error. The answer says nothing of it.
   onError: (a: { error: Error; requestId: string }) => void;
-  threshold: Pick<Threshold, "act" | "composition">;
+  threshold: Pick<Threshold, "act" | "apply" | "composition" | "run">;
 }): App => {
   const report = toSafeListener(onError);
   const { router } = threshold.composition;
+  const served: readonly ServedRoute[] = router.getRoutes();
   const app: App = new Hono<AppEnv>();
 
   app.use(async (c, next) => {
@@ -50,8 +52,16 @@ export const createApp = ({
     })
   );
 
-  for (const route of router.getRoutes().toSorted((a, b) => shapeOf(a).localeCompare(shapeOf(b)))) {
-    app.on(route.method, route.path, toActionHandler({ route, threshold }));
+  for (const route of served.toSorted((a, b) => shapeOf(a).localeCompare(shapeOf(b)))) {
+    app.on(
+      route.method,
+      route.path,
+      matchRoute({
+        action: (own) => toActionHandler({ route: own, threshold }),
+        operation: ({ action }) => toCatalogHandler({ onError: report, operation: action, threshold }),
+        route
+      })
+    );
   }
 
   app.notFound((c) => fail({ c, error: httpErrors.notFound }));

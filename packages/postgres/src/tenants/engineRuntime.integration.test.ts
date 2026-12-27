@@ -28,7 +28,7 @@ const SHORT_CONNECTION_TIMEOUT_MS = 500;
 const TERMINATE_TIMEOUT_MS = 5000;
 
 const emptyModel = { grants: {}, limits: {}, namespaces: {}, plans: {} };
-const notFound = { code: "versionNotFound", message: "The catalog version was not found", ok: false };
+const notFound = { code: "version_not_found", message: "The catalog version was not found", ok: false };
 const busy = { code: "inProgress", detail: "Another migration is running", type: "error" };
 
 const fileOf = (migration: string): ApplyCommand["request"]["files"][number] => ({
@@ -60,6 +60,23 @@ const collect = async <Message>(messages: AsyncIterable<Message>, received: Mess
   return received;
 };
 
+// An apply asks twice: before it reads or sends anything, which these tests allow, and before its commit, which `recheck` answers.
+const guardOf = (recheck: () => Promise<boolean>) => {
+  let asked = false;
+
+  return {
+    recheck: async () => {
+      if (asked) {
+        return recheck();
+      }
+
+      asked = true;
+
+      return true;
+    }
+  };
+};
+
 const createRuntime = (pool: ReturnType<typeof createPool>) => {
   const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: ENGINE_SCHEMA });
   const { engine, issue } = defineEngine({ instanceGate, storage });
@@ -75,7 +92,7 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
   } = {}) =>
     engine.apply({
       call: issue({ ...caller, command: { request, type: catalogCommands.apply } satisfies ApplyCommand }),
-      guard: { recheck },
+      guard: guardOf(recheck),
       signal
     });
   const read = (version: Nullable<number>) =>
@@ -319,7 +336,7 @@ describe("reading the catalog from Postgres", () => {
     FRACTION,
     Number.NaN,
     Number.POSITIVE_INFINITY
-  ])("answers versionNotFound for version %s", async (version, { runtime }) => {
+  ])("answers version_not_found for version %s", async (version, { runtime }) => {
     expect(await runtime.read(version)).toStrictEqual(notFound);
   });
 });

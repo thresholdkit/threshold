@@ -4,10 +4,10 @@ import { z } from "zod";
 
 import type { DefinedModule } from "../composition/definedModule";
 
+import { createRouter } from "../composition/createRouter";
 import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 import { defineModule } from "../composition/defineModule";
-import { defineRouter } from "../composition/defineRouter";
 import { createPermissions } from "./createPermissions";
 
 const pagePermissions = createPermissions("pages", ["create", "archive"]);
@@ -30,7 +30,7 @@ export const pages = defineModule({
   actions,
   name: "pages",
   permissions: { [pagePermissions.archive]: ["instance"], [pagePermissions.create]: ["instance"] },
-  router: defineRouter((router) => router.post("/", actions.create)),
+  router: createRouter((router) => router.post("/", actions.create)),
   scopeKinds: ["instance"]
 });
 

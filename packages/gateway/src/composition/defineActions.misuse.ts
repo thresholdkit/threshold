@@ -5,10 +5,10 @@ import { z } from "zod";
 import { type ActionError, defineErrors } from "../errors/defineErrors";
 import { gateErrors } from "../requests/gateErrors";
 import { createWorkspace, listPages } from "./composition.testUtils";
+import { createRouter } from "./createRouter";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
-import { defineRouter } from "./defineRouter";
 
 const pageCommands = createCommands("pages", ["create", "list"]);
 
@@ -46,7 +46,7 @@ const archive = defineAction({
 const archiving = defineActions({ actions: { create: archive, list: listPages }, commands: pageCommands });
 
 const pageQuery = z.object({ page: z.coerce.number() });
-const router = defineRouter((router) =>
+const router = createRouter((router) =>
   router.post("/", archiving.create).get("/", archiving.list, { query: pageQuery })
 );
 
@@ -73,7 +73,7 @@ defineModule({
 
 const reserved = defineActions({ actions: { list: listPages }, commands: createCommands("catalog", ["list"]) });
 
-const reservedRouter = defineRouter((router) => router.get("/", reserved.list, { query: pageQuery }));
+const reservedRouter = createRouter((router) => router.get("/", reserved.list, { query: pageQuery }));
 
 // @ts-expect-error a reserved action prefix
 defineModule({ actions: reserved, name: "pages", router: reservedRouter, scopeKinds: ["instance"] });
@@ -162,7 +162,7 @@ const loose = defineAction({
   summary: "x"
 });
 const looseActions = defineActions({ actions: { create: loose, list: listPages }, commands: pageCommands });
-const looseRouter = defineRouter((router) =>
+const looseRouter = createRouter((router) =>
   router.post("/", looseActions.create).get("/", looseActions.list, { query: pageQuery })
 );
 

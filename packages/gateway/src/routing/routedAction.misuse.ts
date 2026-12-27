@@ -1,5 +1,5 @@
 // Every case here must fail to compile. An unused directive fails `vp check`, so a check that stops refusing is noticed.
-import { createDefineRouter, defineRoutedAction, type RoutedAction } from "@thresholdkit/routes";
+import { createRouterFactory, defineRoutedAction, type RoutedAction } from "@thresholdkit/routes";
 import { createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
@@ -15,4 +15,4 @@ const rename = defineRoutedAction({
 });
 
 // @ts-expect-error a GET that runs an action of another class than the one the router is bound to
-createDefineRouter<RoutedAction, typeof actionClasses.read>()((router) => router.get("/", rename));
+createRouterFactory<RoutedAction, typeof actionClasses.read>()((router) => router.get("/", rename));

@@ -2,7 +2,7 @@ import type { Refused, UnionOf, Widened } from "@thresholdkit/utilities";
 import type { z } from "zod";
 
 import type { successStatuses } from "./httpStatuses";
-import type { GrammarRefusal, ParamOf, ParamsOf, RouteRefusal } from "./pathFits";
+import type { GrammarRefusal, ParamOf, ParamsOf, RouteRefusal, UsedRefusal } from "./pathFits";
 import type { RoutedAction } from "./routedAction";
 
 import { type ROOT_PATH, type GroupOptions, placeRoute } from "./placeRoute";
@@ -42,17 +42,23 @@ export type RouteDefinition<Bound extends RoutedAction = RoutedAction> = {
   target?: RouteTarget;
 };
 
-// A router without its methods: what a module takes. `kinds` and `names` are in the types only: the kinds of the targets,
-// and the full names of the routed actions. Each is a function because nothing is inferred from a property of type
-// `never`.
+declare const collected: unique symbol;
+
+// A router without its methods: what a module takes, and `use`. `kinds`, `listed` and `names` are in the types only: the
+// kinds of the targets, "<method> <full path>" of each route, and the full names of the routed actions. Each is a function
+// because nothing is inferred from a property of type `never`.
 export type CollectedRouter<
   Bound extends RoutedAction = RoutedAction,
   Routed extends string = string,
-  Targeted extends string = string
+  Targeted extends string = string,
+  Listed extends string = string
 > = {
+  // Type-only brand: only a router has it, so an object with a `getRoutes` of its own is not taken for one.
+  readonly [collected]: true;
   readonly kinds?: () => Targeted;
+  readonly listed?: () => Listed;
   readonly names?: () => Routed;
-  readonly routes: readonly RouteDefinition<Bound>[];
+  readonly getRoutes: () => readonly RouteDefinition<Bound>[];
 };
 
 type Join<Base extends string, Path extends string> = Path extends typeof ROOT_PATH
@@ -245,7 +251,7 @@ type AddRoute<
   Kinds | NoInfer<TargetKind>
 >;
 
-// What `defineRouter` and `group` take: it gets the router to chain on and returns the chain.
+// What `createRouter` and `group` take: it gets the router to chain on and returns the chain.
 type Chain<
   Bound extends RoutedAction,
   ReadClass extends string,
@@ -264,6 +270,23 @@ type Chain<
 type GroupPath<Path extends string> = Path &
   (Path extends typeof ROOT_PATH ? Refused<'a group cannot be at "/"'> : GrammarRefusal<Path>);
 
+// The routes of a used router under the path that uses it. A router whose routes the types no longer list adds none.
+type PlacedRoutes<Base extends string, Listed extends string> = string extends Listed
+  ? never
+  : Listed extends `${infer Method} ${infer Path}`
+    ? `${Method} ${Join<Base, Path>}`
+    : never;
+
+// A used router was typed without knowing what is around it, so nothing around it may add to what its routes take.
+type UseRefusal<Base extends string, Routes extends string, Placed extends string, Shared, GroupParam extends string> =
+  HasSharedQuery<Shared> extends true
+    ? Refused<"a group with a query cannot use a router, which was typed without that query">
+    : [GroupParam] extends [never]
+      ? Base extends `${string}:${string}`
+        ? Refused<"a path with a param cannot use a router, which was typed without that param">
+        : UsedRefusal<Placed, Routes>
+      : Refused<"a group with a target cannot use a router, which was typed without that target">;
+
 // The target param of the routes under a group: its own, or else that of the groups around it.
 type NearestParam<Own extends string, Around extends string> = [Own] extends [never] ? Around : Own;
 
@@ -279,7 +302,7 @@ export type Router<
   GroupParam extends string = never,
   // The kinds of the targets declared so far.
   Kinds extends string = never
-> = CollectedRouter<Bound, Names, Kinds> & {
+> = CollectedRouter<Bound, Names, Kinds, Routes> & {
   // In the types only, like `names`: a router of another path is not this one, so a group cannot return it.
   readonly base?: () => Base;
   /** Adds a `DELETE` route that runs `action`. Its path is written as for `get`. */
@@ -339,36 +362,55 @@ export type Router<
   post: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.post>;
   /** Adds a `PUT` route that runs `action`. Its path is written as for `get`. */
   put: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.put>;
+  /**
+   * Adds the routes of a finished router here, as they are. Use it in a group to put them under a path, which takes no
+   * query, target or param.
+   */
+  use: <Listed extends string = never, UsedNames extends string = never, UsedKinds extends string = never>(
+    router: CollectedRouter<Bound, UsedNames, UsedKinds, Listed> &
+      UseRefusal<Base, Routes, PlacedRoutes<Base, NoInfer<Listed>>, Shared, GroupParam>
+  ) => Router<
+    Bound,
+    ReadClass,
+    Base,
+    Routes | PlacedRoutes<Base, Listed>,
+    Names | UsedNames,
+    Shared,
+    GroupParam,
+    Kinds | UsedKinds
+  >;
 };
 
 type Build = (router: unknown) => CollectedRouter;
 
-const createRouter = (routes: readonly RouteDefinition[]) => {
+const toRouter = (routes: readonly RouteDefinition[]) => {
+  const append = (added: readonly RouteDefinition[]) => toRouter([...routes, ...added]);
   const add = (method: RouteMethod) => (path: string, action: RoutedAction, options?: object) =>
-    createRouter([...routes, { ...options, action, method, path }]);
+    append([{ ...options, action, method, path }]);
 
   const group = (prefix: string, optionsOrBuild: GroupOptions | Build, last?: Build) => {
     const [options, build] = typeof optionsOrBuild === "function" ? [{}, optionsOrBuild] : [optionsOrBuild, last!];
-    const inner = build(createRouter([]));
+    const inner = build(toRouter([]));
 
-    return createRouter([...routes, ...inner.routes.map((route) => placeRoute({ options, prefix, route }))]);
+    return append(inner.getRoutes().map((route) => placeRoute({ options, prefix, route })));
   };
 
   return {
     delete: add(routeMethods.delete),
     get: add(routeMethods.get),
+    getRoutes: () => routes,
     group,
     patch: add(routeMethods.patch),
     post: add(routeMethods.post),
     put: add(routeMethods.put),
-    routes
+    use: (router: CollectedRouter) => append(router.getRoutes())
   };
 };
 
-/** Gives the `defineRouter` of one kind of action. `ReadClass` is the class of an action that a `GET` may run. */
-export const createDefineRouter =
+/** Gives the `createRouter` of one kind of action. `ReadClass` is the class of an action that a `GET` may run. */
+export const createRouterFactory =
   <Bound extends RoutedAction, ReadClass extends string>() =>
   <Routes extends string, Names extends string, Kinds extends string>(
     build: Chain<Bound, ReadClass, "", never, Routes, Names, NoSharedQuery, never, never, Kinds>
   ) =>
-    build(createRouter([]) as unknown as Router<Bound, ReadClass, "", never, never>);
+    build(toRouter([]) as unknown as Router<Bound, ReadClass, "", never, never>);

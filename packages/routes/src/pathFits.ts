@@ -97,3 +97,13 @@ export type RouteRefusal<
           : Refused<`another route names the param at this place ":${ClashingName<Full, Routes>}"`>
         : Refused<`this path names the param "${RepeatedParam<Full>}" twice`>
       : GrammarRefusal<Path>;
+
+// What is wrong with the routes of a used router beside those declared already. Each is "<method> <full path>", and was
+// checked where it was written.
+export type UsedRefusal<Used extends string, Routes extends string> = [Extract<Used, Routes>] extends [never]
+  ? [ClashingName<PathOf<Used>, Routes>] extends [never]
+    ? unknown
+    : Refused<`another route names the param at this place ":${ClashingName<PathOf<Used>, Routes>}"`>
+  : Refused<`this route exists already: ${Extract<Used, Routes>}`>;
+
+type PathOf<Route extends string> = Route extends `${string} ${infer Path}` ? Path : never;

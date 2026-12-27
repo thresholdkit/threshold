@@ -1,7 +1,7 @@
 // Not a test run by vitest. Every call here must fail to compile.
 import type { AccessActions } from "../access/accessActions";
 
-import { defineRouter } from "../composition/defineRouter";
+import { createRouter } from "../composition/createRouter";
 import { defineOutlet, type Outlet } from "./defineOutlet";
 import { routesOfOutlets } from "./outletRoutes";
 
@@ -18,7 +18,7 @@ routesOfOutlets({ current, older: current });
 // @ts-expect-error the outlet of another version
 routesOfOutlets({ current: older });
 // @ts-expect-error a router that `defineOutlet` did not make
-routesOfOutlets({ current: defineRouter((router) => router.get("/keys", keys.list)) });
+routesOfOutlets({ current: createRouter((router) => router.get("/keys", keys.list)) });
 // @ts-expect-error an object with the routes of an outlet
 routesOfOutlets({ current: { routes: current.routes } });
 

@@ -21,6 +21,7 @@ Ask what a second call with the same arguments gives you.
 - a holder of its own state, such as a queue
 - rows in the database
 - a fixture or a double in a test
+- a builder that hands out its routes, such as `createRouter`
 
 Everything else that builds from parts is `define*`.
 

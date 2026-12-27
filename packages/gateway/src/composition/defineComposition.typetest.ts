@@ -14,11 +14,11 @@ import {
   workspaceTenancy,
   workspaces
 } from "./composition.testUtils";
+import { createRouter } from "./createRouter";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { type Composition, defineComposition } from "./defineComposition";
 import { defineModule } from "./defineModule";
-import { defineRouter } from "./defineRouter";
 
 // Structures with no, one and two kinds beside the instance.
 export const none = defineComposition({ modules: [], structure: instanceOnly, tenancy: noTenancy });
@@ -71,7 +71,7 @@ const builtIn = defineActions({
 export const asksBuiltIn = defineModule({
   actions: builtIn,
   name: "x",
-  router: defineRouter((router) => router.post("/", builtIn.keys)),
+  router: createRouter((router) => router.post("/", builtIn.keys)),
   scopeKinds: ["instance"]
 });
 

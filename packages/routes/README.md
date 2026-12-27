@@ -1,6 +1,6 @@
 # @thresholdkit/routes
 
-Declares the HTTP routes of an app, each running one action, and checks them in the types: the path, the method, what the route reads and what it answers. [`gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) binds the router to its own actions, so an app imports `defineRouter` from there.
+Declares the HTTP routes of an app, each running one action, and checks them in the types: the path, the method, what the route reads and what it answers. [`gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) binds the router to its own actions, so an app imports `createRouter` from there.
 
 **Status:** pre-1.0. APIs can change before 1.0.
 
@@ -14,12 +14,12 @@ npm install @thresholdkit/routes
 
 ## Use
 
-`createDefineRouter` gives the `defineRouter` of one kind of action. A kind of action is anything with a `name`, a `class`, an `input` and an `output` schema. `defineRoutedAction` gives one back with its exact type, so that the router knows its class.
+`createRouterFactory` gives the `createRouter` of one kind of action. A kind of action is anything with a `name`, a `class`, an `input` and an `output` schema. `defineRoutedAction` gives one back with its exact type, so that the router knows its class.
 
 The example takes its name from `createCommands` of `@thresholdkit/utilities`, which an app installs for that: `npm install @thresholdkit/utilities`.
 
 ```ts
-import { createDefineRouter, defineRoutedAction, type RoutedAction } from "@thresholdkit/routes";
+import { createRouterFactory, defineRoutedAction, type RoutedAction } from "@thresholdkit/routes";
 import { createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
@@ -33,12 +33,20 @@ const ping = defineRoutedAction({
   output: z.strictObject({ up: z.boolean() })
 });
 
-const defineRouter = createDefineRouter<RoutedAction, typeof actionClasses.read>();
+const createRouter = createRouterFactory<RoutedAction, typeof actionClasses.read>();
 
-export const router = defineRouter((routes) => routes.get("/", ping));
+export const router = createRouter((routes) => routes.get("/", ping));
 ```
 
-To bind the router to your own kind of action, give its type to `createDefineRouter`, with the class of an action that a `GET` route may run. What a router collects is a `CollectedRouter`: its routes. The [README of `gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) says what a route can declare.
+A router takes the routes of a finished one with `use`, at the place where it is called, so routes can be written apart from one another. A group gives them a path:
+
+```ts
+export const api = createRouter((routes) => routes.group("/status", (status) => status.use(router)));
+```
+
+The types count the methods and paths of the used router under that path, so a route that is declared twice does not compile, also across the two. A used router was typed without knowing what is around it, so a group with a query, a target or a param in its path does not take `use`.
+
+To bind the router to your own kind of action, give its type to `createRouterFactory`, with the class of an action that a `GET` route may run. What a router collects is a `CollectedRouter`, whose `getRoutes()` lists its routes. The [README of `gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) says what a route can declare.
 
 ## Tests
 

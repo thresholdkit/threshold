@@ -1,13 +1,13 @@
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
+import { createRouter } from "../composition/createRouter";
 import { defineModule } from "../composition/defineModule";
-import { defineRouter } from "../composition/defineRouter";
-import { pageActions } from "./defineRouter.testUtils";
+import { pageActions } from "./createRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });
 
-const router = defineRouter((router) =>
+const router = createRouter((router) =>
   router
     .get("/", pageActions.list, { query })
     .group("/:boardId", (board) =>
@@ -57,7 +57,7 @@ export const pages = defineModule({
 // A module without actions takes an empty router.
 export const empty = defineModule({
   name: "empty",
-  router: defineRouter((router) => router),
+  router: createRouter((router) => router),
   scopeKinds: ["instance"]
 });
 
@@ -65,7 +65,7 @@ expectTypeOf<ReturnType<NonNullable<typeof router.names>>>().toEqualTypeOf<"page
 // The router knows the kinds of its targets, also when a chain is returned as it is.
 expectTypeOf<ReturnType<NonNullable<typeof router.kinds>>>().toEqualTypeOf<"board" | "page">();
 
-const boardQueries = defineRouter((router) =>
+const boardQueries = createRouter((router) =>
   router.group(
     "/:boardId",
     { query: z.object({ page: z.coerce.number() }), target: { kind: "board", param: "boardId" } },
@@ -92,7 +92,7 @@ const boardQueries = defineRouter((router) =>
 expectTypeOf<ReturnType<NonNullable<typeof boardQueries.names>>>().toEqualTypeOf<"pages.list">();
 
 // A group's target takes a param of any path around it.
-defineRouter((router) =>
+createRouter((router) =>
   router.group("/:boardId", (board) =>
     board.group("/pages", { target: { kind: "board", param: "boardId" } }, (all) => all)
   )
@@ -100,7 +100,7 @@ defineRouter((router) =>
 
 // A param is taken by the target of its route or of a group, or by `input`. Routes may share a name at one place, and a
 // fixed segment may stand beside a param.
-defineRouter((router) =>
+createRouter((router) =>
   router
     .get("/new-1/b2", pageActions.list, { query })
     .get("/:pageId", pageActions.list, { input: () => ({ page: 1 }) })
@@ -114,6 +114,23 @@ defineRouter((router) =>
 declare const somePath: `/${string}`;
 declare const someName: string;
 
-defineRouter((router) => router.get(somePath, pageActions.list, { query }));
+createRouter((router) => router.get(somePath, pageActions.list, { query }));
 defineModule({ name: someName, scopeKinds: ["instance"] });
 defineModule({ name: "Pages-2_b", scopeKinds: ["instance"] });
+
+// The names of the actions and the kinds of the targets come with a used router.
+const composing = createRouter((used) =>
+  used
+    .group("/nested", (nested) => nested.use(router))
+    .use(createRouter((own) => own.post("/drafts", pageActions.create)))
+);
+
+export const composed = defineModule({
+  actions: pageActions,
+  name: "composed",
+  router: composing,
+  scopeKinds: ["instance", "board", "page"]
+});
+
+expectTypeOf<ReturnType<NonNullable<typeof composing.names>>>().toEqualTypeOf<"pages.create" | "pages.list">();
+expectTypeOf<ReturnType<NonNullable<typeof composing.kinds>>>().toEqualTypeOf<"board" | "page">();

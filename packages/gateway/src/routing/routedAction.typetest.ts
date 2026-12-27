@@ -1,4 +1,4 @@
-import { createDefineRouter, defineRoutedAction } from "@thresholdkit/routes";
+import { createRouterFactory, defineRoutedAction } from "@thresholdkit/routes";
 import { createCommands } from "@thresholdkit/utilities";
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
@@ -21,4 +21,4 @@ expectTypeOf(rename.class).toEqualTypeOf<"management">();
 expectTypeOf(rename.name).toEqualTypeOf<"pages.rename">();
 expectTypeOf(rename.summary).toEqualTypeOf<"Renames a page.">();
 
-createDefineRouter()((router) => router.post("/", rename));
+createRouterFactory()((router) => router.post("/", rename));

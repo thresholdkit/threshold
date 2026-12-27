@@ -3,13 +3,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { noTenancy } from "../composition/composition.testUtils";
 import { defineComposition } from "../composition/defineComposition";
 import { instanceOnly } from "../structure/instanceOnly";
-import { outletRoutesOf } from "./outletRoutes";
 
-const { access } = defineComposition({ modules: [], structure: instanceOnly, tenancy: noTenancy });
-const routes = outletRoutesOf(access);
+const { access, rootApi } = defineComposition({ modules: [], structure: instanceOnly, tenancy: noTenancy });
+const routes = rootApi.getRoutes();
 const ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 
-describe("the outlet", () => {
+describe("the root API", () => {
   // These are public: a client that knows only the host calls them.
   it("has these routes, each running its own action", () => {
     const lines = routes.map((route) => `${route.method} ${route.path} ${route.action.name}`);
@@ -30,7 +29,7 @@ describe("the outlet", () => {
     );
   });
 
-  // `defineOutlet` registers each by hand, which the compiler does not prove.
+  // `defineRootApi` registers each by hand, which the compiler does not prove.
   it("runs every one of the gateway's actions", () => {
     const given: readonly string[] = Object.values(access).flatMap((group) =>
       Object.values(group).map(({ name }) => name)

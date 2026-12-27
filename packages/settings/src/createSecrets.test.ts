@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { assert, describe, expect, it as base } from "vite-plus/test";
 
 import { type SecretFailure, createSecrets } from "./createSecrets";
-import { type SecretLocation, secretOrigins } from "./readConfig";
+import { type SecretLocation, secretOrigins } from "./secretLocation";
 import { settingNames } from "./settingNames";
 
 const key = settingNames.databasePassword;

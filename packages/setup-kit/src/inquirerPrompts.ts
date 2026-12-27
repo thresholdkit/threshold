@@ -1,5 +1,6 @@
 import { confirm, input, number, password } from "@inquirer/prompts";
 
+import { describeTarget } from "./describeTarget";
 import { loginKinds, type SetupPrompts } from "./setupPrompts";
 
 const DEFAULT_HOST = "localhost";
@@ -31,14 +32,12 @@ export const inquirerPrompts: SetupPrompts = {
   administrator: askAdministrator,
   confirm: async (steps) =>
     confirm({ default: true, message: `This will:\n${steps.map((step) => `  - ${step}`).join("\n")}\nGo on?` }),
-  confirmAddress: async ({ database, host, login, port, serverLogin, settings }) =>
+  confirmAddress: async ({ serverLogin, settings, ...target }) =>
     confirm({
       default: false,
       message: [
         `${settings.join(" and ")} of your environment, not of .env, says what to set up:`,
-        `  - host ${host}, port ${port}`,
-        `  - database ${database}`,
-        `  - login ${login}`,
+        ...describeTarget(target).map((line) => `  - ${line}`),
         ...(serverLogin === undefined ? [] : [`  - rights of a server for the login ${serverLogin}`]),
         "Go on?"
       ].join("\n")

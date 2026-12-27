@@ -9,7 +9,9 @@ import {
 import { readFile } from "node:fs/promises";
 import { P, match } from "ts-pattern";
 
-import { type SecretLocation, type SettingName, secretOrigins } from "./readConfig";
+import type { SettingName } from "./settingNames";
+
+import { type SecretLocation, secretOrigins } from "./secretLocation";
 
 export type SecretFailure<Key extends string = string> = { error: Error; key: Key; setting: SettingName };
 

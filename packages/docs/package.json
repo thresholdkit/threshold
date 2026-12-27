@@ -2,7 +2,7 @@
   "name": "@thresholdkit/docs",
   "version": "0.1.0-alpha.13",
   "private": true,
-  "description": "Describes the API of a Threshold instance as OpenAPI documents.",
+  "description": "Describes the API of a Threshold instance as OpenAPI documents and a page that shows them.",
   "keywords": [
     "entitlements",
     "openapi",
@@ -32,11 +32,14 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@hono/node-server": "catalog:",
+    "@hono/swagger-ui": "catalog:",
     "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/routes": "workspace:*",
     "@thresholdkit/server": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
     "hono": "catalog:",
+    "swagger-ui-dist": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:",
     "zod-openapi": "catalog:"

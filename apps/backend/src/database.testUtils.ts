@@ -1,0 +1,45 @@
+// A migrated database with a first owner, and the login of a server on it.
+import { ENGINE_SCHEMA } from "@thresholdkit/engine";
+import { bootstrapOwner, GATEWAY_SCHEMA } from "@thresholdkit/gateway";
+import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
+import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
+import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { assert } from "vite-plus/test";
+
+import { tenancy } from "./tenancy";
+import { tracks } from "./tracks";
+
+export type Instance = { connection: TestDatabase["connection"]; ownerKey: string };
+
+// The login is dropped after the fixtures that use it are done, so they close what they open first.
+export const itWithOwnedInstance = itWithDatabase.extend<{ instance: Instance }>({
+  instance: async ({ database }, use) => {
+    const prepared = await prepareStorage({
+      components: tracks,
+      db: database.db,
+      mode: reconcileModes.apply,
+      scoping: tenancy.scoping
+    });
+
+    assert(prepared.ok);
+
+    await withServerLogin({
+      database,
+      schemas: [ENGINE_SCHEMA, GATEWAY_SCHEMA],
+      work: async ({ connection }) => {
+        const delivered: string[] = [];
+        await bootstrapOwner({
+          db: database.db,
+          deliver: async (key) => {
+            delivered.push(key);
+          },
+          seedKeyHash: null
+        });
+        const [ownerKey] = delivered;
+
+        assert(ownerKey);
+        await use({ connection, ownerKey });
+      }
+    });
+  }
+});

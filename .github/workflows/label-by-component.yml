@@ -44,6 +44,7 @@ jobs:
               migration-protocol) echo 006b75 ;;
               postgres) echo f9a8d4 ;;
               postgres-testkit) echo 8d6e63 ;;
+              community) echo 00897b ;;
               utilities) echo 808080 ;;
               server) echo 6a1b9a ;;
               settings) echo 795548 ;;

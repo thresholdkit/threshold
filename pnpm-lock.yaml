@@ -294,12 +294,12 @@ importers:
 
   apps/backend:
     dependencies:
+      '@thresholdkit/community':
+        specifier: workspace:*
+        version: link:../../packages/community
       '@thresholdkit/engine':
         specifier: workspace:*
         version: link:../../packages/engine
-      '@thresholdkit/gateway':
-        specifier: workspace:*
-        version: link:../../packages/gateway
       '@thresholdkit/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
@@ -309,10 +309,10 @@ importers:
       kysely:
         specifier: 'catalog:'
         version: 0.29.10
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
+      '@thresholdkit/gateway':
+        specifier: workspace:*
+        version: link:../../packages/gateway
       '@thresholdkit/postgres-testkit':
         specifier: workspace:*
         version: link:../../packages/postgres-testkit
@@ -322,6 +322,18 @@ importers:
       '@thresholdkit/utilities':
         specifier: workspace:*
         version: link:../../packages/utilities
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
+  packages/community:
+    dependencies:
+      '@thresholdkit/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/domain:
     dependencies:

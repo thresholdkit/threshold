@@ -1,12 +1,11 @@
 import type { ApplyCommand } from "@thresholdkit/engine";
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 
+import { composition } from "@thresholdkit/community";
 import { createPool } from "@thresholdkit/postgres";
 import { createThreshold } from "@thresholdkit/server";
 import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
 import { assert } from "vite-plus/test";
-
-import { composition } from "./composition";
 
 const CHECKSUM_LENGTH = 64;
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;

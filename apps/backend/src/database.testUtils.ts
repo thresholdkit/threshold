@@ -1,4 +1,5 @@
 // A migrated database with a first owner, and the login of a server on it.
+import { composition } from "@thresholdkit/community";
 import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { bootstrapOwner, GATEWAY_SCHEMA } from "@thresholdkit/gateway";
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
@@ -6,8 +7,6 @@ import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testk
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Nullable } from "@thresholdkit/utilities";
 import { assert } from "vite-plus/test";
-
-import { composition } from "./composition";
 
 type ActivityTable = { usename: string; wait_event_type: Nullable<string>; xact_start: Nullable<Date> };
 

@@ -35,6 +35,7 @@ export * from "./structure/defineStructure";
 export * from "./tenancy/defineTenancy";
 export type { Visibility } from "./authorization/visibility";
 export { commandErrors } from "./requests/commandErrors";
+export { httpErrors } from "./requests/httpErrors";
 export * from "./requests/defineDoor";
 export type { GateRefusal } from "./requests/gate";
 export * from "./requests/gateErrors";

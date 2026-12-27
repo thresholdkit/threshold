@@ -10,6 +10,7 @@ import { type ActionError, type ErrorDefinition } from "../errors/defineErrors";
 import { ownershipErrors } from "../ownership/defineOwnerStore";
 import { commandErrors } from "../requests/commandErrors";
 import { gateErrors } from "../requests/gateErrors";
+import { httpErrors } from "../requests/httpErrors";
 import { isNameableKind } from "../requests/targetScope";
 import { repeated } from "../shared/repeated";
 import { INSTANCE_KIND } from "../structure/defineStructure";
@@ -36,6 +37,7 @@ const builtInErrors: readonly ErrorDefinition[] = [
   actionErrors,
   commandErrors,
   gateErrors,
+  httpErrors,
   ownershipErrors,
   ruleErrors
 ].flatMap((errors): readonly ErrorDefinition[] => errors.all());

@@ -1,3 +1,5 @@
+// The names that the routes of the catalog run under.
+export { catalogCommands } from "@thresholdkit/engine";
 export * from "./access/createScopeRoles";
 export * from "./ownership/defineOwnerStore";
 export * from "./access/bootstrapOwner";

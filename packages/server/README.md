@@ -9,6 +9,7 @@ The server side of one Threshold instance. This package is responsible for:
 It leaves the rest to others:
 
 - [`settings`](https://github.com/thresholdkit/threshold/tree/main/packages/settings#readme): reading the settings and secrets of an instance.
+- [`docs`](https://github.com/thresholdkit/threshold/tree/main/packages/docs#readme): the API documentation of an instance.
 - [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md): preparing a PostgreSQL database for an instance.
 - [`gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): what your app is made of, and who may run a request.
 - [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
@@ -198,7 +199,7 @@ It reads the password, makes the instance, serves it on `PORT` and stops on `SIG
 
 ### Variables of the environment
 
-[`createEnv`](https://env.t3.gg/docs/core) of `@t3-oss/env-core` checks them, with `serverEnv` of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings): the connection that serves, from `DATABASE_URL` or its parts, `DATABASE_POOL_SIZE` and `PORT`. A server takes no maintenance connection. Every variable that is missing or wrong is printed by its name, never with its value, and the process ends with code `1`. An empty variable counts as not set, and is removed from the record that you pass.
+[`createEnv`](https://env.t3.gg/docs/core) of `@t3-oss/env-core` checks them, with `serverEnv` of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings): the connection that serves, from `DATABASE_URL` or its parts, `DATABASE_POOL_SIZE`, `PORT` and `API_DOCS`. A server takes no maintenance connection. Every variable that is missing or wrong is printed by its name, never with its value, and the process ends with code `1`. An empty variable counts as not set, and is removed from the record that you pass.
 
 An app adds its own variables in a second `createEnv`, which extends the first:
 
@@ -217,6 +218,8 @@ export const env = createEnv({
   server: { BILLING_URL: z.url() }
 });
 ```
+
+A composition can bring its documentation as `docs`, a function that makes a Hono app. Both this call and `startServer` call it once and add the app at its own paths, unless `API_DOCS` is `false`. [`withDocs`](https://github.com/thresholdkit/threshold/blob/main/packages/docs/README.md#add-the-documentation) of `docs` gives a composition with one.
 
 `serveApp` serves an app over HTTP on every address of the host, with [`@hono/node-server`](https://github.com/honojs/node-server). You make the app and hand it over, so you can add to it first. With the instance from [above](#start-an-instance), in place of its last lines:
 

@@ -15,17 +15,19 @@ import { type OwnerStores, ownerStoreOf } from "../ownership/ownerStoreOf";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, membershipScopeOf } from "../structure/defineStructure";
 import { scopeIdOf } from "../structure/scopeId";
+import { emptyAnswerSchema } from "./answerSchemas";
 import { checkMembership, checkOwnerKeys, newOwnerErrors } from "./checkNewOwner";
 
 const ownershipCommands = createCommands(reservedPrefix.ownership, ["transfer"]);
 
-const transferInput = z.strictObject({
-  to: subjectSchema.meta({
-    description: "The new owner: an API key or a user.",
-    examples: [EXAMPLE_SUBJECT]
+const transferInput = z
+  .strictObject({
+    to: subjectSchema.meta({
+      description: "The new owner: an API key or a user.",
+      examples: [EXAMPLE_SUBJECT]
+    })
   })
-});
-const transferOutput = z.object({});
+  .meta({ id: "TransferOwnershipRequest" });
 
 export const defineOwnershipActions = ({
   membershipKind,
@@ -42,7 +44,7 @@ export const defineOwnershipActions = ({
         class: actionClasses.security,
         errors: [...newOwnerErrors.all(), ownershipErrors.sameOwner],
         input: transferInput,
-        output: transferOutput,
+        output: emptyAnswerSchema,
         policy: { owner: true },
         run: async ({ context, input }) => {
           const { chain } = context.resolution;
@@ -117,7 +119,7 @@ export const defineOwnershipActions = ({
 
           return transferred.ok ? ok({ output: {} }) : transferred;
         },
-        summary: "Transfers the ownership of a scope to another subject."
+        summary: "Transfers the ownership of the scope of the request to another API key or user."
       })
     },
     commands: ownershipCommands

@@ -1,4 +1,5 @@
 import { MAX_ACTIVE_APPLIES } from "@thresholdkit/engine";
+import { z } from "zod";
 
 import { settingNames } from "./settingNames";
 import { portSchema, wholeNumber } from "./wholeNumber";
@@ -11,9 +12,11 @@ const MIN_POOL_SIZE = MAX_ACTIVE_APPLIES * CONNECTIONS_PER_APPLY + CONNECTIONS_F
 // Leaves a few connections for requests while every apply slot is taken.
 export const DEFAULT_POOL_SIZE = 10;
 export const DEFAULT_PORT = 3000;
+export const DEFAULT_API_DOCS = true;
 
 // The settings of an instance that say nothing of its database connections.
 export const instanceSchemas = {
+  [settingNames.apiDocs]: z.stringbool({ error: "must be true or false" }),
   [settingNames.databasePoolSize]: wholeNumber({
     message: `must be a whole number of at least ${MIN_POOL_SIZE}`,
     min: MIN_POOL_SIZE

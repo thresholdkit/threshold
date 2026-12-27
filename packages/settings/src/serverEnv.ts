@@ -3,16 +3,17 @@ import { z } from "zod";
 import type { Config } from "./readConfig";
 
 import { serverSchema } from "./connectionSettings";
-import { DEFAULT_POOL_SIZE, DEFAULT_PORT, instanceSchemas } from "./instanceSettings";
+import { DEFAULT_API_DOCS, DEFAULT_POOL_SIZE, DEFAULT_PORT, instanceSchemas } from "./instanceSettings";
 import { connectionProblems, mergeConnections } from "./mergeConnections";
 import { printProblems } from "./printProblems";
 import { settingNames } from "./settingNames";
 
 // What a server is started with, of the variables of its environment.
-export type ServerConfig = Pick<Config, "database" | "poolSize" | "port">;
+export type ServerConfig = Pick<Config, "apiDocs" | "database" | "poolSize" | "port">;
 
 const server = {
   ...serverSchema.shape,
+  [settingNames.apiDocs]: instanceSchemas[settingNames.apiDocs].optional(),
   [settingNames.databasePoolSize]: instanceSchemas[settingNames.databasePoolSize].optional(),
   [settingNames.port]: instanceSchemas[settingNames.port].optional()
 };
@@ -20,6 +21,7 @@ const server = {
 // What concerns several variables, once each of them is right.
 const toServerConfig = (
   {
+    [settingNames.apiDocs]: apiDocs = DEFAULT_API_DOCS,
     [settingNames.databasePoolSize]: poolSize = DEFAULT_POOL_SIZE,
     [settingNames.port]: port = DEFAULT_PORT,
     ...connection
@@ -39,7 +41,7 @@ const toServerConfig = (
     return z.NEVER;
   }
 
-  return { database: merged.database.config, poolSize, port };
+  return { apiDocs, database: merged.database.config, poolSize, port };
 };
 
 // The options of `createEnv` of `@t3-oss/env-core` that every server shares.

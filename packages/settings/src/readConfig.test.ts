@@ -42,6 +42,21 @@ describe("readConfig", () => {
     expect(config).toMatchObject({ poolSize: 10, port: 3000 });
   });
 
+  it.each([
+    { apiDocs: undefined, expected: true },
+    { apiDocs: "", expected: true },
+    { apiDocs: "true", expected: true },
+    { apiDocs: "false", expected: false }
+  ])("serves the API documentation: $expected for API_DOCS '$apiDocs'", ({ apiDocs, expected }) => {
+    expect(read({ ...minimal, API_DOCS: apiDocs }).apiDocs).toBe(expected);
+  });
+
+  it("refuses an API_DOCS that is neither true nor false", () => {
+    expect(problemsOf({ ...minimal, API_DOCS: "maybe" })).toEqual([
+      { message: "must be true or false", setting: "API_DOCS" }
+    ]);
+  });
+
   it("gives the maintenance connection its own login and password file", () => {
     const { maintenance } = read({
       ...minimal,

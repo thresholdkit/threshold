@@ -1,0 +1,44 @@
+{
+  "name": "@thresholdkit/docs",
+  "version": "0.1.0-alpha.13",
+  "private": true,
+  "description": "Describes the API of a Threshold instance as OpenAPI documents.",
+  "keywords": [
+    "entitlements",
+    "openapi",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/docs#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/docs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/gateway": "workspace:*",
+    "@thresholdkit/routes": "workspace:*",
+    "@thresholdkit/server": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*",
+    "hono": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:",
+    "zod-openapi": "catalog:"
+  }
+}

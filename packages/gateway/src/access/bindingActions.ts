@@ -12,24 +12,36 @@ import { reservedPrefix } from "../composition/reservedPrefixes";
 import { EXAMPLE_SUBJECT, subjectSchema } from "../identity/subject";
 import { writeTransaction } from "../shared/writeTransaction";
 import { accessErrors } from "./accessErrors";
+import { emptyAnswerSchema } from "./answerSchemas";
 import { deleteBinding, insertBinding, listBindings, readBoundRole } from "./bindingStore";
 import { writeGrant } from "./writeGrant";
 
 const bindingCommands = createCommands(reservedPrefix.bindings, ["grant", "list", "revoke"]);
 
-const grantInput = z.strictObject({
-  roleId: z.guid(),
-  subject: subjectSchema.meta({
-    description: "Who gets the role: an API key or a user.",
-    examples: [EXAMPLE_SUBJECT]
+const grantInput = z
+  .strictObject({
+    roleId: z.guid().meta({ description: "The role to grant at the scope of the request." }),
+    subject: subjectSchema.meta({
+      description: "Who gets the role: an API key or a user.",
+      examples: [EXAMPLE_SUBJECT]
+    })
   })
-});
-const grantOutput = z.object({ id: z.string() });
+  .meta({ id: "GrantRoleRequest" });
+const grantOutput = z
+  .object({ id: z.string().meta({ description: "The id of the role binding, which removing it takes." }) })
+  .meta({ id: "CreatedRoleBinding" });
 const listInput = z.strictObject({});
-const listedBinding = z.object({ id: z.string(), roleId: z.string(), subject: z.string() });
-const listOutput = z.object({ bindings: z.array(listedBinding) });
-const revokeInput = z.strictObject({ bindingId: z.guid() });
-const revokeOutput = z.object({});
+const listedBinding = z
+  .object({
+    id: z.string().meta({ description: "The id of the role binding." }),
+    roleId: z.string().meta({ description: "The role that is granted." }),
+    subject: z.string().meta({ description: "Who has the role: an API key or a user." })
+  })
+  .meta({ id: "RoleBinding" });
+const listOutput = z.object({ bindings: z.array(listedBinding) }).meta({ id: "RoleBindingList" });
+const revokeInput = z.strictObject({
+  bindingId: z.guid().meta({ description: "The id of the role binding to remove." })
+});
 
 // The scope that a binding is made, listed or removed at is always the target, never anything in the input.
 export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }) =>
@@ -84,7 +96,7 @@ export const defineBindingActions = ({ catalog }: { catalog: PermissionCatalog }
         class: actionClasses.security,
         errors: [ruleErrors.escalation, ruleErrors.forbidden, accessErrors.bindingNotFound],
         input: revokeInput,
-        output: revokeOutput,
+        output: emptyAnswerSchema,
         policy: { permission: accessPermissions.bindingsManage },
         run: async ({ context, input }) => {
           const [target] = context.resolution.chain;

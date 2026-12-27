@@ -102,4 +102,17 @@ describe("serverEnv", () => {
     });
     expect(env).not.toHaveProperty(settingNames.databasePassword);
   });
+
+  it.each([
+    { apiDocs: "", expected: true },
+    { apiDocs: "false", expected: false }
+  ])("serves the API documentation: $expected for API_DOCS '$apiDocs'", ({ apiDocs, expected }) => {
+    const env = check({
+      [settingNames.apiDocs]: apiDocs,
+      [settingNames.databasePassword]: SECRET,
+      [settingNames.databaseUrl]: URL_WITHOUT_PASSWORD
+    });
+
+    expect(env.apiDocs).toBe(expected);
+  });
 });

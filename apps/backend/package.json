@@ -10,6 +10,7 @@
   "dependencies": {
     "@t3-oss/env-core": "catalog:",
     "@thresholdkit/community": "workspace:*",
+    "@thresholdkit/docs": "workspace:*",
     "@thresholdkit/server": "workspace:*",
     "@thresholdkit/settings": "workspace:*"
   },

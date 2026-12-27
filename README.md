@@ -8,7 +8,7 @@ Threshold is being built to decide what each of your customers can use: which fe
 
 ## Status
 
-Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under `@thresholdkit/*`, except `server`, which is not published.
+Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under `@thresholdkit/*`, except `server` and `docs`, which are not published.
 
 What works today:
 
@@ -18,7 +18,7 @@ What works today:
 - A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
 - The Community Edition [sets up its database](apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner.
-- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, and applies migrations as a stream of JSON lines.
+- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, and describes itself in an [OpenAPI document](packages/docs#readme).
 - The Community Edition [starts as a server](#start-the-community-edition) over HTTP, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way.
 
 What does not work yet:
@@ -44,23 +44,25 @@ vp run dev
 
 ## How the packages fit together
 
-An app declares its shape with `gateway`, prepares its database with `setup-kit` and starts with `server`. Each package below uses only packages further down the list.
+An app declares its shape with `gateway`, prepares its database with `setup-kit`, describes its API with `docs` and starts with `server`. Each package below uses only packages further down the list.
 
 1. [`setup`](packages/setup#readme) is the setup command of the Community Edition.
 2. [`setup-kit`](packages/setup-kit#readme) prepares a PostgreSQL database for an app's composition.
 3. [`community`](packages/community#readme) declares the composition of the Community Edition.
-4. [`server`](packages/server#readme) wires one instance, and serves its routes.
-5. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
-6. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
-7. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
-8. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
-9. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
+4. [`docs`](packages/docs#readme) describes the API of a composition.
+5. [`server`](packages/server#readme) wires one instance, and serves its routes.
+6. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
+7. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
+8. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
+9. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
+10. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
 
 ## Packages
 
 | Package                                                                                              | What it is for                                                                              | License       |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
 | [`@thresholdkit/community`](packages/community#readme)                                               | The composition of the Community Edition                                                    | AGPL-3.0-only |
+| [`@thresholdkit/docs`](packages/docs#readme)                                                         | Describes the API of an instance as OpenAPI documents. Not published yet                    | AGPL-3.0-only |
 | [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages                        | MIT           |
 | [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Migration applies, ledger reads and catalog reads for an authorized caller                  | AGPL-3.0-only |
 | [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Declares an app and its routes, checks and runs requests, manages keys, roles and ownership | AGPL-3.0-only |
@@ -100,12 +102,12 @@ Still to come, with no order or date promised:
 
 ## Repository layout
 
-| Path        | Contents                                                                |
-| ----------- | ----------------------------------------------------------------------- |
-| `apps/`     | Apps built from the packages. Never published to npm                    |
-| `packages/` | Libraries under `@thresholdkit/*`, which go to npm except `server`      |
-| `tools/`    | Scripts for code generation, releases and test runs                     |
-| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md) |
+| Path        | Contents                                                                      |
+| ----------- | ----------------------------------------------------------------------------- |
+| `apps/`     | Apps built from the packages. Never published to npm                          |
+| `packages/` | Libraries under `@thresholdkit/*`, which go to npm except `server` and `docs` |
+| `tools/`    | Scripts for code generation, releases and test runs                           |
+| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md)       |
 
 ## Development
 
@@ -129,4 +131,4 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 
 ## License
 
-The server-side packages (`community`, `engine`, `gateway`, `postgres`, `routes`, `server`, `settings`, `setup` and `setup-kit`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+The server-side packages (`community`, `engine`, `gateway`, `postgres`, `routes`, `server`, `settings`, `setup`, `setup-kit` and `docs`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.

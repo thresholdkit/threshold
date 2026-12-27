@@ -21,6 +21,7 @@ type CatalogCommand = UnionOf<typeof catalogCommands>;
 type Operation<Name extends CatalogCommand = CatalogCommand> = RoutedAction & {
   errors: readonly ErrorDefinition[];
   name: Name;
+  summary: string;
 };
 
 type Operations = { [Name in keyof typeof catalogCommands]: Operation<(typeof catalogCommands)[Name]> };
@@ -38,14 +39,16 @@ export const catalogOperations = {
     input: applyRequestSchema,
     name: catalogCommands.apply,
     // The answer is a stream, and this is what one line of it holds.
-    output: applyMessageSchema
+    output: applyMessageSchema,
+    summary: "Applies migrations to the catalog, or checks them in a dry run."
   }),
   ledger: defineCatalogOperation({
     class: commandPolicies[catalogCommands.ledger].class,
     errors: [],
     input: z.strictObject({}),
     name: catalogCommands.ledger,
-    output: ledgerResponseSchema
+    output: ledgerResponseSchema,
+    summary: "Lists the applied migrations, the oldest first."
   }),
   read: defineCatalogOperation({
     class: commandPolicies[catalogCommands.read].class,
@@ -65,7 +68,8 @@ export const catalogOperations = {
         })
     }),
     name: catalogCommands.read,
-    output: catalogResponseSchema
+    output: catalogResponseSchema,
+    summary: "Reads the plans, limits, grants and namespaces of the catalog."
   })
 } satisfies Operations;
 

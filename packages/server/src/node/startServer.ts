@@ -1,6 +1,6 @@
-import type { Composition } from "@thresholdkit/gateway";
-
 import { createSecrets, printProblems, type ServerConfig, settingNames } from "@thresholdkit/settings";
+
+import type { ServedComposition } from "./servedComposition";
 
 import { createApp } from "../http/createApp";
 import { createThreshold } from "../instance/createThreshold";
@@ -19,7 +19,7 @@ export const startServer = async <TenantRef, Kind extends string>({
   output = console,
   signals
 }: {
-  composition: Composition<TenantRef, Kind>;
+  composition: ServedComposition<TenantRef, Kind>;
   // What `createEnv` made of the variables of the environment with `serverEnv`.
   env: ServerConfig;
   output?: Output;
@@ -53,6 +53,10 @@ export const startServer = async <TenantRef, Kind extends string>({
   });
 
   try {
+    if (env.apiDocs && composition.docs) {
+      app.route("/", composition.docs());
+    }
+
     const server = await serveApp({
       app,
       draining,

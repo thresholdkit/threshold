@@ -1,4 +1,3 @@
-import { composition, tenancy } from "@thresholdkit/community";
 import {
   actionClasses,
   defineAction,
@@ -6,6 +5,7 @@ import {
   defineComposition,
   defineModule,
   createRouter,
+  defineTenancy,
   INSTANCE_KIND,
   instanceOnly
 } from "@thresholdkit/gateway";
@@ -15,6 +15,8 @@ import { z } from "zod";
 
 import { withDocs } from "./withDocs";
 
+const tenancy = defineTenancy({ schema: z.null() });
+const composition = defineComposition({ modules: [], structure: instanceOnly, tenancy });
 const pageActions = defineActions({
   actions: {
     list: defineAction({

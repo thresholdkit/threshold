@@ -97,3 +97,68 @@ jobs:
         with:
           name: pnpm-publish-summary
           path: pnpm-publish-summary.json
+
+  image:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ghcr-publish # waits for the user's approval
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/thresholdkit/threshold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.release.tag_name || github.sha }}
+      - id: name
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version package.json)"
+          if [[ "$version" == *-* ]]; then channel=next; else channel=latest; fi
+          {
+            echo "version=$version"
+            echo "channel=$channel"
+            echo "revision=$(git rev-parse HEAD)"
+          } >>"$GITHUB_OUTPUT"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: exists
+        env:
+          VERSION: ${{ steps.name.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Only a missing tag means that the version is not published yet; any other error fails the job.
+          if output="$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)"; then
+            echo "found=true" >>"$GITHUB_OUTPUT"
+          elif grep -qF "$IMAGE:$VERSION: not found" <<<"$output"; then
+            echo "found=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "$output" >&2
+            exit 1
+          fi
+      - if: steps.exists.outputs.found == 'false'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.exists.outputs.found == 'false'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.name.outputs.version }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.name.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.name.outputs.revision }}
+      # Runs also when the version existed, so that a rerun repairs a channel tag that a failed run did not move.
+      - env:
+          VERSION: ${{ steps.name.outputs.version }}
+          CHANNEL: ${{ steps.name.outputs.channel }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create --tag "$IMAGE:$CHANNEL" "$IMAGE:$VERSION"

@@ -10,7 +10,7 @@ It leaves the rest to others:
 - [`server`](https://github.com/thresholdkit/threshold/tree/main/packages/server#readme): the HTTP app, and the start that adds the documentation to it.
 - [`gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): what your app is made of.
 
-**Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
+**Status:** pre-1.0. APIs can change before 1.0.
 
 ## Add the documentation
 

@@ -19,13 +19,13 @@ It leaves the rest to others:
 
 [`startServer`](#listen-and-stop) migrates the database and creates the [first owner](#the-first-owner) before it listens. `createThreshold` does neither.
 
-**Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
+**Status:** pre-1.0. APIs can change before 1.0.
 
 ## Start an instance
 
 Three steps: settings, secrets, instance. The first two are those of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md). `createThreshold` does not prepare the database, so before that it must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner). The [setup](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does both: in this repository, `npx @thresholdkit/setup` after `vp run -r build`.
 
-The package is not published to npm yet, so run the example from a checkout: after that setup, save it as `apps/backend/src/example.ts` and run it from the root with the settings and the owner's key:
+To run the example from a checkout: after that setup, save it as `apps/backend/src/example.ts` and run it from the root with the settings and the owner's key:
 
 ```sh
 cd apps/backend

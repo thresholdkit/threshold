@@ -1,0 +1,78 @@
+# The Community Edition with its PostgreSQL. The README beside this file says how to run it.
+name: threshold
+
+# Compose makes the secrets from these variables, and would start containers with an empty one. This key belongs to no
+# service: it only makes every command refuse a variable that is missing or empty, by its name.
+x-required-passwords:
+  - ${THRESHOLD_POSTGRES_PASSWORD:?set it to a password for the PostgreSQL superuser}
+  - ${THRESHOLD_OWNER_PASSWORD:?set it to a password for the login that owns the tables}
+  - ${THRESHOLD_SERVER_PASSWORD:?set it to a password for the login of the server}
+
+services:
+  postgres:
+    image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [owner_password, postgres_password, server_password]
+    volumes:
+      # PostgreSQL 18 keeps its data in a directory of its version below this one.
+      - database:/var/lib/postgresql
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/threshold.sql:ro
+    healthcheck:
+      # Over TCP, which the server that runs the init script does not listen on.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "threshold"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+  server:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    # A process of its own gets the signals, so that a stop also ends a server that is still preparing the database.
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_NAME: threshold
+      DATABASE_USER: threshold_server
+      DATABASE_PASSWORD_FILE: /run/secrets/server_password
+      DATABASE_MAINTENANCE_USER: threshold_owner
+      DATABASE_MAINTENANCE_PASSWORD_FILE: /run/secrets/owner_password
+      ROOT_KEY_PATH: /var/lib/threshold/owner.key
+    secrets: [owner_password, server_password]
+    volumes:
+      - keys:/var/lib/threshold
+    # A range, such as 3000-3001, gives each replica a port of its own.
+    ports:
+      - "127.0.0.1:${THRESHOLD_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:3000/status/system").then(({ ok }) => process.exit(ok ? 0 : 1))'
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    # A stop takes new requests for 5 more seconds, and then waits for those under way. An apply may take 10 minutes.
+    stop_grace_period: 11m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+# Compose cannot put a secret from a variable into a read-only file system, so neither service has one.
+secrets:
+  owner_password:
+    environment: THRESHOLD_OWNER_PASSWORD
+  postgres_password:
+    environment: THRESHOLD_POSTGRES_PASSWORD
+  server_password:
+    environment: THRESHOLD_SERVER_PASSWORD
+
+volumes:
+  database:
+  keys:

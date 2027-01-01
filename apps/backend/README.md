@@ -2,7 +2,7 @@
 
 The open backend app. It runs the composition of the Community Edition, from [`@thresholdkit/community`](https://github.com/thresholdkit/threshold/blob/main/packages/community/README.md), with its migration tracks. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
 
-This app is private: it is never published to npm. It [starts a server](#develop) over HTTP. The server migrates its database when it starts, and creates the [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-first-owner) when there is none. The [setup](#set-up-the-database) does both too.
+This app is private: it is never published to npm. It [starts a server](#develop) over HTTP, which [runs with Docker](#run-it-with-docker) too. The server migrates its database when it starts, and creates the [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-first-owner) when there is none. The [setup](#set-up-the-database) does both too.
 
 ## What it does
 
@@ -35,12 +35,22 @@ On a database that is [set up](#set-up-the-database), from the root:
 vp run dev
 ```
 
-`vp run dev` builds the packages and runs `src/main.ts` with the variables of the environment and of `.env`; a variable of the environment wins. It prints `Listening on port 3000`, or the port of `PORT`. Then, in another terminal, from the root:
+`vp run dev` builds the packages and runs `src/main.ts` with the variables of the environment and of `.env`; a variable of the environment wins. It prints `Listening on port 3000`, or the port of `PORT`. Then run these in another terminal, from the root.
+
+On Linux and macOS:
 
 ```sh
 curl http://localhost:3000/status
 curl -H "Authorization: Bearer $(cat owner.key)" http://localhost:3000/threshold/v1/roles
 curl http://localhost:3000/threshold/v1/openapi.json
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/status
+Invoke-RestMethod -Headers @{ Authorization = "Bearer $(Get-Content owner.key)" } http://localhost:3000/threshold/v1/roles
+Invoke-RestMethod http://localhost:3000/threshold/v1/openapi.json
 ```
 
 Move the key to a safe place and delete the file. If it is lost or leaks, `npx @thresholdkit/setup recover` [makes a new one](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md#recover-the-owner). The last request gives the [API document of the root API](https://github.com/thresholdkit/threshold/blob/main/packages/docs/README.md#the-documents). Open http://localhost:3000/docs for the [API page](https://github.com/thresholdkit/threshold/blob/main/packages/docs/README.md#the-page), where you can try requests with your key. `API_DOCS=false` turns both off.
@@ -66,6 +76,123 @@ This app states `loginPolicies.warn`: when the login of `DATABASE_URL` is one th
 A variable that is missing or wrong stops the start: each one is printed by its name, never with its value, and the exit code is `1`.
 
 `src/env.ts` checks the variables. It is where the app adds [its own](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#variables-of-the-environment).
+
+### Run it with Docker
+
+[`compose.yaml`](compose.yaml) builds the image of the server from this repository and runs it with its own PostgreSQL. You need Docker with Compose, and neither Node.js nor Vite+. Run the commands from the root of the repository. Where Windows needs other ones, in PowerShell, both are given. All others are the same on Linux, macOS and Windows.
+
+**Make the passwords.** There are three: for the PostgreSQL superuser, for the login that owns the tables and for the login of the server. Compose reads them from the environment and from `apps/backend/.env`, which Git ignores. This writes the file. It does not replace an existing one, to which you add the three variables yourself.
+
+On Linux and macOS:
+
+```sh
+(
+  umask 077
+  set -C
+  for name in POSTGRES OWNER SERVER; do
+    echo "THRESHOLD_${name}_PASSWORD=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  done > apps/backend/.env
+)
+```
+
+On Windows, in PowerShell, where the rights of the directory decide who can read the file:
+
+```powershell
+"POSTGRES", "OWNER", "SERVER" | ForEach-Object {
+  $bytes = New-Object byte[] 32
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  "THRESHOLD_${_}_PASSWORD=" + [BitConverter]::ToString($bytes).Replace("-", "")
+} | Out-File -NoClobber -Encoding ascii apps/backend/.env
+```
+
+A password of your own may hold any character. In that file, put it in single quotes, so that Compose leaves a `$` as it is, write a `'` in it as `\'`, and do not end it with a `\`: Compose prints a part of a line that it cannot read. Every `docker compose` command for this file refuses a password that is missing or empty, and names its variable. `docker compose config` prints the three passwords.
+
+**Start.**
+
+```sh
+docker compose -f apps/backend/compose.yaml up -d --wait
+```
+
+The first start creates the logins and the database. The server then migrates the database, writes the key of the first owner to a volume and listens on `127.0.0.1:3000`. Set `THRESHOLD_PORT` for another port.
+
+**Take the key out** of the volume, into `owner.key`, which Git ignores. This replaces no file, and removes the key from the volume only once it is copied.
+
+On Linux and macOS:
+
+```sh
+test ! -e owner.key &&
+  docker compose -f apps/backend/compose.yaml cp server:/var/lib/threshold/owner.key owner.key &&
+  docker compose -f apps/backend/compose.yaml exec server rm /var/lib/threshold/owner.key
+```
+
+On Windows, in PowerShell:
+
+```powershell
+if (Test-Path owner.key) { "owner.key exists already" } else {
+  docker compose -f apps/backend/compose.yaml cp server:/var/lib/threshold/owner.key owner.key
+  if ($LASTEXITCODE -eq 0) {
+    docker compose -f apps/backend/compose.yaml exec server rm /var/lib/threshold/owner.key
+  }
+}
+```
+
+**Call the API.** The key goes to `curl` through a pipe, because other users of the machine can see its arguments.
+
+On Linux and macOS:
+
+```sh
+curl http://localhost:3000/status
+echo "Authorization: Bearer $(cat owner.key)" | curl -H @- http://localhost:3000/threshold/v1/roles
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/status
+Invoke-RestMethod -Headers @{ Authorization = "Bearer $(Get-Content owner.key)" } http://localhost:3000/threshold/v1/roles
+```
+
+**Keep the key.** Move it to a safe place, such as a password manager, and then delete the file. Do not lose it: the setup's [`recover`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md#recover-the-owner) needs a connection to PostgreSQL, and this file publishes none.
+
+**Upgrade.** Update the repository, then build and start again. The server migrates the database as it starts.
+
+```sh
+docker compose -f apps/backend/compose.yaml up -d --build --wait
+```
+
+**Run a second server.** Give the port as a range, one port for each. From then on, every `up` command of this section needs the same port range and `--scale server=2`, also for an upgrade or a new password. Without them, Compose goes back to one server.
+
+On Linux and macOS:
+
+```sh
+THRESHOLD_PORT=3000-3001 docker compose -f apps/backend/compose.yaml up -d --wait --scale server=2
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$env:THRESHOLD_PORT = "3000-3001"
+docker compose -f apps/backend/compose.yaml up -d --wait --scale server=2
+```
+
+**Stop,** and keep the data. The server first finishes the requests under way, which takes up to 10 minutes during an apply:
+
+```sh
+docker compose -f apps/backend/compose.yaml stop
+```
+
+**Remove everything,** the data and the key volume included. This cannot be undone.
+
+```sh
+docker compose -f apps/backend/compose.yaml down --volumes --rmi local
+```
+
+Keep in mind:
+
+- The connection to PostgreSQL inside the Compose network is not encrypted, and PostgreSQL publishes no port. Do not use this file to reach a database on another host.
+- The server holds the password of the login that owns the tables, which row level security does not restrict. It needs it to [migrate the database and give its own login the rights](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database) at each start.
+- Changing a password variable later does not change the login: the logins are made once, on an empty volume. Change the password in PostgreSQL, such as with `docker compose -f apps/backend/compose.yaml exec postgres psql -U postgres -c '\password threshold_server'`, then the variable, then run `up -d --wait --force-recreate`.
+- If the very first start fails while PostgreSQL creates the logins, remove everything and start again: it does not repeat that step on a volume with data.
 
 ### Run a request
 
@@ -111,6 +238,9 @@ The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#
 
 ```
 apps/backend/
+├── Dockerfile                                    # the image of the server, built from the root of the repository
+├── compose.yaml                                  # the server with its PostgreSQL
+├── postgres-init.sql                             # the logins and the database of that PostgreSQL
 ├── src/
 │   ├── env.ts                                # the variables of the environment, checked
 │   ├── main.ts                               # the entry of the server
@@ -136,7 +266,7 @@ apps/backend/
 
 ## Requirements
 
-- Node.js 26.10 or later, the minimum in the repository's `engines` field.
+- Node.js 26.10 or later, the minimum in the repository's `engines` field. The image has its own Node.js, of the version in `.node-version`.
 
 ## Related packages
 

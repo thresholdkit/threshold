@@ -7,7 +7,7 @@
   "packageRules": [
     {
       "groupName": "vite-plus",
-      "matchPackageNames": ["vite-plus", "vitest", "@voidzero-dev/**"]
+      "matchPackageNames": ["vite-plus", "vitest", "@voidzero-dev/**", "ghcr.io/voidzero-dev/**"]
     },
     {
       "matchPackageNames": ["kysely"],
@@ -21,6 +21,13 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["postgres"],
       "enabled": false
+    },
+    {
+      "description": "The Compose file keeps its major version: a new one cannot read the data of the one before.",
+      "matchManagers": ["docker-compose"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "enabled": true
     }
   ]
 }

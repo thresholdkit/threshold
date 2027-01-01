@@ -345,7 +345,7 @@ describe("createApply", () => {
     expect(guard.recheck).not.toHaveBeenCalled();
   });
 
-  it("times out with sessionTimeout even when the recheck never settles", async () => {
+  it("times out with session_timeout even when the recheck never settles", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
     const { apply, guard, storage } = setUp({ recheck: () => NEVER });
@@ -358,7 +358,7 @@ describe("createApply", () => {
 
     expect(failure).toBeNull();
     expect(received.at(-1)).toStrictEqual({
-      code: "sessionTimeout",
+      code: "session_timeout",
       detail: "The migration took too long",
       type: "error"
     });
@@ -382,7 +382,7 @@ describe("createApply", () => {
     expect(received.at(-1)).toMatchObject({ type: "done" });
   });
 
-  it("maps a cancelled statement to sessionTimeout", async () => {
+  it("maps a cancelled statement to session_timeout", async () => {
     const { apply, storage } = setUp({
       overrides: {
         readLedger: async () => {
@@ -394,7 +394,7 @@ describe("createApply", () => {
     const { failure, received } = await collect(apply({ call: realCall({ file: first }) }));
 
     expect(failure).toBeNull();
-    expect(received).toStrictEqual([{ code: "sessionTimeout", detail: "The migration took too long", type: "error" }]);
+    expect(received).toStrictEqual([{ code: "session_timeout", detail: "The migration took too long", type: "error" }]);
     expect(storage.rollbackCount()).toBe(1);
   });
 
@@ -426,7 +426,7 @@ describe("createApply", () => {
     expect(storage.commitCount()).toBe(0);
   });
 
-  it("an unexpected error answers internalError, then throws the original", async () => {
+  it("an unexpected error answers internal_error, then throws the original", async () => {
     const original = new Error(SECRET_DETAIL);
     const { apply, storage } = setUp({
       overrides: {
@@ -440,13 +440,13 @@ describe("createApply", () => {
 
     expect(failure).toBe(original);
     expect(received).toStrictEqual([
-      { code: "internalError", detail: "The migration failed unexpectedly", type: "error" }
+      { code: "internal_error", detail: "The migration failed unexpectedly", type: "error" }
     ]);
     expect(JSON.stringify(received)).not.toContain(SECRET_DETAIL);
     expect(storage.rollbackCount()).toBe(1);
   });
 
-  it("answers internalError and throws the original when the commit fails", async () => {
+  it("answers internal_error and throws the original when the commit fails", async () => {
     const original = new Error(SECRET_DETAIL);
     const { apply } = setUp({
       beforeCommitSettles: async () => {
@@ -458,7 +458,7 @@ describe("createApply", () => {
 
     expect(failure).toBe(original);
     expect(received.map(({ type }) => type)).toStrictEqual(["ready", "result", "result", "error"]);
-    expect(received.at(-1)).toMatchObject({ code: "internalError", detail: "The migration failed unexpectedly" });
+    expect(received.at(-1)).toMatchObject({ code: "internal_error", detail: "The migration failed unexpectedly" });
   });
 
   it("ends as always with a listener that rejects", async () => {
@@ -473,7 +473,7 @@ describe("createApply", () => {
     const { failure, received } = await collect(apply({ call: realCall({ file: first }), onFailure }));
 
     expect(failure).toBe(original);
-    expect(received.at(-1)).toMatchObject({ code: "internalError", type: "error" });
+    expect(received.at(-1)).toMatchObject({ code: "internal_error", type: "error" });
     expect(onFailure).toHaveBeenCalledExactlyOnceWith(original);
   });
 
@@ -553,7 +553,7 @@ describe("createApply", () => {
     const refused = await collect(apply({ call: realCall({ file: first }) }));
 
     expect(refused.received).toStrictEqual([
-      { code: "inProgress", detail: "Too many migrations are running on this instance; retry", type: "error" }
+      { code: "in_progress", detail: "Too many migrations are running on this instance; retry", type: "error" }
     ]);
 
     release.resolve(true);

@@ -5,14 +5,21 @@ import { z } from "zod";
 
 import { actionClasses } from "../composition/actionClasses";
 import { defineAction } from "../composition/defineAction";
-import { defineErrors, defineSystemErrors } from "./defineErrors";
+import { defineErrors, defineSystemErrors, type ErrorDefinition } from "./defineErrors";
 
 const gone = { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." } as const;
+const goneInCamelCase = { code: "pageGone", status: failureStatuses.gone, summary: "The page was removed." } as const;
 
 // @ts-expect-error "all" lists the errors
 defineErrors({ all: gone });
 // @ts-expect-error "all" lists the errors
 defineSystemErrors({ all: gone });
+// @ts-expect-error a code that a client sees is snake_case, so "pageGone" is refused
+defineErrors({ goneInCamelCase });
+// @ts-expect-error a code that a client sees is snake_case, so "pageGone" is refused
+defineSystemErrors({ goneInCamelCase });
+// @ts-expect-error a code that a client sees is snake_case, so "pageGone" is refused
+export const camelDefinition: ErrorDefinition = goneInCamelCase;
 
 export const read = defineAction({
   class: actionClasses.read,

@@ -137,8 +137,13 @@ export const setupByAsking = async ({
       parts: plan.parts,
       report,
       writeSettings: async () => {
-        await writeSecretFile({ content: toContent(settings), path: settingsFile });
-        report(`Wrote the settings to ${settingsFile}`);
+        const written = await writeSecretFile({ content: toContent(settings), path: settingsFile });
+
+        if (written.ok) {
+          report(`Wrote the settings to ${settingsFile}`);
+        }
+
+        return written;
       }
     });
 

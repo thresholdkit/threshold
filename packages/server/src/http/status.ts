@@ -3,6 +3,7 @@ import type { Hono } from "hono";
 import { successStatuses, systemStatuses } from "@thresholdkit/routes";
 import { MS_PER_SECOND, type Nullable, type UnionOf } from "@thresholdkit/utilities";
 
+import type { PingResult } from "../instance/createPing";
 import type { AppEnv } from "./answers";
 
 /** What `/status` says of a system. `not_configured` is for an optional one that was not set up. */
@@ -20,17 +21,15 @@ const CACHE_MS = MS_PER_SECOND;
 
 // Whether the database answers. All requests share one query, also when it does not return: no other one is sent until
 // it has.
-export const createDatabaseCheck = (ping: () => Promise<void>) => {
+export const createDatabaseCheck = (ping: () => Promise<PingResult>) => {
   let query: Nullable<Promise<SystemState>> = null;
   let last: Nullable<{ answer: Promise<SystemState>; until: number }> = null;
 
   const send = async () => {
     try {
-      await ping();
+      const answered = await ping();
 
-      return systemStates.up;
-    } catch {
-      return systemStates.down;
+      return answered.ok ? systemStates.up : systemStates.down;
     } finally {
       query = null;
     }

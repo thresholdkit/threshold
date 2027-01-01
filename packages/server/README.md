@@ -88,7 +88,7 @@ await threshold.close();
 
 `createThreshold` makes the pool, the engine, the storage and the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request). The composition's tenancy is the one it uses.
 
-- It returns the Door's `act`, `apply` and `run`, `close`, `ping`, and the `composition`. `ping` resolves when the database answers. It runs on a connection of its own, so it does not wait for the requests.
+- It returns the Door's `act`, `apply` and `run`, `close`, `ping`, and the `composition`. `ping` returns `ok()` when the database answers, and `nook()` with the error as `cause` when it does not, or when the instance is closed. It runs on a connection of its own, so it does not wait for the requests.
 - It serves with the `DATABASE_URL` connection. Give it a [login that does not own the tables](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables).
 - No connection is opened until a call needs one.
 - The password is read when a connection is opened. A password that changed in the database and in its file is in use with the next connection. Until the file holds it, a new connection fails with `28P01`; no restart is needed after.

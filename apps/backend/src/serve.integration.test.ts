@@ -213,8 +213,8 @@ describe("the connection that asks the database", () => {
     await served.threshold.ping();
     served.proxy.stallOpen();
 
-    await expect(served.threshold.ping()).rejects.toThrow();
-    await expect(served.threshold.ping()).resolves.toBeUndefined();
+    await expect(served.threshold.ping()).resolves.toMatchObject({ ok: false });
+    await expect(served.threshold.ping()).resolves.toStrictEqual({ ok: true });
   });
 
   itWithServer(
@@ -222,7 +222,7 @@ describe("the connection that asks the database", () => {
     async ({ served }) => {
       await served.threshold.ping();
       served.proxy.stall();
-      const hanging = expect(served.threshold.ping()).rejects.toThrow();
+      const hanging = expect(served.threshold.ping()).resolves.toMatchObject({ ok: false });
       await vi.waitFor(() => expect(served.proxy.holding()).toBe(true));
 
       await served.threshold.close();

@@ -5,7 +5,7 @@ import { type Config, type Secrets, settingNames } from "@thresholdkit/settings"
 import { MS_PER_SECOND, toSafeListener } from "@thresholdkit/utilities";
 import { Kysely, PostgresDialect } from "kysely";
 
-import { createPing } from "./createPing";
+import { createPing, type PingResult } from "./createPing";
 
 const CONNECTION_TIMEOUT_SECONDS = 5;
 const IDLE_TIMEOUT_SECONDS = 10;
@@ -15,9 +15,9 @@ const MAX_LIFETIME_SECONDS = 1800;
 export type Threshold = Door & {
   // Ends every connection, after the work that holds one. Calling it again does nothing more.
   close: () => Promise<void>;
-  // Resolves when the database answers a query. It has a connection of its own, so it does not wait for the pool that
-  // serves requests.
-  ping: () => Promise<void>;
+  // `ok()` when the database answers a query, or `nook()` with why it did not. It has a connection of its own, so it does
+  // not wait for the pool that serves requests.
+  ping: () => Promise<PingResult>;
   // What an app serves: the composition that the instance was made of.
   composition: Pick<Composition<unknown, string>, "router">;
 };

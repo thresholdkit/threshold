@@ -29,9 +29,22 @@ export const createMissing = async ({
   db: MaintenanceDb;
   parts: MissingParts;
   report: (line: string) => void;
-  writeSettings: () => Promise<void>;
+  writeSettings: () => Promise<SuccessOutput | FailureOutput<{ cause: unknown }>>;
 }): Promise<Creation> => {
   const undo: { drop: () => Promise<unknown>; what: string }[] = [];
+  const undoCreated = async (cause: unknown) => {
+    const leftBehind: string[] = [];
+
+    for (const { drop, what } of undo) {
+      try {
+        await drop();
+      } catch {
+        leftBehind.push(what);
+      }
+    }
+
+    return nook({ cause, leftBehind });
+  };
 
   try {
     for (const { exists, name, password } of unique([owner, server])) {
@@ -64,20 +77,10 @@ export const createMissing = async ({
       report(`Created the database ${database.name}.`);
     }
 
-    await writeSettings();
+    const written = await writeSettings();
 
-    return ok();
+    return written.ok ? ok() : await undoCreated(written.cause);
   } catch (error) {
-    const leftBehind: string[] = [];
-
-    for (const { drop, what } of undo) {
-      try {
-        await drop();
-      } catch {
-        leftBehind.push(what);
-      }
-    }
-
-    return nook({ cause: error, leftBehind });
+    return undoCreated(error);
   }
 };

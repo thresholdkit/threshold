@@ -17,9 +17,11 @@ import { INSTANCE_KIND } from "../structure/defineStructure";
 import { accessErrors } from "./accessErrors";
 import { findKeyId, insertKey, readKeyId } from "./keyStore";
 
-// Writes the new key to where the operator reads it. It must not log it, and it must end: other first starts wait while it
-// runs, and no timeout applies by default.
-export type DeliverRootKey = (plaintext: string) => Promise<void>;
+// Writes the new key to where the operator reads it. It returns `nook()` when it could not. It must not log the key, and
+// it must end: other first starts wait while it runs, and no timeout applies by default.
+export type DeliverRootKey<Failure extends FailureOutput = FailureOutput> = (
+  plaintext: string
+) => Promise<SuccessOutput | Failure>;
 
 // What a successful `bootstrapOwner` did.
 export const bootstrapOutcomes = {
@@ -27,7 +29,11 @@ export const bootstrapOutcomes = {
   minted: "minted",
   seeded: "seeded"
 } as const;
-const errorCodes = { rootKeyOutputMissing: "root_key_output_missing", seedKeyInactive: "seed_key_inactive" } as const;
+const errorCodes = {
+  rootKeyNotDelivered: "root_key_not_delivered",
+  rootKeyOutputMissing: "root_key_output_missing",
+  seedKeyInactive: "seed_key_inactive"
+} as const;
 // Another call made the owner first. A failure, so that what this one wrote is rolled back.
 const lost = "owner_exists" as const;
 
@@ -35,15 +41,20 @@ const ROOT_KEY_NAME = "root";
 const SEED_KEY_NAME = "seed";
 
 type CreatedOutcome = typeof bootstrapOutcomes.minted | typeof bootstrapOutcomes.seeded;
-type BootstrapOutput =
+type RefusalCode = Exclude<UnionOf<typeof errorCodes>, typeof errorCodes.rootKeyNotDelivered>;
+// The failure of `deliver` is kept apart, so that none of its codes can be taken for one of the gateway.
+type NotDelivered<Failure> = FailureOutput<{ code: typeof errorCodes.rootKeyNotDelivered; failure: Failure }>;
+type BootstrapOutput<Failure> =
   | SuccessOutput<{ outcome: CreatedOutcome }>
   | SuccessOutput<{ outcome: typeof bootstrapOutcomes.alreadyBootstrapped; seedKeyIgnored: boolean }>
-  | FailureOutput<{ code: UnionOf<typeof errorCodes> }>;
-type WriteOutput =
+  | FailureOutput<{ code: RefusalCode }>
+  | NotDelivered<Failure>;
+type WriteOutput<Failure> =
   | SuccessOutput<{ outcome: CreatedOutcome }>
   | SuccessOutput<{ outcome: typeof bootstrapOutcomes.alreadyBootstrapped }>
-  | FailureOutput<{ code: UnionOf<typeof errorCodes> }>
-  | FailureOutput<{ code: typeof lost }>;
+  | FailureOutput<{ code: RefusalCode }>
+  | FailureOutput<{ code: typeof lost }>
+  | NotDelivered<Failure>;
 
 // The table holds one row, so of all the calls that get here one inserts it. An insert beside one that is under way
 // waits for it to commit or roll back.
@@ -94,7 +105,13 @@ const seedOwner = async ({ seedKeyHash, tx }: { seedKeyHash: Buffer; tx: Transac
 };
 
 // The new row is this transaction's own, so it is live and nothing else can change it before the commit.
-const mintOwner = async ({ deliver, tx }: { deliver: DeliverRootKey; tx: Transaction<unknown> }) => {
+const mintOwner = async <Failure extends FailureOutput>({
+  deliver,
+  tx
+}: {
+  deliver: DeliverRootKey<Failure>;
+  tx: Transaction<unknown>;
+}) => {
   const { keyHash, lastFour, plaintext } = createKey();
   const inserted = await insertKey({ expiresAt: null, keyHash, lastFour, name: ROOT_KEY_NAME, tx });
 
@@ -108,9 +125,11 @@ const mintOwner = async ({ deliver, tx }: { deliver: DeliverRootKey; tx: Transac
   }
 
   // Only the call that owns the instance delivers, and before the commit: a delivery that fails leaves nothing behind.
-  await deliver(plaintext);
+  const delivered = await deliver(plaintext);
 
-  return ok({ outcome: bootstrapOutcomes.minted });
+  return delivered.ok
+    ? ok({ outcome: bootstrapOutcomes.minted })
+    : nook({ code: errorCodes.rootKeyNotDelivered, failure: delivered });
 };
 
 // Whether the seed key has no effect: no key has its hash, or the owner is another key. A key that is revoked or
@@ -146,18 +165,19 @@ const answerAlreadyBootstrapped = async ({ db, seedKeyHash }: { db: Kysely<unkno
   ok({ outcome: bootstrapOutcomes.alreadyBootstrapped, seedKeyIgnored: await isSeedKeyIgnored({ db, seedKeyHash }) });
 
 // Makes the instance's first owner: the seed key when its hash is given, or else a new key, whose plaintext `deliver`
-// receives once. Safe to run on every start and by several processes at once. A `deliver` that throws is thrown on.
+// receives once. Safe to run on every start and by several processes at once. A failure of `deliver` is returned as
+// `failure`; one that throws is a bug, which is thrown on. Either way nothing is stored.
 // `db` logs in as the owner of the tables; Postgres refuses any login that their policies apply to.
-export const bootstrapOwner = async ({
+export const bootstrapOwner = async <Failure extends FailureOutput = never>({
   db,
   deliver,
   seedKeyHash
 }: {
   db: MaintenanceDb;
-  deliver: Nullable<DeliverRootKey>;
+  deliver: Nullable<DeliverRootKey<Failure>>;
   seedKeyHash: Nullable<Buffer>;
-}): Promise<BootstrapOutput> => {
-  const written = await writeTransaction<WriteOutput>({
+}): Promise<BootstrapOutput<Failure>> => {
+  const written = await writeTransaction<WriteOutput<Failure>>({
     db,
     run: async (tx) => {
       await turnRowSecurityOff({ tx });

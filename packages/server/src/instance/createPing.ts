@@ -1,5 +1,13 @@
 import { createPool, type PoolConnection, type PoolPassword } from "@thresholdkit/postgres";
-import { MS_PER_SECOND, type Nullable, toSafeListener } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  MS_PER_SECOND,
+  nook,
+  type Nullable,
+  ok,
+  type SuccessOutput,
+  toSafeListener
+} from "@thresholdkit/utilities";
 import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from "kysely";
 
 const CONNECTION_TIMEOUT_SECONDS = 5;
@@ -19,6 +27,8 @@ const { sql: PING_SQL } = new Kysely<unknown>({
 })
   .selectNoFrom((eb) => eb.lit(1).as("one"))
   .compile();
+
+export type PingResult = SuccessOutput | FailureOutput<{ cause: unknown }>;
 
 // Asks whether the database answers, on one connection of its own: a busy request pool is not a lost database.
 export const createPing = ({
@@ -52,33 +62,41 @@ export const createPing = ({
       drop?.();
       await pool.end();
     },
-    ping: async () => {
-      const client = await pool.connect();
-      let released = false;
-      const release = ({ destroy }: { destroy: boolean }) => {
-        if (!released) {
-          released = true;
-          client.release(destroy);
-        }
-      };
-      const abandon = () => release({ destroy: true });
-
-      // It may have been closed while this connected.
-      if (closing) {
-        abandon();
-        throw new Error("The instance is closed");
-      }
-
-      const timer = setTimeout(abandon, QUERY_TIMEOUT_SECONDS * MS_PER_SECOND);
-      drop = abandon;
-
+    ping: async (): Promise<PingResult> => {
+      // A lost or slow database is an expected failure: the driver throws it, here and nowhere else.
       try {
-        await client.query(PING_SQL);
-        release({ destroy: false });
-      } finally {
-        clearTimeout(timer);
-        abandon();
-        drop = null;
+        const client = await pool.connect();
+        let released = false;
+        const release = ({ destroy }: { destroy: boolean }) => {
+          if (!released) {
+            released = true;
+            client.release(destroy);
+          }
+        };
+        const abandon = () => release({ destroy: true });
+
+        // It may have been closed while this connected.
+        if (closing) {
+          abandon();
+
+          return nook({ cause: new Error("The instance is closed") });
+        }
+
+        const timer = setTimeout(abandon, QUERY_TIMEOUT_SECONDS * MS_PER_SECOND);
+        drop = abandon;
+
+        try {
+          await client.query(PING_SQL);
+          release({ destroy: false });
+
+          return ok();
+        } finally {
+          clearTimeout(timer);
+          abandon();
+          drop = null;
+        }
+      } catch (error) {
+        return nook({ cause: error });
       }
     }
   };

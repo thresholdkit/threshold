@@ -1,4 +1,6 @@
 // Who works where, decided from bindings and roles as the database holds them: the scope ids read back have to match\n// the ids in a resolved chain.
+import type { Kysely } from "kysely";
+
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
@@ -95,31 +97,42 @@ const itWithGate = createItWithServer(async ({ database: { db } }) => {
 const askAt = (scopeId: string) => ({ operation, target: `workspace:${scopeId}` });
 const listAt = (scopeId: string) => ({ operation: openOperation, target: `workspace:${scopeId}` });
 
+type Case = { asked: ReturnType<typeof askAt | typeof listAt>; rule: string; who: Holder };
+
+const gateOn = (db: Kysely<unknown>) => {
+  const composition = { modules: [pages], structure: workspaces };
+
+  return defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
+};
+
 describe("defineGate against Postgres", () => {
-  itWithGate.for<{ allowed: boolean; asked: ReturnType<typeof askAt | typeof listAt>; rule: string; who: Holder }>([
-    { allowed: true, asked: askAt(BOUND_ID), rule: "lets a member work in its workspace", who: "member" },
-    { allowed: false, asked: askAt(SIBLING_ID), rule: "keeps a member out of a sibling workspace", who: "member" },
-    { allowed: true, asked: listAt(BOUND_ID), rule: "lets a member list in its workspace", who: "member" },
-    { allowed: false, asked: listAt(BOUND_ID), rule: "lets no stranger list in a workspace", who: "stranger" },
+  itWithGate.for<Case>([
+    { asked: askAt(BOUND_ID), rule: "lets a member work in its workspace", who: "member" },
+    { asked: listAt(BOUND_ID), rule: "lets a member list in its workspace", who: "member" },
+    { asked: askAt(SIBLING_ID), rule: "lets a viewer of the instance into any workspace", who: "viewer" }
+  ])("$rule", async ({ asked, who }, { prepared, server: { db } }) => {
+    const { plaintext, subject } = prepared[who];
+
+    expect(await gateOn(db)({ ...asked, action: "pages.read", credential: plaintext, now: new Date() })).toMatchObject({
+      ok: true,
+      principal: subject
+    });
+  });
+
+  itWithGate.for<Case>([
+    { asked: askAt(SIBLING_ID), rule: "keeps a member out of a sibling workspace", who: "member" },
+    { asked: listAt(BOUND_ID), rule: "lets no stranger list in a workspace", who: "stranger" },
     {
-      allowed: true,
-      asked: askAt(SIBLING_ID),
-      rule: "lets a viewer of the instance into any workspace",
-      who: "viewer"
-    },
-    {
-      allowed: false,
       asked: askAt(BOUND_ID),
       rule: "gives nothing for a sibling's own role, even bound in the workspace",
       who: "outsider"
     }
-  ])("$rule", async ({ allowed, asked, who }, { prepared, server: { db } }) => {
-    const composition = { modules: [pages], structure: workspaces };
-    const gate = defineGate({ authorizer: defineComposedAuthorizer({ composition, db }), composition, db });
-    const { plaintext, subject } = prepared[who];
+  ])("$rule", async ({ asked, who }, { prepared, server: { db } }) => {
+    const { plaintext } = prepared[who];
 
-    const passed = await gate({ ...asked, action: "pages.read", credential: plaintext, now: new Date() });
-
-    expect(passed).toMatchObject(allowed ? { ok: true, principal: subject } : { code: "forbidden", ok: false });
+    expect(await gateOn(db)({ ...asked, action: "pages.read", credential: plaintext, now: new Date() })).toMatchObject({
+      code: "forbidden",
+      ok: false
+    });
   });
 });

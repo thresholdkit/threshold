@@ -822,7 +822,7 @@ const created = await writeTransaction({
 
 ### Create the first owner
 
-`bootstrapOwner` makes the instance's first owner. Call it at startup, after `prepareStorage`, on a connection of the [login that owns the tables](#protect-the-gateway-tables). Postgres refuses the server's login with `42501`, before anything is written or delivered:
+`bootstrapOwner` makes the instance's first owner. [`startServer`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-first-owner) and the setup call it for you. To call it yourself, call it at startup, after `prepareStorage`, on a connection of the [login that owns the tables](#protect-the-gateway-tables). Postgres refuses the server's login with `42501`, before anything is written or delivered:
 
 ```ts
 const result = await bootstrapOwner({
@@ -865,6 +865,8 @@ Any number of processes may call it at once: one makes the owner, and the others
 
 Once there is an owner, `seedKeyHash` is ignored: changing it does not move the ownership. `already_bootstrapped` also returns `seedKeyIgnored`. It is `true` when you pass a `seedKeyHash` whose key does not own the instance, because another key owns it or no key has that hash. It is `false` when you pass no `seedKeyHash`, or when its key owns the instance, even if that key is now revoked or expired.
 
+`readInstanceOwner({ db, seedKeyHash })` only reads: `{ hasOwner: false }`, or `{ hasOwner: true, seedKeyIgnored }`. It also works with the server's login.
+
 ### Recover ownership
 
 `recoverOwner` is the way back in when the instance owner's key is lost, unusable or has leaked. It asks for no caller: whoever holds the [login that owns the tables](#protect-the-gateway-tables) is the authority. That login must also reach the tables of your owner stores, and no row level security may apply to it there. With the server's login, Postgres refuses with `42501` and nothing changes. Call it on an instance whose tables are up to date, with the servers running or stopped:
@@ -896,7 +898,7 @@ Postgres may abort a recovery with a deadlock error (`40P01`) when it meets othe
 
 `gatewayTrack` turns on row level security for the tables of the `gateway` schema. Each query of the gateway names the rows that it works with, and Postgres shows it no others, so a query that forgets a condition cannot reach the rows of another caller or scope. A query that names no row of a table fails.
 
-Row level security does not apply to the owner of a table, to a superuser or to a login with `BYPASSRLS`. **A server that connects with such a login is not protected, and nothing warns about it.** Use two logins:
+Row level security does not apply to the owner of a table, to a superuser or to a login with `BYPASSRLS`. **A server that connects with such a login is not protected.** [`startServer`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-login-that-serves) warns about such a login or refuses to start, as your app states; `createThreshold` does not check it. Use two logins:
 
 - **The owner of the tables** migrates with `prepareStorage`, and runs `bootstrapOwner` and `recoverOwner`.
 - **The server's login** serves requests: `defineDoor`, its actions and `createScopeRoles`.
@@ -1088,7 +1090,7 @@ The load-time messages are below.
 
 ## Integration tests
 
-The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL, the last two with a login that does not own the tables. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container.
+The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL, the last two with a login that does not own the tables. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 and 18 containers.
 
 `callerReader.benchmark.ts` times the caller lookup among 100 and among 100,000 keys: run `vp run test:benchmark`.
 

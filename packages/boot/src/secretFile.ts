@@ -1,5 +1,6 @@
-import { lstat, open, unlink } from "node:fs/promises";
-import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { link, lstat, open, unlink } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 const OWNER_ONLY = 0o600;
 
@@ -14,24 +15,41 @@ export const isTaken = async (path: string) => {
   }
 };
 
-// Never replaces a file, and leaves none behind when it fails. On disk before it returns, the directory entry too.
+const syncDirectory = async (path: string) => {
+  // Windows has no such call: it refuses to sync a directory.
+  if (process.platform === "win32") {
+    return;
+  }
+
+  const directory = await open(path);
+
+  try {
+    await directory.sync();
+  } finally {
+    await directory.close();
+  }
+};
+
+// Never replaces a file. The content is written to a `.tmp` file beside `path` and then linked to it, which fails when the
+// path is taken, so nobody reads a part of it. On disk before it returns, the directory entry too. When it fails it
+// takes its files away again; one that cannot be removed stays, with the content in it.
 export const writeSecretFile = async ({ content, path }: { content: string; path: string }) => {
-  const file = await open(path, "wx", OWNER_ONLY);
+  const temporary = join(dirname(path), `.${randomUUID()}.tmp`);
+  const file = await open(temporary, "wx", OWNER_ONLY);
+  // Only a file that this call linked may be taken away again.
+  let isLinked = false;
 
   try {
     await file.writeFile(content);
     await file.sync();
-    const directory = await open(dirname(path));
-
-    try {
-      await directory.sync();
-    } finally {
-      await directory.close();
-    }
-  } catch (error) {
-    await unlink(path);
-    throw error;
-  } finally {
     await file.close();
+    await link(temporary, path);
+    isLinked = true;
+    await unlink(temporary);
+    await syncDirectory(dirname(path));
+  } catch (error) {
+    // A clean-up that fails too must not take the place of the first error.
+    await Promise.allSettled([file.close(), unlink(temporary), ...(isLinked ? [unlink(path)] : [])]);
+    throw error;
   }
 };

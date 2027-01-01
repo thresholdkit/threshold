@@ -138,6 +138,22 @@ For a test user that is `NOINHERIT` and not a superuser, the cleanup takes back 
 
 If a test fails and the cleanup fails too, the test's error is the one you get, and the cleanup's is a Node.js warning.
 
+### A seed key
+
+`createSeedKey()` gives `{ key, hash }`: a key as an operator of a Threshold instance makes one, and the SHA-256 of it in hex, for the `SEED_KEY_HASH` of a test.
+
+### Locks and commits
+
+For a test of what happens at once. Each takes the schema and table by name.
+
+- `holdTable({ db, schema, table })` returns a transaction that keeps others from writing the table, until `rollback().execute()`.
+- `countLockWaiters({ db, lockType })` is the number of locks of that `pg_locks` type, such as `relation` or `advisory`, that are waited for in the database. Poll it until every participant waits.
+- `holdCommits({ db, lockKey, name, schema, table })` makes a commit that inserted into the table wait for the advisory lock of `lockKey`.
+- `refuseCommits({ db, name, schema, table })` makes such a commit fail.
+- `dropCommitTrigger({ db, name, schema, table })` removes the trigger of either. `name` names the trigger and its function in `public`.
+
+`schemaExists({ db, schema })` says whether the database has the schema. `revokeRows({ role, schema })` is a query that takes every right on the schema's tables from the role: run it with `.execute(db)`.
+
 ## Exports
 
 | Export                                                            | What it does                                                                                                                 |

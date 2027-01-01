@@ -1,6 +1,6 @@
 # @thresholdkit/boot
 
-The steps that prepare a Threshold instance on a PostgreSQL database. `prepareDatabase` migrates the tracks of a composition and gives the server's login its rights. `runBootChecks` runs the boot checks of its modules. `createFirstOwner` creates the first owner and writes its key to a file. `isTaken`, `writeSecretFile` and `hasOwner` are the checks and the file writes around them. `createDb` and `probe` open the connection of the login that owns the tables and ask whether it answers, and `describeCause` says what an error was without its message, which can hold values of the settings.
+The steps that prepare a Threshold instance on a PostgreSQL database. `prepareDatabase` migrates the tracks of a composition and gives the server's login its rights. `runBootChecks` runs the boot checks of its modules. `checkRuntimeLogin` says why row level security does not hold a login. `createFirstOwner` creates the first owner when there is none, as the policy of the app allows. `isTaken`, `writeSecretFile` and `hasOwner` are the checks and the file writes around them. `createDb` and `probe` open the connection of the login that owns the tables and ask whether it answers, and `describeCause` says what an error was without its message, which can hold values of the settings.
 
 It asks nothing and reads no settings. `prepareDatabase` takes a `report` function, which gets one line for each step done, and the caller decides where the lines go and what to refuse. The terminal setup is [`setup-kit`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md), and [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) runs the steps when it starts.
 
@@ -11,7 +11,7 @@ It asks nothing and reads no settings. `prepareDatabase` takes a `report` functi
 `db` logs in as the owner of the tables. Pass the server's login as `serverLogin`, or `undefined` when the server logs in as the owner.
 
 ```ts
-import { createFirstOwner, prepareDatabase } from "@thresholdkit/boot";
+import { bootCommands, createFirstOwner, ownerPolicies, prepareDatabase } from "@thresholdkit/boot";
 import { reconcileModes } from "@thresholdkit/postgres";
 
 const prepared = await prepareDatabase({
@@ -23,7 +23,13 @@ const prepared = await prepareDatabase({
 });
 
 if (prepared.ok) {
-  await createFirstOwner({ db, keyFile: "owner.key" });
+  await createFirstOwner({
+    command: bootCommands.setup,
+    db,
+    keyFile: "owner.key",
+    ownerPolicy: ownerPolicies.onStart,
+    seedKeyHash: null
+  });
 }
 ```
 
@@ -33,7 +39,15 @@ The grant waits for any other grant on the same database, so servers can start a
 
 `runBootChecks({ modules, now })` runs each module's `bootCheck`, in module order. It returns `{ ok: true, warnings }`, each warning with its module, which `describeBootWarning` makes a line of, or `{ ok: false, code, module, warnings }` at the first refusal, with the warnings of the modules before it.
 
-`createFirstOwner` returns `{ ok: true, outcome }`, where `outcome` is `minted` when it created the owner and `null` when the answer failed. It returns `{ ok: false, cause, code: "key_not_written" }` when the key file cannot be written. It reports nothing.
+`checkRuntimeLogin({ db, tracks })` takes a connection of the login to check and gives its `loginFindings`, none when row level security holds it: a superuser, which is then the only finding, `BYPASSRLS`, a table of `tracks` or of the migration ledger that it owns itself or through a role, and a superuser or `BYPASSRLS` role that it may switch to. `describeLoginFinding` says what a finding means, and `loginPolicies` names what a start may do about one, `warn` or `refuse`. It reports nothing.
+
+`createFirstOwner` makes the key of `seedKeyHash` the owner, or else a new key that it writes to `keyFile`. `ownerPolicy` is `ownerPolicies.onStart` or `ownerPolicies.setupOnly`, and `command` says what runs it: with `setupOnly` a start creates nothing, and the setup takes a seed key only. It returns `{ ok: true, outcome }`, where `outcome` is `minted`, `seeded` or `already_bootstrapped`, the last with `seedKeyIgnored`. A refusal is `{ ok: false, code }`, one of `bootRefusals`, and makes no owner, no key and no key file, while a file in the way stays as it was: `key_file_in_the_way`, `key_not_written` with its `cause`, `login_not_owner`, `not_bootstrapped`, `root_key_output_missing`, `seed_key_inactive` and `seed_key_required`. The one exception is a commit that fails after the key was written: it is not a refusal, it throws, and leaves the file, so the next start refuses with `key_file_in_the_way`. It reports nothing.
+
+`describeOwnerRefusal` says what a refusal means, and `checkOwnerKey` tells before anything changes that no key could be made for the first owner.
+
+With an owner, any login will do. Without one, `db` logs in as the owner of the tables.
+
+`writeSecretFile` writes a file beside its path and links it there, readable by its user only; on Windows the rights of the directory decide. It replaces nothing and shows no part of the content, so the file system must support hard links. When it fails it removes its files again. If that fails too, a `.tmp` file with the content stays beside the path. For the first owner that key was never valid, so delete the file.
 
 ## Tests
 
@@ -42,7 +56,7 @@ The steps are tested through the integration tests of [`setup-kit`](https://gith
 ## Related packages
 
 - [`setup-kit`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md) runs these steps for the setup command, with the checks and the messages of a terminal.
-- [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) runs these steps at start, except the first owner.
+- [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) runs these steps at start.
 - [`gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) declares the composition and creates the first owner.
 - [`postgres`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md) runs the migrations of each track.
 

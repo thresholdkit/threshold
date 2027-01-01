@@ -15,7 +15,9 @@ import {
   instanceSchemas
 } from "./instanceSettings";
 import { connectionProblems, type InvalidValue, mergeConnections } from "./mergeConnections";
+import { readSeedKeyLocation } from "./seedKeyHash";
 import { type SettingName, settingNames } from "./settingNames";
+import { withSource } from "./withSource";
 
 // The setting that gave a value, and the place of its source among the sources.
 export type Origin = { setting: SettingName; source: number };
@@ -29,10 +31,6 @@ export type ConnectionOrigins = {
   passwords: { database: Origin; maintenance: Origin };
 };
 
-// A text about a value, with the name of the source that gave it, when the source has one.
-export const withSource = ({ sourceName, text }: { sourceName: string | undefined; text: string }) =>
-  sourceName === undefined ? text : `${text} (from ${sourceName})`;
-
 export type DatabaseConfig = { connection: PoolConnection; password: SecretLocation };
 
 export type Config = {
@@ -41,11 +39,17 @@ export type Config = {
   // Whether a start migrates the database, or only checks it.
   autoMigrate: boolean;
   database: DatabaseConfig;
+  // The settings that gave the server's connection, for a problem with it.
+  databaseSettings: readonly SettingName[];
   maintenance: DatabaseConfig;
   // The settings that gave the maintenance connection, for a problem with it.
   maintenanceSettings: readonly SettingName[];
   poolSize: number;
   port: number;
+  // Where a start writes the key that it makes for the first owner.
+  rootKeyPath?: string;
+  // Where the hash of the key is that the first owner is made from.
+  seedKeyHash?: SecretLocation;
 };
 
 export type ConfigProblem = { message: string; setting: string };
@@ -114,6 +118,7 @@ export const readConfig = (
   const read = sources.map(readSource);
   const restOf = <Name extends keyof typeof instanceSchemas>({ name, until }: { name: Name; until?: number }) =>
     read.slice(0, until).find(({ rest }) => rest.values[name] !== undefined)?.rest.values[name];
+  const seed = readSeedKeyLocation(sources, { sourceNames });
   const problems = [
     ...connectionProblems(read),
     ...read.flatMap(({ rest }, source) =>
@@ -125,12 +130,15 @@ export const readConfig = (
     )
   ];
 
-  if (problems.length > 0) {
+  if (problems.length > 0 || !seed.ok) {
     return nook({
-      problems: problems.map(({ message, setting, source }) => ({
-        message: withSource({ sourceName: sourceNames[source], text: message }),
-        setting
-      }))
+      problems: [
+        ...problems.map(({ message, setting, source }) => ({
+          message: withSource({ sourceName: sourceNames[source], text: message }),
+          setting
+        })),
+        ...(seed.ok ? [] : seed.problems)
+      ]
     });
   }
 
@@ -147,10 +155,13 @@ export const readConfig = (
       apiDocs: restOf({ name: settingNames.apiDocs }) ?? DEFAULT_API_DOCS,
       autoMigrate: restOf({ name: settingNames.autoMigrate }) ?? DEFAULT_AUTO_MIGRATE,
       database: database.config,
+      databaseSettings: unique(database.origins.map(({ setting }) => setting)),
       maintenance: maintenance.config,
       maintenanceSettings: unique(maintenance.origins.map(({ setting }) => setting)),
       poolSize: restOf({ name: settingNames.databasePoolSize }) ?? DEFAULT_POOL_SIZE,
-      port: restOf({ name: settingNames.port }) ?? DEFAULT_PORT
+      port: restOf({ name: settingNames.port }) ?? DEFAULT_PORT,
+      rootKeyPath: restOf({ name: settingNames.rootKeyPath }),
+      seedKeyHash: seed.location
     },
     origins: {
       database: database.origins,

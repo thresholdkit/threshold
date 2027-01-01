@@ -6,6 +6,7 @@ import { settingNames } from "./settingNames";
 
 const SECRET = "not-to-be-printed";
 const URL_WITHOUT_PASSWORD = "postgres://app@localhost/db";
+const SEED_KEY_HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 // A record of its own, since `createEnv` removes the empty variables from what it is given.
 const check = (variables: Record<string, string>) => createEnv({ ...serverEnv, runtimeEnv: { ...variables } });
@@ -78,6 +79,23 @@ describe("serverEnv", () => {
         [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost/db`
       },
       what: "a wrong AUTO_MIGRATE"
+    },
+    {
+      named: "SEED_KEY_HASH",
+      variables: {
+        [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost/db`,
+        [settingNames.seedKeyHash]: SECRET
+      },
+      what: "a wrong hash of a seed key"
+    },
+    {
+      named: "SEED_KEY_HASH",
+      variables: {
+        [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost/db`,
+        [settingNames.seedKeyHash]: SEED_KEY_HASH,
+        [settingNames.seedKeyHashFile]: SECRET
+      },
+      what: "a hash of a seed key given twice"
     },
     {
       named: settingNames.databaseMaintenanceUrl,

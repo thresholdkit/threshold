@@ -25,5 +25,6 @@ export const instanceSchemas = {
     message: `must be a whole number of at least ${MIN_POOL_SIZE}`,
     min: MIN_POOL_SIZE
   }),
-  [settingNames.port]: portSchema
+  [settingNames.port]: portSchema,
+  [settingNames.rootKeyPath]: z.string()
 } as const;

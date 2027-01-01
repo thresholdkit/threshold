@@ -1,13 +1,13 @@
 import type { MaintenanceDb } from "@thresholdkit/postgres";
 
-import { createDb, probe, hasOwner, isTaken } from "@thresholdkit/boot";
-import { type FailureOutput, nook, ok, type SuccessOutput } from "@thresholdkit/utilities";
+import { checkOwnerKey, createDb, probe, hasOwner, type OwnerPolicy, loginExists } from "@thresholdkit/boot";
+import { type FailureOutput, type Nullable, nook, ok, type SuccessOutput } from "@thresholdkit/utilities";
 import { randomBytes } from "node:crypto";
 
 import type { Login, MissingParts } from "./createMissing";
 import type { ServerAddress } from "./serverSettings";
 
-import { databaseExists, loginExists, readLoginRights } from "./roleCatalog";
+import { databaseExists, readLoginRights } from "./roleCatalog";
 import { type SetupProblem, setupRefusals } from "./setupProblems";
 import { type Administrator, loginKinds, type SetupPrompts } from "./setupPrompts";
 
@@ -68,28 +68,22 @@ const askLogin = async ({
   }
 };
 
-// Whether the key of the first owner can go to `keyFile`. A file there is fine once the instance has an owner.
-const isKeyFileInTheWay = async ({
+// Whether the instance that the setup is about to prepare is known to have an owner.
+const hasOwnerAlready = async ({
   address,
-  keyFile,
   parts: { database, owner }
 }: {
   address: ServerAddress;
-  keyFile: string;
   parts: Pick<MissingParts, "database" | "owner">;
 }) => {
-  if (!(await isTaken(keyFile))) {
-    return false;
-  }
-
   if (!database.exists || !owner.exists) {
-    return true;
+    return false;
   }
 
   const db = connectAs({ ...address, database: database.name, password: owner.password, user: owner.name });
 
   try {
-    return !(await hasOwner(db));
+    return await hasOwner(db);
   } finally {
     await db.destroy();
   }
@@ -101,14 +95,18 @@ export const askPlan = async ({
   administrator: user,
   db,
   keyFile,
-  prompts
+  ownerPolicy,
+  prompts,
+  seedKeyHash
 }: {
   address: ServerAddress;
   // The login of the administrator.
   administrator: string;
   db: MaintenanceDb;
   keyFile: string;
+  ownerPolicy: OwnerPolicy;
   prompts: SetupPrompts;
+  seedKeyHash: Nullable<Buffer>;
 }): Promise<Refusable<{ parts: MissingParts }>> => {
   const name = await prompts.databaseName();
   const ownerName = await prompts.loginName(loginKinds.owner);
@@ -144,8 +142,15 @@ export const askPlan = async ({
     server: server.login
   };
 
-  if (await isKeyFileInTheWay({ address: { encrypted, host, port }, keyFile, parts })) {
-    return refuse({ code: setupRefusals.keyFileInTheWay, keyFile });
+  const refusal = await checkOwnerKey({
+    hasOwner: () => hasOwnerAlready({ address: { encrypted, host, port }, parts }),
+    keyFile,
+    ownerPolicy,
+    seedKeyHash
+  });
+
+  if (refusal !== null) {
+    return refuse(refusal === setupRefusals.keyFileInTheWay ? { code: refusal, keyFile } : { code: refusal });
   }
 
   return ok({ parts });

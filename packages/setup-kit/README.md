@@ -13,7 +13,7 @@ A composition of your own gets its command from a bin of a few lines. Add the ki
 ```ts
 #!/usr/bin/env node
 import { defineComposition, defineTenancy, instanceOnly } from "@thresholdkit/gateway";
-import { runSetupCommand } from "@thresholdkit/setup-kit";
+import { ownerPolicies, runSetupCommand } from "@thresholdkit/setup-kit";
 import { z } from "zod";
 
 await runSetupCommand({
@@ -22,7 +22,8 @@ await runSetupCommand({
     structure: instanceOnly,
     tenancy: defineTenancy({ schema: z.null() })
   }),
-  name: "your-setup"
+  name: "your-setup",
+  ownerPolicy: ownerPolicies.onStart
 });
 ```
 
@@ -36,7 +37,13 @@ On a terminal and without arguments, when no setting says where the database is,
 - the name of the database, `threshold` unless you give another,
 - the two [logins](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables) and their passwords: the one that owns the tables, `threshold_owner`, and the one that the server uses, `threshold_server`. Leave the password of a new login empty to have one generated. For a login that exists, give its password; the setup never changes such a login. With statement logging on, PostgreSQL writes the password of a login that the setup creates to its log. With one name for both, row level security does not protect the server.
 
-It shows what it is about to do and waits for your yes. Then it creates the logins and the database that are missing, writes the [settings](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings) to `.env`, migrates, gives the server's login its rights and writes the key of the first owner to `owner.key`. It prints no password and no key. Both files are readable only by you. It replaces neither, so keep both out of version control.
+It shows what it is about to do and waits for your yes. Then it creates the logins and the database that are missing, writes the [settings](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings) to `.env`, migrates, gives the server's login its rights and [creates the first owner](#the-first-owner). It prints no password and no key. Both files are readable only by you. It replaces neither, so keep both out of version control.
+
+## The first owner
+
+`ownerPolicy` is the one that your [server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-first-owner) states, and has no default. With `ownerPolicies.onStart` the setup writes a new key to `owner.key`, unless `SEED_KEY_HASH` or `SEED_KEY_HASH_FILE` gives the [hash of your own key](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#make-a-seed-key): then that key is the owner, and no file is written. With `ownerPolicies.setupOnly` the setup takes a seed key only: without one it is refused with `seed_key_required` before anything changes, and it never makes a key. On an instance that has an owner it goes on with either policy, and warns about a seed key that is not the owner's.
+
+## Running it again
 
 Run it again after an upgrade: it finds the settings in `.env`, asks nothing, migrates and gives the rights anew.
 
@@ -46,7 +53,7 @@ The server's login gets the right to read and write the tables of every [track](
 
 ## Without a terminal, or with your own settings
 
-With arguments, when `DATABASE_URL`, `DATABASE_MAINTENANCE_URL` or `DATABASE_HOST` is set, or when there is no terminal, the setup asks for nothing. The arguments, the environment and the file are [merged](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#how-sources-merge), in [this order](#arguments). Before it connects, it says where it connects and which setting gave the password. That line, and every message about the connection, names where each setting came from, such as `DATABASE_URL (from the environment)`. On a terminal, values that could go unnoticed are shown first, and nothing changes until you say yes: those that the environment gives and the file does not, and, beside arguments, those of `.env`. A file that `--env-file` names is not asked about. The server's and the maintenance connection name the same database: two names at one host and port are refused before anything changes, and only behind another host or port, such as a connection pooler, may they differ. The setup creates no login and no database: it migrates, gives the login of `DATABASE_URL` its rights and creates the first owner, and it names what is missing. A container runs it this way. With two logins that exist and own nothing else, in this repository:
+With arguments, when `DATABASE_URL`, `DATABASE_MAINTENANCE_URL` or `DATABASE_HOST` is set, or when there is no terminal, the setup asks for nothing. The arguments, the environment and the file are [merged](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#how-sources-merge), in [this order](#arguments). Before it connects, it says where it connects and which setting gave the password. That line, and every message about the connection, names where each setting came from, such as `DATABASE_URL (from the environment)`. On a terminal, values that could go unnoticed are shown first, and nothing changes until you say yes: those that the environment gives and the file does not, and, beside arguments, those of `.env`. A `SEED_KEY_HASH` or `SEED_KEY_HASH_FILE` is one of these values too: it is named with its source, never with the hash. A file that `--env-file` names is not asked about. The server's and the maintenance connection name the same database: two names at one host and port are refused before anything changes, and only behind another host or port, such as a connection pooler, may they differ. The setup creates no login and no database: it migrates, gives the login of `DATABASE_URL` its rights and creates the first owner, and it names what is missing. A container runs it this way. With two logins that exist and own nothing else, in this repository:
 
 ```sh
 export DATABASE_URL=postgres://threshold_server@localhost:5432/threshold DATABASE_PASSWORD=...
@@ -56,7 +63,7 @@ npx @thresholdkit/setup
 
 ## Arguments
 
-Every setting of a connection is an argument too, `DATABASE_URL` as `--database-url`, written `--name=value` or `--name value`. `--env-file` names a file of settings that takes the place of `.env`; it must exist. `--help`, or `-h`, lists them all. An argument that the command does not have, a value without its name and a name without a value are refused.
+Every setting of a connection is an argument too, and `SEED_KEY_HASH` and `SEED_KEY_HASH_FILE` are, `DATABASE_URL` as `--database-url`, written `--name=value` or `--name value`. `--env-file` names a file of settings that takes the place of `.env`; it must exist. `--help`, or `-h`, lists them all. An argument that the command does not have, a value without its name and a name without a value are refused.
 
 A value comes from the first that gives it:
 
@@ -68,7 +75,7 @@ A value comes from the first that gives it:
 
 So a variable left over in a shell does not beat the file that you name.
 
-A value `{env:NAME}` is the variable `NAME` of the file or the environment, in the order above, whatever it is called. A password is taken only that way, or from a file with `--database-password-file`, also a password inside a URL: the command line is visible to others.
+A value `{env:NAME}` is the variable `NAME` of the file or the environment, in the order above, whatever it is called. A password is taken only that way, or from a file with `--database-password-file`, also a password inside a URL: the command line is visible to others. The same holds for the hash of a seed key, `--seed-key-hash={env:NAME}` or `--seed-key-hash-file`.
 
 ```sh
 npx @thresholdkit/setup --env-file=.env.staging --database-name=threshold_staging
@@ -82,13 +89,21 @@ bash and zsh pass `{env:NAME}` on as it is. In PowerShell, quote the argument: `
 
 ## From your own code
 
-`setupInstance` is the part that asks nothing and creates no login, for a script or a test that has a database already. It migrates, gives the server's login its rights, runs the `bootCheck` of each module and creates the first owner. A warning goes to `report`. A check that refuses stops it before there is an owner, after the warnings of the modules before it:
+`setupInstance` is the part that asks nothing and creates no login, for a script or a test that has a database already. It migrates, gives the server's login its rights, runs the `bootCheck` of each module and creates the [first owner](#the-first-owner). A warning goes to `report`. A check that refuses stops it before there is an owner, after the warnings of the modules before it:
 
 ```ts
-const result = await setupInstance({ composition, db, keyFile, report, serverLogin });
+const result = await setupInstance({
+  composition,
+  db,
+  keyFile,
+  ownerPolicy: ownerPolicies.onStart,
+  report,
+  seedKeyHash: null,
+  serverLogin
+});
 ```
 
-`db` is a Kysely instance that logs in as the owner of the tables, `keyFile` the path for the first owner's key, `report` takes one line for each thing done, and `serverLogin` is the name of the server's login, or `undefined` when the server logs in as the owner. It returns `{ ok: true }`, or `{ ok: false, problem }`. It asks nothing on a terminal.
+`db` is a Kysely instance that logs in as the owner of the tables, `keyFile` the path for a new key of the first owner, `seedKeyHash` the bytes of the hash of your own key or `null`, `report` takes one line for each thing done, and `serverLogin` is the name of the server's login, or `undefined` when the server logs in as the owner. It returns `{ ok: true }`, or `{ ok: false, problem }`. It asks nothing on a terminal.
 
 ## Tests
 

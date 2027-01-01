@@ -13,6 +13,36 @@ const IMPORT = `import type { Nullable } from "@thresholdkit/utilities";`;
 ruleTester.run("prefer-nullable", preferNullable, {
   invalid: [
     {
+      code: `${IMPORT}\ntype First<T> = T extends [(infer U extends string) | number | null] ? U : never;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\ntype First<T> = T extends [Nullable<(infer U extends string) | number>] ? U : never;`
+    },
+    {
+      code: `${IMPORT}\nlet nothing: null | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `${IMPORT}\ntype Box<Nullable> = { name: string | null; other: Nullable };`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `${IMPORT}\nfunction read() { type Nullable = string; let name: string | null; }`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `import type { UnionOf as Nullable } from "@thresholdkit/utilities";\nlet name: string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `import type { Nullable } from "./nullable";\nlet name: string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
       code: `${IMPORT}\nlet value: (() => number) | string | null;`,
       errors: [{ messageId: "useNullable" }],
       output: `${IMPORT}\nlet value: Nullable<(() => number) | string>;`

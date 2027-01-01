@@ -89,9 +89,10 @@ Move it to a safe place, such as a password manager, and then delete the file. D
 
 ## Upgrade
 
-Set the new `THRESHOLD_VERSION` if you use one, then pull and start again. The server migrates the database as it starts.
+Update the repository first, because the Compose file comes from it. Set the new `THRESHOLD_VERSION` if you use one, then pull the image and start again. The server migrates the database as it starts.
 
 ```sh
+git pull
 docker compose -f apps/backend/compose.yaml pull server
 docker compose -f apps/backend/compose.yaml up -d --wait
 ```

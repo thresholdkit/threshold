@@ -242,7 +242,7 @@ describe("a start with AUTO_MIGRATE off", () => {
 
     expect(server).toBeUndefined();
     expect(process.exitCode).toBe(1);
-    expect(output()).toContain(`${settingNames.autoMigrate}: is off`);
+    expect(output()).toContain("AUTO_MIGRATE: is off");
     expect(output()).toContain("migrations_pending");
     expect(await isMigrated(database.db)).toBe(false);
   });
@@ -415,7 +415,7 @@ describe("a maintenance connection that cannot be used", () => {
 
     expect(server).toBeUndefined();
     expect(output()).toContain(
-      `${settingNames.databaseMaintenanceUrl}, ${settingNames.databaseMaintenancePassword}: cannot connect: nothing answers`
+      "DATABASE_MAINTENANCE_URL, DATABASE_MAINTENANCE_PASSWORD: cannot connect: nothing answers"
     );
   });
 
@@ -432,9 +432,7 @@ describe("a maintenance connection that cannot be used", () => {
       });
 
       expect(server).toBeUndefined();
-      expect(output().split("\n")).toStrictEqual([
-        expect.stringMatching(new RegExp(`^${settingNames.databaseMaintenancePasswordFile}: `, "u"))
-      ]);
+      expect(output().split("\n")).toStrictEqual([expect.stringMatching(/^DATABASE_MAINTENANCE_PASSWORD_FILE: /u)]);
       expect(await isMigrated(database.db)).toBe(false);
     }
   );
@@ -485,7 +483,7 @@ describe("a server with only a login that does not own the tables", () => {
 
     expect(server).toBeUndefined();
     expect(process.exitCode).toBe(1);
-    expect(output()).toContain(`${settingNames.databaseMaintenanceUrl}: the login may not migrate the database`);
+    expect(output()).toContain("DATABASE_MAINTENANCE_URL: the login may not migrate the database");
     expect(output()).not.toContain(serverLogin.password);
     expect(await isMigrated(database.db)).toBe(false);
   });
@@ -498,7 +496,7 @@ describe("a server with only a login that does not own the tables", () => {
       const { output, server } = await start({ app: upgraded, variables: variablesOf({ server: serverLogin }) });
 
       expect(server).toBeUndefined();
-      expect(output()).toContain(`${settingNames.databaseMaintenanceUrl}: the login may not migrate the database`);
+      expect(output()).toContain("DATABASE_MAINTENANCE_URL: the login may not migrate the database");
       expect(await isMigrated(database.db, LIBRARY_SCHEMA)).toBe(false);
     },
     TWO_STOPS_MS
@@ -540,7 +538,7 @@ describe("a maintenance connection to another database at the same address", () 
       expect(server).toBeUndefined();
       expect(process.exitCode).toBe(1);
       expect(output()).toContain(
-        `${settingNames.databaseMaintenanceUrl}: names two databases at one host and port: ` +
+        "DATABASE_MAINTENANCE_URL: names two databases at one host and port: " +
           `${database.connection.database} for the server and ${other.connection.database} for the maintenance.`
       );
       expect(await isMigrated(database.db)).toBe(false);
@@ -557,9 +555,7 @@ describe("a database that does not answer", () => {
 
     expect(started.server).toBeUndefined();
     expect(process.exitCode).toBe(1);
-    expect(started.output()).toContain(
-      `${settingNames.databaseUrl}, ${settingNames.databasePassword}: cannot connect: nothing answers`
-    );
+    expect(started.output()).toContain("DATABASE_URL, DATABASE_PASSWORD: cannot connect: nothing answers");
     expect(started.output()).not.toContain(SECRET);
   });
 });

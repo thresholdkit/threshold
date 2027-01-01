@@ -382,6 +382,8 @@ Every request first looks up the caller. When `db` uses a pool from `createPool`
 import { type Door, actionErrors } from "@thresholdkit/gateway";
 import { nook, ok } from "@thresholdkit/utilities";
 
+import { pageActions } from "./pages";
+
 declare const door: Door;
 declare const apiKey: string;
 declare const body: string;

@@ -538,7 +538,7 @@ describe("defineDoor", () => {
       scope: { id: elsewhereId, kind: "workspace" }
     };
     const { contexts, door, ownerOf } = createFixture({ boundRoles: [member, elsewhere] });
-    const full = { isOwner: false, permissions: new Set(member.permissions) };
+    const full = { isOwner: false, permissions: new Set(["pages:read", "catalog:read", "catalog:migrate"]) };
 
     await door.act(act);
     const [context] = contexts;

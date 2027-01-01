@@ -38,7 +38,7 @@ describe("createScopeRoles against Postgres", () => {
       await server.transaction().execute((tx) => createScopeRoles({ roles, scope, tx }));
 
       expect(await readOwned()).toStrictEqual([
-        { name: "auditor", ownerScopeKind: "workspace", permission: accessPermissions.catalogRead }
+        { name: "auditor", ownerScopeKind: "workspace", permission: "catalog:read" }
       ]);
 
       // Neither a role without permissions nor no role at all is an error.

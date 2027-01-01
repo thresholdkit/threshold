@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 // Starts of a server on a database of the test's own, with a directory for the key of its first owner.
 import { type LoginPolicy, loginPolicies, type OwnerPolicy, ownerPolicies } from "@thresholdkit/boot";
 import {
@@ -64,7 +66,7 @@ export type Start = <TenantRef, Kind extends string>(call: {
 
 type GatewayTables = {
   instance_owner: { subject: string };
-  keys: { expires_at: string | null; key_hash: Buffer; name: string; revoked_at: string | null };
+  keys: { expires_at: Nullable<string>; key_hash: Buffer; name: string; revoked_at: Nullable<string> };
 };
 
 export const gatewayOf = (db: Kysely<unknown>) => db.withTables<GatewayTables>().withSchema(GATEWAY_SCHEMA);

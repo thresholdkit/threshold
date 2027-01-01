@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import type { LedgerEntry } from "./applyStore";
@@ -14,7 +16,7 @@ const ledger = [
 ] as const satisfies LedgerEntry[];
 
 const check = (
-  overrides: Partial<Parameters<typeof checkBegin>[0]["file"]> & { expectedHeadVersion?: number | null }
+  overrides: Partial<Parameters<typeof checkBegin>[0]["file"]> & { expectedHeadVersion?: Nullable<number> }
 ) => {
   const { expectedHeadVersion = 2, ...file } = overrides;
 

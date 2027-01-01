@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 // Only a server shows that Postgres accepts this DDL, what the constraints then refuse, that the seeded names are the
 // ones the code declares, and that down reverses it without losing rows.
 import {
@@ -315,7 +317,7 @@ describe("gatewayTrack against Postgres", () => {
     async ({ database: { db } }) => {
       const viewer = await roleIdOf({ db, kind: "instance", name: "viewer" });
       const editor = await roleIdOf({ db, kind: "workspace", name: "editor" });
-      const bind = (binding: { role_id: string; scope_id: string | null; scope_kind: string }) =>
+      const bind = (binding: { role_id: string; scope_id: Nullable<string>; scope_kind: string }) =>
         refusedBy(
           gatewayTables(db)
             .insertInto("role_bindings")
@@ -408,7 +410,7 @@ describe("gatewayTrack against Postgres", () => {
     "refuses a key hash that is not 32 bytes and a last_four that is not four characters",
     async ({ database: { db } }) => {
       const keyHash = Buffer.alloc(KEY_HASH_BYTES);
-      const insert = (key: { key_hash: Buffer; last_four: string | null }) =>
+      const insert = (key: { key_hash: Buffer; last_four: Nullable<string> }) =>
         refusedBy(
           gatewayTables(db)
             .insertInto("keys")
@@ -550,7 +552,7 @@ describe("gatewayTrack against Postgres", () => {
     "holds a role name once in each scope, and once among the roles without an owner",
     async ({ database: { db } }) => {
       await gatewayTables(db).insertInto("scope_kinds").values({ name: "board" }).execute();
-      const add = (owner: { owner_scope_id: string; owner_scope_kind: string } | null) =>
+      const add = (owner: Nullable<{ owner_scope_id: string; owner_scope_kind: string }>) =>
         refusedBy(
           gatewayTables(db)
             .insertInto("roles")

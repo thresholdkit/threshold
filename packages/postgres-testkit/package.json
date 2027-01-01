@@ -42,6 +42,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@thresholdkit/utilities": "workspace:*",
     "@types/pg": "catalog:",
     "vitest": "catalog:"
   },

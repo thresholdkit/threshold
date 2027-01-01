@@ -1,9 +1,11 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 import { type TestDatabase } from "./databaseHandle";
 import { lockTableInShareMode } from "./expressions/lockTable";
 
 type LockCatalog = {
   pg_database: { datname: string; oid: number };
-  pg_locks: { database: number | null; granted: boolean; locktype: string };
+  pg_locks: { database: Nullable<number>; granted: boolean; locktype: string };
 };
 
 // A transaction that keeps others from writing the table, until it is rolled back.

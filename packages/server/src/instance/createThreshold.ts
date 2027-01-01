@@ -2,7 +2,7 @@ import { ENGINE_SCHEMA, defineEngine } from "@thresholdkit/engine";
 import { type Composition, type Door, defineDoor } from "@thresholdkit/gateway";
 import { createPool, createTenantStorage, instanceGate } from "@thresholdkit/postgres";
 import { type Config, type Secrets, settingNames } from "@thresholdkit/settings";
-import { MS_PER_SECOND, toSafeListener } from "@thresholdkit/utilities";
+import { MS_PER_SECOND, type Nullable, toSafeListener } from "@thresholdkit/utilities";
 import { Kysely, PostgresDialect } from "kysely";
 
 import { createPing, type PingResult } from "./createPing";
@@ -58,7 +58,7 @@ export const createThreshold = <TenantRef, Kind extends string>({
   const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
   const door = defineDoor({ composition, db, engine, issue });
   const probe = createPing({ connection, onPoolError, password });
-  let closed: Promise<unknown> | null = null;
+  let closed: Nullable<Promise<unknown>> = null;
 
   return {
     ...door,

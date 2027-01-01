@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 // These start an instance from settings and secrets, with a login that does not own the tables, as a server does.
 import { type EngineDB, ENGINE_SCHEMA, catalogCommands, engineTrack } from "@thresholdkit/engine";
 import {
@@ -39,7 +41,7 @@ const migration = {
   ]
 };
 
-type ActivityTable = { pid: number; usename: string; wait_event_type: string | null };
+type ActivityTable = { pid: number; usename: string; wait_event_type: Nullable<string> };
 
 // The connections that the server's login holds, as PostgreSQL sees them.
 const activityOf = ({ db, user }: { db: TestDatabase["db"]; user: string }) =>

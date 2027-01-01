@@ -578,6 +578,175 @@ describe("createApply", () => {
   });
 });
 
+type Arrange = (controller: AbortController) => Parameters<typeof setUp>[0];
+
+const applied = ({ name, checksum = CHECKSUM }: { name: string; checksum?: string }) => ({
+  catalogVersion: 1,
+  checksum,
+  name
+});
+
+describe("createApply settles its transaction", () => {
+  it("commits a success once", async () => {
+    const { apply, storage } = setUp();
+
+    await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(storage.commitCount()).toBe(1);
+    expect(storage.rollbackCount()).toBe(0);
+  });
+
+  it.each<{ arrange: Arrange; call?: Authorized<ApplyCommand, TestTenantRef>; code: string; refusal: string }>([
+    {
+      arrange: () => ({ overrides: { tryInstanceGate: async () => false } }),
+      code: "in_progress",
+      refusal: "a running restore"
+    },
+    {
+      arrange: () => ({ overrides: { tryCatalogLock: async () => false } }),
+      code: "in_progress",
+      refusal: "a held catalog lock"
+    },
+    {
+      arrange: () => ({ atStart: async () => false }),
+      code: "unauthorized",
+      refusal: "a caller refused before the start"
+    },
+    {
+      arrange: () => ({ recheck: async () => false }),
+      code: "unauthorized",
+      refusal: "a caller refused before the commit"
+    },
+    {
+      arrange: () => ({ ledger: [applied({ name: "001-first" })] }),
+      code: "already_applied",
+      refusal: "an applied migration"
+    },
+    {
+      arrange: () => ({ ledger: [applied({ checksum: "b".repeat(CHECKSUM_LENGTH), name: "001-first" })] }),
+      code: "checksum_mismatch",
+      refusal: "a changed migration"
+    },
+    {
+      arrange: () => ({ ledger: [applied({ name: "000-other" })] }),
+      code: "head_mismatch",
+      refusal: "another head"
+    },
+    {
+      arrange: () => ({ ledger: [applied({ name: "900-later" })] }),
+      call: realCall({ expectedHeadVersion: 1, file: first }),
+      code: "out_of_order",
+      refusal: "a migration out of order"
+    },
+    {
+      arrange: () => ({}),
+      call: dryCall({ files: [first, first] }),
+      code: "already_applied",
+      refusal: "a dry run's second file"
+    }
+  ])("rolls back once for $refusal", async ({ arrange, call = realCall({ file: first }), code }) => {
+    const { apply, storage } = setUp(arrange(new AbortController()));
+
+    const { failure, received } = await collect(apply({ call }));
+
+    expect(failure).toBeNull();
+    expect(received.at(-1)).toMatchObject({ code, type: "error" });
+    expect(storage.commitCount()).toBe(0);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it.each<{ arrange: Arrange; moment: string; sent: string[] }>([
+    {
+      arrange: (controller) => ({
+        overrides: {
+          tryCatalogLock: async () => {
+            controller.abort();
+
+            return true;
+          }
+        }
+      }),
+      moment: "with the catalog lock",
+      sent: []
+    },
+    {
+      arrange: (controller) => ({
+        atStart: async () => {
+          controller.abort();
+
+          return true;
+        }
+      }),
+      moment: "with the first permission check",
+      sent: []
+    },
+    {
+      arrange: (controller) => ({
+        atStart: async () => {
+          controller.abort();
+
+          return false;
+        }
+      }),
+      moment: "together with a refusal",
+      sent: []
+    },
+    {
+      arrange: (controller) => ({
+        overrides: {
+          openVersion: async () => {
+            controller.abort();
+          }
+        }
+      }),
+      moment: "after the version was written",
+      sent: []
+    }
+  ])("rolls back once and sends no error for a stop $moment", async ({ arrange, sent }) => {
+    const controller = new AbortController();
+    const { apply, storage } = setUp(arrange(controller));
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }), signal: controller.signal }));
+
+    expect(failure).toBeNull();
+    expect(received.map(({ type }) => type)).toStrictEqual(sent);
+    expect(storage.commitCount()).toBe(0);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it.each<{ arrange: Arrange; call?: Authorized<ApplyCommand, TestTenantRef>; outcome: string }>([
+    { arrange: () => ({ recheck: async () => false }), outcome: "a refusal" },
+    {
+      arrange: (controller) => ({
+        recheck: async () => {
+          controller.abort();
+
+          return true;
+        }
+      }),
+      outcome: "a stop"
+    },
+    { arrange: () => ({}), call: dryCall({ files: [first] }), outcome: "a dry run" }
+  ])(
+    "answers internal_error when the rollback of $outcome fails",
+    async ({ arrange, call = realCall({ file: first }) }) => {
+      const lost = new Error(SECRET_DETAIL);
+      const controller = new AbortController();
+      const { apply } = setUp({
+        ...arrange(controller),
+        beforeRollbackSettles: async () => Promise.reject(lost)
+      });
+
+      const { failure, received } = await collect(apply({ call, signal: controller.signal }));
+
+      expect(failure).toBe(lost);
+      expect(received.filter(({ type }) => type === "error")).toStrictEqual([
+        { code: "internal_error", detail: "The migration failed unexpectedly", type: "error" }
+      ]);
+    }
+  );
+});
+
 type Scenario = {
   name: string;
   overridesFor?: (a: { index: number }) => Partial<ApplyStore>;

@@ -3,6 +3,7 @@ import { Kysely, PostgresDialect } from "kysely";
 
 import { type RuntimePool } from "../connections/pools";
 import { advisoryLockModes, tryTransactionLock } from "../locks/advisoryLocks";
+import { commitWhenOk } from "../transactions/commitWhenOk";
 import { setConstraints } from "./expressions/setConstraints";
 import { type TenantBinding, bindLocks } from "./storageHooks";
 
@@ -21,32 +22,40 @@ export const createTenantStorage = <TenantRef>({
 
   return {
     tenantScoped: async ({ accessMode, isolation = tenantIsolationLevels.readCommitted, tenant, timeoutMs, work }) => {
-      const builder = db.transaction().setIsolationLevel(isolation);
+      const isolated = db.transaction().setIsolationLevel(isolation);
+      const builder = accessMode === undefined ? isolated : isolated.setAccessMode(accessMode);
 
-      return (accessMode === undefined ? builder : builder.setAccessMode(accessMode)).execute(async (tx) => {
-        if (timeoutMs !== undefined) {
-          await tx
-            .selectNoFrom((eb) =>
-              eb
-                .fn<string>("set_config", [eb.val(STATEMENT_TIMEOUT_SETTING), eb.val(String(timeoutMs)), eb.val(true)])
-                .as("timeout")
-            )
-            .execute();
+      return commitWhenOk({
+        builder,
+        work: async (tx) => {
+          if (timeoutMs !== undefined) {
+            await tx
+              .selectNoFrom((eb) =>
+                eb
+                  .fn<string>("set_config", [
+                    eb.val(STATEMENT_TIMEOUT_SETTING),
+                    eb.val(String(timeoutMs)),
+                    eb.val(true)
+                  ])
+                  .as("timeout")
+              )
+              .execute();
+          }
+
+          const bound = await binding.bind({ lock: bindLocks.shared, tenant, tx });
+
+          return work({
+            deleteFrom: bound.deleteFrom.bind(bound),
+            fn: bound.fn,
+            insertInto: bound.insertInto.bind(bound),
+            selectFrom: bound.selectFrom.bind(bound),
+            selectNoFrom: bound.selectNoFrom.bind(bound),
+            setConstraints: (mode) => setConstraints({ mode, tx: bound }),
+            tryCatalogLock: () =>
+              tryTransactionLock({ key: binding.catalogLock(tenant), mode: advisoryLockModes.exclusive, tx: bound }),
+            updateTable: bound.updateTable.bind(bound)
+          });
         }
-
-        const bound = await binding.bind({ lock: bindLocks.shared, tenant, tx });
-
-        return work({
-          deleteFrom: bound.deleteFrom.bind(bound),
-          fn: bound.fn,
-          insertInto: bound.insertInto.bind(bound),
-          selectFrom: bound.selectFrom.bind(bound),
-          selectNoFrom: bound.selectNoFrom.bind(bound),
-          setConstraints: (mode) => setConstraints({ mode, tx: bound }),
-          tryCatalogLock: () =>
-            tryTransactionLock({ key: binding.catalogLock(tenant), mode: advisoryLockModes.exclusive, tx: bound }),
-          updateTable: bound.updateTable.bind(bound)
-        });
       });
     }
   };

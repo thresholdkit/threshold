@@ -71,6 +71,7 @@ await db.destroy();
 | `prepareStorage({ components, db, mode, scoping })`         | Checks or applies pending migrations for the tracks. `mode` is `reconcileModes.check` or `reconcileModes.apply`       |
 | `migrateTracks`, `preflight`                                | Applies the migrations of each track; checks the state of each track's ledger                                         |
 | `createTenantStorage({ binding, pool, schema })`            | Builds the engine's `EngineStorage` port on a pool                                                                    |
+| `commitWhenOk({ builder, work })`                           | Runs a Kysely transaction that commits only a success, and returns a failure after its rollback                       |
 | `instanceGate`                                              | The engine's `InstanceGate` port. It never waits                                                                      |
 | `TenantBinding`, `TrackScoping`                             | Types for binding a tenant to a transaction, and for scoping tracks                                                   |
 | `defineTenantBinding(binding)`                              | Declares a tenant binding; the tenant it takes is named by `bind` or `catalogLock`, and `null` when neither names one |

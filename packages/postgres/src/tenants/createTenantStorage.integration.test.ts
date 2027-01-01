@@ -1,6 +1,7 @@
 // Only a server shows what a tenant's transaction is: its isolation and access mode, the reach of its statement
-// timeout, its constraint checks, what a rollback removes and who waits for its catalog lock.
+// timeout, its constraint checks, what a commit keeps and a rollback removes, and who waits for its catalog lock.
 import { ENGINE_SCHEMA, tenantAccessModes, tenantIsolationLevels } from "@thresholdkit/engine";
+import { nook, ok } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
 import { type createPool } from "../connections/pools";
@@ -14,6 +15,13 @@ import { passthroughBinding } from "./storageHooks.testUtils";
 const TIMEOUT_MS = 5000;
 const FOREIGN_KEY_VIOLATION = "23503";
 const MISSING_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
+const TERMINATE_TIMEOUT_MS = 5000;
+
+const externalIdsIn = (storage: ReturnType<typeof createTenantStorage<null>>) =>
+  storage.tenantScoped({
+    tenant: null,
+    work: async (tx) => ok({ rows: await tx.selectFrom("entities").select("external_id as externalId").execute() })
+  });
 
 // One connection, so that what one transaction leaves behind on it is seen by the next.
 const itWithSingleConnection = itWithEngine.extend<{ single: ReturnType<typeof createPool> }>({
@@ -31,14 +39,16 @@ const itWithSingleConnection = itWithEngine.extend<{ single: ReturnType<typeof c
 describe("a tenant's transaction against Postgres", () => {
   itWithSingleConnection("runs in the isolation, access mode and statement timeout asked for", async ({ single }) => {
     const settingsAtBind: unknown[] = [];
-    const readSettings = (tx: Parameters<Parameters<typeof storage.tenantScoped>[0]["work"]>[0]) =>
-      tx
-        .selectNoFrom((eb) => [
-          eb.fn<string>("current_setting", [eb.val("transaction_isolation")]).as("isolation"),
-          eb.fn<string>("current_setting", [eb.val("transaction_read_only")]).as("readOnly"),
-          eb.fn<string>("current_setting", [eb.val("statement_timeout")]).as("timeout")
-        ])
-        .executeTakeFirstOrThrow();
+    const readSettings = async (tx: Parameters<Parameters<typeof storage.tenantScoped>[0]["work"]>[0]) =>
+      ok(
+        await tx
+          .selectNoFrom((eb) => [
+            eb.fn<string>("current_setting", [eb.val("transaction_isolation")]).as("isolation"),
+            eb.fn<string>("current_setting", [eb.val("transaction_read_only")]).as("readOnly"),
+            eb.fn<string>("current_setting", [eb.val("statement_timeout")]).as("timeout")
+          ])
+          .executeTakeFirstOrThrow()
+      );
     const binding = defineTenantBinding({
       ...passthroughBinding,
       bind: async ({ tx }) => {
@@ -62,8 +72,8 @@ describe("a tenant's transaction against Postgres", () => {
     });
     const byDefault = await storage.tenantScoped({ tenant: null, work: readSettings });
 
-    expect(asked).toStrictEqual({ isolation: "repeatable read", readOnly: "on", timeout: "5s" });
-    expect(byDefault).toStrictEqual({ isolation: "read committed", readOnly: "off", timeout: "0" });
+    expect(asked).toStrictEqual({ isolation: "repeatable read", ok: true, readOnly: "on", timeout: "5s" });
+    expect(byDefault).toStrictEqual({ isolation: "read committed", ok: true, readOnly: "off", timeout: "0" });
     // The timeout is there before the binding runs.
     expect(settingsAtBind).toStrictEqual(["5s", "0"]);
   });
@@ -91,6 +101,8 @@ describe("a tenant's transaction against Postgres", () => {
         steps.push("inserted");
         await tx.setConstraints("immediate");
         steps.push("checked");
+
+        return ok();
       }
     });
 
@@ -111,9 +123,63 @@ describe("a tenant's transaction against Postgres", () => {
     });
 
     await expect(written).rejects.toBe(failure);
-    expect(
-      await storage.tenantScoped({ tenant: null, work: (tx) => tx.selectFrom("entities").select("id").execute() })
-    ).toStrictEqual([]);
+    expect(await externalIdsIn(storage)).toStrictEqual({ ok: true, rows: [] });
+  });
+
+  itWithSingleConnection("keeps what work wrote when it returns a success", async ({ single }) => {
+    const storage = createTenantStorage({ binding: passthroughBinding, pool: single, schema: ENGINE_SCHEMA });
+
+    await storage.tenantScoped({
+      tenant: null,
+      work: async (tx) => {
+        await tx.insertInto("entities").values({ external_id: "atlas", type: "individual" }).execute();
+
+        return ok();
+      }
+    });
+
+    expect(await externalIdsIn(storage)).toStrictEqual({ ok: true, rows: [{ externalId: "atlas" }] });
+  });
+
+  itWithSingleConnection("rolls back what work wrote before it returned a failure", async ({ single }) => {
+    const storage = createTenantStorage({ binding: passthroughBinding, pool: single, schema: ENGINE_SCHEMA });
+    const failure = nook({ code: "refused" });
+
+    const written = await storage.tenantScoped({
+      tenant: null,
+      work: async (tx) => {
+        await tx.insertInto("entities").values({ external_id: "atlas", type: "individual" }).execute();
+
+        return failure;
+      }
+    });
+
+    expect(written).toBe(failure);
+    expect(await externalIdsIn(storage)).toStrictEqual({ ok: true, rows: [] });
+  });
+
+  itWithSingleConnection("rejects when the rollback of a returned failure fails", async ({ database, single }) => {
+    const storage = createTenantStorage({ binding: passthroughBinding, pool: single, schema: ENGINE_SCHEMA });
+
+    const written = storage.tenantScoped({
+      tenant: null,
+      work: async (tx) => {
+        const { pid } = await tx
+          .selectNoFrom((eb) => eb.fn<number>("pg_backend_pid", []).as("pid"))
+          .executeTakeFirstOrThrow();
+
+        // With a timeout it returns only once the backend is gone.
+        await database.db
+          .selectNoFrom((eb) =>
+            eb.fn<boolean>("pg_terminate_backend", [eb.val(pid), eb.val(TERMINATE_TIMEOUT_MS)]).as("terminated")
+          )
+          .execute();
+
+        return nook({ code: "refused" });
+      }
+    });
+
+    await expect(written).rejects.toThrow(Error);
   });
 
   itWithEngine("locks the catalog by the binding's key for the tenant", async ({ database, pool }) => {
@@ -130,14 +196,20 @@ describe("a tenant's transaction against Postgres", () => {
       }
     });
     const storage = createTenantStorage({ binding, pool, schema: ENGINE_SCHEMA });
-    const tryLock = (tenant: number) => storage.tenantScoped({ tenant, work: (tx) => tx.tryCatalogLock() });
+    const tryLock = (tenant: number) =>
+      storage.tenantScoped({ tenant, work: async (tx) => ok({ locked: await tx.tryCatalogLock() }) });
 
     const answers = await storage.tenantScoped({
       tenant: 1,
-      work: async (tx) => ({ held: await tx.tryCatalogLock(), other: await tryLock(2), same: await tryLock(1) })
+      work: async (tx) => ok({ held: await tx.tryCatalogLock(), other: await tryLock(2), same: await tryLock(1) })
     });
 
-    expect(answers).toStrictEqual({ held: true, other: true, same: false });
+    expect(answers).toStrictEqual({
+      held: true,
+      ok: true,
+      other: { locked: true, ok: true },
+      same: { locked: false, ok: true }
+    });
     // The lock ends with its transaction. Another pool asks, because a session may take its own lock again.
     const afterwards = await database.db
       .transaction()

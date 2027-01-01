@@ -16,9 +16,9 @@ export type StorageDouble<TenantRef> = {
 const SENTINEL_TX = Object.freeze({ sentinel: true }) as unknown as TenantTransaction<EngineDB>;
 
 type StorageDoubleHooks = {
-  // Awaited after work resolves and before the commit settles.
+  // Awaited after work returns a success and before the commit settles.
   beforeCommitSettles?: () => Promise<void>;
-  // Awaited after work rejects and before the rollback settles.
+  // Awaited after work returns a failure or rejects, and before the rollback settles. A rejection is a failed rollback.
   beforeRollbackSettles?: () => Promise<void>;
 };
 
@@ -33,18 +33,30 @@ export const createStorageDouble = <TenantRef>({
   const tenantScoped: EngineStorage<TenantRef>["tenantScoped"] = async ({ work, ...scope }) => {
     scopes.push(scope);
 
-    try {
-      const result = await work(SENTINEL_TX);
+    const commitOrThrow = async () => {
+      const output = await work(SENTINEL_TX);
 
-      await beforeCommitSettles?.();
-      commits += 1;
+      if (output.ok) {
+        await beforeCommitSettles?.();
+        commits += 1;
+      }
 
-      return result;
-    } catch (error) {
+      return output;
+    };
+    const rollBack = async () => {
       await beforeRollbackSettles?.();
       rollbacks += 1;
+    };
+    const output = await commitOrThrow().catch(async (error: unknown) => {
+      await rollBack();
       throw error;
+    });
+
+    if (!output.ok) {
+      await rollBack();
     }
+
+    return output;
   };
 
   return {

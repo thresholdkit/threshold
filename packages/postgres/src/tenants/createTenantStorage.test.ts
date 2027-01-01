@@ -2,6 +2,7 @@
 import type { KyselyPlugin } from "kysely";
 
 import { ENGINE_SCHEMA } from "@thresholdkit/engine";
+import { ok } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 
 import { catalogLockKey } from "../locks/constantLockKeys";
@@ -32,6 +33,8 @@ describe("createTenantStorage", () => {
       tenant: TENANT_REF,
       work: async () => {
         events.push("work");
+
+        return ok();
       }
     });
 
@@ -59,6 +62,8 @@ describe("createTenantStorage", () => {
       tenant: null,
       work: async (tx) => {
         await tx.selectNoFrom((eb) => eb.val(1).as("one")).execute();
+
+        return ok();
       }
     });
 

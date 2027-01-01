@@ -2,7 +2,7 @@
 import { createEnv } from "@t3-oss/env-core";
 import { composition } from "@thresholdkit/community";
 import { type EngineDB, ENGINE_SCHEMA } from "@thresholdkit/engine";
-import { ownerPolicies, startServer } from "@thresholdkit/server";
+import { loginPolicies, ownerPolicies, startServer } from "@thresholdkit/server";
 import { serverEnv, settingNames } from "@thresholdkit/settings";
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -26,6 +26,7 @@ const start = async (variables: Record<string, string>) => {
   const server = await startServer({
     composition,
     env,
+    loginPolicy: loginPolicies.warn,
     output: { error: print, log: print },
     ownerPolicy: ownerPolicies.onStart,
     signals

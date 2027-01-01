@@ -7,13 +7,16 @@ const PORT_KEY = "INTEGRATION_POSTGRES_PORT";
 const USER_KEY = "INTEGRATION_POSTGRES_USER";
 const PASSWORD_KEY = "INTEGRATION_POSTGRES_PASSWORD";
 
-// Runs once before the integration tests and returns the teardown that stops the container.
-export default async function startIntegrationPostgres(): Promise<() => Promise<void>> {
+export const startPostgres = async (image: string) =>
   // The image's default login is a superuser, which the tests need to create databases and roles.
-  const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
+  new PostgreSqlContainer(image)
     // The server is thrown away, so durability buys nothing and dropping each test database is far slower with it.
     .withCommand(["postgres", "-c", "fsync=off"])
     .start();
+
+// Runs once before the integration tests and returns the teardown that stops the container.
+export default async function startIntegrationPostgres(): Promise<() => Promise<void>> {
+  const container = await startPostgres(POSTGRES_IMAGE);
 
   process.env[HOST_KEY] = container.getHost();
   process.env[PORT_KEY] = String(container.getPort());

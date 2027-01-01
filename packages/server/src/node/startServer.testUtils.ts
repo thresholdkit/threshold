@@ -1,19 +1,21 @@
 // Starts of a server on a database of the test's own, with a directory for the key of its first owner.
-import { type OwnerPolicy, ownerPolicies } from "@thresholdkit/boot";
+import { type LoginPolicy, loginPolicies, type OwnerPolicy, ownerPolicies } from "@thresholdkit/boot";
 import {
   type BootCheck,
   type Composition,
   defineComposition,
   defineModule,
   defineTenancy,
+  GATEWAY_SCHEMA,
   INSTANCE_KIND,
   instanceOnly
 } from "@thresholdkit/gateway";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { readConfig, settingNames } from "@thresholdkit/settings";
+import { type Kysely } from "kysely";
 import { EventEmitter } from "node:events";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, assert } from "vite-plus/test";
@@ -50,14 +52,30 @@ export const variablesOf = ({ maintenance, server }: { maintenance?: Connection;
 };
 
 // The key goes to `keyFile` unless `variables` say another `ROOT_KEY_PATH`.
-type Start = <TenantRef, Kind extends string>(call: {
+export type Start = <TenantRef, Kind extends string>(call: {
   app?: Composition<TenantRef, Kind>;
+  loginPolicy?: LoginPolicy;
   ownerPolicy?: OwnerPolicy;
   variables: Record<string, string>;
 }) => Promise<{
   output: () => string;
   server: Awaited<ReturnType<typeof startServer>>;
 }>;
+
+type GatewayTables = {
+  instance_owner: { subject: string };
+  keys: { expires_at: string | null; key_hash: Buffer; name: string; revoked_at: string | null };
+};
+
+export const gatewayOf = (db: Kysely<unknown>) => db.withTables<GatewayTables>().withSchema(GATEWAY_SCHEMA);
+
+// How many owners, keys and files there are.
+export const madeBy = async ({ db, directory }: { db: TestDatabase["db"]; directory: string }) => {
+  const owners = await gatewayOf(db).selectFrom("instance_owner").select("subject").execute();
+  const keys = await gatewayOf(db).selectFrom("keys").select("name").execute();
+
+  return { files: await readdir(directory), keys: keys.length, owners: owners.length };
+};
 
 // A login with no right on any table, and starts whose servers are stopped before it is dropped.
 export const itWithStart = itWithDatabase.extend<{
@@ -85,7 +103,7 @@ export const itWithStart = itWithDatabase.extend<{
   start: async ({ keyFile, serverLogin }, use) => {
     const starts: ReturnType<typeof startServer>[] = [];
 
-    await use(async ({ app, ownerPolicy = ownerPolicies.onStart, variables }) => {
+    await use(async ({ app, loginPolicy = loginPolicies.warn, ownerPolicy = ownerPolicies.onStart, variables }) => {
       const lines: string[] = [];
       const print = (...values: unknown[]) => {
         lines.push(values.join(" "));
@@ -97,8 +115,8 @@ export const itWithStart = itWithDatabase.extend<{
       const signals = new EventEmitter();
       const starting =
         app === undefined
-          ? startServer({ composition, env, output, ownerPolicy, signals })
-          : startServer({ composition: app, env, output, ownerPolicy, signals });
+          ? startServer({ composition, env, loginPolicy, output, ownerPolicy, signals })
+          : startServer({ composition: app, env, loginPolicy, output, ownerPolicy, signals });
       // Kept before it is awaited, so that a test that fails while it is pending still has its server stopped.
       starts.push(starting);
       const server = await starting;

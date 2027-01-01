@@ -8,7 +8,7 @@ This app is private: it is never published to npm. It [starts a server](#develop
 
 - The composition has no modules, the instance-only structure and a tenancy without tenants. `defineComposition` refuses a combination that does not fit.
 - With no modules, the composition's `router` has only the routes of the [root API](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-root-api), on keys, roles, role bindings and ownership. [`serveApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) serves them over HTTP.
-- `src/main.ts` [starts the server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) for this composition, with the variables that `src/env.ts` checked: it reads the passwords, [prepares the database](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database), creates the first owner when there is none, serves the instance and stops on `SIGTERM` and `SIGINT`.
+- `src/main.ts` [starts the server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) for this composition, with the variables that `src/env.ts` checked: it reads the passwords, [prepares the database](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database), warns about a [login that row level security does not hold](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-login-that-serves), creates the first owner when there is none, serves the instance and stops on `SIGTERM` and `SIGINT`.
 - The setup command, [`@thresholdkit/setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md), runs the same composition.
 
 ## How to
@@ -61,6 +61,8 @@ Run `node` itself, so that a `SIGTERM` reaches the server: it then lets the requ
 
 The start migrates the database before it listens. On a database without an owner it also creates one: give it `ROOT_KEY_PATH` for the new key, or `SEED_KEY_HASH` for [your own](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#make-a-seed-key). Give it `DATABASE_MAINTENANCE_URL` for the login that owns the tables, or set `AUTO_MIGRATE=false` and migrate with the setup: [what a start does to the database](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database).
 
+This app states `loginPolicies.warn`: when the login of `DATABASE_URL` is one that row level security [does not hold](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-login-that-serves), such as the login that owns the tables, the start prints a warning and goes on.
+
 A variable that is missing or wrong stops the start: each one is printed by its name, never with its value, and the exit code is `1`.
 
 `src/env.ts` checks the variables. It is where the app adds [its own](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#variables-of-the-environment).
@@ -97,7 +99,7 @@ Unit tests need no database:
 vp test run apps/backend
 ```
 
-Integration tests need PostgreSQL. With Docker running, run them and they start their own PostgreSQL 15 container:
+Integration tests need PostgreSQL. With Docker running, run them and they start their own PostgreSQL 15 and 18 containers:
 
 ```sh
 vp run test:integration

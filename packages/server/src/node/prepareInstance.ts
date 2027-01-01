@@ -1,14 +1,20 @@
 import {
   bootCommands,
   bootRefusals,
+  checkRuntimeLogin,
   createDb,
   createFirstOwner,
   describeBootWarning,
   describeCause,
+  describeLoginFinding,
   describeOwnerRefusal,
   describeSeedKeyIgnored,
   type FirstOwnerRefusal,
   INSUFFICIENT_PRIVILEGE,
+  loginExists,
+  type LoginFinding,
+  loginPolicies,
+  type LoginPolicy,
   type OwnerPolicy,
   prepareDatabase,
   probe,
@@ -28,7 +34,7 @@ import { match, P } from "ts-pattern";
 
 import type { ServedComposition } from "./servedComposition";
 
-type PrepareInstanceResult = SuccessOutput | FailureOutput<{ problem: ConfigProblem }>;
+type PrepareInstanceResult = SuccessOutput | FailureOutput<{ problems: readonly ConfigProblem[] }>;
 
 // The messages of an error can hold values of the settings, so only its code is said.
 const describeFailure = (error: unknown) =>
@@ -95,28 +101,73 @@ const toOwnerProblem = ({
     .exhaustive();
 };
 
-// Migrates or checks the database with the maintenance login, runs the boot checks of the modules and creates the first
-// owner, before anything is served. `report` takes one line for each thing done and for each warning. Its connections
-// are closed when it ends.
+// Asks why row level security does not hold the server's login, on a connection as the server makes it, so that one
+// that cannot connect is found before anything is served.
+const checkServerLogin = async ({
+  connection,
+  password,
+  setting,
+  tracks
+}: Parameters<typeof createDb>[0] & {
+  setting: string;
+  tracks: Parameters<typeof checkRuntimeLogin>[0]["tracks"];
+}): Promise<SuccessOutput<{ findings: readonly LoginFinding[] }> | FailureOutput<{ problem: ConfigProblem }>> => {
+  const db = createDb({ connection, password });
+
+  try {
+    const reached = await probe(db);
+
+    if (!reached.ok) {
+      return nook({ problem: { message: `cannot connect: ${describeCause(reached.cause)}`, setting } });
+    }
+
+    return ok({ findings: await checkRuntimeLogin({ db, tracks }) });
+  } catch (error) {
+    return nook({ problem: { message: `the login check failed: ${describeFailure(error)}`, setting } });
+  } finally {
+    await db.destroy();
+  }
+};
+
+// Migrates or checks the database with the maintenance login, runs the boot checks of the modules, checks the login that
+// serves and creates the first owner, before anything is served. `report` takes one line for each thing done and for
+// each warning. Its connections are closed when it ends.
 export const prepareInstance = async <TenantRef, Kind extends string>({
   composition,
-  config: { autoMigrate, database, maintenance, maintenanceSettings, rootKeyPath, seedKeyHash: seedLocation },
+  config: {
+    autoMigrate,
+    database,
+    databaseSettings,
+    maintenance,
+    maintenanceSettings,
+    rootKeyPath,
+    seedKeyHash: seedLocation
+  },
+  loginPolicy,
+  maintenancePassword,
   ownerPolicy,
-  password,
   report,
-  seedKeyHash
+  seedKeyHash,
+  serverPassword
 }: {
   composition: ServedComposition<TenantRef, Kind>;
   config: Pick<
     ServerConfig,
-    "autoMigrate" | "database" | "maintenance" | "maintenanceSettings" | "rootKeyPath" | "seedKeyHash"
+    | "autoMigrate"
+    | "database"
+    | "databaseSettings"
+    | "maintenance"
+    | "maintenanceSettings"
+    | "rootKeyPath"
+    | "seedKeyHash"
   >;
+  loginPolicy: LoginPolicy;
+  maintenancePassword: PoolPassword;
   ownerPolicy: OwnerPolicy;
-  // Of the maintenance login.
-  password: PoolPassword;
   report: (line: string) => void;
   // Read from where `config.seedKeyHash` says.
   seedKeyHash: Nullable<Buffer>;
+  serverPassword: PoolPassword;
 }): Promise<PrepareInstanceResult> => {
   const { isTwoDatabases } = compareDatabases({
     database: database.connection,
@@ -125,22 +176,37 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
 
   if (isTwoDatabases) {
     return nook({
-      problem: {
-        message: `names two databases at one host and port: ${database.connection.database} for the server and ${maintenance.connection.database} for the maintenance. The start would migrate one and serve the other. Give both the same database.`,
-        setting: settingNames.databaseMaintenanceUrl
-      }
+      problems: [
+        {
+          message: `names two databases at one host and port: ${database.connection.database} for the server and ${maintenance.connection.database} for the maintenance. The start would migrate one and serve the other. Give both the same database.`,
+          setting: settingNames.databaseMaintenanceUrl
+        }
+      ]
     });
   }
 
   const isOwnLogin = maintenance.connection.user !== database.connection.user;
   const setting = maintenanceSettings.join(", ");
-  const db = createDb({ connection: maintenance.connection, password });
+  const serverSetting = databaseSettings.join(", ");
+  const db = createDb({ connection: maintenance.connection, password: maintenancePassword });
 
   try {
     const reached = await probe(db);
 
     if (!reached.ok) {
-      return nook({ problem: { message: `cannot connect: ${describeCause(reached.cause)}`, setting } });
+      return nook({ problems: [{ message: `cannot connect: ${describeCause(reached.cause)}`, setting }] });
+    }
+
+    // The grant of a migrating start needs the server's login.
+    if (autoMigrate && isOwnLogin && !(await loginExists({ db, login: database.connection.user }))) {
+      return nook({
+        problems: [
+          {
+            message: `the login ${database.connection.user} does not exist. Create it and give it a password.`,
+            setting: serverSetting
+          }
+        ]
+      });
     }
 
     const prepared = await prepareDatabase({
@@ -152,7 +218,7 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
     });
 
     if (!prepared.ok) {
-      return nook({ problem: describeRefusal({ refusal: prepared, setting }) });
+      return nook({ problems: [describeRefusal({ refusal: prepared, setting })] });
     }
 
     const checked = await runBootChecks({ modules: composition.modules, now: new Date() });
@@ -163,8 +229,37 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
 
     if (!checked.ok) {
       return nook({
-        problem: { message: `the boot check refused the start: ${checked.code}`, setting: checked.module }
+        problems: [{ message: `the boot check refused the start: ${checked.code}`, setting: checked.module }]
       });
+    }
+
+    const login = await checkServerLogin({
+      connection: database.connection,
+      password: serverPassword,
+      setting: serverSetting,
+      tracks: composition.tracks
+    });
+
+    if (!login.ok) {
+      return nook({ problems: [login.problem] });
+    }
+
+    const findings = login.findings.map((finding) => ({
+      message: `${describeLoginFinding(finding)}: ${finding}`,
+      setting: serverSetting
+    }));
+
+    const { refusals, warnings } = match(loginPolicy)
+      .with(loginPolicies.refuse, () => ({ refusals: findings, warnings: [] }))
+      .with(loginPolicies.warn, () => ({ refusals: [], warnings: findings }))
+      .exhaustive();
+
+    if (refusals.length > 0) {
+      return nook({ problems: refusals });
+    }
+
+    for (const { message } of warnings) {
+      report(`Warning: ${serverSetting}: ${message}`);
     }
 
     const seedSetting = seedLocation?.setting ?? settingNames.seedKeyHash;
@@ -177,7 +272,7 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
     });
 
     if (!owner.ok) {
-      return nook({ problem: toOwnerProblem({ refusal: owner, rootKeyPath, seedSetting }) });
+      return nook({ problems: [toOwnerProblem({ refusal: owner, rootKeyPath, seedSetting })] });
     }
 
     match(owner)
@@ -194,7 +289,7 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
 
     return ok();
   } catch (error) {
-    return nook({ problem: { message: `the start failed: ${describeFailure(error)}`, setting } });
+    return nook({ problems: [{ message: `the start failed: ${describeFailure(error)}`, setting }] });
   } finally {
     await db.destroy();
   }

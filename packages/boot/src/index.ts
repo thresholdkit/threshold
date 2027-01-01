@@ -1,12 +1,17 @@
 export type { BootComposition } from "./bootComposition";
 export { bootRefusals } from "./bootRefusals";
 export { checkOwnerKey } from "./checkOwnerKey";
+export { checkRuntimeLogin } from "./checkRuntimeLogin";
 export { createFirstOwner, describeSeedKeyIgnored, type FirstOwnerRefusal } from "./createFirstOwner";
 export { describeCause, INSUFFICIENT_PRIVILEGE } from "./describeCause";
 export { describeOwnerRefusal } from "./describeOwnerRefusal";
 export { hasOwner } from "./hasOwner";
+export { loginExists } from "./loginExists";
+export { describeLoginFinding, type LoginFinding, loginFindings } from "./loginFindings";
+export { type LoginPolicy, loginPolicies } from "./loginPolicies";
 export { createDb, probe } from "./maintenanceDb";
 export { type BootCommand, bootCommands, type OwnerPolicy, ownerPolicies } from "./ownerPolicies";
 export { prepareDatabase } from "./prepareDatabase";
+export { readSetRolePrivilege } from "./readSetRolePrivilege";
 export { describeBootWarning, runBootChecks } from "./runBootChecks";
 export { isTaken, writeSecretFile } from "./secretFile";

@@ -123,7 +123,7 @@ vp run test:integration  # run integration tests against PostgreSQL
 vp run test:benchmark    # time business operations; not part of the checks or CI
 ```
 
-Integration tests, benchmarks and `vp run gen:db` start a throwaway PostgreSQL 15 container with [Testcontainers](https://node.testcontainers.org), so they need Docker running.
+Integration tests start throwaway PostgreSQL 15 and 18 containers with [Testcontainers](https://node.testcontainers.org), so they need Docker running. Benchmarks and `vp run gen:db` start only a PostgreSQL 15 container.
 
 With rootless Podman, point Testcontainers at the Podman socket before running them:
 

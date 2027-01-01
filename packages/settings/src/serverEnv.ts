@@ -22,6 +22,7 @@ export type ServerConfig = Pick<
   | "apiDocs"
   | "autoMigrate"
   | "database"
+  | "databaseSettings"
   | "maintenance"
   | "maintenanceSettings"
   | "poolSize"
@@ -80,6 +81,7 @@ const toServerConfig = (
     apiDocs,
     autoMigrate,
     database: merged.database.config,
+    databaseSettings: unique(merged.database.origins.map(({ setting }) => setting)),
     maintenance: merged.maintenance.config,
     maintenanceSettings: unique(merged.maintenance.origins.map(({ setting }) => setting)),
     poolSize,

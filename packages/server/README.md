@@ -4,7 +4,7 @@ The server side of one Threshold instance. This package is responsible for:
 
 - wiring one instance from your composition, the settings and the secrets, and closing it,
 - turning the routes of your composition into an HTTP app,
-- [preparing the database](#what-a-start-does-to-the-database) when a server starts: migrating or checking it, and creating the [first owner](#the-first-owner),
+- [preparing the database](#what-a-start-does-to-the-database) when a server starts: migrating or checking it, checking the [login that serves](#the-login-that-serves), and creating the [first owner](#the-first-owner),
 - serving that app over Node HTTP, and stopping it after the work under way.
 
 It leaves the rest to others:
@@ -189,15 +189,20 @@ For an app of its own, one call does everything below, with the [variables of th
 
 ```ts
 import { createEnv } from "@t3-oss/env-core";
-import { ownerPolicies, startServer } from "@thresholdkit/server";
+import { loginPolicies, ownerPolicies, startServer } from "@thresholdkit/server";
 import { serverEnv } from "@thresholdkit/settings";
 
 const env = createEnv({ ...serverEnv, runtimeEnv: process.env });
 
-await startServer({ composition, env, ownerPolicy: ownerPolicies.onStart });
+await startServer({
+  composition,
+  env,
+  loginPolicy: loginPolicies.warn,
+  ownerPolicy: ownerPolicies.onStart
+});
 ```
 
-It reads the passwords, [prepares the database](#what-a-start-does-to-the-database), creates the [first owner](#the-first-owner) when there is none, makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`.
+It reads the passwords, [prepares the database](#what-a-start-does-to-the-database), checks the [login that serves](#the-login-that-serves), creates the [first owner](#the-first-owner) when there is none, makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`.
 
 ### What a start does to the database
 
@@ -206,9 +211,10 @@ Before it listens, `startServer` works on the database with the maintenance conn
 1. It migrates the tracks of the composition. With `AUTO_MIGRATE=false` it only checks them, and refuses a database with migrations to run.
 2. When the server has a login of its own, a start that migrates gives that login its rights, on a database that was already up to date too.
 3. It runs the `bootCheck` of each module, in module order. A warning is printed with the module's name, and a refusal ends the start with its code, after the warnings of the modules before it.
-4. It creates the [first owner](#the-first-owner) when the instance has none.
+4. It checks the [login that serves](#the-login-that-serves).
+5. It creates the [first owner](#the-first-owner) when the instance has none.
 
-Each step prints a line. A database that is newer than the server does not stop the start. Servers that start at once on one database wait for each other. The grant of rights gives up after 30 seconds of waiting for a lock, and the start is then refused. A refusal is printed with the setting or the module that it is about, never with a password or a message of the driver, the exit code of the process is `1` and nothing listens.
+The first two steps print what they did. The others print only warnings, and a line when the first owner is created, so a check that finds nothing prints nothing. A database that is newer than the server does not stop the start. Servers that start at once on one database wait for each other. The grant of rights gives up after 30 seconds of waiting for a lock, and the start is then refused. A refusal is printed with the setting or the module that it is about, never with a password or a message of the driver, the exit code of the process is `1` and nothing listens.
 
 Keep in mind:
 
@@ -217,6 +223,27 @@ Keep in mind:
 - A migration can block the queries of servers that are still running.
 
 With a maintenance connection, the server holds the password of the login that owns the tables, which row level security does not restrict. To keep it away from the server, prepare the database with [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) and start the server with `DATABASE_URL` alone: it starts when no migration is to run and the instance has an owner, and refuses otherwise.
+
+### The login that serves
+
+Row level security protects the gateway's tables only from a login that is not the owner of the tables, not a superuser and has no `BYPASSRLS`. A start asks PostgreSQL about the login of `DATABASE_URL`, on a connection of that login, with `AUTO_MIGRATE` on or off. It finds:
+
+| Code                         | The server's login                                                                                                                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `login_is_superuser`         | is a superuser. Nothing else is then said of it                                                                                                                                                                   |
+| `login_bypasses_rls`         | has `BYPASSRLS`                                                                                                                                                                                                   |
+| `login_owns_tables`          | owns a table or partitioned table in a schema of the composition's tracks or of the migration ledger, or may act as its owner: through the roles it inherits, or after `SET ROLE` to a role that has those rights |
+| `login_can_become_superuser` | may `SET ROLE` to a superuser                                                                                                                                                                                     |
+| `login_can_bypass_rls`       | may `SET ROLE` to a role with `BYPASSRLS`                                                                                                                                                                         |
+
+The check looks at what the login can do now. It does not report `CREATEROLE` or the `ADMIN` option on another role, with which a login could grant itself more: give it neither.
+
+`loginPolicy` says what a finding does, and has no default:
+
+- `loginPolicies.warn` prints a line for each finding, `Warning: <settings>: <what>: <code>`, and the start goes on.
+- `loginPolicies.refuse` prints each finding with the settings of the server's connection and ends the start with exit code `1`. No owner, key or key file is made.
+
+The check connects as the server does, with the server's own address and password, also when one login does both. A server that is given one login to migrate and to serve with owns the tables, so the start finds it. A server's login that cannot connect refuses the start with either policy, by the names of the settings that gave its connection. So does a login that does not exist, before a start that migrates changes anything. The [setup](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) warns when the server uses the owner's login, and does not check the login further.
 
 ### The first owner
 

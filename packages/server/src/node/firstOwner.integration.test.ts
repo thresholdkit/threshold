@@ -13,12 +13,18 @@ import {
 } from "@thresholdkit/postgres-testkit";
 import { settingNames } from "@thresholdkit/settings";
 import { nook } from "@thresholdkit/utilities";
-import { type Kysely } from "kysely";
-import { chmod, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assert, describe, expect, vi } from "vite-plus/test";
 
-import { itWithStart, resetExitCodeAfterEach, variablesOf, withBootCheck } from "./startServer.testUtils";
+import {
+  gatewayOf,
+  itWithStart,
+  madeBy,
+  resetExitCodeAfterEach,
+  variablesOf,
+  withBootCheck
+} from "./startServer.testUtils";
 
 const MODE_BITS = 0o777;
 const OWNER_ONLY = 0o600;
@@ -32,21 +38,6 @@ const statuses = { ok: 200 } as const;
 const TWO_STOPS_MS = 60_000;
 const IGNORED = `Warning: SEED_KEY_HASH: seed_key_ignored`;
 const ROOT_USER = 0;
-
-type GatewayTables = {
-  instance_owner: { subject: string };
-  keys: { expires_at: string | null; key_hash: Buffer; name: string; revoked_at: string | null };
-};
-
-const gatewayOf = (db: Kysely<unknown>) => db.withTables<GatewayTables>().withSchema(GATEWAY_SCHEMA);
-
-// How many owners, keys and files there are.
-const madeBy = async ({ db, directory }: { db: TestDatabase["db"]; directory: string }) => {
-  const owners = await gatewayOf(db).selectFrom("instance_owner").select("subject").execute();
-  const keys = await gatewayOf(db).selectFrom("keys").select("name").execute();
-
-  return { files: await readdir(directory), keys: keys.length, owners: owners.length };
-};
 
 const nothing = { files: [], keys: 0, owners: 0 };
 

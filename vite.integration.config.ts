@@ -36,7 +36,7 @@ const createIntegrationProject = (packageDirectory: string) => ({
 export default defineConfig({
   test: {
     fileParallelism: true,
-    globalSetup: ["tools/postgresContainer.testUtils.ts"],
+    globalSetup: ["tools/postgresContainer.testUtils.ts", "tools/newestPostgresContainer.testUtils.ts"],
     hookTimeout: INTEGRATION_TIMEOUT_MS,
     projects: listPackageDirectories().map(createIntegrationProject),
     testTimeout: INTEGRATION_TIMEOUT_MS

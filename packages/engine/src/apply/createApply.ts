@@ -1,7 +1,17 @@
 import type { ApplyMessage } from "@thresholdkit/migration-protocol";
 
 import { type ApplyErrorCode, applyErrorCodes, applyMessageTypes, doneStatuses } from "@thresholdkit/domain";
-import { MINUTE, type Nullable, type UnionOf, nook, ok, toSafeListener } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  MINUTE,
+  type Nullable,
+  type SuccessOutput,
+  type UnionOf,
+  nook,
+  ok,
+  toSafeListener
+} from "@thresholdkit/utilities";
+import { P, match } from "ts-pattern";
 
 import type { EngineDB } from "../database/engineDb";
 import type { ApplyCommand } from "../runtime/engineCommand";
@@ -35,33 +45,6 @@ const stopReasons = {
 
 type StopReason = UnionOf<typeof stopReasons>;
 
-// None of these is exported, so no other code can forge a rollback.
-class ApplyRefusedError extends Error {
-  readonly code: ApplyErrorCode;
-  readonly detail: string;
-
-  constructor({ code, detail }: { code: ApplyErrorCode; detail: string }) {
-    super("Apply refused");
-    this.name = "ApplyRefusedError";
-    this.code = code;
-    this.detail = detail;
-  }
-}
-
-class ApplyStoppedError extends Error {
-  constructor() {
-    super("Apply stopped");
-    this.name = "ApplyStoppedError";
-  }
-}
-
-class DryRunCompleteError extends Error {
-  constructor() {
-    super("Dry run complete");
-    this.name = "DryRunCompleteError";
-  }
-}
-
 type Committed = { after: number; before: Nullable<number>; ops: number; startedAt: number };
 
 const toDone = ({ after, before, ops, startedAt }: Committed) =>
@@ -73,6 +56,28 @@ const toDone = ({ after, before, ops, startedAt }: Committed) =>
     type: applyMessageTypes.done,
     warnings: []
   }) satisfies ApplyMessage;
+
+// Only `applied` is a success, so the storage commits nothing else, a dry run included.
+const applyOutcomeKinds = {
+  applied: "applied",
+  dryRun: "dryRun",
+  failed: "failed",
+  refused: "refused",
+  stopped: "stopped"
+} as const;
+
+type Applied = SuccessOutput<Committed & { kind: typeof applyOutcomeKinds.applied }>;
+type DryRun = FailureOutput<{ kind: typeof applyOutcomeKinds.dryRun }>;
+type Refused = FailureOutput<{ code: ApplyErrorCode; detail: string; kind: typeof applyOutcomeKinds.refused }>;
+type Stopped = FailureOutput<{ kind: typeof applyOutcomeKinds.stopped }>;
+type Failed = FailureOutput<{ error: unknown; kind: typeof applyOutcomeKinds.failed }>;
+type WorkOutcome = Applied | DryRun | Refused | Stopped;
+type ApplyOutcome = WorkOutcome | Failed;
+
+const refused = ({ code, detail }: { code: ApplyErrorCode; detail: string }): Refused =>
+  nook({ code, detail, kind: applyOutcomeKinds.refused });
+
+const stopped = (): Stopped => nook({ kind: applyOutcomeKinds.stopped });
 
 type UnexpectedFailure = { error: unknown };
 
@@ -127,15 +132,21 @@ export const createApply = <TenantRef>({
   // Database calls are not raced. A query in flight finishes before the rollback, and statement_timeout and
   // the pool's connection timeout already bound it. Promise.race handles the loser, so a recheck that rejects
   // after the stop won is not an unhandled rejection.
-  const recheckUnlessStopped = async ({ guard, stop }: { guard: ApplyGuard; stop: StopControl }): Promise<boolean> => {
-    const stopped = stop.whenStopped.then(() => false as const);
-    const authorized = await Promise.race([guard.recheck(), stopped]);
+  const checkPermission = async ({
+    guard,
+    stop
+  }: {
+    guard: ApplyGuard;
+    stop: StopControl;
+  }): Promise<Refused | Stopped | SuccessOutput> => {
+    const left = stop.whenStopped.then(() => false as const);
+    const authorized = await Promise.race([guard.recheck(), left]);
 
     if (stop.isStopped()) {
-      throw new ApplyStoppedError();
+      return stopped();
     }
 
-    return authorized;
+    return authorized ? ok() : refused({ code: applyErrorCodes.unauthorized, detail: applyErrorDetails.unauthorized });
   };
 
   // Never rejects: the outcome is data, so no caller path leaves an unhandled rejection.
@@ -149,20 +160,8 @@ export const createApply = <TenantRef>({
     guard: ApplyGuard;
     push: (message: ApplyMessage) => void;
     stop: StopControl;
-  }) => {
+  }): Promise<ApplyOutcome> => {
     const { request } = call.command;
-
-    const throwIfStopped = () => {
-      if (stop.isStopped()) {
-        throw new ApplyStoppedError();
-      }
-    };
-
-    const refuseUnlessAuthorized = async () => {
-      if (!(await recheckUnlessStopped({ guard, stop }))) {
-        throw new ApplyRefusedError({ code: applyErrorCodes.unauthorized, detail: applyErrorDetails.unauthorized });
-      }
-    };
 
     const applyFile = async ({
       expectedHead,
@@ -172,30 +171,37 @@ export const createApply = <TenantRef>({
       expectedHead: Nullable<number>;
       file: ApplyFile;
       store: ApplyStore;
-    }): Promise<Committed> => {
+    }): Promise<Applied | Refused | Stopped> => {
       const startedAt = performance.now();
       const ledger = await store.readLedger();
       const before = headOf(ledger);
       const check = checkBegin({ expectedHeadVersion: expectedHead, file, ledger });
 
       if (!check.ok) {
-        throw new ApplyRefusedError(check);
+        return refused(check);
       }
 
       const after = (before ?? 0) + VERSION_INCREMENT;
 
       await store.openVersion({ checksum: file.checksum, migrationName: file.migration, version: after });
-      throwIfStopped();
+
+      if (stop.isStopped()) {
+        return stopped();
+      }
+
       push({ headVersion: before, type: applyMessageTypes.ready });
 
       for (const { id, op } of file.ops) {
         const { warnings } = await skeletonApply(op);
 
         push({ id, type: applyMessageTypes.result, warnings });
-        throwIfStopped();
+
+        if (stop.isStopped()) {
+          return stopped();
+        }
       }
 
-      return { after, before, ops: file.ops.length, startedAt };
+      return ok({ after, before, kind: applyOutcomeKinds.applied, ops: file.ops.length, startedAt });
     };
 
     const applyDryRun = async ({
@@ -204,34 +210,45 @@ export const createApply = <TenantRef>({
     }: {
       files: readonly ApplyFile[];
       store: ApplyStore;
-    }): Promise<never> => {
+    }): Promise<DryRun | Refused | Stopped> => {
       let expectedHead = request.expectedHeadVersion;
 
       for (const file of files) {
         const applied = await applyFile({ expectedHead, file, store });
 
+        if (!applied.ok) {
+          return applied;
+        }
+
         expectedHead = applied.after;
         push(toDone(applied));
       }
 
-      throw new DryRunCompleteError();
+      return nook({ kind: applyOutcomeKinds.dryRun });
     };
 
-    const work = async (tx: TenantTransaction<EngineDB>) => {
+    const work = async (tx: TenantTransaction<EngineDB>): Promise<WorkOutcome> => {
       const store = openStore(tx);
 
       if (!(await store.tryInstanceGate())) {
-        throw new ApplyRefusedError({ code: applyErrorCodes.inProgress, detail: applyErrorDetails.restoreRunning });
+        return refused({ code: applyErrorCodes.inProgress, detail: applyErrorDetails.restoreRunning });
       }
 
       if (!(await store.tryCatalogLock())) {
-        throw new ApplyRefusedError({ code: applyErrorCodes.inProgress, detail: applyErrorDetails.busy });
+        return refused({ code: applyErrorCodes.inProgress, detail: applyErrorDetails.busy });
       }
 
-      throwIfStopped();
+      if (stop.isStopped()) {
+        return stopped();
+      }
+
       // The request is read after the caller is admitted, which can take long, so ask again before anything is sent.
       // Under the catalog lock only one apply takes the second connection that this needs.
-      await refuseUnlessAuthorized();
+      const admitted = await checkPermission({ guard, stop });
+
+      if (!admitted.ok) {
+        return admitted;
+      }
 
       if (request.dryRun) {
         return applyDryRun({ files: request.files, store });
@@ -241,24 +258,26 @@ export const createApply = <TenantRef>({
       const [file] = request.files;
       const applied = await applyFile({ expectedHead: request.expectedHeadVersion, file, store });
 
-      await refuseUnlessAuthorized();
+      if (!applied.ok) {
+        return applied;
+      }
+
+      const permitted = await checkPermission({ guard, stop });
 
       // From here an abort has no effect: the commit follows.
-      return applied;
+      return permitted.ok ? applied : permitted;
     };
 
     try {
-      return ok({
-        committed: await storage.tenantScoped({
-          accessMode: tenantAccessModes.readWrite,
-          isolation: tenantIsolationLevels.readCommitted,
-          tenant: call.tenant,
-          timeoutMs: APPLY_TIMEOUT_MS,
-          work
-        })
+      return await storage.tenantScoped({
+        accessMode: tenantAccessModes.readWrite,
+        isolation: tenantIsolationLevels.readCommitted,
+        tenant: call.tenant,
+        timeoutMs: APPLY_TIMEOUT_MS,
+        work
       });
     } catch (error) {
-      return nook({ error });
+      return nook({ error, kind: applyOutcomeKinds.failed });
     }
   };
 
@@ -291,26 +310,7 @@ export const createApply = <TenantRef>({
 
     signal.addEventListener("abort", onAbort, { once: true });
 
-    // Error lines come only after the transaction has settled, so each one follows its rollback.
-    const report = ({ error }: { error: unknown }): Nullable<UnexpectedFailure> => {
-      if (error instanceof ApplyRefusedError) {
-        queue.push(toErrorMessage(error));
-
-        return null;
-      }
-
-      if (error instanceof ApplyStoppedError) {
-        if (stop.reason() === stopReasons.timedOut) {
-          queue.push(toErrorMessage({ code: applyErrorCodes.sessionTimeout, detail: applyErrorDetails.timedOut }));
-        }
-
-        return null;
-      }
-
-      if (error instanceof DryRunCompleteError) {
-        return null;
-      }
-
+    const reportError = (error: unknown): Nullable<UnexpectedFailure> => {
       if (getErrorCode(error) === dbErrorCodes.queryCanceled) {
         queue.push(toErrorMessage({ code: applyErrorCodes.sessionTimeout, detail: applyErrorDetails.timedOut }));
 
@@ -322,18 +322,39 @@ export const createApply = <TenantRef>({
       return { error };
     };
 
+    // Called once the transaction has settled, so an error line follows its rollback and `done` its commit.
+    const report = (outcome: ApplyOutcome) =>
+      match(outcome)
+        .returnType<Nullable<UnexpectedFailure>>()
+        .with({ kind: applyOutcomeKinds.applied }, (applied) => {
+          queue.push(toDone(applied));
+
+          return null;
+        })
+        .with({ kind: applyOutcomeKinds.refused }, (refusal) => {
+          queue.push(toErrorMessage(refusal));
+
+          return null;
+        })
+        .with({ kind: applyOutcomeKinds.stopped }, () => {
+          if (stop.reason() === stopReasons.timedOut) {
+            queue.push(toErrorMessage({ code: applyErrorCodes.sessionTimeout, detail: applyErrorDetails.timedOut }));
+          }
+
+          return null;
+        })
+        // A dry run has sent its `done` for each file already.
+        .with({ kind: applyOutcomeKinds.dryRun }, () => null)
+        .with({ error: P.select(), kind: applyOutcomeKinds.failed }, reportError)
+        .exhaustive();
+
     const finished = (async () => {
       const outcome = await settleTransaction({ call, guard, push: queue.push, stop });
 
       clearTimeout(deadline);
       slots.release();
 
-      const failure = outcome.ok ? null : report(outcome);
-
-      // The commit has resolved, so `done` can no longer be rolled back.
-      if (outcome.ok) {
-        queue.push(toDone(outcome.committed));
-      }
+      const failure = report(outcome);
 
       queue.close();
 

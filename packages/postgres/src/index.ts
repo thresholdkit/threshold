@@ -16,6 +16,7 @@ export * from "./tenants/storageHooks";
 export * from "./tenants/defineTenantBinding";
 export * from "./tenants/defineTrackScoping";
 export * from "./tenants/createTenantStorage";
+export * from "./transactions/commitWhenOk";
 export { POLICY_TRACK_PREFIX } from "./tracks/trackNames";
 export { catalogLockKey, serverRightsLockKey } from "./locks/constantLockKeys";
 export * from "./namedRows/defineNamedRows";

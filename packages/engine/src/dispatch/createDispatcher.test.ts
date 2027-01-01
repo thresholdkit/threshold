@@ -42,8 +42,8 @@ const ledgerCall = (): Authorized<LedgerCommand, TestTenantRef> => ({
   tenant: REF
 });
 
-const setUp = () => {
-  const storage = createStorageDouble<TestTenantRef>();
+const setUp = ({ beforeRollbackSettles }: { beforeRollbackSettles?: () => Promise<void> } = {}) => {
+  const storage = createStorageDouble<TestTenantRef>({ beforeRollbackSettles });
   const issuer = createIssuer<TestTenantRef>();
   const readHandler = vi.fn<CommandHandler<ReadCommand>>(async () => READ_RESULT);
   const ledgerHandler = vi.fn<CommandHandler<LedgerCommand>>(async () => LEDGER_RESULT);
@@ -92,6 +92,7 @@ describe("createDispatcher", () => {
     const call = issuer.issue(readCall());
 
     expect(await dispatcher.run(call)).toBe(result);
+    expect(storage.commitCount()).toBe(1);
     expect(storage.rollbackCount()).toBe(0);
   });
 
@@ -131,6 +132,7 @@ describe("createDispatcher", () => {
 
     expect(result).toBe(failure);
     expect(result).not.toBeInstanceOf(Error);
+    expect(storage.commitCount()).toBe(0);
     expect(storage.rollbackCount()).toBe(1);
   });
 
@@ -140,6 +142,19 @@ describe("createDispatcher", () => {
     const call = issuer.issue(readCall());
 
     await expect(dispatcher.run(call)).rejects.toThrow("boom");
+    expect(storage.commitCount()).toBe(0);
     expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("rejects instead of returning a failure whose rollback failed", async () => {
+    const lost = new Error("The rollback failed.");
+    const { dispatcher, issuer, readHandler } = setUp({ beforeRollbackSettles: async () => Promise.reject(lost) });
+    readHandler.mockResolvedValueOnce(
+      nook({ code: catalogReadErrorCodes.versionNotFound, message: "Version 4 does not exist." })
+    );
+
+    const call = issuer.issue(readCall());
+
+    await expect(dispatcher.run(call)).rejects.toBe(lost);
   });
 });

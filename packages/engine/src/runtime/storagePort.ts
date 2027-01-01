@@ -1,4 +1,4 @@
-import type { UnionOf } from "@thresholdkit/utilities";
+import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
 import type { AccessMode, IsolationLevel, Transaction } from "kysely";
 
 import type { EngineDB } from "../database/engineDb";
@@ -33,15 +33,15 @@ export type TenantTransaction<Database> = Pick<
 };
 
 export type EngineStorage<TenantRef> = {
-  // Storage rolls back when work rejects, then rethrows that same error unchanged. The dispatcher
-  // reads its expected-failure sentinel from that rethrow.
-  tenantScoped: <Result>(a: {
+  // Only a success that work returns is committed. A returned failure is rolled back and then returned, a rejection is
+  // rolled back and rethrown unchanged, and a rollback that fails rejects.
+  tenantScoped: <Output extends SuccessOutput | FailureOutput>(a: {
     tenant: TenantRef;
     isolation?: TenantIsolation;
     accessMode?: TenantAccessMode;
     timeoutMs?: number;
-    work: (tx: TenantTransaction<EngineDB>) => Promise<Result>;
-  }) => Promise<Result>;
+    work: (tx: TenantTransaction<EngineDB>) => Promise<Output>;
+  }) => Promise<Output>;
 };
 
 export type InstanceGate = {

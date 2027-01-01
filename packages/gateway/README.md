@@ -935,7 +935,6 @@ The binding and the scoping come from `@thresholdkit/postgres`. This example dec
 The structure's target carries a tenant that the same schema parses. The structure and the tenancy must use the same schema output, or the composition does not compile.
 
 ```ts
-import type { TenantBinding, TrackScoping } from "@thresholdkit/postgres";
 import type { Kysely } from "kysely";
 
 import {
@@ -947,20 +946,41 @@ import {
   defineModule,
   targetKinds
 } from "@thresholdkit/gateway";
+import {
+  type LockKey,
+  type TenantBinding,
+  componentTenancies,
+  defineComponentDescriptor,
+  defineTenantBinding,
+  defineTrackScoping
+} from "@thresholdkit/postgres";
 import { nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
 
-// Declared, not implemented here. The binding routes a transaction to one workspace, and the scoping names the tracks that run per tenant.
-declare const binding: TenantBinding<Readonly<{ workspaceId: string }>>;
-declare const scoping: TrackScoping;
+// Declared, not implemented here. The app routes a transaction to one workspace, and names its catalog lock.
+declare const bindWorkspace: TenantBinding<Readonly<{ workspaceId: string }>>["bind"];
+declare const workspaceCatalogLock: (tenant: Readonly<{ workspaceId: string }>) => LockKey;
 // Reads the app's table and returns the id as stored, or null.
 declare const findWorkspaceId: (a: { db: Kysely<unknown>; id: string }) => Promise<string | null>;
 
 export const tenancy = defineTenancy({
   schema: workspaceSchema,
-  separatedBy: { binding, fields: { workspaceId: true }, scoping }
+  separatedBy: {
+    binding: defineTenantBinding({ bind: bindWorkspace, catalogLock: workspaceCatalogLock }),
+    fields: { workspaceId: true },
+    scoping: defineTrackScoping({
+      // The track that holds the policies. It runs first, and its name starts with `tenancy_`.
+      track: defineComponentDescriptor({
+        name: "tenancy_workspace",
+        provider: { getMigrations: async () => ({}) },
+        schema: "tenancy_workspace",
+        tenancy: componentTenancies.instance
+      }),
+      wrapMigrations: (provider) => provider
+    })
+  }
 });
 
 const scopeKinds = createScopeKinds(["workspace"]);

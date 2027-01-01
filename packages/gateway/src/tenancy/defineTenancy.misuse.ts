@@ -1,3 +1,4 @@
+import { defineTenantBinding, catalogLockKey } from "@thresholdkit/postgres";
 import { z } from "zod";
 
 import { separationOf } from "../testing/separation.testUtils";
@@ -30,6 +31,15 @@ declare const acceptTenancy: (tenancy: Tenancy<z.output<typeof workspaceSchema>>
 // @ts-expect-error a tenancy built by hand with a tenant needs scoping
 acceptTenancy({ binding: workspaceSeparation.binding, schema: workspaceSchema, scoping: null });
 
+defineTenancy({
+  schema: workspaceSchema,
+  separatedBy: {
+    // @ts-expect-error a binding that names no tenant is TenantBinding<null>, which a tenant schema refuses
+    binding: defineTenantBinding({ bind: async ({ tx }) => tx, catalogLock: () => catalogLockKey }),
+    fields: { workspaceId: true },
+    scoping: workspaceSeparation.scoping
+  }
+});
 // @ts-expect-error a tenant schema must be branded
 defineTenancy({ schema: z.strictObject({ workspaceId: z.uuid() }), separatedBy: workspaceSeparation });
 // @ts-expect-error a plain string is not a tenant schema

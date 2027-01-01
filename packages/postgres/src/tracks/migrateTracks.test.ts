@@ -2,7 +2,7 @@ import { Kysely, PostgresDialect } from "kysely";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createIdlePool } from "../testing/idlePool.testUtils";
-import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
+import { type ComponentDescriptor, componentTenancies, defineComponentDescriptor } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 
 type MigratorProps = {
@@ -27,12 +27,13 @@ vi.mock("kysely/migration", () => ({
 const pool = createIdlePool();
 const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
 
-const describeTrack = ({ name, tenancy }: Pick<ComponentDescriptor, "name" | "tenancy">): ComponentDescriptor => ({
-  name,
-  provider: { getMigrations: async () => ({}) },
-  schema: name,
-  tenancy
-});
+const describeTrack = ({ name, tenancy }: Pick<ComponentDescriptor, "name" | "tenancy">) =>
+  defineComponentDescriptor({
+    name,
+    provider: { getMigrations: async () => ({}) },
+    schema: name,
+    tenancy
+  });
 
 const engine = describeTrack({ name: "engine", tenancy: componentTenancies.scoped });
 const gateway = describeTrack({ name: "gateway", tenancy: componentTenancies.instance });

@@ -971,7 +971,8 @@ describe("setting up on settings alone", () => {
         // A template cannot be dropped, so neither can its owner.
         writeSettings: async () => {
           await setDatabaseTemplate({ isTemplate: true, name: target.database }).execute(db);
-          throw new Error("not written");
+
+          return nook({ cause: new Error("not written") });
         }
       });
       await setDatabaseTemplate({ isTemplate: false, name: target.database }).execute(db);

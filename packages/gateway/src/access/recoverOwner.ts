@@ -18,21 +18,28 @@ import { ownsAny } from "../ownership/ownsAny";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { insertKey, readLiveInstanceKeys, revokeLockedKeys } from "./keyStore";
+import { ROOT_KEY_NOT_DELIVERED } from "./rootKeyNotDelivered";
 
-const errorCodes = { notBootstrapped: "not_bootstrapped", ownershipBusy: ownershipErrors.ownershipBusy.code } as const;
+const errorCodes = {
+  notBootstrapped: "not_bootstrapped",
+  ownershipBusy: ownershipErrors.ownershipBusy.code,
+  rootKeyNotDelivered: ROOT_KEY_NOT_DELIVERED
+} as const;
 
 const RECOVERY_KEY_NAME = "recovery";
 
-type RecoverOutput =
+type RecoverOutput<Failure> =
   | SuccessOutput<{ revoked: readonly string[]; transferred: readonly ScopeRef[] }>
-  | FailureOutput<{ code: UnionOf<typeof errorCodes> }>;
+  | FailureOutput<{ code: Exclude<UnionOf<typeof errorCodes>, typeof errorCodes.rootKeyNotDelivered> }>
+  // The failure of `deliver` is kept apart, so that none of its codes can be taken for one of the gateway.
+  | FailureOutput<{ code: typeof errorCodes.rootKeyNotDelivered; failure: Failure }>;
 
 // The way back in when no key that can act owns the instance, or when one that does has leaked. It makes a new key the
 // instance owner and moves to it every scope that the old owner held; with `revokeOthers`, also those of every live key
 // bound at the instance, and it revokes them and the old owner's key. Database access is the authority: there is no
 // caller, and `db` logs in as the owner of the tables. Postgres may end it with a deadlock error, having changed
 // nothing, and it can then be run again.
-export const recoverOwner = async ({
+export const recoverOwner = async <Failure extends FailureOutput = never>({
   composition: { modules, structure },
   db,
   deliver,
@@ -43,12 +50,12 @@ export const recoverOwner = async ({
     structure: { scopeKinds: readonly string[] };
   };
   db: MaintenanceDb;
-  deliver: DeliverRootKey;
+  deliver: DeliverRootKey<Failure>;
   revokeOthers: boolean;
-}): Promise<RecoverOutput> => {
+}): Promise<RecoverOutput<Failure>> => {
   const owners = toOwnerStores(modules);
 
-  return writeTransaction<RecoverOutput>({
+  return writeTransaction<RecoverOutput<Failure>>({
     db,
     run: async (tx) => {
       // Before anything: the server's login would find no key to revoke and report success.
@@ -102,7 +109,11 @@ export const recoverOwner = async ({
       }
 
       // Last, before the commit: a delivery that fails leaves everything as it was.
-      await deliver(plaintext);
+      const delivered = await deliver(plaintext);
+
+      if (!delivered.ok) {
+        return nook({ code: errorCodes.rootKeyNotDelivered, failure: delivered });
+      }
 
       return ok({ revoked, transferred: [{ kind: INSTANCE_KIND }, ...moved] });
     }

@@ -1,4 +1,5 @@
 import { defineComposition, defineTenancy, instanceOnly } from "@thresholdkit/gateway";
+import { ok } from "@thresholdkit/utilities";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -30,7 +31,7 @@ const startServing = async (options: { gracePeriodMs?: number; stopTimeoutMs?: n
       act: vi.fn(),
       apply: vi.fn(),
       composition,
-      ping: async () => {},
+      ping: async () => ok(),
       run: vi.fn()
     }
   });

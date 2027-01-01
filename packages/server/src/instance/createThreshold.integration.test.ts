@@ -12,6 +12,7 @@ import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
+import { ok } from "@thresholdkit/utilities";
 import { sql } from "kysely";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -88,6 +89,8 @@ const startInstance = async ({
     db: owner,
     deliver: async (key) => {
       delivered.push(key);
+
+      return ok();
     },
     seedKeyHash: null
   });
@@ -229,7 +232,7 @@ describe("a Threshold instance", () => {
     // Waits until `onPoolError` was told once for each connection that is cut, here the probe's alone.
     await instance.changePassword("rotated");
 
-    await expect(instance.threshold.ping()).resolves.toBeUndefined();
+    await expect(instance.threshold.ping()).resolves.toStrictEqual({ ok: true });
   });
 
   it("ends every connection on close, also when closed twice", async ({ instance }) => {

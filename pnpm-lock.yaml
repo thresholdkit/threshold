@@ -188,7 +188,7 @@ catalogs:
       version: 2.2.0
     '@hono/swagger-ui':
       specifier: ^0.6.5
-      version: 0.6.5
+      version: 0.6.6
     '@inquirer/prompts':
       specifier: ^10.0.2
       version: 10.0.3
@@ -215,10 +215,10 @@ catalogs:
       version: 7.4.5
     hono:
       specifier: ^5.0.5
-      version: 5.0.5
+      version: 5.0.7
     knip:
       specifier: ^6.57.0
-      version: 6.58.0
+      version: 6.59.0
     kysely:
       specifier: ^0.29.10
       version: 0.29.10
@@ -302,7 +302,7 @@ importers:
         version: 7.4.5(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
       knip:
         specifier: 'catalog:'
-        version: 6.58.0
+        version: 6.59.0
       kysely:
         specifier: 'catalog:'
         version: 0.29.10
@@ -390,10 +390,10 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.2.0(hono@5.0.5)
+        version: 2.2.0(hono@5.0.7)
       '@hono/swagger-ui':
         specifier: 'catalog:'
-        version: 0.6.5(hono@5.0.5)
+        version: 0.6.6(hono@5.0.7)
       '@thresholdkit/gateway':
         specifier: workspace:*
         version: link:../gateway
@@ -408,7 +408,7 @@ importers:
         version: link:../utilities
       hono:
         specifier: 'catalog:'
-        version: 5.0.5
+        version: 5.0.7
       swagger-ui-dist:
         specifier: 'catalog:'
         version: 5.36.0
@@ -559,7 +559,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.2.0(hono@5.0.5)
+        version: 2.2.0(hono@5.0.7)
       '@thresholdkit/engine':
         specifier: workspace:*
         version: link:../engine
@@ -580,7 +580,7 @@ importers:
         version: link:../utilities
       hono:
         specifier: 'catalog:'
-        version: 5.0.5
+        version: 5.0.7
       kysely:
         specifier: 'catalog:'
         version: 0.29.10
@@ -767,8 +767,8 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@hono/swagger-ui@0.6.5':
-    resolution: {integrity: sha512-2zTQSYn68kMs4kHRe6JgjwOIQ5aw2LEp8ceomQIM20CMb9vcgqh3mbz2Y3B9bu7qRoYGXN3pJ0SZTJNaWfacbw==}
+  '@hono/swagger-ui@0.6.6':
+    resolution: {integrity: sha512-h3xL1TX89GbU0Vd2BxYR3v83vIpEjt5i6xERf1+fx0vuCPCl2PxLPHN48Y+bTY9m2Dy3xdgbID4ydQbnjUEzdw==}
     peerDependencies:
       hono: '>=4.0.0'
 
@@ -2443,8 +2443,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@5.0.5:
-    resolution: {integrity: sha512-mvf36xYOsOlniL5LK7y1wyFKoF3YjoMDn82/IXNgTsYy9XXkpgr3/sfasrgo+ezNMwFjdS9uTOIjiHvtSztumw==}
+  hono@5.0.7:
+    resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
     engines: {node: '>=22.12.0'}
 
   hookified@1.15.1:
@@ -2520,8 +2520,8 @@ packages:
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
 
-  knip@6.58.0:
-    resolution: {integrity: sha512-8nsR2coSp3AS4uFclRFVX5DOAS3Fi9SFhPUj3ztW2M+xKzfVP7xXqx9drWlcOFj9hLACQt6rhVtmcjCiiGIHpg==}
+  knip@6.59.0:
+    resolution: {integrity: sha512-go++yOJs8hIFiCAz/XqazSyreUFOhv/daDOVhSqv6eL3P0ZI6iSHqRq7NneMVmuflP3HnZoOlCGoR++1ZzE9qw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -3406,13 +3406,13 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/node-server@2.2.0(hono@5.0.5)':
+  '@hono/node-server@2.2.0(hono@5.0.7)':
     dependencies:
-      hono: 5.0.5
+      hono: 5.0.7
 
-  '@hono/swagger-ui@0.6.5(hono@5.0.5)':
+  '@hono/swagger-ui@0.6.6(hono@5.0.7)':
     dependencies:
-      hono: 5.0.5
+      hono: 5.0.7
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -4649,7 +4649,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@5.0.5: {}
+  hono@5.0.7: {}
 
   hookified@1.15.1: {}
 
@@ -4704,7 +4704,7 @@ snapshots:
     dependencies:
       '@keyv/serialize': 1.1.1
 
-  knip@6.58.0:
+  knip@6.59.0:
     dependencies:
       formatly: 0.14.0
       get-tsconfig: 4.14.8

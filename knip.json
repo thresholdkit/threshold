@@ -7,7 +7,7 @@
       // Run with `npx` from the root, which no file imports.
       "ignoreDependencies": ["@thresholdkit/setup"]
     },
-    "apps/*": { "entry": ["src/**/*.integration.test.ts"] },
+    "apps/*": { "entry": ["src/**/*.integration.test.ts", "src/**/*.e2e.test.ts"] },
     "packages/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/engine": { "entry": ["kysely.config.ts", "src/**/*.misuse.ts"] },
     "packages/postgres": { "entry": ["src/**/*.misuse.ts", "src/**/*.typetest.ts", "src/**/*.integration.test.ts"] },

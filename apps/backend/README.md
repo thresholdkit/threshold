@@ -234,6 +234,34 @@ vp run test:integration
 
 The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#development) covers Podman and the details.
 
+End-to-end tests show that [two servers](#run-it-with-docker) on one database act as one instance. CI runs them on `linux/amd64` and `linux/arm64`. To run them yourself, make the passwords, start two servers and take the key out, all as [above](#run-it-with-docker). Then run these from the root.
+
+On Linux and macOS:
+
+```sh
+vp install
+export THRESHOLD_E2E_FIRST_URL=http://127.0.0.1:3000
+export THRESHOLD_E2E_SECOND_URL=http://127.0.0.1:3001
+export THRESHOLD_E2E_OWNER_KEY="$(cat owner.key)"
+export THRESHOLD_E2E_OWNER_SUBJECT="$(docker compose -f apps/backend/compose.yaml exec -T postgres \
+  psql -U postgres -d threshold -tAc 'SELECT subject FROM gateway.instance_owner')"
+vp run test:e2e
+```
+
+On Windows, in PowerShell:
+
+```powershell
+vp install
+$env:THRESHOLD_E2E_FIRST_URL = "http://127.0.0.1:3000"
+$env:THRESHOLD_E2E_SECOND_URL = "http://127.0.0.1:3001"
+$env:THRESHOLD_E2E_OWNER_KEY = Get-Content owner.key
+$env:THRESHOLD_E2E_OWNER_SUBJECT = docker compose -f apps/backend/compose.yaml exec -T postgres `
+  psql -U postgres -d threshold -tAc 'SELECT subject FROM gateway.instance_owner'
+vp run test:e2e
+```
+
+The tests move the ownership of the instance and give it back, and leave keys, roles and migrations behind: run them only on an instance that you can remove.
+
 ## Layout
 
 ```
@@ -251,6 +279,7 @@ apps/backend/
 │   ├── engineRuntime.integration.test.ts     # integration tests: the tracks and the engine against PostgreSQL
 │   ├── serve.integration.test.ts             # integration tests: applies and `/status` over a socket
 │   ├── main.integration.test.ts              # integration tests: the start, with its settings and its stop
+│   ├── twoServers.e2e.test.ts                # end-to-end tests: two running servers act as one instance
 │   ├── port.testUtils.ts                     # a free port
 │   ├── database.testUtils.ts                 # a migrated database with its first owner and a server's login
 │   ├── setup.testUtils.ts                    # a migrated database with its first owner and a server's login

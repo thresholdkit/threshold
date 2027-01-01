@@ -167,16 +167,21 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ steps.name.outputs.version }}
             org.opencontainers.image.revision=${{ steps.name.outputs.revision }}
-      # Runs also when the version existed, so that a rerun repairs a channel tag that a failed run did not move. Once main
-      # is on another version, the channel belongs to that one, and a rerun of an older release must not move it back.
+      # Runs also when the version existed, so that a rerun repairs a channel tag that a failed run did not move. The
+      # channel belongs to the last version of its kind on main, so a rerun of an older release does not move it back.
       - env:
           VERSION: ${{ steps.name.outputs.version }}
           CHANNEL: ${{ steps.name.outputs.channel }}
         run: |
           set -euo pipefail
-          current="$(git show origin/main:package.json | jq -r .version)"
-          if [ "$current" != "$VERSION" ]; then
-            echo "::notice::main is on $current, so $CHANNEL does not move to $VERSION"
+          last=
+          while read -r commit; do
+            version="$(git show "$commit:package.json" | jq -r .version)"
+            if [[ "$version" == *-* ]]; then kind=next; else kind=latest; fi
+            if [ "$kind" = "$CHANNEL" ]; then last="$version"; break; fi
+          done < <(git log --format=%H -G'"version":' origin/main -- package.json)
+          if [ "$last" != "$VERSION" ]; then
+            echo "::notice::$CHANNEL belongs to $last, so it does not move to $VERSION"
             exit 0
           fi
           docker buildx imagetools create --tag "$IMAGE:$CHANNEL" "$IMAGE:$VERSION"

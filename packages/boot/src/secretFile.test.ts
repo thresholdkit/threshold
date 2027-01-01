@@ -150,7 +150,8 @@ describe("a written file", () => {
     const results = await Promise.all(contents.map(async (content) => write({ content, path })));
 
     const winner = results.findIndex(({ ok }) => ok);
-    expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+    const written = results.filter(({ ok }) => ok);
+    expect(written).toHaveLength(1);
     expect(await readFile(path, "utf8")).toBe(contents[winner]);
     expect(await readdir(directory)).toStrictEqual(["root.key"]);
   });

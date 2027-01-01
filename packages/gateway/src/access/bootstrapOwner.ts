@@ -16,6 +16,7 @@ import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND } from "../structure/defineStructure";
 import { accessErrors } from "./accessErrors";
 import { findKeyId, insertKey, readKeyId } from "./keyStore";
+import { ROOT_KEY_NOT_DELIVERED } from "./rootKeyNotDelivered";
 
 // Writes the new key to where the operator reads it. It returns `nook()` when it could not. It must not log the key, and
 // it must end: other first starts wait while it runs, and no timeout applies by default.
@@ -30,7 +31,7 @@ export const bootstrapOutcomes = {
   seeded: "seeded"
 } as const;
 const errorCodes = {
-  rootKeyNotDelivered: "root_key_not_delivered",
+  rootKeyNotDelivered: ROOT_KEY_NOT_DELIVERED,
   rootKeyOutputMissing: "root_key_output_missing",
   seedKeyInactive: "seed_key_inactive"
 } as const;

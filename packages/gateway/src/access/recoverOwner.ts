@@ -18,11 +18,12 @@ import { ownsAny } from "../ownership/ownsAny";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { insertKey, readLiveInstanceKeys, revokeLockedKeys } from "./keyStore";
+import { ROOT_KEY_NOT_DELIVERED } from "./rootKeyNotDelivered";
 
 const errorCodes = {
   notBootstrapped: "not_bootstrapped",
   ownershipBusy: ownershipErrors.ownershipBusy.code,
-  rootKeyNotDelivered: "root_key_not_delivered"
+  rootKeyNotDelivered: ROOT_KEY_NOT_DELIVERED
 } as const;
 
 const RECOVERY_KEY_NAME = "recovery";

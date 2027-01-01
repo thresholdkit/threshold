@@ -36,7 +36,7 @@ vpx --env-file=../../.env src/example.ts "$(cat ../../owner.key)"
 import { catalogCommands } from "@thresholdkit/engine";
 import { defineTenancy, defineComposition, instanceOnly } from "@thresholdkit/gateway";
 import { createThreshold } from "@thresholdkit/server";
-import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
+import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -49,13 +49,13 @@ if (!settings.ok) {
 }
 
 // 2. Secrets. A refused read names every secret that is missing.
-const read = await createSecrets({
+const read = await readSecrets({
   locations: { [settingNames.databasePassword]: settings.config.database.password },
-  onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
+  onReadError: ({ key, message }) => console.error(`${key}: ${message}`)
 });
 
 if (!read.ok) {
-  read.missing.forEach(({ error, key, setting }) => console.error(`${key} from ${setting}: ${error.message}`));
+  read.missing.forEach(({ key, message, setting }) => console.error(`${key} from ${setting}: ${message}`));
   process.exit(1);
 }
 

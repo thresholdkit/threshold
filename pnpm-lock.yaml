@@ -188,7 +188,7 @@ catalogs:
       version: 2.2.0
     '@hono/swagger-ui':
       specifier: ^0.6.5
-      version: 0.6.5
+      version: 0.6.6
     '@inquirer/prompts':
       specifier: ^10.0.2
       version: 10.0.3
@@ -375,7 +375,7 @@ importers:
         version: 2.2.0(hono@5.0.6)
       '@hono/swagger-ui':
         specifier: 'catalog:'
-        version: 0.6.5(hono@5.0.6)
+        version: 0.6.6(hono@5.0.6)
       '@thresholdkit/gateway':
         specifier: workspace:*
         version: link:../gateway
@@ -746,8 +746,8 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@hono/swagger-ui@0.6.5':
-    resolution: {integrity: sha512-2zTQSYn68kMs4kHRe6JgjwOIQ5aw2LEp8ceomQIM20CMb9vcgqh3mbz2Y3B9bu7qRoYGXN3pJ0SZTJNaWfacbw==}
+  '@hono/swagger-ui@0.6.6':
+    resolution: {integrity: sha512-h3xL1TX89GbU0Vd2BxYR3v83vIpEjt5i6xERf1+fx0vuCPCl2PxLPHN48Y+bTY9m2Dy3xdgbID4ydQbnjUEzdw==}
     peerDependencies:
       hono: '>=4.0.0'
 
@@ -3389,7 +3389,7 @@ snapshots:
     dependencies:
       hono: 5.0.6
 
-  '@hono/swagger-ui@0.6.5(hono@5.0.6)':
+  '@hono/swagger-ui@0.6.6(hono@5.0.6)':
     dependencies:
       hono: 5.0.6
 

@@ -21,4 +21,19 @@ export type ComponentDescriptor = {
   namedRows?: NamedRows;
 };
 
-export const defineComponentDescriptor = (descriptor: ComponentDescriptor): ComponentDescriptor => descriptor;
+/** A descriptor whose name, schema and tenancy are known to the types. */
+export type DeclaredComponent<
+  Name extends string,
+  Schema extends string,
+  Tenancy extends ComponentTenancy
+> = ComponentDescriptor & { readonly name: Name; readonly schema: Schema; readonly tenancy: Tenancy };
+
+// Only the literals are generic. A parameter that is generic as a whole would take a member that nothing declares, such
+// as a misspelled policy option, which would then limit nothing.
+export const defineComponentDescriptor = <
+  const Name extends string,
+  const Schema extends string,
+  const Tenancy extends ComponentTenancy
+>(
+  descriptor: DeclaredComponent<Name, Schema, Tenancy>
+): DeclaredComponent<Name, Schema, Tenancy> => descriptor;

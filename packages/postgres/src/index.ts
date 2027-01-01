@@ -13,6 +13,8 @@ export * from "./expressions/prepared";
 export * from "./tracks/preflight";
 export * from "./tracks/prepareStorage";
 export * from "./tenants/storageHooks";
+export * from "./tenants/defineTenantBinding";
+export * from "./tenants/defineTrackScoping";
 export * from "./tenants/createTenantStorage";
 export { POLICY_TRACK_PREFIX } from "./tracks/trackNames";
 export { catalogLockKey, serverRightsLockKey } from "./locks/constantLockKeys";

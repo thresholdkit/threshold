@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
@@ -97,3 +97,91 @@ jobs:
         with:
           name: pnpm-publish-summary
           path: pnpm-publish-summary.json
+
+  image:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ghcr-publish # waits for the user's approval
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/thresholdkit/threshold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - id: name
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version package.json)"
+          if [[ "$version" == *-* ]]; then channel=next; else channel=latest; fi
+          {
+            echo "version=$version"
+            echo "channel=$channel"
+            echo "revision=$(git rev-parse HEAD)"
+          } >>"$GITHUB_OUTPUT"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: exists
+        env:
+          VERSION: ${{ steps.name.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Only a missing tag means that the version is not published yet; any other error fails the job.
+          if output="$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)"; then
+            echo "found=true" >>"$GITHUB_OUTPUT"
+          elif grep -qF "$IMAGE:$VERSION: not found" <<<"$output"; then
+            echo "found=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "$output" >&2
+            exit 1
+          fi
+      # A manual run can be on a later commit of main, whose code is not in the version.
+      - if: steps.exists.outputs.found == 'false'
+        env:
+          VERSION: ${{ steps.name.outputs.version }}
+        run: |
+          set -euo pipefail
+          version_commit="$(git log -1 --format=%H -G'"version":' -- package.json)"
+          if [ "$(git rev-parse HEAD)" != "$version_commit" ]; then
+            echo "Refusing to publish $VERSION: HEAD is not the commit that set the root version ($version_commit)." >&2
+            exit 1
+          fi
+      - if: steps.exists.outputs.found == 'false'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.exists.outputs.found == 'false'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.name.outputs.version }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.name.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.name.outputs.revision }}
+      # Runs also when the version existed, so that a rerun repairs a channel tag that a failed run did not move. The
+      # channel belongs to the last version of its kind on main, so a rerun of an older release does not move it back.
+      - env:
+          VERSION: ${{ steps.name.outputs.version }}
+          CHANNEL: ${{ steps.name.outputs.channel }}
+        run: |
+          set -euo pipefail
+          last=
+          while read -r commit; do
+            version="$(git show "$commit:package.json" | jq -r .version)"
+            if [[ "$version" == *-* ]]; then kind=next; else kind=latest; fi
+            if [ "$kind" = "$CHANNEL" ]; then last="$version"; break; fi
+          done < <(git log --format=%H -G'"version":' origin/main -- package.json)
+          if [ "$last" != "$VERSION" ]; then
+            echo "::notice::$CHANNEL belongs to $last, so it does not move to $VERSION"
+            exit 0
+          fi
+          docker buildx imagetools create --tag "$IMAGE:$CHANNEL" "$IMAGE:$VERSION"

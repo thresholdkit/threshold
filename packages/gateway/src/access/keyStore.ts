@@ -28,7 +28,7 @@ export const insertKey = async ({
   name,
   tx
 }: {
-  expiresAt: string | null;
+  expiresAt: Nullable<string>;
   keyHash: Buffer;
   // Null for a key that the gateway did not make.
   lastFour: Nullable<string>;

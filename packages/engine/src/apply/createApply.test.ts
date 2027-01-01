@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 import { type ApplyMessage, applyMessageSchema } from "@thresholdkit/migration-protocol";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -31,7 +33,7 @@ const fileNamed = ({ migration, ops = 1 }: { migration: string; ops?: number }):
   }))
 });
 
-const realCall = ({ expectedHeadVersion = null, file }: { expectedHeadVersion?: number | null; file: ApplyFile }) =>
+const realCall = ({ expectedHeadVersion = null, file }: { expectedHeadVersion?: Nullable<number>; file: ApplyFile }) =>
   ({
     actor: "actor",
     command: {

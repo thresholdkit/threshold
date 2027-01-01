@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 // Only a server shows that the database's clock decides expiry, that the subject is built in the query, and that the
 // one statement's JSON, arrays and boolean come back as the types declare.
 import { createPool } from "@thresholdkit/postgres";
@@ -20,8 +22,8 @@ const insertKey = async ({
   revokedAt = null
 }: {
   db: Kysely<unknown>;
-  expiresAt?: Date | null;
-  revokedAt?: Date | null;
+  expiresAt?: Nullable<Date>;
+  revokedAt?: Nullable<Date>;
 }) => {
   const { keyHash, plaintext } = createKey();
   const { id } = await gatewayTables(db)

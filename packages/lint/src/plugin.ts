@@ -20,6 +20,7 @@ import { preferIsMatching } from "./rules/preferIsMatching";
 import { preferMatchOverCompoundIfs } from "./rules/preferMatchOverCompoundIfs";
 import { preferMatchOverSwitch } from "./rules/preferMatchOverSwitch";
 import { preferMatchReturnType } from "./rules/preferMatchReturnType";
+import { preferNullable } from "./rules/preferNullable";
 import { preferPSelect } from "./rules/preferPSelect";
 import { preferRecordOverMatch } from "./rules/preferRecordOverMatch";
 import { preferSatisfiesFixtures } from "./rules/preferSatisfiesFixtures";
@@ -53,6 +54,7 @@ export default definePlugin({
     "prefer-match-over-compound-ifs": preferMatchOverCompoundIfs,
     "prefer-match-over-switch": preferMatchOverSwitch,
     "prefer-match-return-type": preferMatchReturnType,
+    "prefer-nullable": preferNullable,
     "prefer-p-select": preferPSelect,
     "prefer-record-over-match": preferRecordOverMatch,
     "prefer-satisfies-fixtures": preferSatisfiesFixtures,

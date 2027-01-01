@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 // These start an instance from settings and secrets, with a login that does not own the tables, as a server does.
 import { composition, tenancy } from "@thresholdkit/community";
 import { type EngineDB, ENGINE_SCHEMA, catalogCommands, engineTrack } from "@thresholdkit/engine";
@@ -6,6 +8,7 @@ import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
+import { ok } from "@thresholdkit/utilities";
 import { sql } from "kysely";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,7 +33,7 @@ const migration = {
   ]
 };
 
-type ActivityTable = { pid: number; usename: string; wait_event_type: string | null };
+type ActivityTable = { pid: number; usename: string; wait_event_type: Nullable<string> };
 
 // The connections that the server's login holds, as PostgreSQL sees them.
 const activityOf = ({ db, user }: { db: TestDatabase["db"]; user: string }) =>
@@ -80,6 +83,8 @@ const startInstance = async ({
     db: owner,
     deliver: async (key) => {
       delivered.push(key);
+
+      return ok();
     },
     seedKeyHash: null
   });
@@ -221,7 +226,7 @@ describe("a Threshold instance", () => {
     // Waits until `onPoolError` was told once for each connection that is cut, here the probe's alone.
     await instance.changePassword("rotated");
 
-    await expect(instance.threshold.ping()).resolves.toBeUndefined();
+    await expect(instance.threshold.ping()).resolves.toStrictEqual({ ok: true });
   });
 
   it("ends every connection on close, also when closed twice", async ({ instance }) => {

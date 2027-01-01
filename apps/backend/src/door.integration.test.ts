@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 // These prove keys, ownership and apply through the app's instance against PostgreSQL. The Door runs with a login that does
 // not own the tables, as a server does; migration, bootstrap and recovery run with the owner's.
 import { composition } from "@thresholdkit/community";
@@ -6,6 +8,7 @@ import { GATEWAY_SCHEMA, createKeySubject, bootstrapOwner, recoverOwner } from "
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { ok } from "@thresholdkit/utilities";
 import { assert, describe, expect } from "vite-plus/test";
 import { z } from "zod";
 
@@ -29,6 +32,8 @@ const startApp = async ({
   const delivered: string[] = [];
   const deliver = async (key: string) => {
     delivered.push(key);
+
+    return ok();
   };
 
   expect(await bootstrapOwner({ db, deliver, seedKeyHash: null })).toMatchObject({ ok: true, outcome: "minted" });
@@ -79,7 +84,7 @@ const startApp = async ({
       target: null
     });
 
-  const readCatalog = ({ credential, version }: { credential: string; version: number | null }) =>
+  const readCatalog = ({ credential, version }: { credential: string; version: Nullable<number> }) =>
     door.run({
       action: catalogCommands.read,
       credential,
@@ -140,7 +145,7 @@ const waysToLoseAccess = [
     lose: async (app: App) => {
       await app.db
         .withSchema(GATEWAY_SCHEMA)
-        .withTables<{ keys: { revoked_at: Date | null } }>()
+        .withTables<{ keys: { revoked_at: Nullable<Date> } }>()
         .updateTable("keys")
         .set({ revoked_at: new Date() })
         .execute();
@@ -151,7 +156,7 @@ const waysToLoseAccess = [
     lose: async (app: App) => {
       await app.db
         .withSchema(GATEWAY_SCHEMA)
-        .withTables<{ keys: { expires_at: Date | null } }>()
+        .withTables<{ keys: { expires_at: Nullable<Date> } }>()
         .updateTable("keys")
         .set({ expires_at: new Date(Date.now() - DAY_MS) })
         .execute();
@@ -265,6 +270,8 @@ describe("the app's instance", () => {
       db: app.db,
       deliver: async (key) => {
         delivered.push(key);
+
+        return ok();
       },
       revokeOthers: true
     });
@@ -293,6 +300,8 @@ describe("the app's instance", () => {
         db: app.db,
         deliver: async (key) => {
           delivered.push(key);
+
+          return ok();
         },
         revokeOthers: false
       });
@@ -317,7 +326,7 @@ describe("the app's instance", () => {
 
   itWithApp("lets a viewer read the catalog at its head and at an applied version", async ({ app }) => {
     const viewer = await app.createViewerKey();
-    const read = (version: number | null) => app.readCatalog({ credential: viewer.key, version });
+    const read = (version: Nullable<number>) => app.readCatalog({ credential: viewer.key, version });
 
     expect(await read(null)).toMatchObject({ result: { catalog: { version: null }, ok: true } });
 

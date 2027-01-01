@@ -1,7 +1,7 @@
 // Who works where, decided from bindings and roles as the database holds them: the scope ids read back have to match\n// the ids in a resolved chain.
 import type { Kysely } from "kysely";
 
-import { ok } from "@thresholdkit/utilities";
+import { type Nullable, ok } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
 import { defineComposedAuthorizer } from "../authorization/authorizer";
@@ -48,7 +48,7 @@ const itWithGate = createItWithServer(async ({ database: { db } }) => {
 
     return { plaintext, subject: createKeySubject(id) };
   };
-  const insertRole = async ({ name, ownerScopeId }: { name: string; ownerScopeId: string | null }) => {
+  const insertRole = async ({ name, ownerScopeId }: { name: string; ownerScopeId: Nullable<string> }) => {
     const { id } = await tables
       .insertInto("roles")
       .values({

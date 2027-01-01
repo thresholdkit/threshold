@@ -2,6 +2,7 @@
 // later one waits, that a rolled back delivery lets it go on, and that a revocation under way is seen.
 import { prepareStorage } from "@thresholdkit/postgres";
 import { createItWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { nook, ok } from "@thresholdkit/utilities";
 import { InsertQueryNode, type Kysely, type KyselyPlugin } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
@@ -40,6 +41,8 @@ const bootstrap = async ({
     db,
     deliver: async (plaintext) => {
       delivered.push(plaintext);
+
+      return ok();
     },
     seedKeyHash: mode === modes.seed ? seedKeyHash : null
   });
@@ -210,25 +213,43 @@ describe("bootstrapOwner against Postgres", () => {
     }
   );
 
-  itWithGateway("leaves nothing of a failed delivery, and the call that waited mints", async ({ database: { db } }) => {
-    const { keyHash: seedKeyHash } = createKey();
-    const delivered: string[] = [];
-    const failure = new Error("The disk is full.");
-
-    const answers = await raceForOwner({
+  itWithGateway("leaves nothing of a failed delivery, and returns its failure", async ({ database: { db } }) => {
+    const result = await bootstrapOwner({
       db,
-      first: async (held) =>
-        bootstrapOwner({ db: held, deliver: async () => Promise.reject(failure), seedKeyHash: null }),
-      second: async () => bootstrap({ db, delivered, mode: modes.mint, seedKeyHash }),
-      statement: ownerInsert
+      deliver: async () => nook({ code: "disk_full" }),
+      seedKeyHash: null
     });
 
-    expect(answers).toStrictEqual([{ reason: failure, status: "rejected" }, answered("minted")]);
-    const { keys, owners } = await written(db);
-    expect(keys).toStrictEqual([{ id: expect.any(String), name: "root" }]);
-    expect(owners).toStrictEqual([{ subject: `key:${keys[0]?.id}` }]);
-    expect(delivered).toHaveLength(1);
+    expect(result).toStrictEqual({
+      code: "root_key_not_delivered",
+      failure: { code: "disk_full", ok: false },
+      ok: false
+    });
+    expect(await written(db)).toStrictEqual({ keys: [], owners: [] });
   });
+
+  itWithGateway(
+    "leaves nothing of a delivery that throws, and the call that waited mints",
+    async ({ database: { db } }) => {
+      const { keyHash: seedKeyHash } = createKey();
+      const delivered: string[] = [];
+      const failure = new Error("The disk is full.");
+
+      const answers = await raceForOwner({
+        db,
+        first: async (held) =>
+          bootstrapOwner({ db: held, deliver: async () => Promise.reject(failure), seedKeyHash: null }),
+        second: async () => bootstrap({ db, delivered, mode: modes.mint, seedKeyHash }),
+        statement: ownerInsert
+      });
+
+      expect(answers).toStrictEqual([{ reason: failure, status: "rejected" }, answered("minted")]);
+      const { keys, owners } = await written(db);
+      expect(keys).toStrictEqual([{ id: expect.any(String), name: "root" }]);
+      expect(owners).toStrictEqual([{ subject: `key:${keys[0]?.id}` }]);
+      expect(delivered).toHaveLength(1);
+    }
+  );
 
   itWithGateway(
     "delivers a new key once, before the commit, and stores only its digest and last characters",
@@ -243,6 +264,8 @@ describe("bootstrapOwner against Postgres", () => {
           // Read on another connection, which sees committed rows only.
           const { owners } = await written(db);
           ownersAtDelivery.push(owners);
+
+          return ok();
         },
         seedKeyHash: null
       });

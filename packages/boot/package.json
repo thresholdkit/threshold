@@ -1,0 +1,44 @@
+{
+  "name": "@thresholdkit/boot",
+  "version": "0.1.0-alpha.13",
+  "description": "The steps that prepare a Threshold instance: migrates the database, gives the server's login its rights and creates the first owner.",
+  "keywords": [
+    "entitlements",
+    "postgres",
+    "setup",
+    "threshold",
+    "thresholdkit"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/boot#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/boot"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/gateway": "workspace:*",
+    "@thresholdkit/postgres": "workspace:*",
+    "@thresholdkit/settings": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*",
+    "kysely": "catalog:"
+  }
+}

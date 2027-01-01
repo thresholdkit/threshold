@@ -1,5 +1,6 @@
 import type { MaintenanceDb } from "@thresholdkit/postgres";
 
+import { hasOwner, isTaken } from "@thresholdkit/boot";
 import { type FailureOutput, nook, ok, type SuccessOutput } from "@thresholdkit/utilities";
 import { randomBytes } from "node:crypto";
 
@@ -7,9 +8,7 @@ import type { Login, MissingParts } from "./createMissing";
 import type { ServerAddress } from "./serverSettings";
 
 import { createDb, probe } from "./connection";
-import { hasOwner } from "./firstOwner";
 import { databaseExists, loginExists, readLoginRights } from "./roleCatalog";
-import { isTaken } from "./secretFile";
 import { type SetupProblem, setupRefusals } from "./setupProblems";
 import { type Administrator, loginKinds, type SetupPrompts } from "./setupPrompts";
 

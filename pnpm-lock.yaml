@@ -359,6 +359,24 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  packages/boot:
+    dependencies:
+      '@thresholdkit/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      '@thresholdkit/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@thresholdkit/settings':
+        specifier: workspace:*
+        version: link:../settings
+      '@thresholdkit/utilities':
+        specifier: workspace:*
+        version: link:../utilities
+      kysely:
+        specifier: 'catalog:'
+        version: 0.29.10
+
   packages/community:
     dependencies:
       '@thresholdkit/gateway':
@@ -613,6 +631,9 @@ importers:
       '@inquirer/prompts':
         specifier: 'catalog:'
         version: 10.0.3(@types/node@26.6.12)
+      '@thresholdkit/boot':
+        specifier: workspace:*
+        version: link:../boot
       '@thresholdkit/gateway':
         specifier: workspace:*
         version: link:../gateway

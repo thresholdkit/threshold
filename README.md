@@ -48,19 +48,21 @@ An app declares its shape with `gateway`, prepares its database with `setup-kit`
 
 1. [`setup`](packages/setup#readme) is the setup command of the Community Edition.
 2. [`setup-kit`](packages/setup-kit#readme) prepares a PostgreSQL database for an app's composition.
-3. [`community`](packages/community#readme) declares the composition of the Community Edition.
-4. [`docs`](packages/docs#readme) describes the API of a composition.
-5. [`server`](packages/server#readme) wires one instance, and serves its routes.
-6. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
-7. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
-8. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
-9. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
-10. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
+3. [`boot`](packages/boot#readme) holds the steps that prepare an instance, used by the setup.
+4. [`community`](packages/community#readme) declares the composition of the Community Edition.
+5. [`docs`](packages/docs#readme) describes the API of a composition.
+6. [`server`](packages/server#readme) wires one instance, and serves its routes.
+7. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
+8. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
+9. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
+10. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
+11. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
 
 ## Packages
 
 | Package                                                                                              | What it is for                                                                              | License       |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
+| [`@thresholdkit/boot`](packages/boot#readme)                                                         | Steps that prepare an instance: migrations, server rights and the first owner               | AGPL-3.0-only |
 | [`@thresholdkit/community`](packages/community#readme)                                               | The composition of the Community Edition                                                    | AGPL-3.0-only |
 | [`@thresholdkit/docs`](packages/docs#readme)                                                         | Describes the API of an instance and shows it on a page. Not published yet                  | AGPL-3.0-only |
 | [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages                        | MIT           |
@@ -131,4 +133,4 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 
 ## License
 
-The server-side packages (`community`, `engine`, `gateway`, `postgres`, `routes`, `server`, `settings`, `setup`, `setup-kit` and `docs`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+The server-side packages (`boot`, `community`, `engine`, `gateway`, `postgres`, `routes`, `server`, `settings`, `setup`, `setup-kit` and `docs`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.

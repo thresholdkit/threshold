@@ -1,7 +1,9 @@
+import { bootRefusals } from "@thresholdkit/boot";
+
 export const setupRefusals = {
   databaseUnreachable: "database_unreachable",
   keyFileInTheWay: "key_file_in_the_way",
-  keyNotWritten: "key_not_written",
+  keyNotWritten: bootRefusals.keyNotWritten,
   loginRefused: "login_refused",
   notCreated: "not_created",
   rightMissing: "right_missing",

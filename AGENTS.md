@@ -31,4 +31,4 @@ vp run check:all         # check, tests and Knip together
 vp run gen:db            # regenerate database types
 ```
 
-Setup for these is in the [README](README.md#development).
+Setup for these is in the [development guide](docs/development.md).

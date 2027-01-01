@@ -1,134 +1,78 @@
-# Threshold
+<div align="center">
+  <a href="https://www.thresholdkit.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg" />
+      <img src="docs/images/logo-light.svg" width="72" alt="Threshold logo" />
+    </picture>
+  </a>
 
-[![Checks and unit tests](https://github.com/thresholdkit/threshold/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thresholdkit/threshold/actions/workflows/ci.yml?query=branch%3Amain) [![Integration tests](https://github.com/thresholdkit/threshold/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/thresholdkit/threshold/actions/workflows/integration.yml?query=branch%3Amain)
+  <h1>Threshold</h1>
 
-**Plans and entitlements as code.**
+  <p><strong>Plans and entitlements as code.</strong></p>
 
-Threshold is being built to decide what each of your customers can use: which features they get and how much of each they can consume. The goal is that you define plans and limits in code, ship them from CI like any other change, and your app asks Threshold instead of hard-coding the rules. It cannot do that yet: [Status](#status) says what works today.
+  <p>
+    <a href="#quick-start">Quick start</a> ·
+    <a href="#what-works-today">What works today</a> ·
+    <a href="docs/README.md">Documentation</a> ·
+    <a href="https://www.thresholdkit.com">Website</a>
+  </p>
 
-## Status
+[![Checks](https://img.shields.io/github/actions/workflow/status/thresholdkit/threshold/ci.yml?branch=main&style=flat-square&label=checks)](https://github.com/thresholdkit/threshold/actions/workflows/ci.yml?query=branch%3Amain)
+[![npm](https://img.shields.io/npm/v/%40thresholdkit%2Fserver?style=flat-square&label=npm)](https://www.npmjs.com/org/thresholdkit)
+[![License](https://img.shields.io/badge/license-AGPL--3.0%20%2F%20MIT-blue?style=flat-square)](LICENSING.md)
 
-Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under `@thresholdkit/*`.
+</div>
 
-What works today:
+Billing tells you who paid. Threshold is being built to tell your app what each customer can access, use and spend.
 
-- An app declares its tenants, scopes, modules, actions and routes, and Threshold checks that they fit together.
-- Every request is authenticated by an API key and authorized by permissions or ownership before it runs. Keys, roles, role bindings and ownership are managed the same way.
-- The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
-- A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
-- An instance starts from settings and secrets, and runs requests in the process that made it.
-- The Community Edition [sets up its database](apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner. Its `recover` gives the instance a [new owner key](packages/setup#recover-the-owner) when the old one is lost or has leaked.
-- The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, and describes itself in an [OpenAPI document](packages/docs#readme), and shows it on a [page](packages/docs#the-page) at `/docs`.
-- The Community Edition [starts as a server](#start-the-community-edition) over HTTP, creates its first owner on an empty database, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way. Each release publishes it as a [Docker image](apps/backend#run-it-with-docker), `ghcr.io/thresholdkit/threshold`.
+You define plans and limits in code, review them like any other change, and ship them from CI. Your app asks Threshold instead of hard-coding the rules. It runs next to your app, as one service on PostgreSQL.
 
-What does not work yet:
+> [!IMPORTANT]
+> Threshold is pre-1.0 and cannot decide entitlements yet. What you can run today is the foundation: the server, its access control and the migration ledger. APIs will change.
 
-- **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
-- **No entitlement checks.** You cannot ask what a customer may use.
-- **No CLI and no SDK.**
-- **No user sign-in.** Callers authenticate with API keys.
+## Quick start
 
-## Start the Community Edition
-
-It runs from this repository, with Node.js 26.10 or later, [Vite+](docs/vite-plus.md) and a PostgreSQL database:
+You need Docker with Compose. On Windows, use the [PowerShell commands](docs/docker.md).
 
 ```sh
-vp install
-vp run -r build
-npx @thresholdkit/setup   # asks for the PostgreSQL administrator, creates what is missing and the first owner's key
-vp run dev
+git clone https://github.com/thresholdkit/threshold.git && cd threshold
+
+(umask 077; set -C; for name in POSTGRES OWNER SERVER; do
+  echo "THRESHOLD_${name}_PASSWORD=$(openssl rand -hex 32)"
+done > apps/backend/.env)
+
+docker compose -f apps/backend/compose.yaml up -d --wait
 ```
 
-[apps/backend](apps/backend#set-up-the-database) says what the setup asks for, [then](apps/backend#develop) what to request, and [how to run it in production](apps/backend#production). Without the tools above, [run the published image with Docker](apps/backend#run-it-with-docker), with a PostgreSQL of its own.
+This writes three random passwords to a file that Git ignores, and starts the published image with its own PostgreSQL. Open **http://localhost:3000/docs** to browse the API. To send requests, [take out the owner's key](docs/docker.md#take-the-key-out) that the first start created.
 
-## How the packages fit together
+## What works today
 
-An app declares its shape with `gateway`, prepares its database with `setup-kit`, describes its API with `docs` and starts with `server`. Each package below uses only packages further down the list.
+- 🔐 **Access control.** API keys, roles and ownership. Every request is authenticated and authorized before it runs.
+- 🧾 **All or nothing.** A migration is checked and recorded in one transaction, or tried with a dry run.
+- 🧩 **A server of your own.** Declare modules, actions and routes in TypeScript. What does not fit together does not compile.
+- 📖 **An API that describes itself.** OpenAPI 3.1, and a page to try it.
 
-1. [`setup`](packages/setup#readme) is the setup command of the Community Edition.
-2. [`setup-kit`](packages/setup-kit#readme) prepares a PostgreSQL database for an app's composition.
-3. [`boot`](packages/boot#readme) holds the steps that prepare an instance, used by the setup and the server.
-4. [`community`](packages/community#readme) declares the composition of the Community Edition.
-5. [`docs`](packages/docs#readme) describes the API of a composition.
-6. [`server`](packages/server#readme) wires one instance, and serves its routes.
-7. [`settings`](packages/settings#readme) reads the settings and secrets of an instance.
-8. [`gateway`](packages/gateway#readme) authenticates and authorizes each request, and owns keys, roles and ownership.
-9. [`routes`](packages/routes#readme) declares HTTP routes and checks them in the types.
-10. [`postgres`](packages/postgres#readme) provides connections, transactions and migration tracks on PostgreSQL.
-11. [`engine`](packages/engine#readme) runs applies, ledger reads and catalog reads. It reaches the database through an interface that `postgres` implements.
-
-## Packages
-
-| Package                                                                                              | What it is for                                                                              | License       |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
-| [`@thresholdkit/boot`](https://www.npmjs.com/package/@thresholdkit/boot)                             | Steps that prepare an instance: migrations, server rights and the first owner               | AGPL-3.0-only |
-| [`@thresholdkit/community`](https://www.npmjs.com/package/@thresholdkit/community)                   | The composition of the Community Edition                                                    | AGPL-3.0-only |
-| [`@thresholdkit/docs`](https://www.npmjs.com/package/@thresholdkit/docs)                             | Describes the API of an instance and shows it on a page                                     | AGPL-3.0-only |
-| [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages                        | MIT           |
-| [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Migration applies, ledger reads and catalog reads for an authorized caller                  | AGPL-3.0-only |
-| [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Declares an app and its routes, checks and runs requests, manages keys, roles and ownership | AGPL-3.0-only |
-| [`@thresholdkit/lint`](https://www.npmjs.com/package/@thresholdkit/lint)                             | Oxlint plugin and shared lint configuration                                                 | MIT           |
-| [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol) | Zod schemas and types for the migration apply protocol                                      | MIT           |
-| [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks, tenant transactions and row level security     | AGPL-3.0-only |
-| [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
-| [`@thresholdkit/routes`](https://www.npmjs.com/package/@thresholdkit/routes)                         | Declares HTTP routes, each running one action, and checks them in the types                 | AGPL-3.0-only |
-| [`@thresholdkit/server`](https://www.npmjs.com/package/@thresholdkit/server)                         | Starts one instance and serves its routes                                                   | AGPL-3.0-only |
-| [`@thresholdkit/settings`](https://www.npmjs.com/package/@thresholdkit/settings)                     | Reads the settings and secrets of an instance                                               | AGPL-3.0-only |
-| [`@thresholdkit/setup`](https://www.npmjs.com/package/@thresholdkit/setup)                           | The setup command of the Community Edition                                                  | AGPL-3.0-only |
-| [`@thresholdkit/setup-kit`](https://www.npmjs.com/package/@thresholdkit/setup-kit)                   | Prepares a PostgreSQL database for an instance                                              | AGPL-3.0-only |
-| [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                                          | MIT           |
-| [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                                | MIT           |
-
-## Why Threshold
-
-The goals:
-
-- **Your plans live in your repo.** Every change is a migration you review and merge, so you know what changed, when and why.
-- **Mistakes break the build, not production.** Every migration is type-checked against your current plans before it runs.
-- **All or nothing.** A migration applies completely or not at all, and you can try it with a dry run first.
-- **One plan, any customer.** Rules change what a plan gives based on who the customer is, so you don't need a new plan for every variation.
-- **Every request is checked.** Nothing reaches your data without passing authentication and permissions first.
-- **Runs where you run.** One service on PostgreSQL, next to your app.
-
-Of these, every request is checked today, and applies are all or nothing with a dry run. The others are not built yet.
+[Status](docs/status.md) has the details, and what does not work yet.
 
 ## Roadmap
 
 Still to come, with no order or date promised:
 
-- operations that change the catalog, and catalog reads that return it;
-- entitlement and usage checks;
-- the `threshold` CLI and a TypeScript SDK, where every migration is checked by the compiler before it reaches your data.
+- **Plans, limits and grants.** Today a migration is recorded, but changes no catalog.
+- **Entitlement and usage checks,** the question that your app will ask.
+- **A CLI and a TypeScript SDK,** where the compiler checks every migration before it reaches your data.
 
-## Repository layout
+## Documentation
 
-| Path        | Contents                                                                |
-| ----------- | ----------------------------------------------------------------------- |
-| `apps/`     | Apps built from the packages. Never published to npm                    |
-| `packages/` | Libraries under `@thresholdkit/*`, which go to npm                      |
-| `tools/`    | Scripts for code generation, releases and test runs                     |
-| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md) |
+- [Run with Docker](docs/docker.md): start, upgrade, run a second server, build the image
+- [Run from source](apps/backend#set-up-the-database): with Node.js and a PostgreSQL of your own
+- [How the packages fit together](docs/architecture.md): for a server of your own
+- [Keys, roles and ownership](packages/gateway#readme): who may do what
+- [Development](docs/development.md) and [contributing](docs/contributing.md): work on Threshold itself
 
-## Development
-
-Threshold uses [Vite+](https://viteplus.dev) (`vp`) for every command. Vite+ drives pnpm as the package manager, and the project uses Node.js 26.
-
-```sh
-vp install          # install dependencies
-vp check --fix      # format, lint and type check
-vp test             # run tests
-vp run test:integration  # run integration tests against PostgreSQL
-vp run test:benchmark    # time business operations; not part of the checks or CI
-```
-
-Integration tests start throwaway PostgreSQL 15 and 18 containers with [Testcontainers](https://node.testcontainers.org), so they need Docker running. Benchmarks and `vp run gen:db` start only a PostgreSQL 15 container.
-
-With rootless Podman, point Testcontainers at the Podman socket before running them:
-
-```sh
-export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
-```
+[All documentation](docs/README.md) · [All packages](packages/README.md)
 
 ## License
 
-The server-side packages (`boot`, `community`, `engine`, `gateway`, `postgres`, `routes`, `server`, `settings`, `setup`, `setup-kit` and `docs`) are licensed under the [GNU Affero General Public License v3.0](LICENSE). Client packages that you embed in your own applications, such as `utilities` and `migration-protocol`, are MIT-licensed. [LICENSING.md](LICENSING.md) lists which packages use which license; every package also carries its own `LICENSE` file.
+Server-side packages are [AGPL-3.0](LICENSE). The packages that you embed in your own app are MIT. [LICENSING.md](LICENSING.md) lists each one.

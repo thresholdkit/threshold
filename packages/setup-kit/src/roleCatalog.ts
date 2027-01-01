@@ -52,18 +52,6 @@ export const mayGiveDatabaseTo = async ({ db, role }: { db: MaintenanceDb; role:
   return allowed;
 };
 
-// Those of `schemas` that the database has.
-export const readSchemas = async ({ db, schemas }: { db: MaintenanceDb; schemas: readonly string[] }) => {
-  const found = await db
-    .withTables<Catalog>()
-    .selectFrom("pg_namespace")
-    .select("nspname as name")
-    .where("nspname", "in", schemas)
-    .execute();
-
-  return new Set(found.map(({ name }) => name));
-};
-
 export const readLoginRights = async ({ db, login }: { db: MaintenanceDb; login: string }) =>
   db
     .withTables<Catalog>()

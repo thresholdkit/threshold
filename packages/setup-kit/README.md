@@ -102,6 +102,7 @@ The integration tests need Docker: they start their own PostgreSQL.
 ## Related packages
 
 - [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) is the command of the Community Edition.
+- [`boot`](https://github.com/thresholdkit/threshold/blob/main/packages/boot/README.md) holds the steps that the setup runs: migrations, the rights of the server's login and the first owner.
 - [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) starts on the database that the setup prepared, and reads the same settings.
 - [`gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) declares the composition, and owns the keys, the roles and the first owner.
 - [`postgres`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md) runs the migrations of each track.

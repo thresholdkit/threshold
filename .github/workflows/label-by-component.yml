@@ -50,6 +50,7 @@ jobs:
               settings) echo 795548 ;;
               setup) echo 4527a0 ;;
               setup-kit) echo 7e57c2 ;;
+              boot) echo 3f51b5 ;;
               tsconfig) echo 2c3e50 ;;
               docs) echo 00b4d8 ;;
               ci) echo ff8c00 ;;

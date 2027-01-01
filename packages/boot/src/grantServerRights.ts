@@ -1,7 +1,7 @@
 import { type ComponentDescriptor, LEDGER_SCHEMA, type MaintenanceDb } from "@thresholdkit/postgres";
 
 import { grantSchemaUse, grantTables, tableAccess } from "./expressions/grants";
-import { readSchemas } from "./roleCatalog";
+import { readSchemas } from "./readSchemas";
 
 // What the server's login needs on the tables, and no more: to write those of every track and to read the ledger. None on
 // sequences, and none on tables made later, so run it again after a migration that adds tables. A track whose migrations

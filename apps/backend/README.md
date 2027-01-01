@@ -79,7 +79,7 @@ A variable that is missing or wrong stops the start: each one is printed by its 
 
 ### Run it with Docker
 
-[`compose.yaml`](compose.yaml) builds the image of the server from this repository and runs it with its own PostgreSQL. You need Docker with Compose, and neither Node.js nor Vite+. Run the commands from the root of the repository. Where Windows needs other ones, in PowerShell, both are given. All others are the same on Linux, macOS and Windows.
+[`compose.yaml`](compose.yaml) runs the published image of the server, `ghcr.io/thresholdkit/threshold`, with its own PostgreSQL. The image is for `linux/amd64` and `linux/arm64`, and a pull needs no login. You need Docker with Compose, and neither Node.js nor Vite+. Run the commands from the root of the repository. Where Windows needs other ones, in PowerShell, both are given. All others are the same on Linux, macOS and Windows.
 
 **Make the passwords.** There are three: for the PostgreSQL superuser, for the login that owns the tables and for the login of the server. Compose reads them from the environment and from `apps/backend/.env`, which Git ignores. This writes the file. It does not replace an existing one, to which you add the three variables yourself.
 
@@ -114,6 +114,8 @@ docker compose -f apps/backend/compose.yaml up -d --wait
 ```
 
 The first start creates the logins and the database. The server then migrates the database, writes the key of the first owner to a volume and listens on `127.0.0.1:3000`. Set `THRESHOLD_PORT` for another port.
+
+The image is the last prerelease, `next`. To stay on one version, set `THRESHOLD_VERSION` to it, such as `0.1.0-alpha.14`, in `apps/backend/.env` beside the passwords.
 
 **Take the key out** of the volume, into `owner.key`, which Git ignores. This replaces no file, and removes the key from the volume only once it is copied.
 
@@ -154,10 +156,17 @@ Invoke-RestMethod -Headers @{ Authorization = "Bearer $(Get-Content owner.key)" 
 
 **Keep the key.** Move it to a safe place, such as a password manager, and then delete the file. Do not lose it: the setup's [`recover`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md#recover-the-owner) needs a connection to PostgreSQL, and this file publishes none.
 
-**Upgrade.** Update the repository, then build and start again. The server migrates the database as it starts.
+**Upgrade.** Set the new `THRESHOLD_VERSION` if you use one, then pull and start again. The server migrates the database as it starts.
 
 ```sh
-docker compose -f apps/backend/compose.yaml up -d --build --wait
+docker compose -f apps/backend/compose.yaml pull server
+docker compose -f apps/backend/compose.yaml up -d --wait
+```
+
+**Build the image yourself,** from this repository, with [`compose.build.yaml`](compose.build.yaml) as a second file. Every later `up` then needs both files too, or Compose goes back to the published image.
+
+```sh
+docker compose -f apps/backend/compose.yaml -f apps/backend/compose.build.yaml up -d --build --wait
 ```
 
 **Run a second server.** Give the port as a range, one port for each. From then on, every `up` command of this section needs the same port range and `--scale server=2`, also for an upgrade or a new password. Without them, Compose goes back to one server.
@@ -184,7 +193,7 @@ docker compose -f apps/backend/compose.yaml stop
 **Remove everything,** the data and the key volume included. This cannot be undone.
 
 ```sh
-docker compose -f apps/backend/compose.yaml down --volumes --rmi local
+docker compose -f apps/backend/compose.yaml down --volumes
 ```
 
 Keep in mind:
@@ -234,7 +243,7 @@ vp run test:integration
 
 The [root README](https://github.com/thresholdkit/threshold/blob/main/README.md#development) covers Podman and the details.
 
-End-to-end tests show that [two servers](#run-it-with-docker) on one database act as one instance. CI runs them on `linux/amd64` and `linux/arm64`. To run them yourself, make the passwords, start two servers and take the key out, all as [above](#run-it-with-docker). Then run these from the root.
+End-to-end tests show that [two servers](#run-it-with-docker) on one database act as one instance. CI runs them on `linux/amd64` and `linux/arm64`. To run them yourself, make the passwords, start two servers and take the key out, all as [above](#run-it-with-docker). To test your own changes, build the image yourself. Then run these from the root.
 
 On Linux and macOS:
 
@@ -267,7 +276,8 @@ The tests move the ownership of the instance and give it back, and leave keys, r
 ```
 apps/backend/
 ├── Dockerfile                                    # the image of the server, built from the root of the repository
-├── compose.yaml                                  # the server with its PostgreSQL
+├── compose.yaml                                  # the published image of the server with its PostgreSQL
+├── compose.build.yaml                            # beside it, builds the server from this repository
 ├── postgres-init.sql                             # the logins and the database of that PostgreSQL
 ├── src/
 │   ├── env.ts                                # the variables of the environment, checked

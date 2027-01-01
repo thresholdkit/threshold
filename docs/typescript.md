@@ -19,6 +19,7 @@ How code in this repository is written. Layout is in [structure.md](structure.md
 The compiler proves coverage, not a reviewer.
 
 - An if-chain or `match` over a union, enum or `as const` value set covers every member. No `else` or `otherwise` that silently absorbs a new member: use `match(...).exhaustive()` or a `never` check.
+- A ternary after early returns whose test compares a member of a constant object (`return policy === policies.onStart ? a : b`) has an else that absorbs every other member: match the object of the values with `.exhaustive()`. The lint rule `prefer-match-over-compound-ifs` reports it.
 - No `switch`: use `match(...).exhaustive()`, or a Record lookup when each case is a fixed value. The lint rule `prefer-match-over-switch` reports it.
 - A map keyed by a union that needs every key is `Record<Union, Value>`, not `Partial<Record<...>>` or an index signature.
 - A known, fixed key set is never `Record<string, ...>`.

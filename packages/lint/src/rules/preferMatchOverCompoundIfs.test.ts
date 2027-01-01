@@ -29,6 +29,68 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
         };
       `,
       errors: [{ data: { subject: "item.state" }, messageId: "compoundIfs" }]
+    },
+    {
+      code: `
+        const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+        const toSteps = ({ file, name, policy }) => {
+          if (name !== undefined) { return [\`from \${name}\`]; }
+          return policy === policies.onStart ? [\`in \${file}\`] : [];
+        };
+      `,
+      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+    },
+    {
+      code: `
+        import { policies } from "./policies";
+        const toSteps = ({ name, policy }) => {
+          if (!name) return [];
+          return policy === policies.onStart ? [1] : [2];
+        };
+      `,
+      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+    },
+    {
+      code: `
+        const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+        const toKind = (row) => {
+          if (!row) return null;
+          return policies.setupOnly !== row.kind ? 1 : 2;
+        };
+      `,
+      errors: [{ data: { value: "policies.setupOnly" }, messageId: "constantElse" }]
+    },
+    {
+      code: `
+        const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+        const toKind = (row) => {
+          if (!row) return null;
+          return row.kind === policies.onStart && !row.hidden ? 1 : 2;
+        };
+      `,
+      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+    },
+    {
+      code: `
+        const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+        const toKind = (row) => {
+          if (!row) return null;
+          if (row.hidden) return 0;
+          return row.kind === policies.onStart || row.kind === policies.setupOnly ? 1 : 2;
+        };
+      `,
+      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+    },
+    {
+      code: `
+        const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+        const toKind = (row) => {
+          if (row.kind === policies.onStart || row.hidden) return 1;
+          if (row.kind === policies.setupOnly || row.hidden) return 2;
+          return row.kind === policies.onStart ? 3 : 4;
+        };
+      `,
+      errors: [{ data: { subject: "row.kind" }, messageId: "compoundIfs" }]
     }
   ],
   valid: [
@@ -57,6 +119,81 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
         if (job.phase === P.a || halted) return "x";
         if (job.phase === P.b) return "y";
         persist(job);
+      };
+    `,
+    `
+      const pick = (a, b) => {
+        if (!a) return 0;
+        return a.id === b.id ? 1 : 2;
+      };
+    `,
+    `
+      const same = (state) => {
+        if (!state) return 0;
+        const other = { count: 1 };
+        return state.count === other.count ? 1 : 2;
+      };
+    `,
+    `
+      const view = (state) => {
+        const other = { count: 1 } as const;
+        if (!state) return 0;
+        return state.count === other.count ? 1 : 2;
+      };
+    `,
+    `
+      const label = "ready" as const;
+      const fits = (item) => {
+        if (!item) return 0;
+        return item.size === label.length ? 1 : 2;
+      };
+    `,
+    `
+      const limits = { max: 3 };
+      const fits = (item) => {
+        if (!item) return 0;
+        return item.size === limits.max ? 1 : 2;
+      };
+    `,
+    `
+      const tier = (row) => {
+        if (!row) return 0;
+        return row.level === 3 ? 1 : 2;
+      };
+    `,
+    `
+      const isEmpty = (list) => {
+        if (!list) return 0;
+        return list.length === 0 ? 1 : 2;
+      };
+    `,
+    `
+      const owned = (row) => {
+        if (!row) return 0;
+        return row.owner === null ? 1 : 2;
+      };
+    `,
+    `
+      const named = (name) => {
+        if (!name) return 0;
+        return name === undefined ? 1 : 2;
+      };
+    `,
+    `
+      const flagged = (row, flag) => {
+        if (!row) return 0;
+        return flag ? 1 : 2;
+      };
+    `,
+    `
+      const pick = (policy) => {
+        return policy === policies.onStart ? 1 : 2;
+      };
+    `,
+    `
+      const kindIs = (row) => {
+        if (!row) return 0;
+        return row.kind === policies.onStart;
       };
     `
   ]

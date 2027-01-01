@@ -1,11 +1,45 @@
 import type { Nullable } from "@thresholdkit/utilities";
-import type { ESTree } from "vite-plus/lint/plugins";
+import type { ESTree, SourceCode } from "vite-plus/lint/plugins";
 
 type Node = ESTree.Node;
 
 export const isMemberChain = (node: Node): boolean =>
   (node.type === "Identifier" && node.name !== "P") ||
   (node.type === "MemberExpression" && !node.computed && isMemberChain(node.object));
+
+// Value sets are module-level `const x = { … } as const` objects (`trackStates`, `lockClasses`), or
+// imported ones. A local object or a parameter is not: its members are just values.
+const isAsConstObject = (init: Nullable<Node>): boolean =>
+  init?.type === "TSAsExpression" &&
+  init.expression.type === "ObjectExpression" &&
+  init.typeAnnotation.type === "TSTypeReference" &&
+  init.typeAnnotation.typeName.type === "Identifier" &&
+  init.typeAnnotation.typeName.name === "const";
+
+// `policies.onStart`, where `policies` is an import or a module-level `as const` object. Only one
+// level deep: a deeper chain cannot be told from a property of a variable.
+export const isConstantObjectMember = ({ node, sourceCode }: { node: Node; sourceCode: SourceCode }): boolean => {
+  if (node.type !== "MemberExpression" || node.computed || node.object.type !== "Identifier") {
+    return false;
+  }
+  const { object } = node;
+  const variable = sourceCode
+    .getScope(object)
+    .references.find((reference) => reference.identifier === object)?.resolved;
+
+  return (
+    variable?.defs.some(
+      ({ type, node: definition, parent }) =>
+        type === "ImportBinding" ||
+        (variable.scope.block.type === "Program" &&
+          type === "Variable" &&
+          parent?.type === "VariableDeclaration" &&
+          parent.kind === "const" &&
+          definition.type === "VariableDeclarator" &&
+          isAsConstObject(definition.init))
+    ) ?? false
+  );
+};
 
 export const isRecordKey = (node: Node): boolean =>
   (node.type === "Literal" && (typeof node.value === "string" || typeof node.value === "number")) ||

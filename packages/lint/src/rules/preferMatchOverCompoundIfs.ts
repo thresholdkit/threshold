@@ -3,7 +3,7 @@ import type { Nullable } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 import { defineRule, type ESTree, type SourceCode } from "vite-plus/lint/plugins";
 
-import { isMemberChain, isRecordKey } from "../utils/matchUtils";
+import { isConstantObjectMember, isMemberChain, isRecordKey } from "../utils/matchUtils";
 
 type Node = ESTree.Node;
 
@@ -28,6 +28,51 @@ const comparedSides: ComparedSides = ({ test, sourceCode }) =>
     )
     .otherwise(() => []);
 
+// `policy === policies.onStart` → `policies.onStart`: the member of a constant object that the test
+// compares with a member chain. Any `&&`, `||` or `!` around the comparison is looked through.
+type ConstantMember = (args: { test: Node; sourceCode: SourceCode }) => Nullable<Node>;
+
+const constantMember: ConstantMember = ({ test, sourceCode }) =>
+  match(test)
+    .returnType<Nullable<Node>>()
+    .with(
+      { type: "LogicalExpression" },
+      ({ left, right }) => constantMember({ sourceCode, test: left }) ?? constantMember({ sourceCode, test: right })
+    )
+    .with({ argument: P.select(), operator: "!", type: "UnaryExpression" }, (argument) =>
+      constantMember({ sourceCode, test: argument })
+    )
+    .with({ operator: P.union("===", "!=="), type: "BinaryExpression" }, ({ left, right }) =>
+      constantOperand({ left, right, sourceCode })
+    )
+    .otherwise(() => null);
+
+const constantOperand = ({
+  left,
+  right,
+  sourceCode
+}: {
+  left: Node;
+  right: Node;
+  sourceCode: SourceCode;
+}): Nullable<Node> => {
+  if (isConstantObjectMember({ node: right, sourceCode }) && isMemberChain(left)) {
+    return right;
+  }
+
+  if (isConstantObjectMember({ node: left, sourceCode }) && isMemberChain(right)) {
+    return left;
+  }
+
+  return null;
+};
+
+// `return policy === policies.onStart ? a : b`: its else takes every member the test does not name.
+const absorbingElse = ({ statement, sourceCode }: { statement: Node; sourceCode: SourceCode }): Nullable<Node> =>
+  statement.type === "ReturnStatement" && statement.argument?.type === "ConditionalExpression"
+    ? constantMember({ sourceCode, test: statement.argument.test })
+    : null;
+
 const earlyReturnTest = (statement: Node): Nullable<Node> => {
   if (statement.type !== "IfStatement" || statement.alternate) {
     return null;
@@ -40,8 +85,8 @@ const earlyReturnTest = (statement: Node): Nullable<Node> => {
 };
 
 // Consecutive `if (…) return …;` tests that end in a plain `return`, so together they pick a value.
-const collectReturnChains = (statements: Node[]): { first: Node; tests: Node[] }[] => {
-  const chains: { first: Node; tests: Node[] }[] = [];
+const collectReturnChains = (statements: Node[]): { first: Node; last: Node; tests: Node[] }[] => {
+  const chains: { first: Node; last: Node; tests: Node[] }[] = [];
   let run: { statement: Node; test: Node }[] = [];
 
   for (const statement of statements) {
@@ -54,7 +99,7 @@ const collectReturnChains = (statements: Node[]): { first: Node; tests: Node[] }
     const [head] = run;
 
     if (head && statement.type === "ReturnStatement") {
-      chains.push({ first: head.statement, tests: run.map((entry) => entry.test) });
+      chains.push({ first: head.statement, last: statement, tests: run.map((entry) => entry.test) });
     }
     run = [];
   }
@@ -68,9 +113,16 @@ const sharedSide = (sidesPerTest: string[][]): string | undefined => {
   return rest.length ? first.find((side) => rest.some((sides) => sides.includes(side))) : undefined;
 };
 
+const compoundSubject = ({ tests, sourceCode }: { tests: Node[]; sourceCode: SourceCode }): string | undefined =>
+  tests.length < 2 || !tests.some((test) => test.type === "LogicalExpression")
+    ? undefined
+    : sharedSide(tests.map((test) => comparedSides({ sourceCode, test })));
+
 /**
  * `prefer-match-in-jsx` covers early returns on plain `===` tests. This catches the ones it can't
  * fix: a discriminant compared in two or more tests, mixed with other conditions by `||`/`&&`.
+ * Also reports an early-return chain whose final ternary compares a member of a constant object:
+ * its else absorbs every member the test does not name, so a new member is never a compile error.
  * Report only: the match has to be built from what the conditions mean.
  */
 export const preferMatchOverCompoundIfs = defineRule({
@@ -79,16 +131,18 @@ export const preferMatchOverCompoundIfs = defineRule({
 
     return {
       BlockStatement(node) {
-        for (const { first, tests } of collectReturnChains(node.body)) {
-          if (tests.length < 2 || !tests.some((test) => test.type === "LogicalExpression")) {
-            continue;
-          }
-          const subject = sharedSide(tests.map((test) => comparedSides({ sourceCode, test })));
+        for (const { first, last, tests } of collectReturnChains(node.body)) {
+          const subject = compoundSubject({ sourceCode, tests });
 
-          if (!subject) {
+          if (subject) {
+            context.report({ data: { subject }, messageId: "compoundIfs", node: first });
             continue;
           }
-          context.report({ data: { subject }, messageId: "compoundIfs", node: first });
+          const member = absorbingElse({ sourceCode, statement: last });
+
+          if (member) {
+            context.report({ data: { value: sourceCode.getText(member) }, messageId: "constantElse", node: last });
+          }
         }
       }
     };
@@ -96,11 +150,13 @@ export const preferMatchOverCompoundIfs = defineRule({
   meta: {
     docs: {
       description:
-        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions."
+        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions, or a ternary whose else absorbs the other members of a constant object."
     },
     messages: {
       compoundIfs:
-        "These early returns test `{{subject}}` mixed with other conditions — `match` an object of the values instead (conditional-code skill)."
+        "These early returns test `{{subject}}` mixed with other conditions — `match` an object of the values instead (conditional-code skill).",
+      constantElse:
+        "The else of this ternary takes every member besides `{{value}}`, so a new one never fails to compile — `match` an object of the values with `.exhaustive()` instead (conditional-code skill)."
     },
     schema: [],
     type: "suggestion"

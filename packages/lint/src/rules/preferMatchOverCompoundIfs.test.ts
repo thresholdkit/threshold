@@ -38,7 +38,7 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
           return policy === policies.onStart ? [\`in \${file}\`] : [];
         };
       `,
-      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+      errors: [{ data: { value: "policies.onStart" }, messageId: "absorbedMembers" }]
     },
     {
       code: `
@@ -48,7 +48,7 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
           return policy === policies.onStart ? [1] : [2];
         };
       `,
-      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+      errors: [{ data: { value: "policies.onStart" }, messageId: "absorbedMembers" }]
     },
     {
       code: `
@@ -58,7 +58,7 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
           return policies.setupOnly !== row.kind ? 1 : 2;
         };
       `,
-      errors: [{ data: { value: "policies.setupOnly" }, messageId: "constantElse" }]
+      errors: [{ data: { value: "policies.setupOnly" }, messageId: "absorbedMembers" }]
     },
     {
       code: `
@@ -68,7 +68,7 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
           return row.kind === policies.onStart && !row.hidden ? 1 : 2;
         };
       `,
-      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+      errors: [{ data: { value: "policies.onStart" }, messageId: "absorbedMembers" }]
     },
     {
       code: `
@@ -79,7 +79,7 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
           return row.kind === policies.onStart || row.kind === policies.setupOnly ? 1 : 2;
         };
       `,
-      errors: [{ data: { value: "policies.onStart" }, messageId: "constantElse" }]
+      errors: [{ data: { value: "policies.onStart" }, messageId: "absorbedMembers" }]
     },
     {
       code: `
@@ -91,6 +91,16 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
         };
       `,
       errors: [{ data: { subject: "row.kind" }, messageId: "compoundIfs" }]
+    },
+    {
+      code: `
+        const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const satisfies Record<string, string>;
+        const toKind = (row) => {
+          if (!row) return null;
+          return row.kind === policies.onStart ? 1 : 2;
+        };
+      `,
+      errors: [{ data: { value: "policies.onStart" }, messageId: "absorbedMembers" }]
     }
   ],
   valid: [
@@ -149,6 +159,13 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
       };
     `,
     `
+      const limits = { max: 3 } satisfies Record<string, number>;
+      const fits = (item) => {
+        if (!item) return 0;
+        return item.size === limits.max ? 1 : 2;
+      };
+    `,
+    `
       const limits = { max: 3 };
       const fits = (item) => {
         if (!item) return 0;
@@ -186,11 +203,13 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
       };
     `,
     `
+      const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
       const pick = (policy) => {
         return policy === policies.onStart ? 1 : 2;
       };
     `,
     `
+      const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
       const kindIs = (row) => {
         if (!row) return 0;
         return row.kind === policies.onStart;

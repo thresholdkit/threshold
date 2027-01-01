@@ -9,12 +9,14 @@ export const isMemberChain = (node: Node): boolean =>
 
 // Value sets are module-level `const x = { … } as const` objects (`trackStates`, `lockClasses`), or
 // imported ones. A local object or a parameter is not: its members are just values.
+// A type check around it, `{ … } as const satisfies X`, changes nothing.
 const isAsConstObject = (init: Nullable<Node>): boolean =>
-  init?.type === "TSAsExpression" &&
-  init.expression.type === "ObjectExpression" &&
-  init.typeAnnotation.type === "TSTypeReference" &&
-  init.typeAnnotation.typeName.type === "Identifier" &&
-  init.typeAnnotation.typeName.name === "const";
+  (init?.type === "TSSatisfiesExpression" && isAsConstObject(init.expression)) ||
+  (init?.type === "TSAsExpression" &&
+    init.expression.type === "ObjectExpression" &&
+    init.typeAnnotation.type === "TSTypeReference" &&
+    init.typeAnnotation.typeName.type === "Identifier" &&
+    init.typeAnnotation.typeName.name === "const");
 
 // `policies.onStart`, where `policies` is an import or a module-level `as const` object. Only one
 // level deep: a deeper chain cannot be told from a property of a variable.

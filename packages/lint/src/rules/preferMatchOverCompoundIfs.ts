@@ -67,8 +67,8 @@ const constantOperand = ({
   return null;
 };
 
-// `return policy === policies.onStart ? a : b`: its else takes every member the test does not name.
-const absorbingElse = ({ statement, sourceCode }: { statement: Node; sourceCode: SourceCode }): Nullable<Node> =>
+// `return policy === policies.onStart ? a : b`: one branch takes every member the test does not name.
+const absorbingBranch = ({ statement, sourceCode }: { statement: Node; sourceCode: SourceCode }): Nullable<Node> =>
   statement.type === "ReturnStatement" && statement.argument?.type === "ConditionalExpression"
     ? constantMember({ sourceCode, test: statement.argument.test })
     : null;
@@ -122,7 +122,7 @@ const compoundSubject = ({ tests, sourceCode }: { tests: Node[]; sourceCode: Sou
  * `prefer-match-in-jsx` covers early returns on plain `===` tests. This catches the ones it can't
  * fix: a discriminant compared in two or more tests, mixed with other conditions by `||`/`&&`.
  * Also reports an early-return chain whose final ternary compares a member of a constant object:
- * its else absorbs every member the test does not name, so a new member is never a compile error.
+ * one branch takes every member the test does not name, so a new member is never a compile error.
  * Report only: the match has to be built from what the conditions mean.
  */
 export const preferMatchOverCompoundIfs = defineRule({
@@ -138,10 +138,10 @@ export const preferMatchOverCompoundIfs = defineRule({
             context.report({ data: { subject }, messageId: "compoundIfs", node: first });
             continue;
           }
-          const member = absorbingElse({ sourceCode, statement: last });
+          const member = absorbingBranch({ sourceCode, statement: last });
 
           if (member) {
-            context.report({ data: { value: sourceCode.getText(member) }, messageId: "constantElse", node: last });
+            context.report({ data: { value: sourceCode.getText(member) }, messageId: "absorbedMembers", node: last });
           }
         }
       }
@@ -150,13 +150,13 @@ export const preferMatchOverCompoundIfs = defineRule({
   meta: {
     docs: {
       description:
-        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions, or a ternary whose else absorbs the other members of a constant object."
+        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions, or a ternary of which one branch takes the other members of a constant object."
     },
     messages: {
+      absorbedMembers:
+        "One branch of this ternary takes every member besides `{{value}}`, so a new one never fails to compile — `match` an object of the values with `.exhaustive()` instead (conditional-code skill).",
       compoundIfs:
-        "These early returns test `{{subject}}` mixed with other conditions — `match` an object of the values instead (conditional-code skill).",
-      constantElse:
-        "The else of this ternary takes every member besides `{{value}}`, so a new one never fails to compile — `match` an object of the values with `.exhaustive()` instead (conditional-code skill)."
+        "These early returns test `{{subject}}` mixed with other conditions — `match` an object of the values instead (conditional-code skill)."
     },
     schema: [],
     type: "suggestion"

@@ -1,0 +1,21 @@
+# What the image's build may read. Everything else, Git and the folders of agents too, stays out.
+*
+!.node-version
+!LICENSE
+!apps
+!package.json
+!packages
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!vite.config.ts
+
+**/.*
+!.node-version
+**/*.key
+**/*.log
+**/*.tsbuildinfo
+**/coverage
+**/dist
+**/graphify-out
+**/node_modules

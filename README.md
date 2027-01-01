@@ -25,7 +25,7 @@ What does not work yet:
 
 - **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
 - **No entitlement checks.** You cannot ask what a customer may use.
-- **No Docker image.** You run it from this repository with Vite+. When it starts, the server migrates its database and creates the first owner.
+- **No published Docker image.** You [build and run it](apps/backend#run-it-with-docker) from this repository.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.
 
@@ -40,7 +40,7 @@ npx @thresholdkit/setup   # asks for the PostgreSQL administrator, creates what 
 vp run dev
 ```
 
-[apps/backend](apps/backend#set-up-the-database) says what the setup asks for, [then](apps/backend#develop) what to request, and [how to run it in production](apps/backend#production).
+[apps/backend](apps/backend#set-up-the-database) says what the setup asks for, [then](apps/backend#develop) what to request, and [how to run it in production](apps/backend#production). It also [runs with Docker](apps/backend#run-it-with-docker), with a PostgreSQL of its own and without the tools above.
 
 ## How the packages fit together
 
@@ -99,7 +99,6 @@ Still to come, with no order or date promised:
 
 - operations that change the catalog, and catalog reads that return it;
 - entitlement and usage checks;
-- an image to run the server;
 - the `threshold` CLI and a TypeScript SDK, where every migration is checked by the compiler before it reaches your data.
 
 ## Repository layout

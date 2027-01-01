@@ -1,0 +1,2 @@
+# Linux line endings on every system: the image does not build from a Dockerfile with those of Windows.
+* text=auto eol=lf

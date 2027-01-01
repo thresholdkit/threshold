@@ -11,7 +11,7 @@ import {
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
+import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
 import { sql } from "kysely";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -68,7 +68,7 @@ const startInstance = async ({
 
   assert(settings.ok);
 
-  const read = await createSecrets({
+  const read = await readSecrets({
     locations: { [settingNames.databasePassword]: settings.config.database.password },
     onReadError: () => undefined
   });

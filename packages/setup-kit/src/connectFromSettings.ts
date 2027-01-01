@@ -4,10 +4,10 @@ import type { PoolConnection } from "@thresholdkit/postgres";
 import { createDb } from "@thresholdkit/boot";
 import {
   compareDatabases,
-  createSecrets,
   type Environment,
   type Origin,
   readConfig,
+  readSecrets,
   type SecretLocation,
   settingNames,
   withSource
@@ -87,7 +87,7 @@ export const openMaintenance = async ({
   passwordSetting: string;
   report: (line: string) => void;
 }) => {
-  const read = await createSecrets({
+  const read = await readSecrets({
     locations: { [settingNames.databaseMaintenancePassword]: maintenance.password },
     onReadError: ({ error }) => report(`${passwordSetting}: ${error.message}`)
   });

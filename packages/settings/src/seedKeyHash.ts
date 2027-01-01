@@ -3,8 +3,9 @@ import { z } from "zod";
 
 import type { ConfigProblem, Environment } from "./readConfig";
 
-import { createSecrets } from "./createSecrets";
-import { type SecretLocation, secretOrigins } from "./secretLocation";
+import { type SecretLocation, defineSecretLocation } from "./defineSecretLocation";
+import { readSecrets } from "./readSecrets";
+import { environmentStorage, fileStorage } from "./secretStorages";
 import { settingNames } from "./settingNames";
 import { withSource } from "./withSource";
 
@@ -13,14 +14,14 @@ const hashSchema = z.string().regex(/^[\da-f]{64}$/iu, { error: "must be the SHA
 // Where the hash of the seed key is. Like a password, it is held as a secret, or read from a file.
 export const seedKeySchema = z
   .object({
-    [settingNames.seedKeyHash]: hashSchema.transform((value): SecretLocation => ({
-      from: secretOrigins.environment,
-      setting: settingNames.seedKeyHash,
-      value
-    })),
+    [settingNames.seedKeyHash]: hashSchema.transform((value): SecretLocation =>
+      defineSecretLocation({ place: value, setting: settingNames.seedKeyHash, storage: environmentStorage })
+    ),
     [settingNames.seedKeyHashFile]: z
       .string()
-      .transform((path): SecretLocation => ({ from: secretOrigins.file, path, setting: settingNames.seedKeyHashFile }))
+      .transform((path): SecretLocation =>
+        defineSecretLocation({ place: path, setting: settingNames.seedKeyHashFile, storage: fileStorage })
+      )
   })
   .partial();
 
@@ -69,7 +70,7 @@ export const readSeedKeyHash = async (
   }
 
   const { setting } = location;
-  const read = await createSecrets({ locations: { [setting]: location }, onReadError: () => undefined });
+  const read = await readSecrets({ locations: { [setting]: location }, onReadError: () => undefined });
 
   if (!read.ok) {
     return nook({ problem: { message: read.missing.map(({ error }) => error.message).join(", "), setting } });

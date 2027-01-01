@@ -15,7 +15,7 @@ It leaves the rest to others:
 ## Read settings and secrets
 
 ```ts
-import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
+import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
 
 const settings = readConfig(process.env);
 
@@ -24,7 +24,7 @@ if (!settings.ok) {
   process.exit(1);
 }
 
-const read = await createSecrets({
+const read = await readSecrets({
   locations: { [settingNames.databasePassword]: settings.config.database.password },
   onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
 });
@@ -94,12 +94,33 @@ Other clients may not check the certificate with `require`; this server always d
 
 ## Secrets
 
-`createSecrets` takes the place of each secret from the configuration and gives its value when asked.
+`readSecrets` takes the place of each secret from the configuration and gives its value when asked. Each location names its storage and the place in it: `environmentStorage` holds the value itself, and `fileStorage` holds the path of a file. The settings choose the storage, so `DATABASE_PASSWORD` is read from the environment and `DATABASE_PASSWORD_FILE` from a file.
 
-- It reads every secret once at the start. A file that is missing or empty stops this first read, and the result names each key and setting.
-- After that, a file is read on each `get`, so a changed file is in use with the next one. Nothing polls or watches it. One final newline is not part of the secret.
-- A value from the environment or from a URL is never read again.
+- It reads every secret once at the start. A place that gives no value stops this first read, and the result names each key and setting.
+- A static storage, the environment, is never read again.
+- A file is read on each `get`, so a changed file is in use with the next one. Nothing polls or watches it. One final newline is not part of the secret.
 - When a later read fails or finds the file empty, the last value stays in use and `onReadError` is told.
+
+A storage of your own is declared with `defineSecretStorage`, and a place in it is given with `defineSecretLocation`. The place has the type that `read` takes, so a place of another type does not compile. `read` rejects when it cannot give a value, and `isStatic` says whether the value can be read once.
+
+```ts
+import { defineSecretLocation, defineSecretStorage, readSecrets, settingNames } from "@thresholdkit/settings";
+
+const read = await readSecrets({
+  locations: {
+    [settingNames.databasePassword]: defineSecretLocation({
+      place: "threshold-database",
+      setting: settingNames.databasePassword,
+      storage: defineSecretStorage({
+        isStatic: false,
+        name: "custom",
+        read: async (name: string) => ({ value: await loadSecret(name) })
+      })
+    })
+  },
+  onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
+});
+```
 
 ## Tests
 

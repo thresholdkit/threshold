@@ -3,17 +3,15 @@ import type { PoolConnection } from "@thresholdkit/postgres";
 import { z } from "zod";
 
 import { databaseUrlSchema, hostSchema, sslModeSchema } from "./databaseUrl";
-import { type SecretLocation, secretOrigins } from "./secretLocation";
+import { type SecretLocation, defineSecretLocation } from "./defineSecretLocation";
+import { environmentStorage, fileStorage } from "./secretStorages";
 import { type SettingName, settingNames } from "./settingNames";
 import { portSchema } from "./wholeNumber";
 
 export type ConnectionParts = PoolConnection & { password: SecretLocation };
 
-const secretIn = ({ setting, value }: { setting: SettingName; value: string }): SecretLocation => ({
-  from: secretOrigins.environment,
-  setting,
-  value
-});
+const secretIn = ({ setting, value }: { setting: SettingName; value: string }): SecretLocation =>
+  defineSecretLocation({ place: value, setting, storage: environmentStorage });
 
 const urlIn = (setting: SettingName) =>
   databaseUrlSchema.transform(({ password, ...address }): Partial<ConnectionParts> => ({
@@ -27,7 +25,7 @@ const passwordIn = (setting: SettingName) =>
   z.string().transform((value) => ({ password: secretIn({ setting, value }) }));
 
 const passwordFileIn = (setting: SettingName) =>
-  z.string().transform((path) => ({ password: { from: secretOrigins.file, path, setting } as const }));
+  z.string().transform((path) => ({ password: defineSecretLocation({ place: path, setting, storage: fileStorage }) }));
 
 // The parts of the server's connection that each setting gives.
 export const serverSchema = z

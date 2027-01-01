@@ -36,7 +36,12 @@ describe("readConfig", () => {
 
     expect(config.database).toEqual({
       connection: { database: "threshold", host: "db.internal", port: 6432, ssl: false, user: "app" },
-      password: { from: "environment", setting: "DATABASE_PASSWORD", value: "app-secret" }
+      password: {
+        place: "app-secret",
+        read: expect.any(Function),
+        setting: "DATABASE_PASSWORD",
+        storage: { isStatic: true, name: "environment" }
+      }
     });
     expect(config.maintenance).toEqual(config.database);
     expect(config).toMatchObject({ poolSize: 10, port: 3000 });
@@ -66,7 +71,12 @@ describe("readConfig", () => {
 
     expect(maintenance).toEqual({
       connection: { database: "threshold", host: "db.internal", port: 5432, ssl: false, user: "owner" },
-      password: { from: "file", path: "/run/secrets/owner", setting: "DATABASE_MAINTENANCE_PASSWORD_FILE" }
+      password: {
+        place: "/run/secrets/owner",
+        read: expect.any(Function),
+        setting: "DATABASE_MAINTENANCE_PASSWORD_FILE",
+        storage: { isStatic: false, name: "file" }
+      }
     });
   });
 
@@ -75,7 +85,12 @@ describe("readConfig", () => {
 
     expect(database).toEqual({
       connection: { database: "thresh old", host: "::1", port: 5432, ssl: false, user: "app@eu" },
-      password: { from: "environment", setting: "DATABASE_URL", value: "p@ss/w:rd" }
+      password: {
+        place: "p@ss/w:rd",
+        read: expect.any(Function),
+        setting: "DATABASE_URL",
+        storage: { isStatic: true, name: "environment" }
+      }
     });
   });
 
@@ -244,7 +259,7 @@ const written = (sources: readonly Environment[]) => {
   const { database, maintenance } = result.config;
 
   return [database, maintenance].map(({ connection: { database: name, host, port, ssl, user }, password }) => {
-    const secret = password.from === "file" ? `file ${password.path}` : password.value;
+    const secret = password.storage.name === "file" ? `file ${String(password.place)}` : String(password.place);
 
     return `${user}:${secret}@${host}:${port}/${name}${ssl === false ? "" : " encrypted"}`;
   });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   type Manifest,
+  findBlockingViolations,
   findReleaseViolations,
   isSemver,
   nextPatch,
@@ -84,6 +85,25 @@ describe("resolveReleaseTag", () => {
 
   it("returns an empty tag when --tag has no value so it fails as invalid", () => {
     expect(resolveReleaseTag({ args: ["--tag"], rootVersion: "0.1.0" })).toBe("");
+  });
+});
+
+describe("findBlockingViolations", () => {
+  const violations = findReleaseViolations({
+    ...cleanInput,
+    onMain: false,
+    publishedNames: new Set(["@thresholdkit/tsconfig"])
+  });
+
+  it("blocks on every violation without the flag", () => {
+    expect(codesOf(findBlockingViolations({ args: [], violations }))).toEqual([
+      "not_on_main",
+      "first_publish_required"
+    ]);
+  });
+
+  it("lets only a first publish pass with --allow-first-publish", () => {
+    expect(codesOf(findBlockingViolations({ args: ["--allow-first-publish"], violations }))).toEqual(["not_on_main"]);
   });
 });
 

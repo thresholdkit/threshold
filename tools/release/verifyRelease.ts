@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 
 import { packageManifestPaths, readManifest, rootManifestPath, toManifest } from "./manifests";
-import { findReleaseViolations, releaseManifests, resolveReleaseTag } from "./versions";
+import { findBlockingViolations, findReleaseViolations, releaseManifests, resolveReleaseTag } from "./versions";
 
 const argsStart = 2;
 const mainRef = "origin/main";
@@ -26,9 +26,10 @@ const isPublished = (name: string): boolean => {
 };
 
 const main = () => {
+  const args = process.argv.slice(argsStart);
   const rootManifest = readManifest(rootManifestPath);
   const tag = resolveReleaseTag({
-    args: process.argv.slice(argsStart),
+    args,
     rootVersion: rootManifest.version
   });
   const manifests = releaseManifests({
@@ -50,7 +51,7 @@ const main = () => {
     console.error(`${violation.code} ${violation.packageName ?? tag}`);
   }
 
-  if (violations.length > noViolations) {
+  if (findBlockingViolations({ args, violations }).length > noViolations) {
     process.exitCode = 1;
   }
 };

@@ -52,7 +52,15 @@ jobs:
         run: |
           status=0
           while read -r name; do
-            versions=$(vp pm view "$name" versions --json)
+            if ! versions=$(vp pm view "$name" versions --json); then
+              # Only a package that npm does not know is new; any other error fails the job.
+              if jq -e '.error.code == "ERR_PNPM_FETCH_404"' <<< "$versions" > /dev/null; then
+                echo "::notice::$name is new: publish it by hand after the release PR is merged"
+                continue
+              fi
+              echo "$versions" >&2
+              exit 1
+            fi
             if jq -e --arg v "$VERSION" '[.] | flatten | index($v)' <<< "$versions" > /dev/null; then
               echo "$name@$VERSION is already published" >&2
               status=1
@@ -75,7 +83,7 @@ jobs:
         run: |
           vp run check:all
           vp run -r build
-          vp run release:verify
+          vp run release:verify --allow-first-publish
       - name: Create the release branch and push it
         env:
           GH_TOKEN: ${{ github.token }}

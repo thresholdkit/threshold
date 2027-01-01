@@ -4,11 +4,10 @@ import type { KyselyPlugin } from "kysely";
 import { ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { TenantBinding } from "./storageHooks";
-
 import { catalogLockKey } from "../locks/constantLockKeys";
 import { createIdlePool } from "../testing/idlePool.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
+import { defineTenantBinding } from "./defineTenantBinding";
 import { passthroughBinding } from "./storageHooks.testUtils";
 
 const TENANT_REF = { id: "tenant-1" };
@@ -17,7 +16,7 @@ describe("createTenantStorage", () => {
   it("binds through the binding with a shared lock before work runs", async () => {
     const events: string[] = [];
     const binds: unknown[] = [];
-    const binding = {
+    const binding = defineTenantBinding<typeof TENANT_REF>({
       ...passthroughBinding,
       bind: async ({ lock, tenant, tx }) => {
         events.push("bind");
@@ -26,7 +25,7 @@ describe("createTenantStorage", () => {
         return tx;
       },
       catalogLock: () => catalogLockKey
-    } as const satisfies TenantBinding<typeof TENANT_REF>;
+    });
     const storage = createTenantStorage({ binding, pool: createIdlePool(), schema: ENGINE_SCHEMA });
 
     await storage.tenantScoped({
@@ -50,10 +49,10 @@ describe("createTenantStorage", () => {
       },
       transformResult: async ({ result }) => result
     };
-    const binding = {
+    const binding = defineTenantBinding({
       ...passthroughBinding,
       bind: async ({ tx }) => tx.withPlugin(marker)
-    } as const satisfies TenantBinding<null>;
+    });
     const storage = createTenantStorage({ binding, pool: createIdlePool(), schema: ENGINE_SCHEMA });
 
     await storage.tenantScoped({

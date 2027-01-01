@@ -21,4 +21,7 @@ export type ComponentDescriptor = {
   namedRows?: NamedRows;
 };
 
-export const defineComponentDescriptor = (descriptor: ComponentDescriptor): ComponentDescriptor => descriptor;
+// A top-level key that ComponentDescriptor does not declare is `never`: a generic argument skips the excess property check.
+export const defineComponentDescriptor = <const Descriptor extends ComponentDescriptor>(
+  descriptor: Descriptor & Record<Exclude<keyof Descriptor, keyof ComponentDescriptor>, never>
+): Descriptor => descriptor;

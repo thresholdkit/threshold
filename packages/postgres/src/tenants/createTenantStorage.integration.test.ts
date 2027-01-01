@@ -8,7 +8,7 @@ import { advisoryLockModes, tryTransactionLock } from "../locks/advisoryLocks";
 import { createLockKey, lockClasses } from "../locks/lockRegistry";
 import { createEnginePool, itWithEngine } from "../testing/engineDatabase.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
-import { type TenantBinding } from "./storageHooks";
+import { defineTenantBinding } from "./defineTenantBinding";
 import { passthroughBinding } from "./storageHooks.testUtils";
 
 const TIMEOUT_MS = 5000;
@@ -39,7 +39,7 @@ describe("a tenant's transaction against Postgres", () => {
           eb.fn<string>("current_setting", [eb.val("statement_timeout")]).as("timeout")
         ])
         .executeTakeFirstOrThrow();
-    const binding = {
+    const binding = defineTenantBinding({
       ...passthroughBinding,
       bind: async ({ tx }) => {
         const { timeout } = await tx
@@ -50,7 +50,7 @@ describe("a tenant's transaction against Postgres", () => {
 
         return tx;
       }
-    } as const satisfies TenantBinding<null>;
+    });
     const storage = createTenantStorage({ binding, pool: single, schema: ENGINE_SCHEMA });
 
     const asked = await storage.tenantScoped({
@@ -117,9 +117,9 @@ describe("a tenant's transaction against Postgres", () => {
   });
 
   itWithEngine("locks the catalog by the binding's key for the tenant", async ({ database, pool }) => {
-    const binding = {
+    const binding = defineTenantBinding({
       bind: async ({ tx }) => tx,
-      catalogLock: (tenant) => {
+      catalogLock: (tenant: number) => {
         const key = createLockKey({ id: tenant, lockClass: lockClasses.catalog });
 
         if (!key.ok) {
@@ -128,7 +128,7 @@ describe("a tenant's transaction against Postgres", () => {
 
         return key.key;
       }
-    } as const satisfies TenantBinding<number>;
+    });
     const storage = createTenantStorage({ binding, pool, schema: ENGINE_SCHEMA });
     const tryLock = (tenant: number) => storage.tenantScoped({ tenant, work: (tx) => tx.tryCatalogLock() });
 

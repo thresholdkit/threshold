@@ -281,17 +281,17 @@ describe("the app's catalog routes", () => {
 
   itWithClient.for([
     {
-      code: "checksumMismatch",
+      code: "checksum_mismatch",
       next: requestOf({ checksum: "b".repeat(file.checksum.length), expectedHeadVersion: 1 }),
       what: "an applied migration with other contents"
     },
-    { code: "alreadyApplied", next: requestOf({ expectedHeadVersion: 1 }), what: "a migration applied before" },
+    { code: "already_applied", next: requestOf({ expectedHeadVersion: 1 }), what: "a migration applied before" },
     {
-      code: "outOfOrder",
+      code: "out_of_order",
       next: requestOf({ expectedHeadVersion: 1, migration: EARLIER_NAME }),
       what: "a migration that sorts before the applied one"
     },
-    { code: "headMismatch", next: requestOf({ migration: SECOND_NAME }), what: "an outdated expected head" }
+    { code: "head_mismatch", next: requestOf({ migration: SECOND_NAME }), what: "an outdated expected head" }
   ])("answers $code in the stream to $what", async ({ code, next }, { client }) => {
     await client.applied();
 
@@ -435,7 +435,7 @@ describe("the app's catalog routes", () => {
       });
 
       expect(await next()).toStrictEqual(result);
-      expect(await next()).toMatchObject({ code: "internalError", type: "error" });
+      expect(await next()).toMatchObject({ code: "internal_error", type: "error" });
       await expect(next()).rejects.toThrow("The apply was cut off");
       expect(client.onError).toHaveBeenCalledOnce();
       expect(await client.ledger()).toStrictEqual([]);
@@ -450,7 +450,7 @@ describe("the app's catalog routes", () => {
       ready,
       result,
       done,
-      { code: "outOfOrder", type: "error" }
+      { code: "out_of_order", type: "error" }
     ]);
     expect(await client.ledger()).toStrictEqual([]);
   });

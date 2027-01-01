@@ -37,34 +37,34 @@ describe("checkBegin", () => {
   });
 
   it("refuses a head that differs from the expected one, including a null head", () => {
-    expect(check({ expectedHeadVersion: null })).toMatchObject({ code: "headMismatch", ok: false });
+    expect(check({ expectedHeadVersion: null })).toMatchObject({ code: "head_mismatch", ok: false });
     expect(
       checkBegin({ expectedHeadVersion: 2, file: { checksum: CHECKSUM, migration: "001-first" }, ledger: [] })
-    ).toMatchObject({ code: "headMismatch" });
+    ).toMatchObject({ code: "head_mismatch" });
   });
 
-  it("answers alreadyApplied even when the expected head is stale", () => {
+  it("answers already_applied even when the expected head is stale", () => {
     expect(
       checkBegin({
         expectedHeadVersion: null,
         file: { checksum: CHECKSUM, migration: "001-first" },
         ledger: [ledger[0]]
       })
-    ).toMatchObject({ code: "alreadyApplied", ok: false });
+    ).toMatchObject({ code: "already_applied", ok: false });
   });
 
-  it("answers checksumMismatch before headMismatch", () => {
+  it("answers checksum_mismatch before head_mismatch", () => {
     expect(check({ checksum: OTHER_CHECKSUM, expectedHeadVersion: 1, migration: "002-second" })).toMatchObject({
-      code: "checksumMismatch"
+      code: "checksum_mismatch"
     });
   });
 
   it("refuses an applied name whose checksum changed", () => {
-    expect(check({ checksum: OTHER_CHECKSUM, migration: "002-second" })).toMatchObject({ code: "checksumMismatch" });
+    expect(check({ checksum: OTHER_CHECKSUM, migration: "002-second" })).toMatchObject({ code: "checksum_mismatch" });
   });
 
   it("refuses a new name that sorts before the last applied one", () => {
-    expect(check({ migration: "001-zero" })).toMatchObject({ code: "outOfOrder" });
+    expect(check({ migration: "001-zero" })).toMatchObject({ code: "out_of_order" });
   });
 
   it("compares names by code unit, so an uppercase letter sorts before a lowercase one", () => {
@@ -74,7 +74,7 @@ describe("checkBegin", () => {
         file: { checksum: CHECKSUM, migration: "B-migration" },
         ledger: [{ catalogVersion: 1, checksum: CHECKSUM, name: "b-migration" }]
       })
-    ).toMatchObject({ code: "outOfOrder" });
+    ).toMatchObject({ code: "out_of_order" });
   });
 });
 

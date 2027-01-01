@@ -43,5 +43,8 @@
     "ts-pattern": "catalog:",
     "zod": "catalog:",
     "zod-openapi": "catalog:"
+  },
+  "devDependencies": {
+    "@thresholdkit/community": "workspace:*"
   }
 }

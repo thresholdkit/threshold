@@ -1,15 +1,9 @@
 // What a client that knows only the host can rely on: the versions of the API are said.
-import { defineComposition, defineTenancy, instanceOnly } from "@thresholdkit/gateway";
+import { composition } from "@thresholdkit/community";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
 
 import { createApp } from "./createApp";
 
-const composition = defineComposition({
-  modules: [],
-  structure: instanceOnly,
-  tenancy: defineTenancy({ schema: z.null() })
-});
 const statuses = { notFound: 404 } as const;
 
 // An app whose Door is never reached.

@@ -1,3 +1,4 @@
+import { tenancy } from "@thresholdkit/community";
 import {
   accessErrors,
   createPermissions,
@@ -8,7 +9,6 @@ import {
   defineOwnerStore,
   createRouter,
   defineStructure,
-  defineTenancy,
   defineComposition,
   defineModule,
   type GateRefusal,
@@ -161,7 +161,7 @@ const composition = defineComposition({
     resolve: async () => nook({ code: structureErrors.scopeUnavailable.code }),
     scopeKinds: scopeKinds.all()
   }),
-  tenancy: defineTenancy({ schema: z.null() })
+  tenancy
 });
 
 type Call = Parameters<Threshold["act"]>[0];

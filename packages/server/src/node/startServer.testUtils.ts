@@ -1,11 +1,11 @@
 // Starts of a server on a database of the test's own, with a directory for the key of its first owner.
 import { type LoginPolicy, loginPolicies, type OwnerPolicy, ownerPolicies } from "@thresholdkit/boot";
+import { composition, tenancy } from "@thresholdkit/community";
 import {
   type BootCheck,
   type Composition,
   defineComposition,
   defineModule,
-  defineTenancy,
   GATEWAY_SCHEMA,
   INSTANCE_KIND,
   instanceOnly
@@ -19,16 +19,12 @@ import { chmod, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, assert } from "vite-plus/test";
-import { z } from "zod";
 
 import { startServer } from "./startServer";
 
 const OWNER_DIRECTORY = 0o700;
 
 export type Connection = TestDatabase["connection"];
-
-export const tenancy = defineTenancy({ schema: z.null() });
-export const composition = defineComposition({ modules: [], structure: instanceOnly, tenancy });
 
 export const withBootCheck = (bootCheck: BootCheck) =>
   defineComposition({

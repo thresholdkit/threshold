@@ -655,7 +655,7 @@ describe("createApply settles its transaction", () => {
     expect(storage.rollbackCount()).toBe(1);
   });
 
-  it.each<{ arrange: Arrange; moment: string; sent: string[] }>([
+  it.each<{ arrange: Arrange; call?: Authorized<ApplyCommand, TestTenantRef>; moment: string; sent: string[] }>([
     {
       arrange: (controller) => ({
         overrides: {
@@ -701,15 +701,65 @@ describe("createApply settles its transaction", () => {
       }),
       moment: "after the version was written",
       sent: []
+    },
+    {
+      arrange: (controller) => ({
+        overrides: {
+          tryCatalogLock: async () => {
+            controller.abort();
+
+            return true;
+          }
+        }
+      }),
+      call: dryCall({ files: [first] }),
+      moment: "with the catalog lock of a dry run",
+      sent: []
+    },
+    {
+      arrange: (controller) => ({
+        overrides: {
+          openVersion: async () => {
+            controller.abort();
+          }
+        }
+      }),
+      call: dryCall({ files: [first] }),
+      moment: "after a dry run wrote the version",
+      sent: []
     }
-  ])("rolls back once and sends no error for a stop $moment", async ({ arrange, sent }) => {
-    const controller = new AbortController();
-    const { apply, storage } = setUp(arrange(controller));
+  ])(
+    "rolls back once and sends no error for a stop $moment",
+    async ({ arrange, call = realCall({ file: first }), sent }) => {
+      const controller = new AbortController();
+      const { apply, storage } = setUp(arrange(controller));
 
-    const { failure, received } = await collect(apply({ call: realCall({ file: first }), signal: controller.signal }));
+      const { failure, received } = await collect(apply({ call, signal: controller.signal }));
 
-    expect(failure).toBeNull();
-    expect(received.map(({ type }) => type)).toStrictEqual(sent);
+      expect(failure).toBeNull();
+      expect(received.map(({ type }) => type)).toStrictEqual(sent);
+      expect(storage.commitCount()).toBe(0);
+      expect(storage.rollbackCount()).toBe(1);
+    }
+  );
+
+  it.each<{ arrange: (lost: Error) => ReturnType<Arrange>; check: string }>([
+    { arrange: (lost) => ({ atStart: async () => Promise.reject(lost) }), check: "first" },
+    { arrange: (lost) => ({ recheck: async () => Promise.reject(lost) }), check: "last" }
+  ])("rolls back once and throws the error of the $check permission check", async ({ arrange }) => {
+    const lost = new Error(SECRET_DETAIL);
+    const onFailure = vi.fn();
+    const { apply, storage } = setUp(arrange(lost));
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }), onFailure }));
+
+    expect(failure).toBe(lost);
+    expect(onFailure.mock.calls).toStrictEqual([[lost]]);
+    expect(received.at(-1)).toStrictEqual({
+      code: "internal_error",
+      detail: "The migration failed unexpectedly",
+      type: "error"
+    });
     expect(storage.commitCount()).toBe(0);
     expect(storage.rollbackCount()).toBe(1);
   });

@@ -2,7 +2,7 @@
 // timeout, its constraint checks, what a commit keeps and a rollback removes, and who waits for its catalog lock.
 import { ENGINE_SCHEMA, tenantAccessModes, tenantIsolationLevels } from "@thresholdkit/engine";
 import { nook, ok } from "@thresholdkit/utilities";
-import { describe, expect } from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
 
 import { type createPool } from "../connections/pools";
 import { advisoryLockModes, tryTransactionLock } from "../locks/advisoryLocks";
@@ -124,6 +124,38 @@ describe("a tenant's transaction against Postgres", () => {
 
     await expect(written).rejects.toBe(failure);
     expect(await externalIdsIn(storage)).toStrictEqual({ ok: true, rows: [] });
+  });
+
+  itWithSingleConnection("ends the transaction of a bind that fails, and rethrows its error", async ({ single }) => {
+    const failure = new Error("The tenant cannot be bound.");
+    const binding = defineTenantBinding({
+      ...passthroughBinding,
+      bind: async () => {
+        throw failure;
+      }
+    });
+    const work = vi.fn(async () => ok());
+
+    const written = createTenantStorage({ binding, pool: single, schema: ENGINE_SCHEMA }).tenantScoped({
+      tenant: null,
+      timeoutMs: TIMEOUT_MS,
+      work
+    });
+
+    await expect(written).rejects.toBe(failure);
+    expect(work).not.toHaveBeenCalled();
+    // The timeout was set for that transaction alone, so on the same connection it is gone with it.
+    const storage = createTenantStorage({ binding: passthroughBinding, pool: single, schema: ENGINE_SCHEMA });
+    const next = await storage.tenantScoped({
+      tenant: null,
+      work: async (tx) =>
+        ok(
+          await tx
+            .selectNoFrom((eb) => eb.fn<string>("current_setting", [eb.val("statement_timeout")]).as("timeout"))
+            .executeTakeFirstOrThrow()
+        )
+    });
+    expect(next).toStrictEqual({ ok: true, timeout: "0" });
   });
 
   itWithSingleConnection("keeps what work wrote when it returns a success", async ({ single }) => {

@@ -1,0 +1,102 @@
+import { RuleTester } from "vite-plus/lint/plugins-dev";
+import { describe, it } from "vite-plus/test";
+
+import { preferNullable } from "./preferNullable";
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+
+const ruleTester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+
+const IMPORT = `import type { Nullable } from "@thresholdkit/utilities";`;
+
+ruleTester.run("prefer-nullable", preferNullable, {
+  invalid: [
+    {
+      code: `let name: string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `let name: null | string;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `type Pair = { id: string } | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `${IMPORT}\nlet name: string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet name: Nullable<string>;`
+    },
+    {
+      code: `${IMPORT}\nlet name: null | string;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet name: Nullable<string>;`
+    },
+    {
+      code: `${IMPORT}\ntype Choice = A | B | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\ntype Choice = Nullable<A | B>;`
+    },
+    {
+      code: `${IMPORT}\ntype Choice = null | A | B;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\ntype Choice = Nullable<A | B>;`
+    },
+    {
+      code: `${IMPORT}\nlet name: string | null | undefined;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet name: Nullable<string | undefined>;`
+    },
+    {
+      code: `${IMPORT}\nlet load: (() => void) | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet load: Nullable<() => void>;`
+    },
+    {
+      code: `${IMPORT}\nlet rows: (Row | null)[];`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet rows: (Nullable<Row>)[];`
+    },
+    {
+      code: `${IMPORT}\nlet found: Promise<Item | null>;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet found: Promise<Nullable<Item>>;`
+    },
+    {
+      code: `import { type Nullable, unique } from "@thresholdkit/utilities";\nlet name: string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `import { type Nullable, unique } from "@thresholdkit/utilities";\nlet name: Nullable<string>;`
+    },
+    {
+      code: `import type { Nullable } from "./types";\nlet name: string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `${IMPORT}\nlet name: string | /* kept */ null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: null
+    },
+    {
+      code: `${IMPORT}\nlet outer: Nullable<string | null>;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet outer: Nullable<Nullable<string>>;`
+    }
+  ],
+  valid: [
+    `type Maybe = Nullable<string>;`,
+    `let nothing: null = null;`,
+    `type Bare = null;`,
+    `let pair: [string, null];`,
+    `let box: Box<null>;`,
+    `let name: string | undefined;`,
+    `let choice: "a" | "b";`,
+    `type Nullable<Value> = Value | null;`,
+    `export type Nullable<Value> = Value | null;`
+  ]
+});

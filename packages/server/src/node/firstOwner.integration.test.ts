@@ -12,7 +12,7 @@ import {
   type TestDatabase
 } from "@thresholdkit/postgres-testkit";
 import { settingNames } from "@thresholdkit/settings";
-import { nook } from "@thresholdkit/utilities";
+import { nook, type Nullable } from "@thresholdkit/utilities";
 import { chmod, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assert, describe, expect, vi } from "vite-plus/test";
@@ -227,7 +227,7 @@ describe("servers that start at once on an empty database", () => {
         await vi.waitFor(
           async () => {
             const waiting = await database.db
-              .withTables<{ pg_stat_activity: { datname: string; pid: number; wait_event_type: string | null } }>()
+              .withTables<{ pg_stat_activity: { datname: string; pid: number; wait_event_type: Nullable<string> } }>()
               .selectFrom("pg_stat_activity")
               .select("pid")
               .where("datname", "=", (eb) => eb.fn<string>("current_database"))

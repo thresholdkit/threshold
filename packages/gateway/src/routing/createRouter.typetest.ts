@@ -1,11 +1,15 @@
+import type { Refused } from "@thresholdkit/utilities";
+
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
 import { createRouter } from "../composition/createRouter";
 import { defineModule } from "../composition/defineModule";
+import { catalogOperations } from "./catalogOperations";
 import { pageActions } from "./createRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });
+const listed = z.strictObject({ title: z.string() });
 
 const router = createRouter((router) =>
   router
@@ -108,6 +112,68 @@ createRouter((router) =>
     .group("/:pageId", { target: { kind: "page", param: "pageId" } }, (page) =>
       page.post("/", pageActions.create).group("/copies", (copies) => copies.post("/", pageActions.create))
     )
+);
+
+// Where the options may be left out, `undefined` may stand for them, and they may be spread.
+createRouter((router) => router.post("/", pageActions.create, undefined));
+createRouter((router) => router.get("/", catalogOperations.ledger, undefined));
+
+const named = z.strictObject({ name: z.string() });
+declare const maybeOne: [{ body: typeof named }] | [];
+declare const several: { body: typeof named }[];
+
+createRouter((router) => router.post("/", pageActions.create, ...maybeOne));
+createRouter((router) => router.post("/", pageActions.create, ...several));
+
+// What the refusals say. The path of a route without options is refused by the first signature of a method, and the
+// `input` that options lack carries its reason in a member that only the types have.
+type RefusedPath<Add> = Add extends {
+  (path: infer Path, action: never): unknown;
+  (...args: never[]): unknown;
+}
+  ? Path
+  : never;
+type Options<Add extends (...args: never[]) => unknown> = NonNullable<Parameters<Add>[2]>;
+type Reason<Given> = NonNullable<Given[Extract<keyof Given, symbol>]>;
+
+createRouter((router) => {
+  expectTypeOf<RefusedPath<typeof router.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
+    "/" & Refused<"add options with `query` or `input`: the route passes on nothing that fits the action's input">
+  >();
+  expectTypeOf<RefusedPath<typeof router.post<"/:boardId", typeof pageActions.create>>>().toEqualTypeOf<
+    "/:boardId" & Refused<"add options with `input` or a `target`: nothing takes the path param boardId">
+  >();
+
+  expectTypeOf<
+    Reason<Options<typeof router.get<"/", typeof pageActions.list>>>
+  >().toEqualTypeOf<"add `input`: what the action gets without it does not fit">();
+  expectTypeOf<
+    Reason<Options<typeof router.post<"/", typeof pageActions.create, typeof listed>>>
+  >().toEqualTypeOf<"add `input`: the body does not fit the action's input">();
+  expectTypeOf<
+    Reason<Options<typeof router.post<"/", typeof pageActions.create, never, typeof query>>>
+  >().toEqualTypeOf<"add `input`: this method does not pass a query to the action">();
+  expectTypeOf<
+    Reason<Options<typeof router.post<"/:boardId", typeof pageActions.create>>>
+  >().toEqualTypeOf<"add `input` or a `target`: nothing takes the path param boardId">();
+
+  return router;
+});
+
+createRouter((router) =>
+  router.group("/a", { query: z.object({ draftId: z.string() }) }, (drafts) => {
+    expectTypeOf<RefusedPath<typeof drafts.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `input` or `query`: the query of the group does not fit the action's input">
+    >();
+    expectTypeOf<RefusedPath<typeof drafts.post<"/", typeof pageActions.create>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `input`: a group with a query is around this route">
+    >();
+    expectTypeOf<
+      Reason<Options<typeof drafts.post<"/", typeof pageActions.create>>>
+    >().toEqualTypeOf<"add `input`: this method does not pass a query to the action">();
+
+    return drafts;
+  })
 );
 
 // What is not written as a literal cannot be checked here.

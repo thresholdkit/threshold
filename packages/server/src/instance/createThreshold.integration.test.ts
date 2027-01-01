@@ -1,15 +1,9 @@
 import type { Nullable } from "@thresholdkit/utilities";
 
 // These start an instance from settings and secrets, with a login that does not own the tables, as a server does.
+import { composition, tenancy } from "@thresholdkit/community";
 import { type EngineDB, ENGINE_SCHEMA, catalogCommands, engineTrack } from "@thresholdkit/engine";
-import {
-  GATEWAY_SCHEMA,
-  bootstrapOwner,
-  defineTenancy,
-  defineComposition,
-  gatewayTrack,
-  instanceOnly
-} from "@thresholdkit/gateway";
+import { GATEWAY_SCHEMA, bootstrapOwner, gatewayTrack } from "@thresholdkit/gateway";
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
@@ -24,8 +18,6 @@ import { z } from "zod";
 
 import { createThreshold } from "./createThreshold";
 
-const tenancy = defineTenancy({ schema: z.null() });
-const composition = defineComposition({ modules: [], structure: instanceOnly, tenancy });
 const listedRolesSchema = z.object({ roles: z.object({ id: z.string(), name: z.string() }).array() });
 const APPLIES_AT_ONCE = 3;
 const CHECKSUM_LENGTH = 64;

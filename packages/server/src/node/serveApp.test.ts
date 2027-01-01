@@ -1,7 +1,6 @@
-import { defineComposition, defineTenancy, instanceOnly } from "@thresholdkit/gateway";
+import { composition } from "@thresholdkit/community";
 import { ok } from "@thresholdkit/utilities";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
 
 import { createApp } from "../http/createApp";
 import { type ServedApp, serveApp } from "./serveApp";
@@ -12,11 +11,6 @@ const CUT_MS = 200;
 const SETTLE_MS = 100;
 
 const served: ServedApp[] = [];
-const composition = defineComposition({
-  modules: [],
-  structure: instanceOnly,
-  tenancy: defineTenancy({ schema: z.null() })
-});
 
 // An app with one route that answers when `release` is called.
 const startServing = async (options: { gracePeriodMs?: number; stopTimeoutMs?: number } = {}) => {

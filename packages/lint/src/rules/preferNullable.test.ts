@@ -13,6 +13,26 @@ const IMPORT = `import type { Nullable } from "@thresholdkit/utilities";`;
 ruleTester.run("prefer-nullable", preferNullable, {
   invalid: [
     {
+      code: `${IMPORT}\nlet value: (() => number) | string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet value: Nullable<(() => number) | string>;`
+    },
+    {
+      code: `${IMPORT}\nlet value: string | (new () => Date) | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet value: Nullable<string | (new () => Date)>;`
+    },
+    {
+      code: `${IMPORT}\nlet value: (Flag extends true ? 1 : 2) | string | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet value: Nullable<(Flag extends true ? 1 : 2) | string>;`
+    },
+    {
+      code: `${IMPORT}\nlet value: (() => number) | null;`,
+      errors: [{ messageId: "useNullable" }],
+      output: `${IMPORT}\nlet value: Nullable<() => number>;`
+    },
+    {
       code: `let name: string | null;`,
       errors: [{ messageId: "useNullable" }],
       output: null

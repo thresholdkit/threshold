@@ -33,11 +33,21 @@ const hasCommentInside = ({
     ({ end, start, type }) => start >= node.start && end <= node.end && (type === "Line" || type === "Block")
   );
 
+// Types that take a `|` after them as their own. Their text comes without the parentheses that were around them.
+const OPEN_ENDED_TYPES: ReadonlySet<Node["type"]> = new Set([
+  "TSConditionalType",
+  "TSConstructorType",
+  "TSFunctionType"
+]);
+
 // `T | null` → `Nullable<T>`; `T | null | undefined` → `Nullable<T | undefined>`. Members keep their source order.
 const nullableText = ({ node, getText }: { node: ESTree.TSUnionType; getText: (node: Node) => string }): string => {
-  const members = node.types.flatMap((member) => (member.type !== "TSNullKeyword" ? [getText(member)] : []));
+  const members = node.types.filter((member) => member.type !== "TSNullKeyword");
+  const texts = members.map((member) =>
+    members.length > 1 && OPEN_ENDED_TYPES.has(member.type) ? `(${getText(member)})` : getText(member)
+  );
 
-  return `${ALIAS}<${members.join(" | ")}>`;
+  return `${ALIAS}<${texts.join(" | ")}>`;
 };
 
 export const preferNullable = defineRule({

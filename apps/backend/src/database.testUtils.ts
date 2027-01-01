@@ -5,7 +5,7 @@ import { bootstrapOwner, GATEWAY_SCHEMA } from "@thresholdkit/gateway";
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { type Nullable } from "@thresholdkit/utilities";
+import { type Nullable, ok } from "@thresholdkit/utilities";
 import { assert } from "vite-plus/test";
 
 type ActivityTable = { usename: string; wait_event_type: Nullable<string>; xact_start: Nullable<Date> };
@@ -43,6 +43,8 @@ export const itWithOwnedInstance = itWithDatabase.extend<{ instance: Instance }>
           db: database.db,
           deliver: async (key) => {
             delivered.push(key);
+
+            return ok();
           },
           seedKeyHash: null
         });

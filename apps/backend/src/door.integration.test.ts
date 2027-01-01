@@ -6,6 +6,7 @@ import { GATEWAY_SCHEMA, createKeySubject, bootstrapOwner, recoverOwner } from "
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
+import { ok } from "@thresholdkit/utilities";
 import { assert, describe, expect } from "vite-plus/test";
 import { z } from "zod";
 
@@ -29,6 +30,8 @@ const startApp = async ({
   const delivered: string[] = [];
   const deliver = async (key: string) => {
     delivered.push(key);
+
+    return ok();
   };
 
   expect(await bootstrapOwner({ db, deliver, seedKeyHash: null })).toMatchObject({ ok: true, outcome: "minted" });
@@ -265,6 +268,8 @@ describe("the app's instance", () => {
       db: app.db,
       deliver: async (key) => {
         delivered.push(key);
+
+        return ok();
       },
       revokeOthers: true
     });
@@ -293,6 +298,8 @@ describe("the app's instance", () => {
         db: app.db,
         deliver: async (key) => {
           delivered.push(key);
+
+          return ok();
         },
         revokeOthers: false
       });

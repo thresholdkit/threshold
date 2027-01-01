@@ -96,7 +96,7 @@ describe("a path that is taken", () => {
   it("by a file is refused, and the file stays as it was", async ({ directory, path }) => {
     await writeFile(path, "kept");
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EEXIST" });
+    expect(await write({ path })).toMatchObject({ code: "key_file_in_the_way", ok: false });
     expect(await readFile(path, "utf8")).toBe("kept");
     expect(await readdir(directory)).toStrictEqual(["root.key"]);
   });
@@ -104,7 +104,7 @@ describe("a path that is taken", () => {
   it("by a directory is refused", async ({ directory, path }) => {
     await mkdir(path);
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EEXIST" });
+    expect(await write({ path })).toMatchObject({ code: "key_file_in_the_way", ok: false });
     expect(await readdir(path)).toStrictEqual([]);
     expect(await readdir(directory)).toStrictEqual(["root.key"]);
   });
@@ -114,7 +114,7 @@ describe("a path that is taken", () => {
     await writeFile(target, "kept");
     await symlink(target, path);
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EEXIST" });
+    expect(await write({ path })).toMatchObject({ code: "key_file_in_the_way", ok: false });
     expect(await readlink(path)).toBe(target);
     expect(await readFile(target, "utf8")).toBe("kept");
     expect(await readdir(directory)).toStrictEqual(["root.key", "target"]);
@@ -124,7 +124,7 @@ describe("a path that is taken", () => {
     const target = join(directory, "target");
     await symlink(target, path);
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EEXIST" });
+    expect(await write({ path })).toMatchObject({ code: "key_file_in_the_way", ok: false });
     expect(await readlink(path)).toBe(target);
     expect(await readdir(directory)).toStrictEqual(["root.key"]);
   });
@@ -147,10 +147,11 @@ describe("a written file", () => {
   it("holds the whole content of one of two writers, and the other is refused", async ({ directory, path }) => {
     const contents = ["a".repeat(LONG_CONTENT_LENGTH), "b".repeat(LONG_CONTENT_LENGTH)];
 
-    const results = await Promise.allSettled(contents.map(async (content) => write({ content, path })));
+    const results = await Promise.all(contents.map(async (content) => write({ content, path })));
 
-    const winner = results.findIndex(({ status }) => status === "fulfilled");
-    expect(results.map(({ status }) => status).toSorted()).toStrictEqual(["fulfilled", "rejected"]);
+    const winner = results.findIndex(({ ok }) => ok);
+    const written = results.filter(({ ok }) => ok);
+    expect(written).toHaveLength(1);
     expect(await readFile(path, "utf8")).toBe(contents[winner]);
     expect(await readdir(directory)).toStrictEqual(["root.key"]);
   });
@@ -178,7 +179,7 @@ describe("a write that fails", () => {
   it("makes nothing when the directory is missing", async ({ directory }) => {
     const path = join(directory, "missing", "root.key");
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await write({ path })).toMatchObject({ cause: { code: "ENOENT" }, code: "key_not_written", ok: false });
     expect(await readdir(directory)).toStrictEqual([]);
   });
 
@@ -188,7 +189,7 @@ describe("a write that fails", () => {
     async ({ directory, path }) => {
       await chmod(directory, READ_ONLY);
 
-      await expect(write({ path })).rejects.toMatchObject({ code: "EACCES" });
+      expect(await write({ path })).toMatchObject({ cause: { code: "EACCES" }, code: "key_not_written", ok: false });
       expect(await readdir(directory)).toStrictEqual([]);
     }
   );
@@ -200,7 +201,7 @@ describe("a write that fails", () => {
   ])("leaves no file at the path when $what", async ({ code, failure }, { directory, path }) => {
     failing[failure] = true;
 
-    await expect(write({ path })).rejects.toMatchObject({ code });
+    expect(await write({ path })).toMatchObject({ cause: { code }, code: "key_not_written", ok: false });
     const files = await readdir(directory);
     expect(files.filter((file) => !file.endsWith(".tmp"))).toStrictEqual([]);
   });
@@ -208,14 +209,14 @@ describe("a write that fails", () => {
   it.skipIf(isWindows)("leaves no file when the directory cannot be saved", async ({ directory, path }) => {
     failing.syncOfDirectory = true;
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EIO" });
+    expect(await write({ path })).toMatchObject({ cause: { code: "EIO" }, code: "key_not_written", ok: false });
     expect(await readdir(directory)).toStrictEqual([]);
   });
 
   it("leaves no temporary file when the content cannot be saved", async ({ directory, path }) => {
     failing.syncOfFile = true;
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EIO" });
+    expect(await write({ path })).toMatchObject({ cause: { code: "EIO" }, code: "key_not_written", ok: false });
     expect(await readdir(directory)).toStrictEqual([]);
   });
 
@@ -223,14 +224,14 @@ describe("a write that fails", () => {
     failing.syncOfFile = true;
     failing.unlinkOfTemporary = true;
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EIO" });
+    expect(await write({ path })).toMatchObject({ cause: { code: "EIO" }, code: "key_not_written", ok: false });
   });
 
   it("keeps a file that another made when its own link is refused", async ({ path }) => {
     await writeFile(path, "kept");
     failing.unlinkOfTemporary = true;
 
-    await expect(write({ path })).rejects.toMatchObject({ code: "EEXIST" });
+    expect(await write({ path })).toMatchObject({ code: "key_file_in_the_way", ok: false });
     expect(await readFile(path, "utf8")).toBe("kept");
   });
 });

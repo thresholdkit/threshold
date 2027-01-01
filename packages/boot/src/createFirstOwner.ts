@@ -1,6 +1,6 @@
 import type { MaintenanceDb } from "@thresholdkit/postgres";
 
-import { bootstrapOutcomes, bootstrapOwner, type DeliverRootKey, readInstanceOwner } from "@thresholdkit/gateway";
+import { bootstrapOutcomes, bootstrapOwner, readInstanceOwner } from "@thresholdkit/gateway";
 import { errorCode } from "@thresholdkit/settings";
 import { type FailureOutput, type Nullable, nook, ok, type SuccessOutput, type UnionOf } from "@thresholdkit/utilities";
 import { match, P } from "ts-pattern";
@@ -9,8 +9,6 @@ import { bootRefusals } from "./bootRefusals";
 import { INSUFFICIENT_PRIVILEGE } from "./describeCause";
 import { type BootCommand, bootCommands, type OwnerPolicy, ownerPolicies } from "./ownerPolicies";
 import { writeSecretFile } from "./secretFile";
-
-const FILE_EXISTS = "EEXIST";
 
 export type FirstOwnerRefusal =
   | FailureOutput<{ cause: unknown; code: typeof bootRefusals.keyNotWritten }>
@@ -75,30 +73,23 @@ export const createFirstOwner = async ({
     return nook({ code: refusal });
   }
 
-  const writeFailures: unknown[] = [];
   // Only the delivery finds out that the file is there. A check before it would refuse a server that starts beside the
   // one that has written the file and not yet committed its owner.
-  const deliver: Nullable<DeliverRootKey> =
-    keyFile === null
-      ? null
-      : async (key) => {
-          try {
-            await writeSecretFile({ content: key, path: keyFile });
-          } catch (error) {
-            writeFailures.push(error);
-            throw error;
-          }
-        };
+  const deliver = keyFile === null ? null : async (key: string) => writeSecretFile({ content: key, path: keyFile });
 
   try {
-    return await bootstrapOwner({ db, deliver, seedKeyHash });
-  } catch (error) {
-    if (writeFailures.includes(error)) {
-      return errorCode(error) === FILE_EXISTS
-        ? nook({ code: bootRefusals.keyFileInTheWay })
-        : nook({ cause: error, code: bootRefusals.keyNotWritten });
+    const created = await bootstrapOwner({ db, deliver, seedKeyHash });
+
+    if (!("failure" in created)) {
+      return created;
     }
 
+    // A file in the way is refused without the error of the file system.
+    return match(created.failure)
+      .with({ code: bootRefusals.keyFileInTheWay }, () => nook({ code: bootRefusals.keyFileInTheWay }))
+      .with({ code: bootRefusals.keyNotWritten }, (failure) => failure)
+      .exhaustive();
+  } catch (error) {
     // `bootstrapOwner` turns row security off, which Postgres refuses a login that the policies apply to.
     if (errorCode(error) === INSUFFICIENT_PRIVILEGE) {
       return nook({ code: bootRefusals.loginNotOwner });

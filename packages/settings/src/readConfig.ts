@@ -39,6 +39,8 @@ export type Config = {
   // Whether a start migrates the database, or only checks it.
   autoMigrate: boolean;
   database: DatabaseConfig;
+  // The settings that gave the server's connection, for a problem with it.
+  databaseSettings: readonly SettingName[];
   maintenance: DatabaseConfig;
   // The settings that gave the maintenance connection, for a problem with it.
   maintenanceSettings: readonly SettingName[];
@@ -153,6 +155,7 @@ export const readConfig = (
       apiDocs: restOf({ name: settingNames.apiDocs }) ?? DEFAULT_API_DOCS,
       autoMigrate: restOf({ name: settingNames.autoMigrate }) ?? DEFAULT_AUTO_MIGRATE,
       database: database.config,
+      databaseSettings: unique(database.origins.map(({ setting }) => setting)),
       maintenance: maintenance.config,
       maintenanceSettings: unique(maintenance.origins.map(({ setting }) => setting)),
       poolSize: restOf({ name: settingNames.databasePoolSize }) ?? DEFAULT_POOL_SIZE,

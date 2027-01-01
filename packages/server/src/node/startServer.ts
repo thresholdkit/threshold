@@ -1,4 +1,4 @@
-import type { OwnerPolicy } from "@thresholdkit/boot";
+import type { LoginPolicy, OwnerPolicy } from "@thresholdkit/boot";
 
 import { createSecrets, printProblems, readSeedKeyHash, type ServerConfig, settingNames } from "@thresholdkit/settings";
 
@@ -14,12 +14,13 @@ type Output = Pick<Console, "error" | "log">;
 
 const exitCodes = { failed: 1 } as const;
 
-// Reads the secrets, prepares the database, creates the first owner as `ownerPolicy` says, serves the instance over HTTP
-// and stops on the signals that ask it to end.
+// Reads the secrets, prepares the database, checks the login that serves as `loginPolicy` says, creates the first owner
+// as `ownerPolicy` says, serves the instance over HTTP and stops on the signals that ask it to end.
 // Gives nothing when it cannot start, and then it has printed why and set the exit code of the process.
 export const startServer = async <TenantRef, Kind extends string>({
   composition,
   env,
+  loginPolicy,
   output = console,
   ownerPolicy,
   signals
@@ -27,6 +28,8 @@ export const startServer = async <TenantRef, Kind extends string>({
   composition: ServedComposition<TenantRef, Kind>;
   // What `createEnv` made of the variables of the environment with `serverEnv`.
   env: ServerConfig;
+  // What a start does about a login of the server that row level security does not hold. It has no default.
+  loginPolicy: LoginPolicy;
   output?: Output;
   // Whether a start may create the first owner. It has no default.
   ownerPolicy: OwnerPolicy;
@@ -65,14 +68,16 @@ export const startServer = async <TenantRef, Kind extends string>({
   const prepared = await prepareInstance({
     composition,
     config: env,
+    loginPolicy,
+    maintenancePassword: () => read.secrets.get(settingNames.databaseMaintenancePassword),
     ownerPolicy,
-    password: () => read.secrets.get(settingNames.databaseMaintenancePassword),
     report: (line) => output.log(line),
-    seedKeyHash: seed.seedKeyHash
+    seedKeyHash: seed.seedKeyHash,
+    serverPassword: () => read.secrets.get(settingNames.databasePassword)
   });
 
   if (!prepared.ok) {
-    printProblems({ output, problems: [prepared.problem] });
+    printProblems({ output, problems: prepared.problems });
     process.exitCode = exitCodes.failed;
     return;
   }

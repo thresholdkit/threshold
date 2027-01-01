@@ -1,5 +1,5 @@
 // The setup as a person goes through it, with answers in place of the terminal, and as it runs on settings alone.
-import { ownerPolicies, type OwnerPolicy, prepareDatabase } from "@thresholdkit/boot";
+import { loginExists, loginPolicies, ownerPolicies, type OwnerPolicy, prepareDatabase } from "@thresholdkit/boot";
 import {
   type BootCheck,
   defineComposition,
@@ -43,7 +43,7 @@ import {
   dropRole,
   setDatabaseTemplate
 } from "./expressions/roles";
-import { databaseExists, loginExists } from "./roleCatalog";
+import { databaseExists } from "./roleCatalog";
 import { runSetup } from "./runSetup";
 import { type SetupComposition } from "./setupInstance";
 import { type AddressTarget, type Administrator, loginKinds, type SetupPrompts } from "./setupPrompts";
@@ -1086,7 +1086,9 @@ describe("setting up on settings alone", () => {
     });
 
     expect(ok).toBe(true);
-    expect(output).toContain("Warning: the server logs in as the owner of the tables");
+    expect(output).toContain(
+      "Warning: the server's login owns tables of the app, or may act as their owner, so row level security does not protect it."
+    );
     expect(output).toContain("Created the first owner.");
     expect(output).not.toContain("the rights of a server");
   });
@@ -1571,6 +1573,7 @@ describe("a setup and a start at once", () => {
             startServer({
               composition,
               env: { ...settings.config, port: 0 },
+              loginPolicy: loginPolicies.warn,
               output: { error: print, log: print },
               ownerPolicy: ownerPolicies.onStart,
               signals: new EventEmitter()

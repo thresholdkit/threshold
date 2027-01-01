@@ -8,4 +8,4 @@ export { type SystemState, systemStates } from "./http/status";
 export * from "./node/serveApp";
 export * from "./node/stopOnSignals";
 export * from "./node/startServer";
-export { type OwnerPolicy, ownerPolicies } from "@thresholdkit/boot";
+export { type LoginPolicy, loginPolicies, type OwnerPolicy, ownerPolicies } from "@thresholdkit/boot";

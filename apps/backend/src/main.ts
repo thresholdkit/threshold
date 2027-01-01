@@ -2,8 +2,13 @@
 // there is none.
 import { composition } from "@thresholdkit/community";
 import { withDocs } from "@thresholdkit/docs";
-import { ownerPolicies, startServer } from "@thresholdkit/server";
+import { loginPolicies, ownerPolicies, startServer } from "@thresholdkit/server";
 
 import { env } from "./env";
 
-await startServer({ composition: withDocs(composition), env, ownerPolicy: ownerPolicies.onStart });
+await startServer({
+  composition: withDocs(composition),
+  env,
+  loginPolicy: loginPolicies.warn,
+  ownerPolicy: ownerPolicies.onStart
+});

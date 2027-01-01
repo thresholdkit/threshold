@@ -5,9 +5,12 @@ import {
   checkOwnerKey,
   createFirstOwner,
   describeBootWarning,
+  describeLoginFinding,
   describeSeedKeyIgnored,
   type FirstOwnerRefusal,
   hasOwner,
+  loginExists,
+  loginFindings,
   type OwnerPolicy,
   prepareDatabase,
   probe,
@@ -19,7 +22,6 @@ import { settingNames } from "@thresholdkit/settings";
 import { type FailureOutput, type Nullable, nook, ok, type SuccessOutput } from "@thresholdkit/utilities";
 import { match, P } from "ts-pattern";
 
-import { loginExists } from "./roleCatalog";
 import { setupRefusals, type SetupProblem } from "./setupProblems";
 
 // What a setup reads of a composition.
@@ -111,7 +113,7 @@ export const setupInstance = async ({
   }
 
   if (serverLogin === undefined) {
-    report("Warning: the server logs in as the owner of the tables, so row level security does not protect it.");
+    report(`Warning: ${describeLoginFinding(loginFindings.ownsTables)}.`);
   }
 
   const owner = await createFirstOwner({

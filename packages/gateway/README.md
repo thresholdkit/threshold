@@ -898,7 +898,7 @@ Postgres may abort a recovery with a deadlock error (`40P01`) when it meets othe
 
 `gatewayTrack` turns on row level security for the tables of the `gateway` schema. Each query of the gateway names the rows that it works with, and Postgres shows it no others, so a query that forgets a condition cannot reach the rows of another caller or scope. A query that names no row of a table fails.
 
-Row level security does not apply to the owner of a table, to a superuser or to a login with `BYPASSRLS`. **A server that connects with such a login is not protected, and nothing warns about it.** Use two logins:
+Row level security does not apply to the owner of a table, to a superuser or to a login with `BYPASSRLS`. **A server that connects with such a login is not protected.** [`startServer`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-login-that-serves) warns about such a login or refuses to start, as your app states; `createThreshold` does not check it. Use two logins:
 
 - **The owner of the tables** migrates with `prepareStorage`, and runs `bootstrapOwner` and `recoverOwner`.
 - **The server's login** serves requests: `defineDoor`, its actions and `createScopeRoles`.
@@ -1090,7 +1090,7 @@ The load-time messages are below.
 
 ## Integration tests
 
-The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL, the last two with a login that does not own the tables. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 container.
+The `*.integration.test.ts` files run the track, the caller lookup and the Door against PostgreSQL, the last two with a login that does not own the tables. From the repository root, run `vp run test:integration` with Docker running: it starts its own PostgreSQL 15 and 18 containers.
 
 `callerReader.benchmark.ts` times the caller lookup among 100 and among 100,000 keys: run `vp run test:benchmark`.
 

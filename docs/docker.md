@@ -1,5 +1,7 @@
 # Run with Docker
 
+This is the way to keep an instance running. To only try Threshold, use the [quick start](../README.md#quick-start).
+
 [`compose.yaml`](../apps/backend/compose.yaml) runs the published image of the server, `ghcr.io/thresholdkit/threshold`, with its own PostgreSQL. The image is for `linux/amd64` and `linux/arm64`, and a pull needs no login. You need Docker with Compose, and neither Node.js nor Vite+. Run the commands from the root of the repository. Where Windows needs other ones, in PowerShell, both are given. All others are the same on Linux, macOS and Windows.
 
 ## Make the passwords

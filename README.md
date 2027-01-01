@@ -32,23 +32,35 @@ You define plans and limits in code, review them like any other change, and ship
 
 ## Quick start
 
-You need Docker with Compose. On Windows, use the [PowerShell commands](docs/docker.md).
+All you need is Docker:
 
 ```sh
-git clone https://github.com/thresholdkit/threshold.git && cd threshold
+docker network create threshold
 
-(umask 077; set -C; for name in POSTGRES OWNER SERVER; do
-  echo "THRESHOLD_${name}_PASSWORD=$(openssl rand -hex 32)"
-done > apps/backend/.env)
+docker run -d --name threshold-db --network threshold \
+  -e POSTGRES_PASSWORD=quickstart postgres:18
 
-docker compose -f apps/backend/compose.yaml up -d --wait
+docker run -d --name threshold --network threshold --restart on-failure \
+  -p 127.0.0.1:3000:3000 \
+  -e DATABASE_URL=postgres://postgres:quickstart@threshold-db/postgres \
+  -e ROOT_KEY_PATH=/var/lib/threshold/owner.key \
+  ghcr.io/thresholdkit/threshold:next
 ```
 
-This writes three random passwords to a file that Git ignores, and starts the published image with its own PostgreSQL. Open **http://localhost:3000/docs** to browse the API. To send requests, [take out the owner's key](docs/docker.md#take-the-key-out) that the first start created.
+After a few seconds, **http://localhost:3000/docs** shows the API. The first start also made the owner's key. Send a request with it:
+
+```sh
+echo "Authorization: Bearer $(docker exec threshold cat /var/lib/threshold/owner.key)" |
+  curl -H @- http://localhost:3000/threshold/v1/roles
+```
+
+This is for trying it out: the server uses the superuser of the database, and warns about it. To keep one running, [use Compose](docs/docker.md), with separate logins and passwords of your own.
+
+Remove it all with `docker rm -f -v threshold threshold-db` and `docker network rm threshold`.
 
 ## What works today
 
-- 🔐 **Access control.** API keys, roles and ownership. Every request is authenticated and authorized before it runs.
+- 🔐 **Access control.** API keys, roles and ownership. Every action is authorized before it runs.
 - 🧾 **All or nothing.** A migration is checked and recorded in one transaction, or tried with a dry run.
 - 🧩 **A server of your own.** Declare modules, actions and routes in TypeScript. What does not fit together does not compile.
 - 📖 **An API that describes itself.** OpenAPI 3.1, and a page to try it.
@@ -65,7 +77,7 @@ Still to come, with no order or date promised:
 
 ## Documentation
 
-- [Run with Docker](docs/docker.md): start, upgrade, run a second server, build the image
+- [Run with Docker](docs/docker.md): with passwords of your own, upgrades and a second server
 - [Run from source](apps/backend#set-up-the-database): with Node.js and a PostgreSQL of your own
 - [How the packages fit together](docs/architecture.md): for a server of your own
 - [Keys, roles and ownership](packages/gateway#readme): who may do what

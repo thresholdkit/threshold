@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { describe, expect, it } from "vite-plus/test";
 
 import { type Environment, readConfig } from "./readConfig";
@@ -36,7 +37,11 @@ describe("readConfig", () => {
 
     expect(config.database).toEqual({
       connection: { database: "threshold", host: "db.internal", port: 6432, ssl: false, user: "app" },
-      password: { from: "environment", setting: "DATABASE_PASSWORD", value: "app-secret" }
+      password: {
+        read: expect.any(Function),
+        setting: "DATABASE_PASSWORD",
+        storage: { isStatic: true, name: "value" }
+      }
     });
     expect(config.maintenance).toEqual(config.database);
     expect(config).toMatchObject({ poolSize: 10, port: 3000 });
@@ -57,7 +62,7 @@ describe("readConfig", () => {
     ]);
   });
 
-  it("gives the maintenance connection its own login and password file", () => {
+  it("gives the maintenance connection its own login and password file", async () => {
     const { maintenance } = read({
       ...minimal,
       DATABASE_MAINTENANCE_PASSWORD_FILE: "/run/secrets/owner",
@@ -66,7 +71,15 @@ describe("readConfig", () => {
 
     expect(maintenance).toEqual({
       connection: { database: "threshold", host: "db.internal", port: 5432, ssl: false, user: "owner" },
-      password: { from: "file", path: "/run/secrets/owner", setting: "DATABASE_MAINTENANCE_PASSWORD_FILE" }
+      password: {
+        read: expect.any(Function),
+        setting: "DATABASE_MAINTENANCE_PASSWORD_FILE",
+        storage: { isStatic: false, name: "file" }
+      }
+    });
+    expect(await maintenance.password.read()).toMatchObject({
+      message: expect.stringContaining("/run/secrets/owner"),
+      ok: false
     });
   });
 
@@ -75,7 +88,11 @@ describe("readConfig", () => {
 
     expect(database).toEqual({
       connection: { database: "thresh old", host: "::1", port: 5432, ssl: false, user: "app@eu" },
-      password: { from: "environment", setting: "DATABASE_URL", value: "p@ss/w:rd" }
+      password: {
+        read: expect.any(Function),
+        setting: "DATABASE_URL",
+        storage: { isStatic: true, name: "value" }
+      }
     });
   });
 
@@ -233,8 +250,9 @@ describe("readConfig", () => {
   });
 });
 
-// What the sources come to: a connection written as `login:password@host:port/database sslmode`.
-const written = (sources: readonly Environment[]) => {
+// What the sources come to: a connection written as `login:secret@host:port/database sslmode`. No file of these
+// tests exists, so a secret in a file is written as the path that could not be read.
+const written = async (sources: readonly Environment[]) => {
   const result = readConfig(sources);
 
   if (!result.ok) {
@@ -243,11 +261,14 @@ const written = (sources: readonly Environment[]) => {
 
   const { database, maintenance } = result.config;
 
-  return [database, maintenance].map(({ connection: { database: name, host, port, ssl, user }, password }) => {
-    const secret = password.from === "file" ? `file ${password.path}` : password.value;
+  return Promise.all(
+    [database, maintenance].map(async ({ connection: { database: name, host, port, ssl, user }, password }) => {
+      const read = await password.read();
+      const secret = read.ok ? read.value : read.message.replace(/^ENOENT.* open '(?<path>.*)'$/, "file $<path>");
 
-    return `${user}:${secret}@${host}:${port}/${name}${ssl === false ? "" : " encrypted"}`;
-  });
+      return `${user}:${secret}@${host}:${port}/${name}${ssl === false ? "" : " encrypted"}`;
+    })
+  );
 };
 
 const same = (connection: string) => [connection, connection];
@@ -255,14 +276,14 @@ const same = (connection: string) => [connection, connection];
 describe("a connection in parts", () => {
   const parts = { DATABASE_HOST: "db", DATABASE_NAME: "app", DATABASE_PASSWORD: "p@s/s", DATABASE_USER: "srv" };
 
-  it("connects as a URL would, with nothing percent-encoded", () => {
-    expect(written([{ ...parts, DATABASE_PORT: "6432", DATABASE_SSLMODE: "require" }])).toStrictEqual(
+  it("connects as a URL would, with nothing percent-encoded", async () => {
+    expect(await written([{ ...parts, DATABASE_PORT: "6432", DATABASE_SSLMODE: "require" }])).toStrictEqual(
       same("srv:p@s/s@db:6432/app encrypted")
     );
   });
 
-  it("names the parts that are missing", () => {
-    expect(written([{ DATABASE_HOST: "db", DATABASE_PASSWORD: "s" }])).toStrictEqual([
+  it("names the parts that are missing", async () => {
+    expect(await written([{ DATABASE_HOST: "db", DATABASE_PASSWORD: "s" }])).toStrictEqual([
       "DATABASE_NAME: is required",
       "DATABASE_USER: is required"
     ]);
@@ -292,7 +313,11 @@ describe("sources that are merged", () => {
     { above: { DATABASE_HOST: "db2" }, expected: "srv:filed@db2:6432/app encrypted", what: "a host" },
     { above: { DATABASE_USER: "other" }, expected: "other:filed@db:6432/app encrypted", what: "a login" },
     { above: { DATABASE_PASSWORD: "new" }, expected: "srv:new@db:6432/app encrypted", what: "a password" },
-    { above: { DATABASE_PASSWORD_FILE: "/f" }, expected: "srv:file /f@db:6432/app encrypted", what: "a password file" },
+    {
+      above: { DATABASE_PASSWORD_FILE: "/f" },
+      expected: "srv:file /f@db:6432/app encrypted",
+      what: "a password file"
+    },
     { above: { DATABASE_SSLMODE: "disable" }, expected: "srv:filed@db:6432/app", what: "an sslmode" },
     { above: { DATABASE_NAME: "" }, expected: "srv:filed@db:6432/app encrypted", what: "nothing, for an empty value" },
     {
@@ -305,22 +330,22 @@ describe("sources that are merged", () => {
       expected: "srv2:new@db2:1/app2",
       what: "a whole URL"
     }
-  ])("$what replaces only itself in a URL below", ({ above, expected }) => {
-    expect(written([above, file])).toStrictEqual(same(expected));
+  ])("$what replaces only itself in a URL below", async ({ above, expected }) => {
+    expect(await written([above, file])).toStrictEqual(same(expected));
   });
 
-  it("a URL replaces the parts below, and the password below stays", () => {
+  it("a URL replaces the parts below, and the password below stays", async () => {
     const below = { DATABASE_HOST: "db", DATABASE_NAME: "app", DATABASE_PASSWORD_FILE: "/f", DATABASE_USER: "srv" };
 
-    expect(written([{ DATABASE_URL: "postgres://srv2@db2/app2" }, below])).toStrictEqual(
+    expect(await written([{ DATABASE_URL: "postgres://srv2@db2/app2" }, below])).toStrictEqual(
       same("srv2:file /f@db2:5432/app2")
     );
   });
 
-  it("takes each value from the strongest of three", () => {
-    expect(written([{ DATABASE_NAME: "one" }, { DATABASE_NAME: "two", DATABASE_USER: "two" }, file])).toStrictEqual(
-      same("two:filed@db:6432/one encrypted")
-    );
+  it("takes each value from the strongest of three", async () => {
+    expect(
+      await written([{ DATABASE_NAME: "one" }, { DATABASE_NAME: "two", DATABASE_USER: "two" }, file])
+    ).toStrictEqual(same("two:filed@db:6432/one encrypted"));
   });
 
   it.each([
@@ -341,17 +366,19 @@ describe("sources that are merged", () => {
       expected: "own:owned@direct:5432/app encrypted",
       what: "its own new URL before the new database"
     }
-  ])("the maintenance connection takes over $what", ({ above, expected }) => {
-    expect(written([above, { ...file, ...owner }])[1]).toBe(expected);
+  ])("the maintenance connection takes over $what", async ({ above, expected }) => {
+    const [, maintenance] = await written([above, { ...file, ...owner }]);
+
+    expect(maintenance).toBe(expected);
   });
 
-  it("the maintenance login is on the server's database, with a password of its own", () => {
+  it("the maintenance login is on the server's database, with a password of its own", async () => {
     const login = { DATABASE_MAINTENANCE_USER: "own" };
 
-    expect(written([{ ...login, DATABASE_MAINTENANCE_PASSWORD: "owned" }, file])[1]).toBe(
-      "own:owned@db:6432/app encrypted"
-    );
-    expect(written([login, file])).toStrictEqual([
+    const [, maintenance] = await written([{ ...login, DATABASE_MAINTENANCE_PASSWORD: "owned" }, file]);
+
+    expect(maintenance).toBe("own:owned@db:6432/app encrypted");
+    expect(await written([login, file])).toStrictEqual([
       expect.stringContaining("DATABASE_MAINTENANCE_URL: set the password in exactly one of")
     ]);
   });
@@ -370,16 +397,16 @@ describe("sources that are merged", () => {
     { setting: "DATABASE_HOST", value: "db" },
     { setting: "DATABASE_PORT", value: "6432" },
     { setting: "DATABASE_SSLMODE", value: "require" }
-  ])("takes $setting beside a URL of the same source that gives the same", ({ setting, value }) => {
-    expect(written([{ ...file, [setting]: value }])).toStrictEqual(same("srv:filed@db:6432/app encrypted"));
+  ])("takes $setting beside a URL of the same source that gives the same", async ({ setting, value }) => {
+    expect(await written([{ ...file, [setting]: value }])).toStrictEqual(same("srv:filed@db:6432/app encrypted"));
   });
 
   it("refuses a password given twice in one source, also when both are the same", () => {
     expect(settingsOf({ ...file, DATABASE_PASSWORD: "filed" })).toStrictEqual(["DATABASE_URL"]);
   });
 
-  it("takes an sslmode beside a URL of the same source that gives none", () => {
-    expect(written([{ DATABASE_SSLMODE: "require", DATABASE_URL: "postgres://srv:s@db/app" }])).toStrictEqual(
+  it("takes an sslmode beside a URL of the same source that gives none", async () => {
+    expect(await written([{ DATABASE_SSLMODE: "require", DATABASE_URL: "postgres://srv:s@db/app" }])).toStrictEqual(
       same("srv:s@db:5432/app encrypted")
     );
   });
@@ -400,10 +427,10 @@ describe("a wrong value", () => {
     expect(readConfig([{ ...whole, ...maintenance, PORT: "4000" }, below]).ok).toBe(true);
   });
 
-  it("is no problem for the sslmode of a URL when a stronger source gives one", () => {
+  it("is no problem for the sslmode of a URL when a stronger source gives one", async () => {
     const below = { DATABASE_URL: "postgres://srv:s@db/app?sslmode=verify-ca" };
 
-    expect(written([{ ...whole, DATABASE_SSLMODE: "require" }, below])).toStrictEqual(
+    expect(await written([{ ...whole, DATABASE_SSLMODE: "require" }, below])).toStrictEqual(
       same("srv:s@db:6432/app encrypted")
     );
   });
@@ -421,5 +448,33 @@ describe("a wrong value", () => {
       ok: false,
       problems: [{ message: expect.stringMatching(/ \(from \.env\)$/u) as string, setting }]
     });
+  });
+});
+
+describe("a location does not show its secret", () => {
+  it.each([
+    {
+      env: { DATABASE_HOST: "db", DATABASE_NAME: "app", DATABASE_PASSWORD: "setting-secret", DATABASE_USER: "app" },
+      secret: "setting-secret",
+      what: "a password setting"
+    },
+    {
+      env: { DATABASE_URL: "postgres://app:url-secret@db/app" },
+      secret: "url-secret",
+      what: "a password in a URL"
+    },
+    {
+      env: {
+        DATABASE_URL: "postgres://app:app-password@db/app",
+        SEED_KEY_HASH: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      secret: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      what: "a seed key hash"
+    }
+  ])("shows no secret of $what when the configuration is printed", ({ env, secret }) => {
+    const config = read(env);
+
+    expect(JSON.stringify(config)).not.toContain(secret);
+    expect(inspect(config, { depth: null })).not.toContain(secret);
   });
 });

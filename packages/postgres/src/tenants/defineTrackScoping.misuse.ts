@@ -26,3 +26,32 @@ export const wrongTenancy = defineTrackScoping({
 export const missingWrap = defineTrackScoping({
   track: { name: "policy_guard", provider, schema: "policy_guard", tenancy: componentTenancies.instance }
 });
+
+export const nestedTypoInTrack = defineTrackScoping({
+  track: {
+    name: "policy_guard",
+    // @ts-expect-error the track member is namedRows, not namedRow
+    namedRow: { schema: "policy_guard", tables: {} },
+    provider,
+    schema: "policy_guard",
+    tenancy: componentTenancies.instance
+  },
+  wrapMigrations: (migrations) => migrations
+});
+
+export const nestedWhereNullOnAColumn = defineTrackScoping({
+  track: {
+    name: "policy_guard",
+    namedRows: {
+      schema: "policy_guard",
+      tables: {
+        // @ts-expect-error a column policy has no whereNull: only a flag is limited by one
+        cards: [{ column: "id", command: "all", named: "b", type: "uuid", whereNull: "x", writesAlsoMatch: [] }]
+      }
+    },
+    provider,
+    schema: "policy_guard",
+    tenancy: componentTenancies.instance
+  },
+  wrapMigrations: (migrations) => migrations
+});

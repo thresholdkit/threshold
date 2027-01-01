@@ -19,7 +19,10 @@ export const separationOf = <const Field extends string>({
 }: {
   fields: Readonly<Record<Field, true>>;
 }): TenantSeparation<Field> => ({
-  binding: defineTenantBinding({ bind: async ({ tx }) => tx, catalogLock: () => catalogLockKey }),
+  binding: defineTenantBinding<Readonly<Record<Field, string>>>({
+    bind: async ({ tx }) => tx,
+    catalogLock: () => catalogLockKey
+  }),
   fields,
   scoping
 });

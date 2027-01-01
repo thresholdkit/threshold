@@ -3,9 +3,10 @@ import type { Nullable } from "@thresholdkit/utilities";
 import { Kysely, PostgresDialect } from "kysely";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { defineTrackScoping } from "../tenants/defineTrackScoping";
 import { type TrackScoping, reconcileModes } from "../tenants/storageHooks";
 import { createIdlePool } from "../testing/idlePool.testUtils";
-import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
+import { type ComponentDescriptor, componentTenancies, defineComponentDescriptor } from "./componentDescriptor";
 import { migrateTracks } from "./migrateTracks";
 import { preflight } from "./preflight";
 import { checkTrackNames, prepareStorage } from "./prepareStorage";
@@ -16,20 +17,22 @@ vi.mock("./migrateTracks", () => ({ migrateTracks: vi.fn() }));
 const pool = createIdlePool();
 const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
 
-const describeTrack = ({ name, tenancy }: Pick<ComponentDescriptor, "name" | "tenancy">): ComponentDescriptor => ({
-  name,
-  provider: { getMigrations: async () => ({}) },
-  schema: name,
-  tenancy
-});
+const describeTrack = ({ name, tenancy }: Pick<ComponentDescriptor, "name" | "tenancy">) =>
+  defineComponentDescriptor({
+    name,
+    provider: { getMigrations: async () => ({}) },
+    schema: name,
+    tenancy
+  });
 
 const engine = describeTrack({ name: "engine", tenancy: componentTenancies.scoped });
 const extra = describeTrack({ name: "tenancy_extra", tenancy: componentTenancies.instance });
 
-const scopingBy = (name: string): TrackScoping => ({
-  track: describeTrack({ name, tenancy: componentTenancies.instance }),
-  wrapMigrations: (provider) => provider
-});
+const scopingBy = (name: string) =>
+  defineTrackScoping({
+    track: describeTrack({ name, tenancy: componentTenancies.instance }),
+    wrapMigrations: (provider) => provider
+  });
 
 const reports = [{ known: true, state: "codeAhead", track: "engine" }] as const;
 

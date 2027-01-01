@@ -189,19 +189,26 @@ describe("an apply against Postgres", () => {
     {
       files: "every file is accepted",
       migrations: [SECOND_MIGRATION, THIRD_MIGRATION],
-      outcome: ["ready", "result", "done", "ready", "result", "done"]
+      outcome: [
+        { type: "ready" },
+        { type: "result" },
+        { type: "done" },
+        { type: "ready" },
+        { type: "result" },
+        { type: "done" }
+      ]
     },
     {
       files: "the second file is refused",
       migrations: [SECOND_MIGRATION, SECOND_MIGRATION],
-      outcome: ["ready", "result", "done", "alreadyApplied"]
+      outcome: [{ type: "ready" }, { type: "result" }, { type: "done" }, { code: "alreadyApplied", type: "error" }]
     }
   ])("a dry run records nothing when $files", async ({ migrations, outcome }, { runtime }) => {
     await collect(runtime.apply());
 
     const messages = await collect(runtime.apply({ request: dryRunOf({ expectedHeadVersion: 1, migrations }) }));
 
-    expect(messages.map((message) => (message.type === "error" ? message.code : message.type))).toStrictEqual(outcome);
+    expect(messages).toMatchObject(outcome);
     expect(await runtime.readLedger()).toStrictEqual([{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }]);
 
     const applied = await collect(

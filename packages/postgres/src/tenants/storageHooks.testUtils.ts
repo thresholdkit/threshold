@@ -1,8 +1,7 @@
-import type { TenantBinding } from "./storageHooks";
-
 import { catalogLockKey } from "../locks/constantLockKeys";
+import { defineTenantBinding } from "./defineTenantBinding";
 
-export const passthroughBinding: TenantBinding<null> = {
+export const passthroughBinding = defineTenantBinding({
   bind: async ({ tx }) => tx,
   catalogLock: () => catalogLockKey
-};
+});

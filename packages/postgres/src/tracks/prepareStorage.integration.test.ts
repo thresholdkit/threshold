@@ -23,8 +23,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createPool } from "../connections/pools";
 import { arrayAgg } from "../expressions/arrayAgg";
+import { defineTrackScoping } from "../tenants/defineTrackScoping";
 import { type ReconcileMode, reconcileModes, type TrackScoping } from "../tenants/storageHooks";
-import { type ComponentDescriptor, componentTenancies } from "./componentDescriptor";
+import { type ComponentDescriptor, componentTenancies, defineComponentDescriptor } from "./componentDescriptor";
 import { LEDGER_SCHEMA, readLedgers } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
 import { trackOf, untilLockIsAwaited } from "./tracks.testUtils";
@@ -71,14 +72,14 @@ const guardProvider = ({ provider }: { provider: MigrationProvider }): Migration
   }
 });
 
-const engine: ComponentDescriptor = {
+const engine = defineComponentDescriptor({
   name: "engine",
   provider: { getMigrations: async () => ({ [ENGINE_MIGRATION]: engineMigration }) },
   schema: ENGINE_SCHEMA,
   tenancy: componentTenancies.scoped
-};
+});
 
-const policyTrack: ComponentDescriptor = {
+const policyTrack = defineComponentDescriptor({
   name: POLICY_SCHEMA,
   provider: {
     getMigrations: async () => ({
@@ -87,12 +88,12 @@ const policyTrack: ComponentDescriptor = {
   },
   schema: POLICY_SCHEMA,
   tenancy: componentTenancies.instance
-};
+});
 
-const guardingScoping: TrackScoping = {
+const guardingScoping = defineTrackScoping({
   track: policyTrack,
   wrapMigrations: (provider) => guardProvider({ provider })
-};
+});
 
 type LedgerTables = Record<`${typeof LEDGER_SCHEMA}.engine_migrations`, { name: string }>;
 
@@ -143,11 +144,12 @@ const scopingOf = ({
 }: {
   reconcile?: TrackScoping["reconcile"];
   wrapMigrations?: TrackScoping["wrapMigrations"];
-} = {}): TrackScoping => ({
-  reconcile,
-  track: trackOf({ migrations: { "1_policy": creating(POLICY_SCHEMA) }, name: POLICY_SCHEMA }),
-  wrapMigrations
-});
+} = {}) =>
+  defineTrackScoping({
+    reconcile,
+    track: trackOf({ migrations: { "1_policy": creating(POLICY_SCHEMA) }, name: POLICY_SCHEMA }),
+    wrapMigrations
+  });
 
 // Three tracks, of which the second fails in its second migration until it is repaired.
 const failingUpgrade = () => {

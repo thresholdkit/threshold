@@ -213,7 +213,8 @@ describe("nameFound", () => {
         query: (named) => prepared(boardsOfMembers({ db: named, token }))
       });
     // More runs than Postgres needs before it may choose a generic plan.
-    const tokens = Array.from({ length: 4 }, () => [PLANS_TOKEN, IDEAS_TOKEN]).flat();
+    const rounds = Array.from({ length: 4 });
+    const tokens = rounds.flatMap(() => [PLANS_TOKEN, IDEAS_TOKEN]);
     const readAll = async (db: Kysely<unknown>) => {
       const seen = [];
 
@@ -232,7 +233,7 @@ describe("nameFound", () => {
       .select((eb) => eb(eb.ref("generic_plans"), "+", eb.ref("custom_plans")).as("runs"))
       .execute();
 
-    expect(seen).toStrictEqual(tokens.map((token) => (token === PLANS_TOKEN ? PLANS_MEMBERSHIPS : IDEAS_MEMBERSHIPS)));
+    expect(seen).toStrictEqual(rounds.flatMap(() => [PLANS_MEMBERSHIPS, IDEAS_MEMBERSHIPS]));
     // One statement, and every call ran it.
     expect(statements).toStrictEqual([{ runs: tokens.length }]);
   });

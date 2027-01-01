@@ -64,25 +64,27 @@ await db.destroy();
 
 ## Exports
 
-| Export                                                      | What it does                                                                                                    |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `createPool({ connection, limits, password })`              | Creates a `pg` pool. The `password` function runs for each new connection                                       |
-| `prepared(query)`                                           | Marks a select for the pool to [prepare](#prepared-statements)                                                  |
-| `prepareStorage({ components, db, mode, scoping })`         | Checks or applies pending migrations for the tracks. `mode` is `reconcileModes.check` or `reconcileModes.apply` |
-| `migrateTracks`, `preflight`                                | Applies the migrations of each track; checks the state of each track's ledger                                   |
-| `createTenantStorage({ binding, pool, schema })`            | Builds the engine's `EngineStorage` port on a pool                                                              |
-| `instanceGate`                                              | The engine's `InstanceGate` port. It never waits                                                                |
-| `TenantBinding`, `TrackScoping`                             | Types for binding a tenant to a transaction, and for scoping tracks                                             |
-| `defineComponentDescriptor(descriptor)`                     | Declares a migration track: its name, schema, tenancy and migration provider                                    |
-| `ComponentDescriptor`, `componentTenancies`                 | The type of a migration track, and the tenancies it can have                                                    |
-| `catalogLockKey`, `createLockKey`, `lockClasses`            | Advisory lock keys and lock classes                                                                             |
-| `waitTransactionLock`, `serverRightsLockKey`                | Waits for an advisory lock until the transaction ends; the lock of the grants to a server's login               |
-| `defineNamedRows({ inTransaction, names, schema, tables })` | Declares [named rows](#named-rows): row level security for the rows that a query names                          |
-| `protectNamedRows({ db, policies, schema, table })`         | Gives a table its named-row policies, in the migration that creates it                                          |
-| `namedModes`                                                | What a call does with older names in its transaction: `add` or `replace`                                        |
-| `anyOf(values)`                                             | `any($1)`: matches a column against a list sent as one parameter                                                |
-| `arrayAgg(expression)`                                      | A Kysely aggregate: the values in one array, `[]` for no rows                                                   |
-| `jsonObjectAgg({ key, value })`                             | A Kysely aggregate: one object from two columns, `{}` for no rows                                               |
+| Export                                                      | What it does                                                                                                          |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `createPool({ connection, limits, password })`              | Creates a `pg` pool. The `password` function runs for each new connection                                             |
+| `prepared(query)`                                           | Marks a select for the pool to [prepare](#prepared-statements)                                                        |
+| `prepareStorage({ components, db, mode, scoping })`         | Checks or applies pending migrations for the tracks. `mode` is `reconcileModes.check` or `reconcileModes.apply`       |
+| `migrateTracks`, `preflight`                                | Applies the migrations of each track; checks the state of each track's ledger                                         |
+| `createTenantStorage({ binding, pool, schema })`            | Builds the engine's `EngineStorage` port on a pool                                                                    |
+| `instanceGate`                                              | The engine's `InstanceGate` port. It never waits                                                                      |
+| `TenantBinding`, `TrackScoping`                             | Types for binding a tenant to a transaction, and for scoping tracks                                                   |
+| `defineTenantBinding(binding)`                              | Declares a tenant binding; the tenant it takes is named by `bind` or `catalogLock`, and `null` when neither names one |
+| `defineTrackScoping(scoping)`                               | Declares the scoping of tracks: the policy track, how migrations are wrapped, and an optional `reconcile`             |
+| `defineComponentDescriptor(descriptor)`                     | Declares a migration track: its name, schema, tenancy and migration provider                                          |
+| `ComponentDescriptor`, `componentTenancies`                 | The type of a migration track, and the tenancies it can have                                                          |
+| `catalogLockKey`, `createLockKey`, `lockClasses`            | Advisory lock keys and lock classes                                                                                   |
+| `waitTransactionLock`, `serverRightsLockKey`                | Waits for an advisory lock until the transaction ends; the lock of the grants to a server's login                     |
+| `defineNamedRows({ inTransaction, names, schema, tables })` | Declares [named rows](#named-rows): row level security for the rows that a query names                                |
+| `protectNamedRows({ db, policies, schema, table })`         | Gives a table its named-row policies, in the migration that creates it                                                |
+| `namedModes`                                                | What a call does with older names in its transaction: `add` or `replace`                                              |
+| `anyOf(values)`                                             | `any($1)`: matches a column against a list sent as one parameter                                                      |
+| `arrayAgg(expression)`                                      | A Kysely aggregate: the values in one array, `[]` for no rows                                                         |
+| `jsonObjectAgg({ key, value })`                             | A Kysely aggregate: one object from two columns, `{}` for no rows                                                     |
 
 ### Prepared statements
 

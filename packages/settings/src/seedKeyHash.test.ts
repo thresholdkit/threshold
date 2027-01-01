@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it as base } from "vite-plus/test";
 
-import { secretOrigins } from "./secretLocation";
+import { defineSecretLocation } from "./defineSecretLocation";
+import { fileStorage } from "./secretStorages";
 import { readSeedKeyHash, readSeedKeyLocation } from "./seedKeyHash";
 import { settingNames } from "./settingNames";
 
@@ -25,7 +26,8 @@ const it = base.extend<{ hashFile: string }>({
   }
 });
 
-const fromFile = (path: string) => ({ from: secretOrigins.file, path, setting: settingNames.seedKeyHashFile }) as const;
+const fromFile = (path: string) =>
+  defineSecretLocation({ place: path, setting: settingNames.seedKeyHashFile, storage: fileStorage });
 
 describe("the hash of a seed key", () => {
   it("is refused by name when one source gives it and its file", () => {

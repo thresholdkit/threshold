@@ -747,7 +747,7 @@ describe("createApply stopping", () => {
     );
     const firstMessages = await Promise.all(running.map((iterator) => iterator.next()));
 
-    expect(firstMessages.every(({ done }) => done === false)).toBe(true);
+    expect(firstMessages).toMatchObject(Array.from({ length: MAX_ACTIVE_APPLIES }, () => ({ done: false })));
     expect(storage.scopes).toHaveLength(MAX_ACTIVE_APPLIES);
 
     release.resolve(true);

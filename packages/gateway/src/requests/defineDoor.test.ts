@@ -508,7 +508,7 @@ describe("defineDoor", () => {
     expect(await visibility.owned()).toStrictEqual([workspace]);
     const again = await context?.visibility();
 
-    expect(again === visibility).toBe(true);
+    expect(again).toBe(visibility);
     expect(await visibility.owned()).toStrictEqual([workspace]);
     expect(ownedBy).toHaveBeenCalledTimes(1);
   });

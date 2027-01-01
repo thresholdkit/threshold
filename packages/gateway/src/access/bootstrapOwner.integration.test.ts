@@ -293,9 +293,11 @@ describe("bootstrapOwner against Postgres", () => {
       await bootstrapOwner({ db, deliver: null, seedKeyHash: null })
     ];
 
-    expect(answers.map((answer) => answer.ok && answer.outcome)).toStrictEqual(
-      Array.from(answers, () => "already_bootstrapped")
-    );
+    expect(answers).toMatchObject([
+      { ok: true, outcome: "already_bootstrapped" },
+      { ok: true, outcome: "already_bootstrapped" },
+      { ok: true, outcome: "already_bootstrapped" }
+    ]);
     expect(await written(db)).toStrictEqual(before);
     expect(delivered).toHaveLength(1);
   });

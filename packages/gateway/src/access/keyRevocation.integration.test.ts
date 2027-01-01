@@ -84,25 +84,25 @@ describe("key revocations against Postgres", () => {
   // alice owns the workspace and holds no role in it that manages keys.
   itWithScopes.for<{
     answer: object;
-    live: boolean;
+    revokedAt: Date | null;
     scope: { id: string; kind: string };
     what: string;
   }>([
     {
       answer: keyRevoked,
-      live: false,
+      revokedAt: expect.any(Date),
       scope: { id: CAROLS_BOARD_ID, kind: "board" },
       what: "a board inside it"
     },
     {
       answer: failed("forbidden"),
-      live: true,
+      revokedAt: null,
       scope: { id: OTHER_WORKSPACE_ID, kind: "workspace" },
       what: "another workspace"
     }
   ])(
     "lets a workspace's owner revoke a key of it only where its ownership reaches: also bound at $what",
-    async ({ answer, live, scope }, { database: { db }, prepared: { act, alice } }) => {
+    async ({ answer, revokedAt, scope }, { database: { db }, prepared: { act, alice } }) => {
       const key = await insertKey({ db });
       for (const at of [TARGET, scope]) {
         const roleId = await insertRole({ db, name: `${at.kind} ${at.id}`, scopeKind: at.kind });
@@ -112,7 +112,7 @@ describe("key revocations against Postgres", () => {
       const asked = { action: "keys.revoke", by: alice, input: { keyId: key.id }, target: atAlicesWorkspace };
 
       expect(await act(asked)).toStrictEqual(answer);
-      expect((await revokedAtOf({ db, id: key.id })) === null).toBe(live);
+      expect(await revokedAtOf({ db, id: key.id })).toStrictEqual(revokedAt);
     }
   );
 

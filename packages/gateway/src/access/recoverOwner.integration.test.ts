@@ -227,8 +227,9 @@ describe("recoverOwner against Postgres", () => {
 
       const owner = await instanceOwner(db);
       expect(result).toMatchObject({ ok: true });
-      expect(result.ok && result.revoked.toSorted()).toStrictEqual([root.id, alice.id].toSorted());
-      expect(result.ok && result.transferred.toSorted(byScope)).toStrictEqual(moved.toSorted(byScope));
+      assert(result.ok);
+      expect(result.revoked.toSorted()).toStrictEqual([root.id, alice.id].toSorted());
+      expect(result.transferred.toSorted(byScope)).toStrictEqual(moved.toSorted(byScope));
       expect(await owners()).toStrictEqual({
         [BOARD_ID]: owner,
         [CAROLS_BOARD_ID]: carol.subject,
@@ -304,8 +305,10 @@ describe("recoverOwner against Postgres", () => {
 
       const owner = await instanceOwner(db);
       expect(many.calls).toStrictEqual(one.calls);
-      expect(many.result.ok && many.result.revoked).toHaveLength(MANY_KEYS + 1);
-      expect(many.result.ok && many.result.transferred.toSorted(byScope)).toStrictEqual(
+      expect(many.result).toMatchObject({ ok: true });
+      assert(many.result.ok);
+      expect(many.result.revoked).toHaveLength(MANY_KEYS + 1);
+      expect(many.result.transferred.toSorted(byScope)).toStrictEqual(
         [
           { kind: "instance" },
           { id: OTHER_WORKSPACE_ID, kind: "workspace" },
@@ -626,7 +629,8 @@ describe("recoverOwner against Postgres", () => {
 
       expect(first).toStrictEqual(keyRevoked);
       expect(second.result).toMatchObject({ ok: true });
-      expect(second.result.ok && second.result.revoked).not.toContain(bob.id);
+      assert(second.result.ok);
+      expect(second.result.revoked).not.toContain(bob.id);
     }
   );
 

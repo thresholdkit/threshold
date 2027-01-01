@@ -830,6 +830,7 @@ const created = await writeTransaction({
 const result = await bootstrapOwner({
   db,
   deliver: async (key) => {
+    // A failure that you expect can be returned with `nook()`, such as `nook({ code: "store_refused" })`.
     // Written whole beside the target, flushed to disk, and renamed over it. A name of its own, so a file left by a
     // crash is no obstacle. The directory is flushed too, so the rename itself survives a crash.
     const temporary = `${keyFile}.${randomUUID()}.tmp`;
@@ -842,12 +843,14 @@ const result = await bootstrapOwner({
     } finally {
       await directory.close();
     }
+
+    return ok();
   },
   seedKeyHash: null
 });
 ```
 
-Here `open`, `rename` and `writeFile` come from `node:fs/promises`, `dirname` from `node:path` and `randomUUID` from `node:crypto`. Replacing a file at `keyFile` is safe as long as the path serves one database: `deliver` runs only while the instance has no owner, so an older file holds a key that does not work.
+Here `open`, `rename` and `writeFile` come from `node:fs/promises`, `dirname` from `node:path`, `randomUUID` from `node:crypto` and `ok` from `@thresholdkit/utilities`. Replacing a file at `keyFile` is safe as long as the path serves one database: `deliver` runs only while the instance has no owner, so an older file holds a key that does not work.
 
 | Result                            | What happened                                                        |
 | --------------------------------- | -------------------------------------------------------------------- |
@@ -856,12 +859,13 @@ Here `open`, `rename` and `writeFile` come from `node:fs/promises`, `dirname` fr
 | outcome `already_bootstrapped`    | the instance has an owner, and nothing was written                   |
 | failure `root_key_output_missing` | there is no owner, no `seedKeyHash` and `deliver` is null            |
 | failure `seed_key_inactive`       | the key with `seedKeyHash` was revoked, has expired or has an expiry |
+| failure `root_key_not_delivered`  | `deliver` returned a failure, which is `failure`; nothing is stored  |
 
 The three outcomes are the values of `bootstrapOutcomes`, such as `bootstrapOutcomes.minted`.
 
 Any number of processes may call it at once: one makes the owner, and the others get `already_bootstrapped`.
 
-- **A new key:** `deliver` is called once, with the only copy of the key, before the transaction commits. It must not log it. `deliver` must return only once the key is stored durably, because after the commit no other copy exists and the next start does not make a new one. If it throws, nothing is stored and the error is thrown on. If the commit fails after `deliver`, the key may or may not have been stored: the reply to a commit can be lost. Keep the delivered key until you have tried it, or until the next start answers: `already_bootstrapped` leaves it in place, and `minted` delivers a new one.
+- **A new key:** `deliver` is called once, with the only copy of the key, before the transaction commits. It must not log it. `deliver` must return only once the key is stored durably, because after the commit no other copy exists and the next start does not make a new one. It returns `ok()` once it has, or `nook()` when it could not: then nothing is stored, and `bootstrapOwner` returns `root_key_not_delivered` with your failure as `failure`, typed as you returned it. Return the failures that you expect. A throw is taken for a bug: nothing is stored either, and the error is thrown on. If the commit fails after `deliver`, the key may or may not have been stored: the reply to a commit can be lost. Keep the delivered key until you have tried it, or until the next start answers: `already_bootstrapped` leaves it in place, and `minted` delivers a new one.
 - **A time limit:** `deliver` must end. Other first starts wait while it runs, and no timeout applies by default. If it does more than write a file, such as calling a secret store, give it a time limit of its own.
 - **A seed key:** pass `seedKeyHash`, the SHA-256 digest of a key that the operator made, and `deliver` is not called. It is 32 bytes: `printf %s "$KEY" | sha256sum` prints it in hex, to be read with `Buffer.from(hex, "hex")`. Do not use `echo`, which adds a newline: the wrong digest makes a key that nobody has the owner, and changing the digest later does not correct it. The key itself must be `th_sk_` followed by 43 characters from `A-Z`, `a-z`, `0-9`, `_` and `-`, such as 32 random bytes in base64url. The gateway sees only the digest, so it cannot check this, and it refuses a request whose key has another form.
 
@@ -879,11 +883,12 @@ const result = await recoverOwner({ composition: app, db, deliver, revokeOthers:
 
 It makes a new key without bindings, makes it the instance owner, and moves to it every scope that the old owner held. The old owner may be a user, a revoked key or a key that is gone. With `revokeOthers`, it also moves to the new key what every live key bound at the instance owns, and revokes those keys and the old owner's.
 
-| Result                     | What happened                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------- |
-| success                    | `transferred` lists the scopes that moved, `revoked` the ids of the keys revoked       |
-| failure `not_bootstrapped` | the instance has no owner yet; use [`bootstrapOwner`](#create-the-first-owner)         |
-| failure `ownership_busy`   | a write got past the locks. Nothing changed and nothing was delivered, so run it again |
+| Result                           | What happened                                                                          |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| success                          | `transferred` lists the scopes that moved, `revoked` the ids of the keys revoked       |
+| failure `not_bootstrapped`       | the instance has no owner yet; use [`bootstrapOwner`](#create-the-first-owner)         |
+| failure `ownership_busy`         | a write got past the locks. Nothing changed and nothing was delivered, so run it again |
+| failure `root_key_not_delivered` | `deliver` returned a failure, which is `failure`. Nothing changed                      |
 
 **What stays alive after a leak:**
 
@@ -892,7 +897,7 @@ It makes a new key without bindings, makes it the instance owner, and moves to i
 - Without `revokeOthers`, nothing is revoked. The old owner's key keeps working with the roles it is bound to, and so does every other key.
 - Role bindings of users are not changed.
 
-`deliver` is as in [`bootstrapOwner`](#create-the-first-owner): it is called once, with the only copy of the key, as the last step before the commit, and if it throws, nothing has changed. While it runs, the transaction holds the instance owner's row: grants and key creation at the instance wait behind it, and so do transfers of the instance and any transfer or creation whose new owner is bound at it. No timeout applies by default, so give it a time limit of its own. If the commit fails after `deliver`, the recovery may or may not have happened. Keep the delivered key until you have tried it.
+`deliver` is as in [`bootstrapOwner`](#create-the-first-owner): it is called once, with the only copy of the key, as the last step before the commit. It returns `ok()` or `nook()` as there: after a failure nothing has changed, and `recoverOwner` returns `root_key_not_delivered` with it as `failure`. A throw changes nothing either, and is thrown on. While it runs, the transaction holds the instance owner's row: grants and key creation at the instance wait behind it, and so do transfers of the instance and any transfer or creation whose new owner is bound at it. No timeout applies by default, so give it a time limit of its own. If the commit fails after `deliver`, the recovery may or may not have happened. Keep the delivered key until you have tried it.
 
 Postgres may abort a recovery with a deadlock error (`40P01`) when it meets other writes. Nothing is half done then, and running it again works.
 

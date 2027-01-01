@@ -1,4 +1,5 @@
 // Only a server shows that Postgres refuses the server's login what has to see every row, before anything changes.
+import { ok } from "@thresholdkit/utilities";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
 import { describe, expect } from "vite-plus/test";
 
@@ -16,6 +17,8 @@ const itWithGateway = createItWithServer(async () => {
   const delivered: string[] = [];
   const deliver = async (plaintext: string) => {
     delivered.push(plaintext);
+
+    return ok();
   };
 
   return { deliver, delivered };

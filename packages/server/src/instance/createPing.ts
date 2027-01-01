@@ -1,5 +1,13 @@
 import { createPool, type PoolConnection, type PoolPassword } from "@thresholdkit/postgres";
-import { MS_PER_SECOND, type Nullable, toSafeListener } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  MS_PER_SECOND,
+  nook,
+  type Nullable,
+  ok,
+  type SuccessOutput,
+  toSafeListener
+} from "@thresholdkit/utilities";
 import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from "kysely";
 
 const CONNECTION_TIMEOUT_SECONDS = 5;
@@ -19,6 +27,18 @@ const { sql: PING_SQL } = new Kysely<unknown>({
 })
   .selectNoFrom((eb) => eb.lit(1).as("one"))
   .compile();
+
+export type PingResult = SuccessOutput | FailureOutput<{ cause: unknown }>;
+
+// A lost or slow database is an expected failure, and the driver throws it. Only its calls are wrapped, so that a bug
+// beside them is not taken for one.
+const attempt = async <Value>(call: () => Promise<Value>) => {
+  try {
+    return ok({ value: await call() });
+  } catch (error) {
+    return nook({ cause: error });
+  }
+};
 
 // Asks whether the database answers, on one connection of its own: a busy request pool is not a lost database.
 export const createPing = ({
@@ -52,8 +72,14 @@ export const createPing = ({
       drop?.();
       await pool.end();
     },
-    ping: async () => {
-      const client = await pool.connect();
+    ping: async (): Promise<PingResult> => {
+      const connected = await attempt(() => pool.connect());
+
+      if (!connected.ok) {
+        return connected;
+      }
+
+      const client = connected.value;
       let released = false;
       const release = ({ destroy }: { destroy: boolean }) => {
         if (!released) {
@@ -66,20 +92,21 @@ export const createPing = ({
       // It may have been closed while this connected.
       if (closing) {
         abandon();
-        throw new Error("The instance is closed");
+
+        return nook({ cause: new Error("The instance is closed") });
       }
 
       const timer = setTimeout(abandon, QUERY_TIMEOUT_SECONDS * MS_PER_SECOND);
       drop = abandon;
 
-      try {
-        await client.query(PING_SQL);
-        release({ destroy: false });
-      } finally {
-        clearTimeout(timer);
-        abandon();
-        drop = null;
-      }
+      const answered = await attempt(() => client.query(PING_SQL));
+
+      clearTimeout(timer);
+      // A connection that did not answer is not used again.
+      release({ destroy: !answered.ok });
+      drop = null;
+
+      return answered.ok ? ok() : answered;
     }
   };
 };

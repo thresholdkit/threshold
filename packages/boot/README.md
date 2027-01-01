@@ -47,7 +47,7 @@ The grant waits for any other grant on the same database, so servers can start a
 
 With an owner, any login will do. Without one, `db` logs in as the owner of the tables.
 
-`writeSecretFile` writes a file beside its path and links it there, readable by its user only; on Windows the rights of the directory decide. It replaces nothing and shows no part of the content, so the file system must support hard links. When it fails it removes its files again. If that fails too, a `.tmp` file with the content stays beside the path. For the first owner that key was never valid, so delete the file.
+`writeSecretFile` writes a file beside its path and links it there, readable by its user only; on Windows the rights of the directory decide. It replaces nothing and shows no part of the content, so the file system must support hard links. It returns `ok()`, or `nook()` with `key_file_in_the_way` when the path is taken and `key_not_written` otherwise, each with the error of the file system as `cause`. When it fails it removes its files again. If that fails too, a `.tmp` file with the content stays beside the path. For the first owner that key was never valid, so delete the file.
 
 ## Tests
 

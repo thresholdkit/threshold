@@ -10,11 +10,12 @@ import {
   instanceOnly,
   INSTANCE_KIND
 } from "@thresholdkit/gateway";
-import { ok, createCommands } from "@thresholdkit/utilities";
+import { nook, ok, createCommands } from "@thresholdkit/utilities";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import type { PingResult } from "../instance/createPing";
 import type { AppEnv } from "./answers";
 
 import { createApp } from "./createApp";
@@ -22,7 +23,7 @@ import { addStatus, systemStates } from "./status";
 
 // Past the second that a probe waits for the database, and past the second that its answer is kept.
 const PAST_A_SECOND = 1001;
-const statuses = { methodNotAllowed: 405, notFound: 404, ok: 200, unavailable: 503 } as const;
+const statuses = { internalError: 500, methodNotAllowed: 405, notFound: 404, ok: 200, unavailable: 503 } as const;
 
 // A module that is named like the status routes: its routes stay under the API version.
 const createNamedModule = (name: string) => {
@@ -56,7 +57,9 @@ const composition = defineComposition({
   tenancy: defineTenancy({ schema: z.null() })
 });
 
-const startApp = ({ draining = false, ping = async () => {} } = {}) => {
+const answers = async (): Promise<PingResult> => ok();
+
+const startApp = ({ draining = false, ping = answers } = {}) => {
   const door = { act: vi.fn(), apply: vi.fn(), run: vi.fn() };
   const pinged = vi.fn(ping);
   const app = createApp({
@@ -73,10 +76,9 @@ const startApp = ({ draining = false, ping = async () => {} } = {}) => {
   return { app, ask, door, pinged };
 };
 
-const fail = async () => {
-  throw new Error("password authentication failed for user secret_login");
-};
-const hang = () => new Promise<void>(() => {});
+const fail = async (): Promise<PingResult> =>
+  nook({ cause: new Error("password authentication failed for user secret_login") });
+const hang = () => new Promise<PingResult>(() => {});
 const answer = ({ body, status }: { body: Record<string, string>; status: number }) => ({
   body: JSON.stringify(body),
   status
@@ -206,6 +208,17 @@ describe("the check of the database", () => {
     await ask("/status/db");
 
     expect(pinged).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again a second after an unexpected error", async () => {
+    const ping = vi.fn(answers).mockRejectedValueOnce(new Error("A bug."));
+    const { ask } = startApp({ ping });
+
+    expect(await ask("/status/db")).toMatchObject({ status: statuses.internalError });
+
+    await vi.advanceTimersByTimeAsync(PAST_A_SECOND);
+
+    expect(await ask("/status/db")).toStrictEqual(isUp);
   });
 
   it("sends no second query while one has not returned", async () => {

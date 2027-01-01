@@ -9,7 +9,6 @@ import type { SetupComposition } from "./setupInstance";
 
 import { type RecoverProblem, recoverRefusals } from "./recoverProblems";
 
-const FILE_EXISTS = "EEXIST";
 const DEADLOCK_DETECTED = "40P01";
 // A code of PostgreSQL, such as 57P01, or of the system, such as ECONNRESET. Node.js gives `ERR_...` to a wrong call.
 const DATABASE_ERROR_CODE = /^(?:[\dA-Z]{5}|E(?!RR_)[A-Z_]+)$/u;
@@ -97,7 +96,6 @@ const recoverToFile = async ({
   report: (line: string) => void;
   revokeOthers: boolean;
 }): Promise<RecoverResult> => {
-  const writeFailures: unknown[] = [];
   // From then on a failure may be one of the commit, whose answer can be lost.
   const written: string[] = [];
 
@@ -106,23 +104,29 @@ const recoverToFile = async ({
       composition,
       db,
       deliver: async (key) => {
-        try {
-          await writeSecretFile({ content: key, path: keyFile });
-        } catch (error) {
-          writeFailures.push(error);
-          throw error;
+        const stored = await writeSecretFile({ content: key, path: keyFile });
+
+        if (stored.ok) {
+          written.push(keyFile);
         }
 
-        written.push(keyFile);
+        return stored;
       },
       revokeOthers
     });
 
     if (!recovered.ok) {
-      return match(recovered.code)
+      return match(recovered)
         .returnType<RecoverResult>()
-        .with(recoverRefusals.notBootstrapped, (code) => nook({ problem: { code } }))
-        .with(recoverRefusals.ownershipBusy, (code) => nook({ problem: { code } }))
+        .with({ failure: { code: recoverRefusals.keyFileInTheWay } }, () =>
+          nook({ problem: { code: recoverRefusals.keyFileInTheWay, keyFile } })
+        )
+        .with({ failure: { cause: P.select(), code: recoverRefusals.keyNotWritten } }, (cause) =>
+          nook({ problem: { cause, code: recoverRefusals.keyNotWritten, keyFile } })
+        )
+        .with({ code: recoverRefusals.notBootstrapped }, { code: recoverRefusals.ownershipBusy }, ({ code }) =>
+          nook({ problem: { code } })
+        )
         .exhaustive();
     }
 
@@ -138,15 +142,6 @@ const recoverToFile = async ({
   } catch (error) {
     if (written.length > 0) {
       return nook({ problem: { cause: error, code: recoverRefusals.commitFailed, keyFile } });
-    }
-
-    if (writeFailures.includes(error)) {
-      return nook({
-        problem:
-          errorCode(error) === FILE_EXISTS
-            ? { code: recoverRefusals.keyFileInTheWay, keyFile }
-            : { cause: error, code: recoverRefusals.keyNotWritten, keyFile }
-      });
     }
 
     throw error;

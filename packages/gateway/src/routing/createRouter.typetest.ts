@@ -1,8 +1,12 @@
+import { type Refused, createCommands, ok } from "@thresholdkit/utilities";
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
 import { createRouter } from "../composition/createRouter";
+import { defineAction } from "../composition/defineAction";
+import { defineActions } from "../composition/defineActions";
 import { defineModule } from "../composition/defineModule";
+import { catalogOperations } from "./catalogOperations";
 import { pageActions } from "./createRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });
@@ -109,6 +113,151 @@ createRouter((router) =>
       page.post("/", pageActions.create).group("/copies", (copies) => copies.post("/", pageActions.create))
     )
 );
+
+// Where the options may be left out, `undefined` may stand for them, and they may be spread.
+createRouter((router) => router.post("/", pageActions.create, undefined));
+createRouter((router) => router.get("/", catalogOperations.ledger, undefined));
+
+const named = z.strictObject({ name: z.string() });
+declare const maybeOne: [{ body: typeof named }] | [];
+declare const several: { body: typeof named }[];
+
+createRouter((router) => router.post("/", pageActions.create, ...maybeOne));
+createRouter((router) => router.post("/", pageActions.create, ...several));
+
+// What the refusals of a route without options say. The first signature of a method refuses the path.
+type RefusedPath<Add> = Add extends {
+  (path: infer Path, action: never): unknown;
+  (...args: never[]): unknown;
+}
+  ? Path
+  : never;
+
+createRouter((router) => {
+  expectTypeOf<RefusedPath<typeof router.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
+    "/" & Refused<"add options with `query` or `input`: the route passes on nothing that fits the action's input">
+  >();
+  expectTypeOf<RefusedPath<typeof router.post<"/:boardId", typeof pageActions.create>>>().toEqualTypeOf<
+    "/:boardId" & Refused<"add options with `input` or a `target`: nothing takes the path param boardId">
+  >();
+
+  return router;
+});
+
+createRouter((router) =>
+  router.group("/a", { query: z.object({ draftId: z.string() }) }, (drafts) => {
+    expectTypeOf<RefusedPath<typeof drafts.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `input`: the query of the group does not fit the action's input">
+    >();
+    expectTypeOf<RefusedPath<typeof drafts.post<"/", typeof pageActions.create>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `input`: a group with a query is around this route">
+    >();
+
+    return drafts;
+  })
+);
+
+// A query of the route helps only where the action takes what the group's query gives, and needs more.
+const draftInput = z.strictObject({ draftId: z.string(), page: z.number() });
+const draftActions = defineActions({
+  actions: {
+    list: defineAction({
+      class: "read",
+      input: draftInput,
+      output: z.object({}),
+      policy: { list: true },
+      run: async () => ok({ output: {} }),
+      summary: "A test action."
+    })
+  },
+  commands: createCommands("drafts", ["list"])
+});
+
+createRouter((router) =>
+  router.group("/a", { query: z.object({ draftId: z.string() }) }, (drafts) => {
+    expectTypeOf<RefusedPath<typeof drafts.get<"/", typeof draftActions.list>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `query` or `input`: the query of the group lacks a param of the action's input">
+    >();
+
+    return drafts.get("/", draftActions.list, { query });
+  })
+);
+
+createRouter((router) =>
+  router.group("/a", { query: z.object({ page: z.string() }) }, (pages) => {
+    expectTypeOf<RefusedPath<typeof pages.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `input`: the query of the group does not fit the action's input">
+    >();
+
+    return pages;
+  })
+);
+
+// Where the param of the path is not all that is missing, a target does not help: the route needs `input` all the same.
+createRouter((router) => {
+  expectTypeOf<RefusedPath<typeof router.get<"/:boardId", typeof pageActions.list>>>().toEqualTypeOf<
+    "/:boardId" & Refused<"add options with `input`: the route passes on nothing that fits the action's input">
+  >();
+
+  return router.group("/a", { query: z.object({ draftId: z.string() }) }, (drafts) => {
+    expectTypeOf<RefusedPath<typeof drafts.post<"/:boardId", typeof pageActions.create>>>().toEqualTypeOf<
+      "/:boardId" & Refused<"add options with `input`: a group with a query is around this route">
+    >();
+
+    return drafts;
+  });
+});
+
+// A route has one target, so it does not help where the full path has two params, also when a group takes one of them.
+createRouter((router) => {
+  expectTypeOf<RefusedPath<typeof router.post<"/:boardId/cards/:cardId", typeof pageActions.create>>>().toEqualTypeOf<
+    "/:boardId/cards/:cardId" &
+      Refused<
+        | "add options with `input`: nothing takes the path param boardId"
+        | "add options with `input`: nothing takes the path param cardId"
+      >
+  >();
+
+  return router.group("/:boardId", { target: { kind: "board", param: "boardId" } }, (board) => {
+    expectTypeOf<RefusedPath<typeof board.post<"/:cardId", typeof pageActions.create>>>().toEqualTypeOf<
+      "/:cardId" & Refused<"add options with `input`: nothing takes the path param cardId">
+    >();
+
+    return board;
+  });
+});
+
+// A query is an object, so it does not help an action whose input is none.
+const nameActions = defineActions({
+  actions: {
+    find: defineAction({
+      class: "read",
+      input: z.string(),
+      output: z.object({}),
+      policy: { list: true },
+      run: async () => ok({ output: {} }),
+      summary: "A test action."
+    })
+  },
+  commands: createCommands("names", ["find"])
+});
+
+createRouter((router) => {
+  expectTypeOf<RefusedPath<typeof router.get<"/", typeof nameActions.find>>>().toEqualTypeOf<
+    "/" & Refused<"add options with `input`: the route passes on nothing that fits the action's input">
+  >();
+
+  return router.get("/", nameActions.find, { input: () => "x" });
+});
+
+// Options typed for one path fit a route of another.
+createRouter((router) => {
+  const options: NonNullable<Parameters<typeof router.get<"/", typeof pageActions.list>>[2]> = {
+    input: () => ({ page: 1 })
+  };
+
+  return router.get("/:id", pageActions.list, options);
+});
 
 // What is not written as a literal cannot be checked here.
 declare const somePath: `/${string}`;

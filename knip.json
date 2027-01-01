@@ -11,6 +11,7 @@
     "packages/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/engine": { "entry": ["kysely.config.ts", "src/**/*.misuse.ts"] },
     "packages/postgres": { "entry": ["src/**/*.misuse.ts", "src/**/*.typetest.ts", "src/**/*.integration.test.ts"] },
+    "packages/routes": { "entry": ["src/**/*.typetest.ts"] },
     "packages/settings": { "entry": ["src/**/*.misuse.ts", "src/**/*.typetest.ts"] },
     "packages/utilities": { "entry": ["src/**/*.misuse.ts"] },
     "packages/gateway": {

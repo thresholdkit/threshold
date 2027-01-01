@@ -3,6 +3,7 @@
 import type { Kysely } from "kysely";
 
 import { arrayAgg } from "@thresholdkit/postgres";
+import { nook, ok } from "@thresholdkit/utilities";
 import { assert, describe, expect, vi } from "vite-plus/test";
 
 import { defineModule } from "../composition/defineModule";
@@ -127,6 +128,8 @@ const recover = async ({
     db,
     deliver: async (plaintext) => {
       delivered.push(plaintext);
+
+      return ok();
     },
     revokeOthers
   });
@@ -291,7 +294,7 @@ describe("recoverOwner against Postgres", () => {
     async ({ database: { db }, prepared: { alice, carol, owners } }) => {
       const run = async (revokeOthers: boolean) => {
         const { calls, composition } = countedOwners();
-        const result = await recoverOwner({ composition, db, deliver: async () => {}, revokeOthers });
+        const result = await recoverOwner({ composition, db, deliver: async () => ok(), revokeOthers });
 
         return { calls: calls(), result };
       };
@@ -359,7 +362,31 @@ describe("recoverOwner against Postgres", () => {
   );
 
   itWithLeak(
-    "leaves everything as it was when the delivery fails",
+    "leaves everything as it was when the delivery fails, and returns its failure",
+    async ({ database: { db }, prepared: scenario }) => {
+      const before = await keyCount(db);
+
+      const result = await recoverOwner({
+        composition: compositionWith({}),
+        db,
+        deliver: async () => nook({ code: "disk_full" }),
+        revokeOthers: true
+      });
+
+      expect(result).toStrictEqual({
+        code: "root_key_not_delivered",
+        failure: { code: "disk_full", ok: false },
+        ok: false
+      });
+      expect(await scenario.owners()).toStrictEqual(untouched(scenario));
+      expect(await instanceOwner(db)).toBe(scenario.root.subject);
+      expect(await revokedIds(db)).toStrictEqual([]);
+      expect(await keyCount(db)).toBe(before);
+    }
+  );
+
+  itWithLeak(
+    "leaves everything as it was when the delivery throws",
     async ({ database: { db }, prepared: scenario }) => {
       const failure = new Error("The disk is full.");
       const before = await keyCount(db);
@@ -559,7 +586,11 @@ describe("recoverOwner against Postgres", () => {
             recoverOwner({
               composition: compositionWith({}),
               db: connection,
-              deliver: async () => hold.stopAt(session),
+              deliver: async () => {
+                await hold.stopAt(session);
+
+                return ok();
+              },
               revokeOthers: true
             }),
           hold,
@@ -655,6 +686,8 @@ describe("recoverOwner against Postgres", () => {
             deliver: async (plaintext) => {
               firstKeys.push(plaintext);
               await hold.stopAt(session);
+
+              return ok();
             },
             revokeOthers: true
           }),

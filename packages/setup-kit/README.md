@@ -1,6 +1,6 @@
 # @thresholdkit/setup-kit
 
-The parts of a Threshold setup. It prepares a PostgreSQL database for an instance of a composition: the logins, the database, the migrations, the rights of the server's login, the boot checks of the modules and the first owner. [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) then starts on it. It knows no composition: the caller passes one.
+The parts of a Threshold setup. It prepares a PostgreSQL database for an instance of a composition: the logins, the database, the migrations, the rights of the server's login, the boot checks of the modules and the first owner. Its command also [recovers the owner](#recover-the-owner). [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) then starts on it. It knows no composition: the caller passes one.
 
 For the Community Edition there is a command ready to run, [`@thresholdkit/setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md).
 
@@ -27,7 +27,7 @@ await runSetupCommand({
 });
 ```
 
-Build it and name it in the `bin` of your `package.json`, and give `name` the same name, which the help shows. `runSetupCommand` works with the arguments, the environment and the terminal of the process, and with `.env` and `owner.key` in its current directory. The exit code of the process is `0` when it is done, or when you do not agree to what it shows, `1` when it refuses, after printing each problem with the name of its setting, and `130` after Ctrl+C.
+Build it and name it in the `bin` of your `package.json`, and give `name` the same name, which the help shows. `runSetupCommand` works with the arguments, the environment and the terminal of the process, and with `.env` and `owner.key` in its current directory, `recovered-owner.key` for [`recover`](#recover-the-owner). The exit code of the process is `0` when it is done, or when you do not agree to what it shows, `1` when it refuses, after printing each problem with the name of its setting, and `130` after Ctrl+C.
 
 The setup prepares a PostgreSQL server, 15 or later.
 
@@ -37,11 +37,42 @@ On a terminal and without arguments, when no setting says where the database is,
 - the name of the database, `threshold` unless you give another,
 - the two [logins](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables) and their passwords: the one that owns the tables, `threshold_owner`, and the one that the server uses, `threshold_server`. Leave the password of a new login empty to have one generated. For a login that exists, give its password; the setup never changes such a login. With statement logging on, PostgreSQL writes the password of a login that the setup creates to its log. With one name for both, row level security does not protect the server.
 
-It shows what it is about to do and waits for your yes. Then it creates the logins and the database that are missing, writes the [settings](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings) to `.env`, migrates, gives the server's login its rights and [creates the first owner](#the-first-owner). It prints no password and no key. Both files are readable only by you. It replaces neither, so keep both out of version control.
+It shows what it is about to do and waits for your yes. Then it creates the logins and the database that are missing, writes the [settings](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings) to `.env`, migrates, gives the server's login its rights and [creates the first owner](#the-first-owner). It prints no password and no key. Both files are readable only by you; on Windows the rights of the directory decide who can read them. It replaces neither, so keep both out of version control.
 
 ## The first owner
 
-`ownerPolicy` is the one that your [server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-first-owner) states, and has no default. With `ownerPolicies.onStart` the setup writes a new key to `owner.key`, unless `SEED_KEY_HASH` or `SEED_KEY_HASH_FILE` gives the [hash of your own key](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#make-a-seed-key): then that key is the owner, and no file is written. With `ownerPolicies.setupOnly` the setup takes a seed key only: without one it is refused with `seed_key_required` before anything changes, and it never makes a key. On an instance that has an owner it goes on with either policy, and warns about a seed key that is not the owner's.
+`ownerPolicy` is the one that your [server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-first-owner) states, and has no default. With `ownerPolicies.onStart` the setup writes a new key to `owner.key`, unless `SEED_KEY_HASH` or `SEED_KEY_HASH_FILE` gives the [hash of your own key](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#make-a-seed-key): then that key is the owner, and no file is written. With `ownerPolicies.setupOnly` the setup takes a seed key only: without one it is refused with `seed_key_required` before anything changes, and it never makes a key. [`recover`](#recover-the-owner) does, with either policy. On an instance that has an owner it goes on with either policy, and warns about a seed key that is not the owner's.
+
+## Recover the owner
+
+When the owner's key is lost or has leaked, `recover` makes a new key the owner of the instance. The word comes right after the name of the command, here the one of [your own](#a-command-for-your-composition):
+
+```sh
+npx your-setup recover
+npx your-setup recover --revoke-others
+```
+
+It takes the connection from the same [arguments, files and variables](#arguments) as the setup, and logs in as the owner of the tables: with two logins that is `DATABASE_MAINTENANCE_URL`, which the `.env` of a setup holds, and with one it is `DATABASE_URL`. A login to which row level security applies is refused with `login_not_owner`. It asks only for your yes. It takes no seed key: `SEED_KEY_HASH` and `SEED_KEY_HASH_FILE` are ignored.
+
+- **The new key** goes to `recovered-owner.key` in the current directory of the command, on the machine that runs it, readable by its user only, and is never printed. On Windows the rights of the directory decide who can read it. A recovery never replaces a file: with anything at that path it is refused with `key_file_in_the_way`, so move the file of an earlier recovery first. Move the key to a safe place and delete the file.
+- **What moves:** every scope that the old owner held, the instance and those of your modules. The old owner's key stops being the owner, and **keeps working with the roles that it is bound to**.
+- **A leaked key:** `--revoke-others` revokes the old owner's key and every other key bound at the instance, and moves their scopes to the new key too. Each of them stops working. Keys that are bound or own scopes only below the instance keep working, also those that the leaked key made, and so do the role bindings of users: see [what stays alive after a leak](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#recover-ownership).
+- **It asks first.** It says where it connects and what it will do, and on a terminal waits for your yes. The default is no. `--yes` goes on without asking, and without a terminal it is required. Neither `--yes` nor `--revoke-others` takes a value: one with a value is refused before anything is read.
+- **Servers** keep running, on every host, and need no restart. A server that still has a `SEED_KEY_HASH` of another key warns with `seed_key_ignored` when it next starts.
+
+It does not migrate, grant rights, run boot checks or create a first owner. It refuses:
+
+| Code                 | The database                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `not_bootstrapped`   | was never set up, or has no owner. Run the setup                                        |
+| `migrations_pending` | has migrations to run. Run the setup of this version first                              |
+| `database_ahead`     | is newer than this version, which might miss what a key now owns. Use the newer version |
+
+So use the version of the server, as for the setup. **Do not recover while a newer version is being rolled out:** its migrations can add scopes that keys own, and a recovery of the older version that runs beside them might leave those with the old owner. Recover afterwards, with the newer version.
+
+A refusal or failure that says `Nothing was changed`, such as `ownership_busy` or a deadlock (`40P01`), leaves the owner and every key as they were.
+
+One failure leaves the outcome open: **the commit fails after the file was written** (`commit_failed`), so the recovery may or may not have happened. Keep the file and try its key on a server. A server that accepts it has the new owner. One that answers `401` does not: move the file away and run the recovery again. The same holds when the process is killed after the file appeared.
 
 ## Running it again
 

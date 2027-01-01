@@ -17,6 +17,7 @@ import { nook } from "@thresholdkit/utilities";
 import type { SetupComposition } from "./setupInstance";
 import type { SetupPrompts } from "./setupPrompts";
 
+import { defineUnnoticed } from "./defineUnnoticed";
 import { setupByAsking } from "./setupByAsking";
 import { settingsOf, setupFromSettings } from "./setupFromSettings";
 
@@ -120,14 +121,7 @@ export const runSetup = async ({
         });
   }
 
-  // A variable left over from another project would go unnoticed, and so would `.env` beside arguments. A variable
-  // that the file holds too is the file's.
-  const isUnnoticed = ({ setting, source }: Origin) => {
-    const values = sources[source];
-    const isOfFile = values === file || (values === env && env[setting] === file[setting]);
-
-    return isOfFile ? hasArguments && !isFileNamed : values === env;
-  };
+  const isUnnoticed = defineUnnoticed({ env, file, hasArguments, isFileNamed, sources });
 
   return setupFromSettings({
     composition,

@@ -1,22 +1,14 @@
-import { createDb, describeCause, type OwnerPolicy } from "@thresholdkit/boot";
-import {
-  compareDatabases,
-  createSecrets,
-  type Environment,
-  type Origin,
-  readConfig,
-  withSource,
-  settingNames,
-  errorCode
-} from "@thresholdkit/settings";
+import { describeCause, type OwnerPolicy } from "@thresholdkit/boot";
+import { type Environment, type Origin, errorCode } from "@thresholdkit/settings";
 import { type Nullable, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { AddressTarget } from "./setupPrompts";
 
+import { openMaintenance, readConnection } from "./connectFromSettings";
 import { describeProblem } from "./describeProblem";
 import { describeTarget } from "./describeTarget";
 import { type SetupComposition, setupInstance } from "./setupInstance";
-import { setupRefusals } from "./setupProblems";
+import { setupActions } from "./setupProblems";
 
 // The settings that gave the values, each once.
 export const settingsOf = (origins: readonly Origin[]) => unique(origins.map(({ setting }) => setting));
@@ -49,51 +41,14 @@ export const setupFromSettings = async ({
   // The strongest first.
   sources: readonly Environment[];
 }) => {
-  const settings = readConfig(sources, { sourceNames });
+  const connection = readConnection({ action: setupActions.setup, sourceNames, sources });
 
-  if (!settings.ok) {
-    return nook({ problems: settings.problems });
+  if (!connection.ok) {
+    return connection;
   }
 
-  const {
-    config: { database, maintenance },
-    origins
-  } = settings;
-  const named = ({ setting, source }: Origin) => withSource({ sourceName: sourceNames[source], text: setting });
-  const namedSettings = (given: readonly Origin[]) => unique(given.map(named)).join(", ");
-  const passwordSetting = named(origins.passwords.maintenance);
-  const { isElsewhere, isTwoDatabases } = compareDatabases({
-    database: database.connection,
-    maintenance: maintenance.connection
-  });
-
-  if (isTwoDatabases) {
-    return nook({
-      problems: [
-        describeProblem({
-          problem: {
-            code: setupRefusals.twoDatabases,
-            maintenance: maintenance.connection.database,
-            server: database.connection.database
-          },
-          source: namedSettings([origins.names.database, origins.names.maintenance])
-        })
-      ]
-    });
-  }
-
+  const { database, maintenance, namedSettings, origins, passwordSetting, target } = connection;
   const serverLogin = database.connection.user === maintenance.connection.user ? undefined : database.connection.user;
-
-  const { database: name, host, port, user: login } = maintenance.connection;
-  const { database: serverName, host: serverHost, port: serverPort } = database.connection;
-  const target = {
-    database: name,
-    host,
-    login,
-    passwordSetting,
-    port,
-    server: isElsewhere ? { database: serverName, host: serverHost, port: serverPort } : undefined
-  };
 
   report(`Setting up ${describeTarget(target).join("; ")}.`);
 
@@ -108,21 +63,15 @@ export const setupFromSettings = async ({
     return ok();
   }
 
-  const read = await createSecrets({
-    locations: { [settingNames.databaseMaintenancePassword]: maintenance.password },
-    onReadError: ({ error }) => report(`${passwordSetting}: ${error.message}`)
-  });
+  const opened = await openMaintenance({ maintenance, passwordSetting, report });
 
-  if (!read.ok) {
-    return nook({ problems: read.missing.map(({ error }) => ({ message: error.message, setting: passwordSetting })) });
+  if (!opened.ok) {
+    return opened;
   }
 
+  const { db } = opened;
   // Where the connection comes from, for a problem with it.
   const source = namedSettings(origins.maintenance);
-  const db = createDb({
-    connection: maintenance.connection,
-    password: () => read.secrets.get(settingNames.databaseMaintenancePassword)
-  });
 
   try {
     const result = await setupInstance({

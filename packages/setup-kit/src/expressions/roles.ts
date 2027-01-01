@@ -22,5 +22,7 @@ export const dropRole = (role: string) => sql`drop role if exists ${sql.id(role)
 export const createAdministratorRole = ({ login, password }: { login: string; password: string }) =>
   sql`create role ${sql.id(login)} login createdb createrole password ${sql.lit(password)}`;
 
+export const allowBypassingRowSecurity = (login: string) => sql`alter role ${sql.id(login)} bypassrls`;
+
 export const setDatabaseTemplate = ({ isTemplate, name }: { isTemplate: boolean; name: string }) =>
   sql`alter database ${sql.id(name)} is_template ${sql.lit(isTemplate)}`;

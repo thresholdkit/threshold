@@ -1,7 +1,6 @@
 import type { OwnerPolicy } from "@thresholdkit/boot";
 
 import {
-  argumentName,
   connectionSettings,
   envFileArguments,
   printProblems,
@@ -14,6 +13,7 @@ import { resolve } from "node:path";
 
 import type { SetupComposition } from "./setupInstance";
 
+import { defineSettingArguments } from "./defineSettingArguments";
 import { inquirerPrompts } from "./inquirerPrompts";
 import { runSetup } from "./runSetup";
 
@@ -25,12 +25,7 @@ const argumentSettings = [...connectionSettings, ...seedKeySettings];
 
 const commandArguments: Record<string, StringArgDef> = {
   ...envFileArguments,
-  ...Object.fromEntries(
-    argumentSettings.map((setting): [string, StringArgDef] => [
-      argumentName(setting),
-      { description: `Sets ${setting}`, type: "string" }
-    ])
-  )
+  ...defineSettingArguments(argumentSettings)
 };
 
 const description = [
@@ -55,8 +50,8 @@ export const defineSetupCommand = ({
   defineCommand({
     args: commandArguments,
     meta: { description, name },
-    run: async ({ args }) => {
-      const read = readArguments({ args, names: argumentSettings });
+    run: async ({ args, rawArgs }) => {
+      const read = readArguments({ args, names: argumentSettings, rawArgs });
       const result = read.ok
         ? await runSetup({
             composition,

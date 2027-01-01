@@ -5,7 +5,8 @@ import { z } from "zod";
 export const lockClasses = {
   catalog: 2,
   instanceGate: 1,
-  jobs: 3
+  jobs: 3,
+  serverRights: 4
 } as const;
 
 const POLICY_FIRST_CLASS = 100;

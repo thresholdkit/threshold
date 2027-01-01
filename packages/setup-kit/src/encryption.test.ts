@@ -1,8 +1,8 @@
+import { describeCause } from "@thresholdkit/boot";
 import { readConfig } from "@thresholdkit/settings";
 // What the setup asks about encryption, and what the settings then hold.
 import { assert, describe, expect, it, vi } from "vite-plus/test";
 
-import { describeCause } from "./describeProblem";
 import { toServerSettings } from "./serverSettings";
 import { askEncryption } from "./setupByAsking";
 

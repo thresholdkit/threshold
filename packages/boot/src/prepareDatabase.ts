@@ -25,12 +25,15 @@ const migrationLines = {
 export const prepareDatabase = async ({
   composition: { tenancy, tracks },
   db,
+  lockTimeoutMs,
   mode,
   report,
   serverLogin
 }: {
   composition: BootComposition;
   db: MaintenanceDb;
+  // Of the grant; `grantServerRights` has the default.
+  lockTimeoutMs?: number;
   mode: ReconcileMode;
   report: (line: string) => void;
   serverLogin: string | undefined;
@@ -44,7 +47,7 @@ export const prepareDatabase = async ({
   report(migrationLines[prepared.state]);
 
   if (mode === reconcileModes.apply && serverLogin !== undefined) {
-    await grantServerRights({ db, login: serverLogin, tracks });
+    await grantServerRights({ db, lockTimeoutMs, login: serverLogin, tracks });
     report(`Gave ${serverLogin} the rights of a server.`);
   }
 

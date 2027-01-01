@@ -1,4 +1,6 @@
+import { createDb, describeCause } from "@thresholdkit/boot";
 import {
+  compareDatabases,
   createSecrets,
   type Environment,
   type Origin,
@@ -11,8 +13,7 @@ import { nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { AddressTarget } from "./setupPrompts";
 
-import { createDb } from "./connection";
-import { describeCause, describeProblem } from "./describeProblem";
+import { describeProblem } from "./describeProblem";
 import { describeTarget } from "./describeTarget";
 import { type SetupComposition, setupInstance } from "./setupInstance";
 import { setupRefusals } from "./setupProblems";
@@ -53,13 +54,12 @@ export const setupFromSettings = async ({
   const named = ({ setting, source }: Origin) => withSource({ sourceName: sourceNames[source], text: setting });
   const namedSettings = (given: readonly Origin[]) => unique(given.map(named)).join(", ");
   const passwordSetting = named(origins.passwords.maintenance);
-  // The setup migrates one database, and a server connects to its own. Behind another host or port there may be a
-  // connection pooler, which names its databases as it likes.
-  const isElsewhere =
-    database.connection.host !== maintenance.connection.host ||
-    database.connection.port !== maintenance.connection.port;
+  const { isElsewhere, isTwoDatabases } = compareDatabases({
+    database: database.connection,
+    maintenance: maintenance.connection
+  });
 
-  if (!isElsewhere && database.connection.database !== maintenance.connection.database) {
+  if (isTwoDatabases) {
     return nook({
       problems: [
         describeProblem({

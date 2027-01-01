@@ -2,13 +2,13 @@
 
 The open backend app. It runs the composition of the Community Edition, from [`@thresholdkit/community`](https://github.com/thresholdkit/threshold/blob/main/packages/community/README.md), with its migration tracks. [`createThreshold`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#start-an-instance) makes from them the instance that authenticates, authorizes and runs requests.
 
-This app is private: it is never published to npm. It [starts a server](#develop) over HTTP. The server does not migrate its database or create the first owner: the [setup](#set-up-the-database) does.
+This app is private: it is never published to npm. It [starts a server](#develop) over HTTP. The server migrates its database when it starts. It does not create the first owner: the [setup](#set-up-the-database) does.
 
 ## What it does
 
 - The composition has no modules, the instance-only structure and a tenancy without tenants. `defineComposition` refuses a combination that does not fit.
 - With no modules, the composition's `router` has only the routes of the [root API](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#the-root-api), on keys, roles, role bindings and ownership. [`serveApp`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) serves them over HTTP.
-- `src/main.ts` [starts the server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) for this composition, with the variables that `src/env.ts` checked: it reads the password, serves the instance and stops on `SIGTERM` and `SIGINT`.
+- `src/main.ts` [starts the server](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#listen-and-stop) for this composition, with the variables that `src/env.ts` checked: it reads the passwords, [prepares the database](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database), serves the instance and stops on `SIGTERM` and `SIGINT`.
 - The setup command, [`@thresholdkit/setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md), runs the same composition.
 
 ## How to
@@ -58,6 +58,8 @@ node apps/backend/dist/main.mjs
 ```
 
 Run `node` itself, so that a `SIGTERM` reaches the server: it then lets the requests under way finish and ends with code `0`. `vp run start` runs the same command on an earlier build. A `SIGTERM` to it does not reach the server, which keeps running.
+
+The start migrates the database before it listens. Give it `DATABASE_MAINTENANCE_URL` for the login that owns the tables, or set `AUTO_MIGRATE=false` and migrate with the setup: [what a start does to the database](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database).
 
 A variable that is missing or wrong stops the start: each one is printed by its name, never with its value, and the exit code is `1`.
 

@@ -32,3 +32,16 @@ export const tryTransactionLock = async <Database>({
 
   return acquired;
 };
+
+// Waits until the exclusive lock is free, for work that every holder has to do. Transaction-scoped.
+export const waitTransactionLock = async <Database>({
+  key: [classId, key],
+  tx
+}: {
+  key: LockKey;
+  tx: Pick<Transaction<Database>, "selectNoFrom">;
+}) => {
+  await tx
+    .selectNoFrom((eb) => eb.fn<string>("pg_advisory_xact_lock", [eb.val(classId), eb.val(key)]).as("locked"))
+    .execute();
+};

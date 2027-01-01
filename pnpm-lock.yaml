@@ -560,6 +560,9 @@ importers:
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.2.0(hono@5.0.7)
+      '@thresholdkit/boot':
+        specifier: workspace:*
+        version: link:../boot
       '@thresholdkit/engine':
         specifier: workspace:*
         version: link:../engine

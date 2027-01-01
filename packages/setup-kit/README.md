@@ -1,6 +1,6 @@
 # @thresholdkit/setup-kit
 
-The parts of a Threshold setup. It prepares a PostgreSQL database for an instance of a composition: the logins, the database, the migrations, the rights of the server's login and the first owner. [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) then starts on it. It knows no composition: the caller passes one.
+The parts of a Threshold setup. It prepares a PostgreSQL database for an instance of a composition: the logins, the database, the migrations, the rights of the server's login, the boot checks of the modules and the first owner. [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) then starts on it. It knows no composition: the caller passes one.
 
 For the Community Edition there is a command ready to run, [`@thresholdkit/setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md).
 
@@ -82,7 +82,7 @@ bash and zsh pass `{env:NAME}` on as it is. In PowerShell, quote the argument: `
 
 ## From your own code
 
-`setupInstance` is the part that asks nothing and creates no login, for a script or a test that has a database already. It migrates, gives the server's login its rights and creates the first owner:
+`setupInstance` is the part that asks nothing and creates no login, for a script or a test that has a database already. It migrates, gives the server's login its rights, runs the `bootCheck` of each module and creates the first owner. A check that refuses stops it before there is an owner, and a warning goes to `report`:
 
 ```ts
 const result = await setupInstance({ composition, db, keyFile, report, serverLogin });
@@ -102,7 +102,7 @@ The integration tests need Docker: they start their own PostgreSQL.
 ## Related packages
 
 - [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) is the command of the Community Edition.
-- [`boot`](https://github.com/thresholdkit/threshold/blob/main/packages/boot/README.md) holds the steps that the setup runs: migrations, the rights of the server's login and the first owner.
+- [`boot`](https://github.com/thresholdkit/threshold/blob/main/packages/boot/README.md) holds the steps that the setup runs: migrations, the rights of the server's login, the boot checks and the first owner.
 - [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) starts on the database that the setup prepared, and reads the same settings.
 - [`gateway`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md) declares the composition, and owns the keys, the roles and the first owner.
 - [`postgres`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md) runs the migrations of each track.

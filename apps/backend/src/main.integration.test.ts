@@ -7,11 +7,11 @@ import { serverEnv, settingNames } from "@thresholdkit/settings";
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { itWithOwnedInstance, transactionsOf } from "./database.testUtils";
+import { transactionsOf } from "./database.testUtils";
 import { takePort } from "./port.testUtils";
 import { applyRequest } from "./runtime.testUtils";
+import { itWithPreparedInstance } from "./setup.testUtils";
 
-const SECRET = "not-to-be-printed";
 const statuses = { ok: 200 } as const;
 // The server still takes requests for 5 s after it is told to stop.
 const PAST_GRACE_PERIOD = { interval: 250, timeout: 15_000 };
@@ -45,28 +45,42 @@ describe("a server that cannot start", () => {
     expect(output()).toContain(`${settingNames.databasePasswordFile}: `);
   });
 
-  it("does not start, and names the port when the port is taken", async () => {
-    const taken = await takePort();
+  it("names a missing password once when one login serves and migrates", async () => {
+    const { output } = await start({
+      [settingNames.databasePasswordFile]: "/no/such/file",
+      [settingNames.databaseUrl]: "postgres://app@localhost/db"
+    });
 
-    try {
-      const { output, server } = await start({
-        [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost/db`,
-        [settingNames.port]: String(taken.port)
-      });
-
-      expect(server).toBeUndefined();
-      expect(process.exitCode).toBe(1);
-      expect(output()).toContain(`${settingNames.port}: `);
-      expect(output()).toContain("EADDRINUSE");
-      expect(output()).not.toContain(SECRET);
-    } finally {
-      await taken.release();
-    }
+    expect(output().split("\n")).toStrictEqual([expect.stringContaining(`${settingNames.databasePasswordFile}: `)]);
   });
+
+  itWithPreparedInstance(
+    "does not start, and names the port when the port is taken",
+    async ({ instance: { connection } }) => {
+      const { database, host, password, port, user } = connection;
+      const taken = await takePort();
+
+      try {
+        const { output, server } = await start({
+          [settingNames.databasePassword]: password,
+          [settingNames.databaseUrl]: `postgres://${user}@${host}:${port}/${database}`,
+          [settingNames.port]: String(taken.port)
+        });
+
+        expect(server).toBeUndefined();
+        expect(process.exitCode).toBe(1);
+        expect(output()).toContain(`${settingNames.port}: `);
+        expect(output()).toContain("EADDRINUSE");
+        expect(output()).not.toContain(password);
+      } finally {
+        await taken.release();
+      }
+    }
+  );
 });
 
 describe("the started server", () => {
-  itWithOwnedInstance(
+  itWithPreparedInstance(
     "serves a real key, and on SIGTERM finishes an apply and stops",
     async ({ database, instance: { connection, ownerKey } }) => {
       const { database: name, host, password, port, user } = connection;

@@ -1,42 +1,8 @@
-import { type ConfigProblem, settingNames, errorCode } from "@thresholdkit/settings";
+import { describeCause } from "@thresholdkit/boot";
+import { type ConfigProblem, settingNames } from "@thresholdkit/settings";
 import { match, P } from "ts-pattern";
 
 import { type SetupProblem, setupRefusals } from "./setupProblems";
-
-const CERTIFICATE_HINT =
-  "the server's certificate could not be verified. For a private certificate authority set NODE_EXTRA_CA_CERTS";
-// The driver gives no code for it, only this message.
-const NO_ENCRYPTION_MESSAGE = "The server does not support SSL connections";
-
-// The messages of the driver can hold values of the settings, so none is printed.
-const hints = new Map([
-  ["28000", "the login was refused"],
-  ["28P01", "the password was refused"],
-  ["3D000", "the database does not exist"],
-  ["42501", "the login lacks a right that the setup needs"],
-  ["ECONNREFUSED", "nothing answers at that host and port"],
-  ["ENOTFOUND", "the host is unknown"],
-  ["CERT_HAS_EXPIRED", CERTIFICATE_HINT],
-  ["DEPTH_ZERO_SELF_SIGNED_CERT", CERTIFICATE_HINT],
-  ["ERR_TLS_CERT_ALTNAME_INVALID", CERTIFICATE_HINT],
-  ["SELF_SIGNED_CERT_IN_CHAIN", CERTIFICATE_HINT],
-  ["UNABLE_TO_GET_ISSUER_CERT_LOCALLY", CERTIFICATE_HINT],
-  ["UNABLE_TO_VERIFY_LEAF_SIGNATURE", CERTIFICATE_HINT]
-]);
-
-export const describeCause = (cause: unknown) => {
-  const code = errorCode(cause);
-
-  if (code === undefined) {
-    return cause instanceof Error && cause.message === NO_ENCRYPTION_MESSAGE
-      ? "the server does not accept encrypted connections"
-      : "no answer";
-  }
-
-  const hint = hints.get(code);
-
-  return hint === undefined ? code : `${hint} (${code})`;
-};
 
 // For the operator to run. It holds no password.
 const createLoginText = (login: string) => `create role "${login.replaceAll('"', '""')}" login;`;
@@ -54,6 +20,10 @@ export const describeProblem = ({
 }) =>
   match(problem)
     .returnType<ConfigProblem>()
+    .with({ code: setupRefusals.bootRefused }, ({ module, refusal }) => ({
+      message: `the boot check refused the setup: ${refusal}. No owner was created.`,
+      setting: module
+    }))
     .with({ cause: P.select(), code: setupRefusals.databaseUnreachable }, (cause) => ({
       message: `cannot connect: ${describeCause(cause)}`,
       setting: source

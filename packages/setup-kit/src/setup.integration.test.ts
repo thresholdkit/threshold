@@ -1,5 +1,6 @@
 // The setup as a person goes through it, with answers in place of the terminal, and as it runs on settings alone.
 import {
+  type BootCheck,
   defineComposition,
   defineModule,
   defineTenancy,
@@ -12,6 +13,7 @@ import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testk
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { createThreshold } from "@thresholdkit/server";
 import { createSecrets, readConfig, settingNames, type SettingName } from "@thresholdkit/settings";
+import { nook, ok } from "@thresholdkit/utilities";
 import { type Kysely, sql } from "kysely";
 import { randomUUID } from "node:crypto";
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -101,6 +103,13 @@ const rowsOnly = defineComposition({
   structure: instanceOnly,
   tenancy: defineTenancy({ schema: z.null() })
 });
+
+const withBootCheck = (bootCheck: BootCheck) =>
+  defineComposition({
+    modules: [defineModule({ bootCheck, name: "alarm", scopeKinds: [INSTANCE_KIND] })],
+    structure: instanceOnly,
+    tenancy: defineTenancy({ schema: z.null() })
+  });
 
 // It has no right on any table.
 const itWithServerLogin = itWithDatabase.extend<{ serverLogin: Connection }>({
@@ -1033,4 +1042,38 @@ describe("setting up on settings alone", () => {
     );
     expect(output).not.toContain(SECRET);
   });
+});
+
+describe("the boot checks of the modules", () => {
+  itWithNewInstance("print a warning with its module and let the setup finish", async ({ database, target }) => {
+    const app = withBootCheck(async () => ok({ warnings: ["the battery is low"] }));
+
+    const { ok: isDone, output } = await run({
+      app,
+      env: { [settingNames.databaseUrl]: urlOf(database.connection) },
+      target
+    });
+
+    expect(isDone).toBe(true);
+    expect(output).toContain("Warning: alarm: the battery is low");
+  });
+
+  itWithNewInstance(
+    "refuse the setup with their code, before an owner or a key exists",
+    async ({ database, target }) => {
+      const app = withBootCheck(async () => nook({ code: "smoke_detected" }));
+
+      const { ok: isDone, output } = await run({
+        app,
+        env: { [settingNames.databaseUrl]: urlOf(database.connection) },
+        target
+      });
+      const { rows } = await sql`select 1 from ${sql.table(`${GATEWAY_SCHEMA}.instance_owner`)}`.execute(database.db);
+
+      expect(isDone).toBe(false);
+      expect(output).toContain("alarm: the boot check refused the setup: smoke_detected. No owner was created.");
+      expect(rows).toStrictEqual([]);
+      expect(await exists(target.keyFile)).toBe(false);
+    }
+  );
 });

@@ -4,24 +4,26 @@ The server side of one Threshold instance. This package is responsible for:
 
 - wiring one instance from your composition, the settings and the secrets, and closing it,
 - turning the routes of your composition into an HTTP app,
+- [preparing the database](#what-a-start-does-to-the-database) when a server starts: migrating or checking it,
 - serving that app over Node HTTP, and stopping it after the work under way.
 
 It leaves the rest to others:
 
 - [`settings`](https://github.com/thresholdkit/threshold/tree/main/packages/settings#readme): reading the settings and secrets of an instance.
 - [`docs`](https://github.com/thresholdkit/threshold/tree/main/packages/docs#readme): the API documentation of an instance.
-- [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md): preparing a PostgreSQL database for an instance.
+- [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md): creating the logins, the database and the first owner.
+- [`boot`](https://github.com/thresholdkit/threshold/blob/main/packages/boot/README.md): the steps that prepare a database.
 - [`gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): what your app is made of, and who may run a request.
 - [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
 - [`postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): connections, transactions and migrations.
 
-Starting an instance migrates nothing: [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does.
+[`startServer`](#listen-and-stop) migrates the database before it listens. `createThreshold` migrates nothing, and neither of them creates the first owner: [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
 
 ## Start an instance
 
-Three steps: settings, secrets, instance. The first two are those of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md). Before that, the database must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner). The [setup](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does both: in this repository, `npx @thresholdkit/setup` after `vp run -r build`.
+Three steps: settings, secrets, instance. The first two are those of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md). `createThreshold` does not prepare the database, so before that it must be [migrated](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme) and have its [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner). The [setup](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does both: in this repository, `npx @thresholdkit/setup` after `vp run -r build`.
 
 The package is not published to npm yet, so run the example from a checkout: after that setup, save it as `apps/backend/src/example.ts` and run it from the root with the settings and the owner's key:
 
@@ -195,11 +197,29 @@ const env = createEnv({ ...serverEnv, runtimeEnv: process.env });
 await startServer({ composition, env });
 ```
 
-It reads the password, makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`.
+It reads the passwords, [prepares the database](#what-a-start-does-to-the-database), makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`.
+
+### What a start does to the database
+
+Before it listens, `startServer` works on the database with the maintenance connection, which it closes again. The two connections name the same database: two names at one host and port are refused before anything connects, and only behind another host or port, such as a connection pooler, may they differ.
+
+1. It migrates the tracks of the composition. With `AUTO_MIGRATE=false` it only checks them, and refuses a database with migrations to run.
+2. When the server has a login of its own, a start that migrates gives that login its rights, on a database that was already up to date too.
+3. It runs the `bootCheck` of each module, in module order. A warning is printed with the module's name, and a refusal ends the start with its code.
+
+Each step prints a line. A database that is newer than the server does not stop the start. Servers that start at once on one database wait for each other. The grant of rights gives up after 30 seconds of waiting for a lock, and the start is then refused. A refusal is printed with the setting or the module that it is about, never with a password or a message of the driver, the exit code of the process is `1` and nothing listens.
+
+Keep in mind:
+
+- The maintenance connection must be direct, or go through a pooler in session mode, because the migration lock belongs to the session. Without `DATABASE_MAINTENANCE_URL` this holds for `DATABASE_URL` while `AUTO_MIGRATE` is on.
+- In a rolling deploy, a server of the old version that grants while one of the new version migrates might make one of them fail its start. The failed transaction is rolled back, and starting that server again is the remedy.
+- A migration can block the queries of servers that are still running.
+
+With a maintenance connection, the server holds the password of the login that owns the tables, which row level security does not restrict. To keep it away from the server, prepare the database with [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) and start the server with `DATABASE_URL` alone: it starts when no migration is to run, and refuses otherwise. A start creates no owner, so the [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner) comes from the setup.
 
 ### Variables of the environment
 
-[`createEnv`](https://env.t3.gg/docs/core) of `@t3-oss/env-core` checks them, with `serverEnv` of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings): the connection that serves, from `DATABASE_URL` or its parts, `DATABASE_POOL_SIZE`, `PORT` and `API_DOCS`. A server takes no maintenance connection. Every variable that is missing or wrong is printed by its name, never with its value, and the process ends with code `1`. An empty variable counts as not set, and is removed from the record that you pass.
+[`createEnv`](https://env.t3.gg/docs/core) of `@t3-oss/env-core` checks them, with `serverEnv` of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings): the connection that serves, from `DATABASE_URL` or its parts, `DATABASE_POOL_SIZE`, `PORT`, `API_DOCS`, `AUTO_MIGRATE` and the maintenance connection, from `DATABASE_MAINTENANCE_URL` or its login and password. Without those, the maintenance connection is the one that serves. Every variable that is missing or wrong is printed by its name, never with its value, and the process ends with code `1`. An empty variable counts as not set, and is removed from the record that you pass.
 
 An app adds its own variables in a second `createEnv`, which extends the first:
 

@@ -5,7 +5,10 @@ type FailureStatus = UnionOf<typeof failureStatuses>;
 type ErrorStatus = FailureStatus | UnionOf<typeof systemStatuses>;
 
 /** One error that a request can be answered with. */
-export type ErrorDefinition<Code extends string = string, Status extends ErrorStatus = ErrorStatus> = {
+export type ErrorDefinition<
+  Code extends Lowercase<string> = Lowercase<string>,
+  Status extends ErrorStatus = ErrorStatus
+> = {
   /** What a caller tells the error by, in snake_case. One code has one status and one summary. */
   readonly code: Code;
   readonly status: Status;
@@ -14,7 +17,7 @@ export type ErrorDefinition<Code extends string = string, Status extends ErrorSt
 };
 
 // What an action may declare.
-export type ActionError = ErrorDefinition<string, FailureStatus>;
+export type ActionError = ErrorDefinition<Lowercase<string>, FailureStatus>;
 
 type ErrorSet<Errors extends Readonly<Record<string, ErrorDefinition>>> = Errors & {
   // The errors of the set in the order written.

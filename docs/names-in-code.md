@@ -46,6 +46,9 @@ Avoid each of these:
 | `pageActions["pages.create"]`    | an action is looked up by a string | `pageActions.create`                   |
 | `{ create: "pages." + verb }`    | the prefix is put together by hand | `createCommands("pages", ["create"])`  |
 | `{ "pages.create": createPage }` | nothing checks a plain object      | `defineActions({ actions, commands })` |
+| `code: "head_mismatch"`          | the code is typed again            | `code: applyErrorCodes.headMismatch`   |
+
+An error code that a user or an HTTP client sees is snake_case, never camelCase. The member that names it stays camelCase: `applyErrorCodes.headMismatch` is `"head_mismatch"`. `Lowercase<string>` refuses a camelCase code, in the `code` of an `ErrorDefinition` and in the values of a map declared `satisfies Record<string, Lowercase<string>>`.
 
 ## Where each name comes from
 

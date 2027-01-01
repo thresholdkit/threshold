@@ -28,7 +28,7 @@ const SECURITY_SCHEME = "apiKey";
 const TARGET_PARAMETER = "ThresholdTarget";
 const PARAM_PATTERN = /:(?<name>[A-Za-z][A-Za-z0-9]*)/gu;
 const APPLY_SUCCESS =
-  "A stream of the apply's messages, one JSON value on each line. The schema is that of one line. Read it to its end: the request succeeded when there is a `done` line for every file and no `error` line. A dry run answers `done` for each file in turn, and a later file can still be refused. A stream that ends without an `error` line and without a `done` for every file leaves the outcome unknown, and so does an `internalError` line: read the ledger to see whether the migration is there.";
+  "A stream of the apply's messages, one JSON value on each line. The schema is that of one line. Read it to its end: the request succeeded when there is a `done` line for every file and no `error` line. A dry run answers `done` for each file in turn, and a later file can still be refused. A stream that ends without an `error` line and without a `done` for every file leaves the outcome unknown, and so does an `internal_error` line: read the ledger to see whether the migration is there.";
 
 // A header with an `id` is one component, which every response that carries it points to.
 const noticeHeader = z

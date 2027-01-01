@@ -118,6 +118,10 @@ apps/backend/
 │   ├── door.integration.test.ts              # integration tests: keys, ownership and apply through the instance
 │   ├── documentedRights.integration.test.ts  # integration test: the rights that the gateway's README lists are enough
 │   ├── http.integration.test.ts              # integration tests: the HTTP routes with a real key
+│   ├── routeAccess.test.ts                   # every route has its policy written down
+│   ├── routeAccess.integration.test.ts       # integration tests: who may use each route, with real keys
+│   ├── routeAccess.testUtils.ts              # who may use each route, one row for each
+│   ├── apiClient.testUtils.ts                # the app over a prepared instance, and a client of it
 │   ├── engineRuntime.integration.test.ts     # integration tests: the tracks and the engine against PostgreSQL
 │   ├── serve.integration.test.ts             # integration tests: applies and `/status` over a socket
 │   ├── main.integration.test.ts              # integration tests: the start, with its settings and its stop

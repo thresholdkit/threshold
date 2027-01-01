@@ -1,14 +1,13 @@
 // The Community Edition's routes over its own composition and instance, against PostgreSQL, with a real key.
-import { composition } from "@thresholdkit/community";
 import { type EngineDB, ENGINE_SCHEMA } from "@thresholdkit/engine";
-import { createApp, type App } from "@thresholdkit/server";
 import { type Nullable } from "@thresholdkit/utilities";
 import { sql } from "kysely";
-import { assert, describe, expect, type Mock, vi } from "vite-plus/test";
+import { assert, describe, expect, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { itWithOwnedInstance, transactionsOf } from "./database.testUtils";
-import { applyRequest, startTestThreshold } from "./runtime.testUtils";
+import { type ApiClient, itWithApi } from "./apiClient.testUtils";
+import { transactionsOf } from "./database.testUtils";
+import { applyRequest } from "./runtime.testUtils";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -18,7 +17,6 @@ const statuses = {
   badRequest: 400,
   conflict: 409,
   contentTooLarge: 413,
-  forbidden: 403,
   notFound: 404,
   ok: 200,
   unauthorized: 401
@@ -82,8 +80,6 @@ const messagesOf = (reader: ReadableStreamDefaultReader<Uint8Array>) => {
 
 const text = z.string();
 const named = z.object({ id: text, name: text });
-const createdSchema = z.object({ id: text });
-const createdKeySchema = z.object({ id: text, key: text });
 const listedRoles = named.array();
 const listedKeys = named.array();
 const listedRolesSchema = z.object({ roles: listedRoles });
@@ -92,33 +88,8 @@ const listedBinding = z.object({ id: text, roleId: text });
 const listedBindings = listedBinding.array();
 const listedBindingsSchema = z.object({ bindings: listedBindings });
 
-// The first owner's key and a way to send what an HTTP client sends.
-const startClient = async ({ app, ownerKey }: { app: App; ownerKey: string }) => {
-  const send = async ({
-    body,
-    key = ownerKey,
-    method = "GET",
-    path,
-    signal,
-    target
-  }: {
-    body?: unknown;
-    key?: Nullable<string>;
-    method?: string;
-    path: string;
-    signal?: AbortSignal;
-    target?: string;
-  }) =>
-    app.request(path, {
-      body: body === undefined ? undefined : JSON.stringify(body),
-      headers: {
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(key === null ? {} : { Authorization: `Bearer ${key}` }),
-        ...(target === undefined ? {} : { "Threshold-Target": target })
-      },
-      method,
-      signal
-    });
+const startClient = (api: ApiClient) => {
+  const { createKey, send } = api;
 
   const apply = ({ body = requestOf(), key, signal }: { body?: unknown; key?: string; signal?: AbortSignal } = {}) =>
     send({ body, key, method: "POST", path: "/threshold/v1/catalog/apply", signal });
@@ -137,25 +108,7 @@ const startClient = async ({ app, ownerKey }: { app: App; ownerKey: string }) =>
     return response.json();
   };
 
-  const createRole = async (name: string) => {
-    const response = await send({
-      body: { name, permissions: [], scopeKind: "instance" },
-      method: "POST",
-      path: "/threshold/v1/roles"
-    });
-
-    expect(response.status).toBe(statuses.ok);
-
-    return createdSchema.parse(await response.json()).id;
-  };
-
-  const createKey = async (roleId: string) => {
-    const response = await send({ body: { name: "reader", roleId }, method: "POST", path: "/threshold/v1/keys" });
-
-    expect(response.status).toBe(statuses.ok);
-
-    return createdKeySchema.parse(await response.json());
-  };
+  const createRole = (name: string) => api.createRole({ name, permissions: [] });
 
   const roleNamed = async (name: string) => {
     const response = await send({ path: "/threshold/v1/roles" });
@@ -167,32 +120,16 @@ const startClient = async ({ app, ownerKey }: { app: App; ownerKey: string }) =>
     return found.id;
   };
 
-  return { app, applied, apply, createKey, createRole, ledger, roleNamed, send };
+  return { ...api, applied, apply, createKey, createRole, ledger, roleNamed };
 };
 
-// A migrated database, the app's HTTP routes on it and the key of the first owner. `extend`, not
-// `createItWithServerLogin`, because the instance must be closed before the login is dropped.
-type Client = Awaited<ReturnType<typeof startClient>> & {
-  // A test that expects a failure checks it and then clears it.
-  onError: Mock;
-  transactions: () => ReturnType<typeof transactionsOf>;
-};
+type Client = ReturnType<typeof startClient> & { transactions: () => ReturnType<typeof transactionsOf> };
 
-const itWithClient = itWithOwnedInstance.extend<{ client: Client }>({
-  client: async ({ database, instance: { connection, ownerKey } }, use) => {
-    const threshold = await startTestThreshold(connection);
-    const onError = vi.fn();
+const itWithClient = itWithApi.extend<{ client: Client }>({
+  client: async ({ api, database, instance: { connection } }, use) => {
+    const transactions = () => transactionsOf({ db: database.db, user: connection.user });
 
-    try {
-      const client = await startClient({ app: createApp({ onError, threshold }), ownerKey });
-      const transactions = () => transactionsOf({ db: database.db, user: connection.user });
-
-      await use({ ...client, onError, transactions });
-
-      expect(onError).not.toHaveBeenCalled();
-    } finally {
-      await threshold.close();
-    }
+    await use({ ...startClient(api), transactions });
   }
 });
 
@@ -252,20 +189,6 @@ describe("the app's routes", () => {
     });
   });
 
-  itWithClient("answers 403 to a key without the permission", async ({ client }) => {
-    const viewer = await client.createKey(await client.roleNamed("viewer"));
-
-    const response = await client.send({
-      body: { name: "auditor", permissions: [], scopeKind: "instance" },
-      key: viewer.key,
-      method: "POST",
-      path: "/threshold/v1/roles"
-    });
-
-    expect(response.status).toBe(statuses.forbidden);
-    expect(await response.json()).toMatchObject({ code: "forbidden" });
-  });
-
   itWithClient("answers 404 to a role that does not exist", async ({ client }) => {
     const response = await client.send({ method: "DELETE", path: `/threshold/v1/roles/${UNKNOWN_ID}` });
 
@@ -314,19 +237,6 @@ describe("the app's routes", () => {
     expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
     expect(pull).not.toHaveBeenCalled();
   });
-
-  itWithClient.for(composition.rootApi.getRoutes())(
-    "answers 401 to $method $path without a key",
-    async (route, { client }) => {
-      const response = await client.send({
-        key: null,
-        method: route.method,
-        path: route.path.replaceAll(/:[A-Za-z0-9]+/gu, UNKNOWN_ID)
-      });
-
-      expect(response.status).toBe(statuses.unauthorized);
-    }
-  );
 });
 
 describe("the app's catalog routes", () => {
@@ -387,15 +297,6 @@ describe("the app's catalog routes", () => {
 
     expect(await client.applied(next)).toMatchObject([{ code, type: "error" }]);
     expect(await client.ledger()).toHaveLength(1);
-  });
-
-  itWithClient("answers 403 to a key that may not migrate", async ({ client }) => {
-    const viewer = await client.createKey(await client.roleNamed("viewer"));
-    const response = await client.apply({ key: viewer.key });
-
-    expect(response.status).toBe(statuses.forbidden);
-    expect(await response.json()).toMatchObject({ code: "forbidden" });
-    expect(await client.ledger()).toStrictEqual([]);
   });
 
   itWithClient("answers 401 to an apply without a key and does not read it", async ({ client }) => {

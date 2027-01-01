@@ -1,3 +1,4 @@
+import { nook, ok } from "@thresholdkit/utilities";
 import { readFile } from "node:fs/promises";
 
 import { defineSecretStorage } from "./defineSecretStorage";
@@ -9,20 +10,22 @@ const FINAL_NEWLINE = /\r?\n$/;
 export const valueStorage = defineSecretStorage({
   isStatic: true,
   name: "value",
-  read: async (value: string) => ({ value })
+  read: async (value: string) => ok({ value })
 });
 
 export const fileStorage = defineSecretStorage({
   isStatic: false,
   name: "file",
   read: async (path: string) => {
-    const content = await readFile(path, "utf8");
-    const value = content.replace(FINAL_NEWLINE, "");
+    // The message of the error names the path and never the content of the file.
+    const content = await readFile(path, "utf8").catch((error: Error) => nook({ message: error.message }));
 
-    if (value === "") {
-      throw new Error(`${path} is empty`);
+    if (typeof content !== "string") {
+      return content;
     }
 
-    return { value };
+    const value = content.replace(FINAL_NEWLINE, "");
+
+    return value === "" ? nook({ message: `${path} is empty` }) : ok({ value });
   }
 });

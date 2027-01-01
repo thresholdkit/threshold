@@ -40,17 +40,15 @@ export const startServer = async <TenantRef, Kind extends string>({
       [settingNames.databaseMaintenancePassword]: env.maintenance.password,
       [settingNames.databasePassword]: env.database.password
     },
-    onReadError: ({ error, setting }) => output.error(`${setting}: ${error.message}`)
+    onReadError: ({ message, setting }) => output.error(`${setting}: ${message}`)
   });
 
   if (!read.ok) {
     printProblems({
       output,
       // With one login both passwords are in one place, which is named once.
-      problems: read.missing.flatMap(({ error, setting }, index) =>
-        read.missing.findIndex((other) => other.setting === setting) === index
-          ? [{ message: error.message, setting }]
-          : []
+      problems: read.missing.flatMap(({ message, setting }, index) =>
+        read.missing.findIndex((other) => other.setting === setting) === index ? [{ message, setting }] : []
       )
     });
     process.exitCode = exitCodes.failed;

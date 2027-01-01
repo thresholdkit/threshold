@@ -73,7 +73,7 @@ export const readSeedKeyHash = async (
   const read = await readSecrets({ locations: { [setting]: location }, onReadError: () => undefined });
 
   if (!read.ok) {
-    return nook({ problem: { message: read.missing.map(({ error }) => error.message).join(", "), setting } });
+    return nook({ problem: { message: read.missing.map(({ message }) => message).join(", "), setting } });
   }
 
   const value = hashSchema.safeParse(await read.secrets.get(setting));

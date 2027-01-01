@@ -89,11 +89,11 @@ export const openMaintenance = async ({
 }) => {
   const read = await readSecrets({
     locations: { [settingNames.databaseMaintenancePassword]: maintenance.password },
-    onReadError: ({ error }) => report(`${passwordSetting}: ${error.message}`)
+    onReadError: ({ message }) => report(`${passwordSetting}: ${message}`)
   });
 
   if (!read.ok) {
-    return nook({ problems: read.missing.map(({ error }) => ({ message: error.message, setting: passwordSetting })) });
+    return nook({ problems: read.missing.map(({ message }) => ({ message, setting: passwordSetting })) });
   }
 
   return ok({

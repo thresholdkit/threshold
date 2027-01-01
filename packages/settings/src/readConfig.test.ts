@@ -77,7 +77,10 @@ describe("readConfig", () => {
         storage: { isStatic: false, name: "file" }
       }
     });
-    await expect(maintenance.password.read()).rejects.toMatchObject({ path: "/run/secrets/owner" });
+    expect(await maintenance.password.read()).toMatchObject({
+      message: expect.stringContaining("/run/secrets/owner"),
+      ok: false
+    });
   });
 
   it("decodes a percent-encoded user, password and database, and reads an IPv6 address", () => {
@@ -260,10 +263,8 @@ const written = async (sources: readonly Environment[]) => {
 
   return Promise.all(
     [database, maintenance].map(async ({ connection: { database: name, host, port, ssl, user }, password }) => {
-      const secret = await password.read().then(
-        ({ value }) => value,
-        ({ path }: NodeJS.ErrnoException) => `file ${path}`
-      );
+      const read = await password.read();
+      const secret = read.ok ? read.value : read.message.replace(/^ENOENT.* open '(?<path>.*)'$/, "file $<path>");
 
       return `${user}:${secret}@${host}:${port}/${name}${ssl === false ? "" : " encrypted"}`;
     })

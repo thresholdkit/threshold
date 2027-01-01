@@ -1,3 +1,4 @@
+import { nook, ok } from "@thresholdkit/utilities";
 import { mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ const key = settingNames.databasePassword;
 const fromFile = (path: string) =>
   defineSecretLocation({ place: path, setting: settingNames.databasePasswordFile, storage: fileStorage });
 
-// A store that a test fills: a place is a name in it, and a missing name rejects like a failed read.
+// A store that a test fills: a place is a name in it, and a missing name gives a failed read, as a store does.
 const createStore = (entries: Map<string, string>) =>
   defineSecretStorage({
     isStatic: false,
@@ -23,10 +24,10 @@ const createStore = (entries: Map<string, string>) =>
       const value = entries.get(name);
 
       if (value === undefined) {
-        throw new Error(`${name} is not in the store`);
+        return nook({ message: `${name} is not in the store` });
       }
 
-      return { value };
+      return ok({ value });
     }
   });
 
@@ -89,7 +90,7 @@ describe("readSecrets", () => {
 
     assert(!result.ok);
     expect(result.missing).toMatchObject([
-      { error: { message: expect.stringContaining(path) }, key, setting: "DATABASE_PASSWORD_FILE" }
+      { key, message: expect.stringContaining(path), setting: "DATABASE_PASSWORD_FILE" }
     ]);
   });
 
@@ -123,7 +124,7 @@ describe("readSecrets", () => {
 
     expect(await secrets.get(key)).toBe("second");
     expect(failures).toMatchObject([{ key, setting: "DATABASE_PASSWORD_FILE" }]);
-    expect(failures[0]?.error.message).not.toContain("second");
+    expect(failures[0]?.message).not.toContain("second");
 
     await writeFile(path, "third");
 
@@ -139,7 +140,7 @@ describe("readSecrets", () => {
   });
 
   it("reads a static value once, however often it is asked", async () => {
-    const readValue = vi.fn(async (value: string) => ({ value }));
+    const readValue = vi.fn(async (value: string) => ok({ value }));
     const fixed = defineSecretStorage({ isStatic: true, name: "fixed", read: readValue });
     const result = await readSecrets({
       locations: { [key]: defineSecretLocation({ place: "fixed-value", setting: key, storage: fixed }) },
@@ -152,12 +153,6 @@ describe("readSecrets", () => {
 
     expect(await result.secrets.get(key)).toBe("fixed-value");
     expect(readValue).toHaveBeenCalledTimes(1);
-  });
-
-  it("throws for a key that no location names", async ({ open }) => {
-    const { secrets } = await open();
-
-    await expect(secrets.get(settingNames.seedKeyHash)).rejects.toThrow("no secret is named SEED_KEY_HASH");
   });
 });
 
@@ -177,7 +172,7 @@ describe("a storage declared with defineSecretStorage", () => {
     expect(await result.secrets.get(key)).toBe("second");
   });
 
-  it("keeps the last value and reports a later read that rejects, until it reads again", async () => {
+  it("keeps the last value and reports a later read that returns nook, until it reads again", async () => {
     const entries = new Map([["database", "first"]]);
     const failures: SecretFailure[] = [];
     const result = await readSecrets({
@@ -191,9 +186,7 @@ describe("a storage declared with defineSecretStorage", () => {
     entries.delete("database");
 
     expect(await result.secrets.get(key)).toBe("first");
-    expect(failures).toMatchObject([
-      { error: { message: "database is not in the store" }, key, setting: "DATABASE_PASSWORD" }
-    ]);
+    expect(failures).toMatchObject([{ key, message: "database is not in the store", setting: "DATABASE_PASSWORD" }]);
 
     entries.set("database", "third");
 
@@ -216,10 +209,10 @@ describe("a storage declared with defineSecretStorage", () => {
 
     assert(!result.ok);
     expect(result.missing).toMatchObject([
-      { error: { message: "database is not in the store" }, key, setting: "DATABASE_PASSWORD" },
+      { key, message: "database is not in the store", setting: "DATABASE_PASSWORD" },
       {
-        error: { message: "maintenance is not in the store" },
         key: "DATABASE_MAINTENANCE_PASSWORD",
+        message: "maintenance is not in the store",
         setting: "DATABASE_MAINTENANCE_PASSWORD"
       }
     ]);
@@ -242,14 +235,14 @@ describe("a storage declared with defineSecretStorage", () => {
     assert(!result.ok);
     expect(result.missing).toMatchObject([
       {
-        error: { message: "maintenance is not in the store" },
         key: "DATABASE_MAINTENANCE_PASSWORD",
+        message: "maintenance is not in the store",
         setting: "DATABASE_MAINTENANCE_PASSWORD"
       }
     ]);
   });
 
-  it("reports a first read that rejects as missing, with its key and setting", async () => {
+  it("reports a first read that returns nook as missing, with its key and setting", async () => {
     const store = createStore(new Map());
     const result = await readSecrets({
       locations: {
@@ -260,7 +253,7 @@ describe("a storage declared with defineSecretStorage", () => {
 
     assert(!result.ok);
     expect(result.missing).toMatchObject([
-      { error: { message: "database is not in the store" }, key, setting: "DATABASE_PASSWORD" }
+      { key, message: "database is not in the store", setting: "DATABASE_PASSWORD" }
     ]);
   });
 });

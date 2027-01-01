@@ -26,11 +26,11 @@ if (!settings.ok) {
 
 const read = await readSecrets({
   locations: { [settingNames.databasePassword]: settings.config.database.password },
-  onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
+  onReadError: ({ key, message }) => console.error(`${key}: ${message}`)
 });
 
 if (!read.ok) {
-  read.missing.forEach(({ error, key, setting }) => console.error(`${key} from ${setting}: ${error.message}`));
+  read.missing.forEach(({ key, message, setting }) => console.error(`${key} from ${setting}: ${message}`));
   process.exit(1);
 }
 ```
@@ -101,10 +101,11 @@ Other clients may not check the certificate with `require`; this server always d
 - A file is read on each `get`, so a changed file is in use with the next one. Nothing polls or watches it. One final newline is not part of the secret.
 - When a later read fails or finds the file empty, the last value stays in use and `onReadError` is told.
 
-A storage of your own is declared with `defineSecretStorage`, and a place in it is given with `defineSecretLocation`. The place has the type that `read` takes, so a place of another type does not compile. `read` rejects when it cannot give a value, and `isStatic` says whether the value can be read once.
+A storage of your own is declared with `defineSecretStorage`, and a place in it is given with `defineSecretLocation`. The place has the type that `read` takes, so a place of another type does not compile. `read` returns `ok({ value })` when it has the value and `nook({ message })` when it has none, and `isStatic` says whether the value can be read once. A storage that throws has a bug, and `readSecrets` does not catch it.
 
 ```ts
 import { defineSecretLocation, defineSecretStorage, readSecrets, settingNames } from "@thresholdkit/settings";
+import { nook, ok } from "@thresholdkit/utilities";
 
 const read = await readSecrets({
   locations: {
@@ -114,11 +115,15 @@ const read = await readSecrets({
       storage: defineSecretStorage({
         isStatic: false,
         name: "custom",
-        read: async (name: string) => ({ value: await loadSecret(name) })
+        read: async (name: string) => {
+          const value = await loadSecret(name);
+
+          return value === undefined ? nook({ message: `${name} is not stored` }) : ok({ value });
+        }
       })
     })
   },
-  onReadError: ({ error, key }) => console.error(`${key}: ${error.message}`)
+  onReadError: ({ key, message }) => console.error(`${key}: ${message}`)
 });
 ```
 

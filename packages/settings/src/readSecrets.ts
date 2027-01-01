@@ -3,7 +3,7 @@ import { type FailureOutput, type SuccessOutput, nook, ok, toSafeListener } from
 import type { SecretLocation } from "./defineSecretLocation";
 import type { SettingName } from "./settingNames";
 
-export type SecretFailure<Key extends string = string> = { error: Error; key: Key; setting: SettingName };
+export type SecretFailure<Key extends string = string> = { key: Key; message: string; setting: SettingName };
 
 export type Secrets<Key extends string = string> = {
   // pg asks for the password for each new connection, so a changed file is in use with the next one.
@@ -16,9 +16,7 @@ export type SecretsResult<Key extends string> =
 
 type Reader = () => Promise<string>;
 
-const toError = (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)));
-
-// A static value is kept. Any other is read again on each `get`, and a failed read keeps the last value.
+// A static value is kept. Any other is read again on each `get`; a read that fails keeps the last value and is reported.
 const createReader = <Key extends string>({
   first,
   key,
@@ -37,11 +35,12 @@ const createReader = <Key extends string>({
   let last = first;
 
   return async () => {
-    try {
-      const { value } = await location.read();
-      last = value;
-    } catch (error) {
-      report({ error: toError(error), key, setting: location.setting });
+    const read = await location.read();
+
+    if (read.ok) {
+      last = read.value;
+    } else {
+      report({ key, message: read.message, setting: location.setting });
     }
 
     return last;
@@ -57,13 +56,13 @@ const readFirst = async <Key extends string>({
   location: SecretLocation;
   report: (failure: SecretFailure<Key>) => void;
 }) => {
-  try {
-    const { value } = await location.read();
+  const read = await location.read();
 
-    return ok({ key, read: createReader({ first: value, key, location, report }) });
-  } catch (error) {
-    return nook({ failure: { error: toError(error), key, setting: location.setting } });
+  if (!read.ok) {
+    return nook({ failure: { key, message: read.message, setting: location.setting } });
   }
+
+  return ok({ key, read: createReader({ first: read.value, key, location, report }) });
 };
 
 // Reads every secret once, so that a missing one stops the start and not a later connection.
@@ -84,18 +83,11 @@ export const readSecrets = async <Key extends string>({
     return nook({ missing });
   }
 
-  const readers = new Map(firstReads.flatMap((read) => (read.ok ? [[read.key, read.read] as const] : [])));
-  const secrets: Secrets<Key> = {
-    get: async (key) => {
-      const read = readers.get(key);
-
-      if (read === undefined) {
-        throw new Error(`no secret is named ${key}`);
-      }
-
-      return read();
-    }
-  };
+  // Every key of `locations` has a reader, since none is missing: the only cast is the one that says so.
+  const readers = Object.fromEntries(
+    firstReads.flatMap((read) => (read.ok ? [[read.key, read.read] as const] : []))
+  ) as Record<Key, Reader>;
+  const secrets: Secrets<Key> = { get: (key) => readers[key]() };
 
   return ok({ secrets });
 };

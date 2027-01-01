@@ -38,6 +38,9 @@ LABEL org.opencontainers.image.title="Threshold Community Edition" \
   org.opencontainers.image.source="https://github.com/thresholdkit/threshold" \
   org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV NODE_ENV=production
+# The server does not use npm, whose own dependencies would add their vulnerabilities to the image. Without `-f`, so that
+# the build fails when a newer base image keeps npm elsewhere.
+RUN rm -r /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 # Owned by root, so that the server cannot change what it runs.
 COPY --from=production --chown=root:root /tmp/runtime ./

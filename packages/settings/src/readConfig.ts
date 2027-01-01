@@ -1,13 +1,19 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
 import type { z } from "zod";
 
-import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { SecretLocation } from "./secretLocation";
 
 import { maintenanceSchema, serverSchema } from "./connectionSettings";
 import { namesSslMode } from "./databaseUrl";
-import { DEFAULT_API_DOCS, DEFAULT_POOL_SIZE, DEFAULT_PORT, instanceSchemas } from "./instanceSettings";
+import {
+  DEFAULT_API_DOCS,
+  DEFAULT_AUTO_MIGRATE,
+  DEFAULT_POOL_SIZE,
+  DEFAULT_PORT,
+  instanceSchemas
+} from "./instanceSettings";
 import { connectionProblems, type InvalidValue, mergeConnections } from "./mergeConnections";
 import { type SettingName, settingNames } from "./settingNames";
 
@@ -32,8 +38,12 @@ export type DatabaseConfig = { connection: PoolConnection; password: SecretLocat
 export type Config = {
   // Whether the API document and what shows it are served.
   apiDocs: boolean;
+  // Whether a start migrates the database, or only checks it.
+  autoMigrate: boolean;
   database: DatabaseConfig;
   maintenance: DatabaseConfig;
+  // The settings that gave the maintenance connection, for a problem with it.
+  maintenanceSettings: readonly SettingName[];
   poolSize: number;
   port: number;
 };
@@ -135,8 +145,10 @@ export const readConfig = (
   return ok({
     config: {
       apiDocs: restOf({ name: settingNames.apiDocs }) ?? DEFAULT_API_DOCS,
+      autoMigrate: restOf({ name: settingNames.autoMigrate }) ?? DEFAULT_AUTO_MIGRATE,
       database: database.config,
       maintenance: maintenance.config,
+      maintenanceSettings: unique(maintenance.origins.map(({ setting }) => setting)),
       poolSize: restOf({ name: settingNames.databasePoolSize }) ?? DEFAULT_POOL_SIZE,
       port: restOf({ name: settingNames.port }) ?? DEFAULT_PORT
     },

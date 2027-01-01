@@ -1,9 +1,17 @@
-import { type BootComposition, createFirstOwner, hasOwner, isTaken, prepareDatabase } from "@thresholdkit/boot";
+import {
+  type BootComposition,
+  createFirstOwner,
+  describeBootWarning,
+  hasOwner,
+  isTaken,
+  prepareDatabase,
+  probe,
+  runBootChecks
+} from "@thresholdkit/boot";
 import { bootstrapOutcomes } from "@thresholdkit/gateway";
 import { type MaintenanceDb, reconcileModes } from "@thresholdkit/postgres";
 import { type FailureOutput, nook, ok, type SuccessOutput } from "@thresholdkit/utilities";
 
-import { probe } from "./connection";
 import { loginExists } from "./roleCatalog";
 import { setupRefusals, type SetupProblem } from "./setupProblems";
 
@@ -53,6 +61,16 @@ export const setupInstance = async ({
         tracks: prepared.tracks
       }
     });
+  }
+
+  const checked = await runBootChecks({ modules: composition.modules, now: new Date() });
+
+  for (const warning of checked.warnings) {
+    report(describeBootWarning(warning));
+  }
+
+  if (!checked.ok) {
+    return nook({ problem: { code: setupRefusals.bootRefused, module: checked.module, refusal: checked.code } });
   }
 
   if (serverLogin === undefined) {

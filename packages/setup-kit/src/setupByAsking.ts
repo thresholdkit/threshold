@@ -1,4 +1,4 @@
-import { isTaken, writeSecretFile } from "@thresholdkit/boot";
+import { isTaken, probe, writeSecretFile } from "@thresholdkit/boot";
 import { nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { SetupComposition } from "./setupInstance";
@@ -6,7 +6,6 @@ import type { SetupPrompts } from "./setupPrompts";
 
 import { isLocalHost, isSocketPath } from "./address";
 import { ADMINISTRATION_DATABASE, askPlan, connectAs } from "./askPlan";
-import { probe } from "./connection";
 import { createMissing, type MissingParts } from "./createMissing";
 import { describeProblem } from "./describeProblem";
 import { toServerSettings } from "./serverSettings";

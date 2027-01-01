@@ -19,7 +19,7 @@ const FRACTIONAL = 1.5;
 
 describe("lockRegistry", () => {
   it("open lock classes are fixed", () => {
-    expect(lockClasses).toStrictEqual({ catalog: 2, instanceGate: 1, jobs: 3 });
+    expect(lockClasses).toStrictEqual({ catalog: 2, instanceGate: 1, jobs: 3, serverRights: 4 });
   });
 
   it("the policy range is fixed", () => {

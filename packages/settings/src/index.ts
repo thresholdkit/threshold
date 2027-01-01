@@ -1,3 +1,4 @@
+export * from "./compareDatabases";
 export * from "./readConfig";
 export * from "./secretLocation";
 export * from "./settingNames";

@@ -1,6 +1,7 @@
 import { bootRefusals } from "@thresholdkit/boot";
 
 export const setupRefusals = {
+  bootRefused: "boot_refused",
   databaseUnreachable: "database_unreachable",
   keyFileInTheWay: "key_file_in_the_way",
   keyNotWritten: bootRefusals.keyNotWritten,
@@ -15,6 +16,7 @@ export const setupRefusals = {
 } as const;
 
 export type SetupProblem =
+  | { code: typeof setupRefusals.bootRefused; module: string; refusal: string }
   | { code: typeof setupRefusals.databaseUnreachable; cause: unknown }
   | { code: typeof setupRefusals.keyFileInTheWay; keyFile: string }
   | { code: typeof setupRefusals.keyNotWritten; cause: unknown; keyFile: string }

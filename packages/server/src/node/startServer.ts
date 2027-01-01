@@ -4,6 +4,7 @@ import type { ServedComposition } from "./servedComposition";
 
 import { createApp } from "../http/createApp";
 import { createThreshold } from "../instance/createThreshold";
+import { prepareInstance } from "./prepareInstance";
 import { serveApp } from "./serveApp";
 import { stopOnSignals } from "./stopOnSignals";
 
@@ -11,8 +12,8 @@ type Output = Pick<Console, "error" | "log">;
 
 const exitCodes = { failed: 1 } as const;
 
-// Reads the password, serves the instance over HTTP and stops on the signals that ask it to end. Gives nothing when it
-// cannot start, and then it has printed why and set the exit code of the process.
+// Reads the passwords, prepares the database, serves the instance over HTTP and stops on the signals that ask it to end.
+// Gives nothing when it cannot start, and then it has printed why and set the exit code of the process.
 export const startServer = async <TenantRef, Kind extends string>({
   composition,
   env,
@@ -26,15 +27,36 @@ export const startServer = async <TenantRef, Kind extends string>({
   signals?: Parameters<typeof stopOnSignals>[0]["signals"];
 }) => {
   const read = await createSecrets({
-    locations: { [settingNames.databasePassword]: env.database.password },
+    locations: {
+      [settingNames.databaseMaintenancePassword]: env.maintenance.password,
+      [settingNames.databasePassword]: env.database.password
+    },
     onReadError: ({ error, setting }) => output.error(`${setting}: ${error.message}`)
   });
 
   if (!read.ok) {
     printProblems({
       output,
-      problems: read.missing.map(({ error, setting }) => ({ message: error.message, setting }))
+      // With one login both passwords are in one place, which is named once.
+      problems: read.missing.flatMap(({ error, setting }, index) =>
+        read.missing.findIndex((other) => other.setting === setting) === index
+          ? [{ message: error.message, setting }]
+          : []
+      )
     });
+    process.exitCode = exitCodes.failed;
+    return;
+  }
+
+  const prepared = await prepareInstance({
+    composition,
+    config: env,
+    password: () => read.secrets.get(settingNames.databaseMaintenancePassword),
+    report: (line) => output.log(line)
+  });
+
+  if (!prepared.ok) {
+    printProblems({ output, problems: [prepared.problem] });
     process.exitCode = exitCodes.failed;
     return;
   }

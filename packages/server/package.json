@@ -36,6 +36,7 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
+    "@thresholdkit/boot": "workspace:*",
     "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",

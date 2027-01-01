@@ -70,6 +70,22 @@ describe("serverEnv", () => {
         [settingNames.databaseUrl]: URL_WITHOUT_PASSWORD
       },
       what: "two hosts"
+    },
+    {
+      named: settingNames.autoMigrate,
+      variables: {
+        [settingNames.autoMigrate]: SECRET,
+        [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost/db`
+      },
+      what: "a wrong AUTO_MIGRATE"
+    },
+    {
+      named: settingNames.databaseMaintenanceUrl,
+      variables: {
+        [settingNames.databaseMaintenanceUser]: "owner",
+        [settingNames.databaseUrl]: `postgres://app:${SECRET}@localhost/db`
+      },
+      what: "a maintenance login without a password"
     }
   ])("ends the process and names the variable for $what", ({ named, variables }) => {
     expect(() => check(variables)).toThrow("exit 1");
@@ -114,5 +130,48 @@ describe("serverEnv", () => {
     });
 
     expect(env.apiDocs).toBe(expected);
+  });
+
+  it("migrates at start with the server's own connection unless told otherwise", () => {
+    const env = check({ [settingNames.databasePassword]: SECRET, [settingNames.databaseUrl]: URL_WITHOUT_PASSWORD });
+
+    expect(env.autoMigrate).toBe(true);
+    expect(env.maintenance).toStrictEqual(env.database);
+  });
+
+  it("does not migrate at start when AUTO_MIGRATE is false", () => {
+    const env = check({
+      [settingNames.autoMigrate]: "false",
+      [settingNames.databasePassword]: SECRET,
+      [settingNames.databaseUrl]: URL_WITHOUT_PASSWORD
+    });
+
+    expect(env.autoMigrate).toBe(false);
+  });
+
+  it.each<{ variables: Record<string, string>; what: string }>([
+    {
+      variables: {
+        [settingNames.databaseMaintenancePassword]: SECRET,
+        [settingNames.databaseMaintenanceUrl]: "postgres://owner@localhost/db"
+      },
+      what: "its URL"
+    },
+    {
+      variables: {
+        [settingNames.databaseMaintenancePassword]: SECRET,
+        [settingNames.databaseMaintenanceUser]: "owner"
+      },
+      what: "its user and password"
+    }
+  ])("gives the maintenance connection of $what", ({ variables }) => {
+    const env = check({
+      ...variables,
+      [settingNames.databasePassword]: SECRET,
+      [settingNames.databaseUrl]: URL_WITHOUT_PASSWORD
+    });
+
+    expect(env.maintenance.connection).toMatchObject({ database: "db", host: "localhost", user: "owner" });
+    expect(env.database.connection.user).toBe("app");
   });
 });

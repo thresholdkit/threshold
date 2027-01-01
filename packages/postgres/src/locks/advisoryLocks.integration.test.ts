@@ -6,7 +6,7 @@ import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { describe, expect } from "vite-plus/test";
 
 import { advisoryLockModes, tryTransactionLock } from "./advisoryLocks";
-import { catalogLockKey, instanceGateLockKey } from "./constantLockKeys";
+import { catalogLockKey, instanceGateLockKey, serverRightsLockKey } from "./constantLockKeys";
 import { instanceGate } from "./instanceGate";
 
 // Each call of `begin` opens a transaction on a connection of its own; the ones still open are rolled back at the end.
@@ -34,7 +34,8 @@ describe("advisory locks against Postgres", () => {
   // The numbers are what released versions lock, so they are written out.
   itWithTransactions.for([
     { classId: 1, key: instanceGateLockKey, name: "instance gate" },
-    { classId: 2, key: catalogLockKey, name: "catalog lock" }
+    { classId: 2, key: catalogLockKey, name: "catalog lock" },
+    { classId: 4, key: serverRightsLockKey, name: "server rights lock" }
   ])("respect the $name that another version holds", async ({ classId, key }, { begin }) => {
     const older = await begin();
     await older.selectNoFrom((eb) => eb.fn("pg_advisory_xact_lock", [eb.lit(classId), eb.lit(0)]).as("held")).execute();

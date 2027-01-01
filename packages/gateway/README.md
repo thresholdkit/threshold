@@ -909,7 +909,7 @@ grant select, insert, update, delete on all tables in schema gateway, engine to 
 grant select on all tables in schema threshold_migrations to threshold_server;
 ```
 
-The rights on `threshold_migrations`, the migration ledger, are for a server that runs `prepareStorage` in `check` mode with its own login. Grant rights on your own schemas too. A grant covers the tables that exist, so run these again after a migration that adds one. [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does all of this, and takes the schemas from the tracks of your composition.
+The rights on `threshold_migrations`, the migration ledger, are for a server that reads it with its own login. [`startServer`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database) does when that is the only login it is given, with `AUTO_MIGRATE` on or off. Grant rights on your own schemas too. A grant covers the tables that exist, so run these again after a migration that adds one. [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does all of this, and takes the schemas from the tracks of your composition.
 
 The package exports no way to name rows, so your server reads the gateway tables through its functions and not through queries of its own.
 

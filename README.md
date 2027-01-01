@@ -25,7 +25,7 @@ What does not work yet:
 
 - **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
 - **No entitlement checks.** You cannot ask what a customer may use.
-- **No Docker image.** You run it from this repository with Vite+, and the server does not migrate its database or create the first owner by itself: `npx @thresholdkit/setup` does.
+- **No Docker image.** You run it from this repository with Vite+, and the server does not create the first owner by itself: `npx @thresholdkit/setup` does. It migrates its database when it starts.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.
 
@@ -48,7 +48,7 @@ An app declares its shape with `gateway`, prepares its database with `setup-kit`
 
 1. [`setup`](packages/setup#readme) is the setup command of the Community Edition.
 2. [`setup-kit`](packages/setup-kit#readme) prepares a PostgreSQL database for an app's composition.
-3. [`boot`](packages/boot#readme) holds the steps that prepare an instance, used by the setup.
+3. [`boot`](packages/boot#readme) holds the steps that prepare an instance, used by the setup and the server.
 4. [`community`](packages/community#readme) declares the composition of the Community Edition.
 5. [`docs`](packages/docs#readme) describes the API of a composition.
 6. [`server`](packages/server#readme) wires one instance, and serves its routes.

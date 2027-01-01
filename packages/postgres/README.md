@@ -76,6 +76,7 @@ await db.destroy();
 | `defineComponentDescriptor(descriptor)`                     | Declares a migration track: its name, schema, tenancy and migration provider                                    |
 | `ComponentDescriptor`, `componentTenancies`                 | The type of a migration track, and the tenancies it can have                                                    |
 | `catalogLockKey`, `createLockKey`, `lockClasses`            | Advisory lock keys and lock classes                                                                             |
+| `waitTransactionLock`, `serverRightsLockKey`                | Waits for an advisory lock until the transaction ends; the lock of the grants to a server's login               |
 | `defineNamedRows({ inTransaction, names, schema, tables })` | Declares [named rows](#named-rows): row level security for the rows that a query names                          |
 | `protectNamedRows({ db, policies, schema, table })`         | Gives a table its named-row policies, in the migration that creates it                                          |
 | `namedModes`                                                | What a call does with older names in its transaction: `add` or `replace`                                        |

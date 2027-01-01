@@ -5,7 +5,7 @@ import type { ConfigProblem, Environment } from "./readConfig";
 
 import { type SecretLocation, defineSecretLocation } from "./defineSecretLocation";
 import { readSecrets } from "./readSecrets";
-import { environmentStorage, fileStorage } from "./secretStorages";
+import { fileStorage, valueStorage } from "./secretStorages";
 import { settingNames } from "./settingNames";
 import { withSource } from "./withSource";
 
@@ -15,7 +15,7 @@ const hashSchema = z.string().regex(/^[\da-f]{64}$/iu, { error: "must be the SHA
 export const seedKeySchema = z
   .object({
     [settingNames.seedKeyHash]: hashSchema.transform((value): SecretLocation =>
-      defineSecretLocation({ place: value, setting: settingNames.seedKeyHash, storage: environmentStorage })
+      defineSecretLocation({ place: value, setting: settingNames.seedKeyHash, storage: valueStorage })
     ),
     [settingNames.seedKeyHashFile]: z
       .string()

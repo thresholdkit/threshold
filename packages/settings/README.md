@@ -94,10 +94,10 @@ Other clients may not check the certificate with `require`; this server always d
 
 ## Secrets
 
-`readSecrets` takes the place of each secret from the configuration and gives its value when asked. Each location names its storage and the place in it: `environmentStorage` holds the value itself, and `fileStorage` holds the path of a file. The settings choose the storage, so `DATABASE_PASSWORD` is read from the environment and `DATABASE_PASSWORD_FILE` from a file.
+`readSecrets` takes the place of each secret from the configuration and gives its value when asked. Each location names its storage and can read the secret there, but does not show it: `valueStorage` gets the secret itself, and `fileStorage` the path of a file. The settings choose the storage: `DATABASE_PASSWORD` holds the secret, and `DATABASE_PASSWORD_FILE` names a file that holds it.
 
 - It reads every secret once at the start. A place that gives no value stops this first read, and the result names each key and setting.
-- A static storage, the environment, is never read again.
+- A value that a setting holds is static and is never read again.
 - A file is read on each `get`, so a changed file is in use with the next one. Nothing polls or watches it. One final newline is not part of the secret.
 - When a later read fails or finds the file empty, the last value stays in use and `onReadError` is told.
 

@@ -6,7 +6,7 @@ import { assert, describe, expect, it as base, vi } from "vite-plus/test";
 import { type SecretLocation, defineSecretLocation } from "./defineSecretLocation";
 import { defineSecretStorage } from "./defineSecretStorage";
 import { type SecretFailure, readSecrets } from "./readSecrets";
-import { environmentStorage, fileStorage } from "./secretStorages";
+import { fileStorage, valueStorage } from "./secretStorages";
 import { settingNames } from "./settingNames";
 
 const key = settingNames.databasePassword;
@@ -130,10 +130,8 @@ describe("readSecrets", () => {
     expect(await secrets.get(key)).toBe("third");
   });
 
-  it("gives a value from the environment without reading a file", async ({ open, path }) => {
-    const { secrets } = await open(
-      defineSecretLocation({ place: "from-env", setting: key, storage: environmentStorage })
-    );
+  it("gives a value held by its setting without reading a file", async ({ open, path }) => {
+    const { secrets } = await open(defineSecretLocation({ place: "from-env", setting: key, storage: valueStorage }));
 
     await unlink(path);
 

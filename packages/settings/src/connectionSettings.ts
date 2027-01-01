@@ -4,14 +4,14 @@ import { z } from "zod";
 
 import { databaseUrlSchema, hostSchema, sslModeSchema } from "./databaseUrl";
 import { type SecretLocation, defineSecretLocation } from "./defineSecretLocation";
-import { environmentStorage, fileStorage } from "./secretStorages";
+import { fileStorage, valueStorage } from "./secretStorages";
 import { type SettingName, settingNames } from "./settingNames";
 import { portSchema } from "./wholeNumber";
 
 export type ConnectionParts = PoolConnection & { password: SecretLocation };
 
 const secretIn = ({ setting, value }: { setting: SettingName; value: string }): SecretLocation =>
-  defineSecretLocation({ place: value, setting, storage: environmentStorage });
+  defineSecretLocation({ place: value, setting, storage: valueStorage });
 
 const urlIn = (setting: SettingName) =>
   databaseUrlSchema.transform(({ password, ...address }): Partial<ConnectionParts> => ({

@@ -5,10 +5,10 @@ import { defineSecretStorage } from "./defineSecretStorage";
 // An editor or a mounted secret ends the file with a newline, which is not part of the secret.
 const FINAL_NEWLINE = /\r?\n$/;
 
-// The environment cannot change while the process runs, so its value is never read again.
-export const environmentStorage = defineSecretStorage({
+// The setting holds the secret itself. A value that was read cannot change, so it is never read again.
+export const valueStorage = defineSecretStorage({
   isStatic: true,
-  name: "environment",
+  name: "value",
   read: async (value: string) => ({ value })
 });
 

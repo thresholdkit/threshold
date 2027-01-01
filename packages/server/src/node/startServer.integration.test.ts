@@ -317,6 +317,155 @@ describe("the boot checks of the modules", () => {
   });
 });
 
+const mayReadOwners = async ({ db, role }: { db: TestDatabase["db"]; role: string }) => {
+  const table = `${GATEWAY_SCHEMA}.instance_owner`;
+  const { rows } = await sql<{ allowed: boolean }>`select
+    has_table_privilege(${role}, ${table}, 'select') as allowed`.execute(db);
+
+  return rows[0]?.allowed;
+};
+
+describe("the rights of the server's login", () => {
+  itWithStart(
+    "are given by a start that finds the database up to date",
+    async ({ database, serverLogin, start }) => {
+      await start({ variables: variablesOf({ server: database.connection }) });
+
+      const { output } = await start({
+        variables: variablesOf({ maintenance: database.connection, server: serverLogin })
+      });
+
+      expect(output()).toContain("The database is up to date.");
+      expect(await mayReadOwners({ db: database.db, role: serverLogin.user })).toBe(true);
+    },
+    TWO_STOPS_MS
+  );
+
+  itWithStart(
+    "are not given by a start with AUTO_MIGRATE off",
+    async ({ database, serverLogin, start }) => {
+      await start({ variables: variablesOf({ server: database.connection }) });
+
+      const { output, server } = await start({
+        variables: {
+          ...variablesOf({ maintenance: database.connection, server: serverLogin }),
+          [settingNames.autoMigrate]: "false"
+        }
+      });
+
+      expect(server, output()).toBeDefined();
+      expect(await mayReadOwners({ db: database.db, role: serverLogin.user })).toBe(false);
+    },
+    TWO_STOPS_MS
+  );
+
+  itWithStart("are waited for while another start is giving them", async ({ database, serverLogin, start }) => {
+    // Stands for the other start, which holds the lock while it gives the rights.
+    const holder = await database.db.startTransaction().execute();
+    await waitTransactionLock({ key: serverRightsLockKey, tx: holder });
+    const starting = start({ variables: variablesOf({ maintenance: database.connection, server: serverLogin }) });
+
+    try {
+      await vi.waitFor(
+        async () => {
+          const { rows } = await sql`select 1 from pg_locks
+            join pg_database on pg_database.oid = pg_locks.database
+            where datname = current_database() and locktype = 'advisory' and not granted`.execute(database.db);
+
+          expect(rows).toHaveLength(1);
+        },
+        { timeout: 10_000 }
+      );
+    } finally {
+      await holder.rollback().execute();
+      // Also when the wait above failed, so that the server is there to be stopped.
+      await starting;
+    }
+
+    const { output, server } = await starting;
+
+    expect(server, output()).toBeDefined();
+    expect(await mayReadOwners({ db: database.db, role: serverLogin.user })).toBe(true);
+  });
+});
+
+describe("a database that is newer than the server", () => {
+  itWithStart(
+    "does not stop the start",
+    async ({ database, start }) => {
+      const variables = variablesOf({ server: database.connection });
+      await start({ app: upgraded, variables });
+
+      const { output, server } = await start({ variables });
+
+      expect(server, output()).toBeDefined();
+      expect(output()).toContain("The database is newer than this version");
+    },
+    TWO_STOPS_MS
+  );
+});
+
+describe("a maintenance connection that cannot be used", () => {
+  itWithStart("is named by its own settings, also with the login of the server", async ({ database, start }) => {
+    const maintenance = { ...database.connection, port: 1 };
+
+    const { output, server } = await start({
+      variables: variablesOf({ maintenance, server: database.connection })
+    });
+
+    expect(server).toBeUndefined();
+    expect(output()).toContain(
+      `${settingNames.databaseMaintenanceUrl}, ${settingNames.databaseMaintenancePassword}: cannot connect: nothing answers`
+    );
+  });
+
+  itWithStart(
+    "is refused for a password file that is not there, before anything changes",
+    async ({ database, start }) => {
+      const { [settingNames.databaseMaintenancePassword]: _, ...variables } = variablesOf({
+        maintenance: database.connection,
+        server: database.connection
+      });
+
+      const { output, server } = await start({
+        variables: { ...variables, [settingNames.databaseMaintenancePasswordFile]: "/no/such/file" }
+      });
+
+      expect(server).toBeUndefined();
+      expect(output().split("\n")).toStrictEqual([
+        expect.stringMatching(new RegExp(`^${settingNames.databaseMaintenancePasswordFile}: `, "u"))
+      ]);
+      expect(await isMigrated(database.db)).toBe(false);
+    }
+  );
+});
+
+describe("a refusal after a warning", () => {
+  itWithStart("still prints the warning of the module before it", async ({ database, start }) => {
+    const app = defineComposition({
+      modules: [
+        defineModule({
+          bootCheck: async () => ok({ warnings: ["the battery is low"] }),
+          name: "battery",
+          scopeKinds: [INSTANCE_KIND]
+        }),
+        defineModule({
+          bootCheck: async () => nook({ code: "smoke_detected" }),
+          name: "alarm",
+          scopeKinds: [INSTANCE_KIND]
+        })
+      ],
+      structure: instanceOnly,
+      tenancy
+    });
+
+    const { output } = await start({ app, variables: variablesOf({ server: database.connection }) });
+
+    expect(output()).toContain("Warning: battery: the battery is low");
+    expect(output()).toContain("alarm: the boot check refused the start: smoke_detected");
+  });
+});
+
 describe("a server with only a login that does not own the tables", () => {
   itWithStart(
     "starts on a current database",
@@ -408,7 +557,9 @@ describe("a database that does not answer", () => {
 
     expect(started.server).toBeUndefined();
     expect(process.exitCode).toBe(1);
-    expect(started.output()).toContain(`${settingNames.databaseUrl}: cannot connect: nothing answers`);
+    expect(started.output()).toContain(
+      `${settingNames.databaseUrl}, ${settingNames.databasePassword}: cannot connect: nothing answers`
+    );
     expect(started.output()).not.toContain(SECRET);
   });
 });

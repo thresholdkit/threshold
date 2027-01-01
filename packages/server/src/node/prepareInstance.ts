@@ -58,12 +58,12 @@ const describeRefusal = ({
 // is served. `report` takes one line for each thing done and for each warning. Its connections are closed when it ends.
 export const prepareInstance = async <TenantRef, Kind extends string>({
   composition,
-  config: { autoMigrate, database, maintenance },
+  config: { autoMigrate, database, maintenance, maintenanceSettings },
   password,
   report
 }: {
   composition: ServedComposition<TenantRef, Kind>;
-  config: Pick<ServerConfig, "autoMigrate" | "database" | "maintenance">;
+  config: Pick<ServerConfig, "autoMigrate" | "database" | "maintenance" | "maintenanceSettings">;
   // Of the maintenance login.
   password: PoolPassword;
   report: (line: string) => void;
@@ -83,7 +83,7 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
   }
 
   const isOwnLogin = maintenance.connection.user !== database.connection.user;
-  const setting = isOwnLogin ? settingNames.databaseMaintenanceUrl : settingNames.databaseUrl;
+  const setting = maintenanceSettings.join(", ");
   const db = createDb({ connection: maintenance.connection, password });
 
   try {
@@ -107,14 +107,14 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
 
     const checked = await runBootChecks({ modules: composition.modules, now: new Date() });
 
+    for (const warning of checked.warnings) {
+      report(describeBootWarning(warning));
+    }
+
     if (!checked.ok) {
       return nook({
         problem: { message: `the boot check refused the start: ${checked.code}`, setting: checked.module }
       });
-    }
-
-    for (const warning of checked.warnings) {
-      report(describeBootWarning(warning));
     }
 
     return ok();

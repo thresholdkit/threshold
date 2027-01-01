@@ -82,7 +82,7 @@ bash and zsh pass `{env:NAME}` on as it is. In PowerShell, quote the argument: `
 
 ## From your own code
 
-`setupInstance` is the part that asks nothing and creates no login, for a script or a test that has a database already. It migrates, gives the server's login its rights, runs the `bootCheck` of each module and creates the first owner. A check that refuses stops it before there is an owner, and a warning goes to `report`:
+`setupInstance` is the part that asks nothing and creates no login, for a script or a test that has a database already. It migrates, gives the server's login its rights, runs the `bootCheck` of each module and creates the first owner. A warning goes to `report`. A check that refuses stops it before there is an owner, after the warnings of the modules before it:
 
 ```ts
 const result = await setupInstance({ composition, db, keyFile, report, serverLogin });

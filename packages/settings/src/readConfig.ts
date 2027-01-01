@@ -1,7 +1,7 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
 import type { z } from "zod";
 
-import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { SecretLocation } from "./secretLocation";
 
@@ -42,6 +42,8 @@ export type Config = {
   autoMigrate: boolean;
   database: DatabaseConfig;
   maintenance: DatabaseConfig;
+  // The settings that gave the maintenance connection, for a problem with it.
+  maintenanceSettings: readonly SettingName[];
   poolSize: number;
   port: number;
 };
@@ -146,6 +148,7 @@ export const readConfig = (
       autoMigrate: restOf({ name: settingNames.autoMigrate }) ?? DEFAULT_AUTO_MIGRATE,
       database: database.config,
       maintenance: maintenance.config,
+      maintenanceSettings: unique(maintenance.origins.map(({ setting }) => setting)),
       poolSize: restOf({ name: settingNames.databasePoolSize }) ?? DEFAULT_POOL_SIZE,
       port: restOf({ name: settingNames.port }) ?? DEFAULT_PORT
     },

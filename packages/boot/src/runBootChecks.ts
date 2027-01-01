@@ -6,7 +6,8 @@ type BootWarning = { module: string; warning: string };
 
 export const describeBootWarning = ({ module, warning }: BootWarning) => `Warning: ${module}: ${warning}`;
 
-// The boot check of every module, one after the other in module order. The first refusal ends it.
+// The boot check of every module, one after the other in module order. The first refusal ends it, with the warnings
+// of the modules before it.
 export const runBootChecks = async ({ modules, now }: { modules: BootComposition["modules"]; now: Date }) => {
   const warnings: BootWarning[] = [];
 
@@ -18,7 +19,7 @@ export const runBootChecks = async ({ modules, now }: { modules: BootComposition
     }
 
     if (!checked.ok) {
-      return nook({ code: checked.code, module: name });
+      return nook({ code: checked.code, module: name, warnings });
     }
 
     warnings.push(...checked.warnings.map((warning) => ({ module: name, warning })));

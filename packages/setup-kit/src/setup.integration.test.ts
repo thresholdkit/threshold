@@ -1076,4 +1076,28 @@ describe("the boot checks of the modules", () => {
       expect(await exists(target.keyFile)).toBe(false);
     }
   );
+
+  itWithNewInstance("print the warning of the module before the one that refuses", async ({ database, target }) => {
+    const app = defineComposition({
+      modules: [
+        defineModule({
+          bootCheck: async () => ok({ warnings: ["the battery is low"] }),
+          name: "battery",
+          scopeKinds: [INSTANCE_KIND]
+        }),
+        defineModule({
+          bootCheck: async () => nook({ code: "smoke_detected" }),
+          name: "alarm",
+          scopeKinds: [INSTANCE_KIND]
+        })
+      ],
+      structure: instanceOnly,
+      tenancy: defineTenancy({ schema: z.null() })
+    });
+
+    const { output } = await run({ app, env: { [settingNames.databaseUrl]: urlOf(database.connection) }, target });
+
+    expect(output).toContain("Warning: battery: the battery is low");
+    expect(output).toContain("alarm: the boot check refused the setup: smoke_detected");
+  });
 });

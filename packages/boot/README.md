@@ -31,7 +31,7 @@ if (prepared.ok) {
 
 The grant waits for any other grant on the same database, so servers can start at once. It gives up after 30 seconds of waiting for a lock, or after `lockTimeoutMs`, and throws the `55P03` of PostgreSQL.
 
-`runBootChecks({ modules, now })` runs each module's `bootCheck`, in module order. It returns `{ ok: true, warnings }`, each warning with its module, which `describeBootWarning` makes a line of, or `{ ok: false, code, module }` at the first refusal.
+`runBootChecks({ modules, now })` runs each module's `bootCheck`, in module order. It returns `{ ok: true, warnings }`, each warning with its module, which `describeBootWarning` makes a line of, or `{ ok: false, code, module, warnings }` at the first refusal, with the warnings of the modules before it.
 
 `createFirstOwner` returns `{ ok: true, outcome }`, where `outcome` is `minted` when it created the owner and `null` when the answer failed. It returns `{ ok: false, cause, code: "key_not_written" }` when the key file cannot be written. It reports nothing.
 

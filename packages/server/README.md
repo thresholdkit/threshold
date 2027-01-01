@@ -205,7 +205,7 @@ Before it listens, `startServer` works on the database with the maintenance conn
 
 1. It migrates the tracks of the composition. With `AUTO_MIGRATE=false` it only checks them, and refuses a database with migrations to run.
 2. When the server has a login of its own, a start that migrates gives that login its rights, on a database that was already up to date too.
-3. It runs the `bootCheck` of each module, in module order. A warning is printed with the module's name, and a refusal ends the start with its code.
+3. It runs the `bootCheck` of each module, in module order. A warning is printed with the module's name, and a refusal ends the start with its code, after the warnings of the modules before it.
 
 Each step prints a line. A database that is newer than the server does not stop the start. Servers that start at once on one database wait for each other. The grant of rights gives up after 30 seconds of waiting for a lock, and the start is then refused. A refusal is printed with the setting or the module that it is about, never with a password or a message of the driver, the exit code of the process is `1` and nothing listens.
 

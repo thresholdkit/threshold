@@ -65,12 +65,12 @@ export const setupInstance = async ({
 
   const checked = await runBootChecks({ modules: composition.modules, now: new Date() });
 
-  if (!checked.ok) {
-    return nook({ problem: { code: setupRefusals.bootRefused, module: checked.module, refusal: checked.code } });
-  }
-
   for (const warning of checked.warnings) {
     report(describeBootWarning(warning));
+  }
+
+  if (!checked.ok) {
+    return nook({ problem: { code: setupRefusals.bootRefused, module: checked.module, refusal: checked.code } });
   }
 
   if (serverLogin === undefined) {

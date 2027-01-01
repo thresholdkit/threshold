@@ -1,3 +1,4 @@
+import { unique } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { Config } from "./readConfig";
@@ -15,7 +16,10 @@ import { printProblems } from "./printProblems";
 import { settingNames } from "./settingNames";
 
 // What a server is started with, of the variables of its environment.
-export type ServerConfig = Pick<Config, "apiDocs" | "autoMigrate" | "database" | "maintenance" | "poolSize" | "port">;
+export type ServerConfig = Pick<
+  Config,
+  "apiDocs" | "autoMigrate" | "database" | "maintenance" | "maintenanceSettings" | "poolSize" | "port"
+>;
 
 const server = {
   ...serverSchema.shape,
@@ -57,6 +61,7 @@ const toServerConfig = (
     autoMigrate,
     database: merged.database.config,
     maintenance: merged.maintenance.config,
+    maintenanceSettings: unique(merged.maintenance.origins.map(({ setting }) => setting)),
     poolSize,
     port
   };

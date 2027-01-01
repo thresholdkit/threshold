@@ -162,7 +162,14 @@ type Untaken<Path extends string, Taken extends string, GroupParam extends strin
 type UntakenReason<Unused extends string> = `add \`input\` or a \`target\`: nothing takes the path param ${Unused}`;
 
 // Why options that are there need `input`. Exported for the type test only, which is the one way to check the text.
-export type InputReason<Method extends RouteMethod, Query, Shared, Unused extends string> = [Unused] extends [never]
+// A target helps only where what the action gets fits, and the param is all that is missing.
+export type InputReason<
+  Method extends RouteMethod,
+  Query,
+  Shared,
+  Unused extends string,
+  Fits extends boolean
+> = Fits extends false
   ? Method extends NoBody
     ? "add `input`: what the action gets without it does not fit"
     : [HasSharedQuery<Shared>, [Query] extends [never] ? false : true] extends [false, false]
@@ -200,7 +207,13 @@ type RouteOptions<
   ]
     ? Partial<InputOption<string, Mapping<Action, Body, Query, ParamsOf<Path>, Shared>>>
     : InputOption<
-        InputReason<Method, Query, Shared, Untaken<Path, TargetParam, GroupParam>>,
+        InputReason<
+          Method,
+          Query,
+          Shared,
+          Untaken<Path, TargetParam, GroupParam>,
+          FitsWithoutInput<Method, Action, Body, Query, Shared>
+        >,
         Mapping<Action, Body, Query, ParamsOf<Path>, Shared>
       >);
 
@@ -213,13 +226,32 @@ type SharedCanStay<Action extends RoutedAction, Shared> = [
     : false
   : false;
 
-// Why a route cannot do without options.
-type OptionsReason<Method extends RouteMethod, Action extends RoutedAction, Shared> = Method extends NoBody
+// A query is an object, so it cannot make the input of an action that takes none.
+type TakesObject<Input> = unknown extends Input
+  ? true
+  : [Exclude<Extract<Input, object>, readonly unknown[]>] extends [never]
+    ? false
+    : true;
+
+// Whether a query alone can settle it: the action takes an object, and no path param is left for `input` to take.
+type QueryCanHelp<Action extends RoutedAction, Unused extends string> = [Unused] extends [never]
+  ? TakesObject<z.input<Action["input"]>>
+  : false;
+
+// Why a route cannot do without options, where a target alone does not help.
+type OptionsReason<
+  Method extends RouteMethod,
+  Action extends RoutedAction,
+  Shared,
+  Unused extends string
+> = Method extends NoBody
   ? HasSharedQuery<Shared> extends true
-    ? SharedCanStay<Action, Shared> extends true
+    ? [SharedCanStay<Action, Shared>, QueryCanHelp<Action, Unused>] extends [true, true]
       ? "add options with `query` or `input`: the query of the group lacks a param of the action's input"
       : "add options with `input`: the query of the group does not fit the action's input"
-    : "add options with `query` or `input`: the route passes on nothing that fits the action's input"
+    : QueryCanHelp<Action, Unused> extends true
+      ? "add options with `query` or `input`: the route passes on nothing that fits the action's input"
+      : "add options with `input`: the route passes on nothing that fits the action's input"
   : "add options with `input`: a group with a query is around this route";
 
 // Without options nothing is declared, so a route may leave them out only when what it passes on already fits, and the
@@ -234,9 +266,9 @@ type FitsWithoutOptions<Method extends RouteMethod, Action extends RoutedAction,
 type OptionsRefusal<Method extends RouteMethod, Action extends RoutedAction, Shared, Unused extends string> =
   FitsWithoutOptions<Method, Action, Shared, Unused> extends true
     ? unknown
-    : [Unused] extends [never]
-      ? Refused<OptionsReason<Method, Action, Shared>>
-      : Refused<`add options with \`input\` or a \`target\`: nothing takes the path param ${Unused}`>;
+    : FitsWithoutInput<Method, Action, never, never, Shared> extends true
+      ? Refused<`add options with \`input\` or a \`target\`: nothing takes the path param ${Unused}`>
+      : Refused<OptionsReason<Method, Action, Shared, Unused>>;
 
 // A route that is refused takes its options as required, also where they could be left out. A call with two arguments
 // then reports the first signature alone, not a failure of both.

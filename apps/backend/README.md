@@ -156,9 +156,10 @@ Invoke-RestMethod -Headers @{ Authorization = "Bearer $(Get-Content owner.key)" 
 
 **Keep the key.** Move it to a safe place, such as a password manager, and then delete the file. Do not lose it: the setup's [`recover`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md#recover-the-owner) needs a connection to PostgreSQL, and this file publishes none.
 
-**Upgrade.** Set the new `THRESHOLD_VERSION` if you use one, then pull and start again. The server migrates the database as it starts.
+**Upgrade.** Update the repository first, because the Compose file comes from it. Set the new `THRESHOLD_VERSION` if you use one, then pull the image and start again. The server migrates the database as it starts.
 
 ```sh
+git pull
 docker compose -f apps/backend/compose.yaml pull server
 docker compose -f apps/backend/compose.yaml up -d --wait
 ```

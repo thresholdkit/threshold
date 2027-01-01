@@ -124,3 +124,24 @@ describe("values given as arguments", () => {
     expect(text).not.toContain(SECRET);
   });
 });
+
+describe("the hash of a seed key as an argument", () => {
+  it("is refused when it is typed, and not repeated", async () => {
+    const result = await readSettings({
+      defaultFile: "/no/such/file",
+      env,
+      given: { [settingNames.seedKeyHash]: SECRET },
+      names: [settingNames.seedKeyHash]
+    });
+
+    expect(result).toStrictEqual({
+      ok: false,
+      problems: [
+        {
+          message: "must not hold the hash of a key, which others could read. Use {env:NAME} or a hash file",
+          setting: "--seed-key-hash"
+        }
+      ]
+    });
+  });
+});

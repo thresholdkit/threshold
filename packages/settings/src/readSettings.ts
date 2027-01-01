@@ -11,18 +11,26 @@ import { type SettingName, settingNames } from "./settingNames";
 const REFERENCE = /^\{env:(?<name>[A-Za-z_]\w*)\}$/u;
 const REFERENCE_START = "{env:";
 
-const passwordSettings: readonly SettingName[] = [
-  settingNames.databasePassword,
-  settingNames.databaseMaintenancePassword
-];
+// What must not stand in an argument, and the file that can hold it instead.
+type Secret = { file: string; held: string };
+
+const password: Secret = { file: "a password file", held: "a password" };
+
+// Only `{env:NAME}` can give one of these as an argument.
+const secretSettings: Partial<Record<SettingName, Secret>> = {
+  [settingNames.databasePassword]: password,
+  [settingNames.databaseMaintenancePassword]: password,
+  [settingNames.seedKeyHash]: { file: "a hash file", held: "the hash of a key" }
+};
 
 const readValue = ({
-  isPassword,
   lookUp,
+  secret,
   value
 }: {
-  isPassword: boolean;
   lookUp: (name: string) => string | undefined;
+  // Set when the whole value of the setting is a secret.
+  secret: Secret | undefined;
   value: string;
 }): SuccessOutput<{ value: string }> | FailureOutput<{ message: string }> => {
   const name = REFERENCE.exec(value)?.groups?.name;
@@ -39,11 +47,14 @@ const readValue = ({
     });
   }
 
-  return isPassword || URL.parse(value)?.password
-    ? nook({
-        message: `must not hold a password, which others could read. Use ${REFERENCE_START}NAME} or a password file`
-      })
-    : ok({ value });
+  // A URL holds a password inside.
+  const held = secret ?? (URL.parse(value)?.password ? password : undefined);
+
+  return held === undefined
+    ? ok({ value })
+    : nook({
+        message: `must not hold ${held.held}, which others could read. Use ${REFERENCE_START}NAME} or ${held.file}`
+      });
 };
 
 type SettingsResult =
@@ -97,8 +108,8 @@ export const readSettings = async ({
 
     if (value !== undefined) {
       const found = readValue({
-        isPassword: passwordSettings.includes(name),
         lookUp: (key) => beside.find(({ values }) => values[key])?.values[key],
+        secret: secretSettings[name],
         value
       });
 

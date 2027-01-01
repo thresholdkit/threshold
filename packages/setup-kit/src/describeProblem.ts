@@ -1,4 +1,4 @@
-import { describeCause } from "@thresholdkit/boot";
+import { describeCause, describeOwnerRefusal } from "@thresholdkit/boot";
 import { type ConfigProblem, settingNames } from "@thresholdkit/settings";
 import { match, P } from "ts-pattern";
 
@@ -11,10 +11,12 @@ const createLoginText = (login: string) => `create role "${login.replaceAll('"',
 // `serverSource` does the same for the server's login.
 export const describeProblem = ({
   problem,
+  seedKeyName = settingNames.seedKeyHash,
   serverSource = settingNames.databaseUrl,
   source
 }: {
   problem: SetupProblem;
+  seedKeyName?: string;
   serverSource?: string;
   source: string;
 }) =>
@@ -28,13 +30,18 @@ export const describeProblem = ({
       message: `cannot connect: ${describeCause(cause)}`,
       setting: source
     }))
-    .with({ code: setupRefusals.keyFileInTheWay, keyFile: P.select() }, (keyFile) => ({
-      message: "is in the way, and the instance has no owner yet. Move or delete it. Nothing was changed.",
+    .with({ code: setupRefusals.keyFileInTheWay }, ({ code, keyFile }) => ({
+      // The file can appear after the database was migrated, so the migration may have happened.
+      message: `${describeOwnerRefusal({ code })} No owner was created.`,
       setting: keyFile
     }))
-    .with({ code: setupRefusals.keyNotWritten }, ({ cause, keyFile }) => ({
-      message: `cannot be written: ${describeCause(cause)}. No owner was created.`,
+    .with({ code: setupRefusals.keyNotWritten }, ({ cause, code, keyFile }) => ({
+      message: describeOwnerRefusal({ cause, code }),
       setting: keyFile
+    }))
+    .with({ code: setupRefusals.loginNotOwner }, () => ({
+      message: describeOwnerRefusal({ code: setupRefusals.loginNotOwner }),
+      setting: settingNames.databaseMaintenanceUrl
     }))
     .with({ code: setupRefusals.loginRefused }, ({ cause, login }) => ({
       message: `cannot connect: ${describeCause(cause)}. Nothing was changed.`,
@@ -49,6 +56,14 @@ export const describeProblem = ({
     .with({ code: setupRefusals.rightMissing }, ({ login, right }) => ({
       message: `lacks the right to ${right}. Give an administrator that has it. Nothing was changed.`,
       setting: login
+    }))
+    .with({ code: setupRefusals.seedKeyInactive }, () => ({
+      message: `${describeOwnerRefusal({ code: setupRefusals.seedKeyInactive })} No owner was created.`,
+      setting: seedKeyName
+    }))
+    .with({ code: setupRefusals.seedKeyRequired }, () => ({
+      message: `${describeOwnerRefusal({ code: setupRefusals.seedKeyRequired })} Nothing was changed.`,
+      setting: seedKeyName
     }))
     .with({ code: setupRefusals.serverLoginMissing, login: P.select() }, (login) => ({
       message: `the login ${login} does not exist. Create it, give it a password and run the setup again:\n${createLoginText(login)}`,

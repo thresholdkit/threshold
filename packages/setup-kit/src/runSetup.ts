@@ -1,10 +1,16 @@
+import type { OwnerPolicy } from "@thresholdkit/boot";
+
 import {
   type Environment,
   type Origin,
   type SettingName,
   connectionSettings,
+  readSeedKeyHash,
+  readSeedKeyLocation,
   readSettings,
-  settingNames
+  seedKeySettings,
+  settingNames,
+  withSource
 } from "@thresholdkit/settings";
 import { nook } from "@thresholdkit/utilities";
 
@@ -30,6 +36,7 @@ export const runSetup = async ({
   given = {},
   isTerminal,
   keyFile,
+  ownerPolicy,
   prompts,
   report,
   settingsFile
@@ -42,17 +49,45 @@ export const runSetup = async ({
   given?: Readonly<Partial<Record<SettingName, string>>>;
   isTerminal: boolean;
   keyFile: string;
+  ownerPolicy: OwnerPolicy;
   prompts: SetupPrompts;
   report: (line: string) => void;
   settingsFile: string;
 }) => {
-  const read = await readSettings({ defaultFile: settingsFile, env, envFile, given, names: connectionSettings });
+  const read = await readSettings({
+    defaultFile: settingsFile,
+    env,
+    envFile,
+    given,
+    names: [...connectionSettings, ...seedKeySettings]
+  });
 
   if (!read.ok) {
     return read;
   }
 
   const { file, isFileNamed, sourceNames, sources } = read;
+  // Read on every way through the setup, and before anything is asked or changed.
+  const located = readSeedKeyLocation(sources, { sourceNames });
+
+  if (!located.ok) {
+    return located;
+  }
+
+  const seed = await readSeedKeyHash(located.location);
+
+  if (!seed.ok) {
+    return nook({ problems: [seed.problem] });
+  }
+
+  const { seedKeyHash } = seed;
+  // What says where the hash came from, and never the hash.
+  const seedOrigin: Origin | undefined = located.location && {
+    setting: located.location.setting,
+    source: located.source
+  };
+  const seedKeyName =
+    seedOrigin && withSource({ sourceName: sourceNames[seedOrigin.source], text: seedOrigin.setting });
   const hasArguments = envFile !== undefined || Object.keys(given).length > 0;
   const isAddressed = placeSettings.some((name) => sources.some((source) => source[name]));
 
@@ -73,7 +108,16 @@ export const runSetup = async ({
 
     return problems.length > 0
       ? nook({ problems })
-      : setupByAsking({ composition, keyFile, prompts, report, settingsFile });
+      : setupByAsking({
+          composition,
+          keyFile,
+          ownerPolicy,
+          prompts,
+          report,
+          seedKeyHash,
+          seedKeyName,
+          settingsFile
+        });
   }
 
   // A variable left over from another project would go unnoticed, and so would `.env` beside arguments. A variable
@@ -88,12 +132,19 @@ export const runSetup = async ({
   return setupFromSettings({
     composition,
     confirm: async ({ origins, target }) => {
-      const settings = settingsOf(origins.filter(isUnnoticed));
+      // A hash left over in a shell would give the instance to a key that the person does not know of.
+      const settings = [
+        ...settingsOf(origins.filter(isUnnoticed)),
+        ...(seedOrigin && seedKeyName && isUnnoticed(seedOrigin) ? [seedKeyName] : [])
+      ];
 
       return !isTerminal || settings.length === 0 || prompts.confirmAddress({ ...target, settings });
     },
     keyFile,
+    ownerPolicy,
     report,
+    seedKeyHash,
+    seedKeyName,
     sourceNames,
     sources
   });

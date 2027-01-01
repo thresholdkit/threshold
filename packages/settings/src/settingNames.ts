@@ -16,7 +16,10 @@ export const settingNames = {
   databaseSslmode: "DATABASE_SSLMODE",
   databaseUrl: "DATABASE_URL",
   databaseUser: "DATABASE_USER",
-  port: "PORT"
+  port: "PORT",
+  rootKeyPath: "ROOT_KEY_PATH",
+  seedKeyHash: "SEED_KEY_HASH",
+  seedKeyHashFile: "SEED_KEY_HASH_FILE"
 } as const;
 
 export type SettingName = UnionOf<typeof settingNames>;

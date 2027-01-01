@@ -17,3 +17,10 @@ export const revokeRole = ({ role, from }: { role: string; from: string }) =>
 export const dropDatabase = (name: string) => sql`drop database if exists ${sql.id(name)} with (force)`;
 
 export const dropRole = (role: string) => sql`drop role if exists ${sql.id(role)}`;
+
+// A login that may create databases and other logins, and is no superuser.
+export const createAdministratorRole = ({ login, password }: { login: string; password: string }) =>
+  sql`create role ${sql.id(login)} login createdb createrole password ${sql.lit(password)}`;
+
+export const setDatabaseTemplate = ({ isTemplate, name }: { isTemplate: boolean; name: string }) =>
+  sql`alter database ${sql.id(name)} is_template ${sql.lit(isTemplate)}`;

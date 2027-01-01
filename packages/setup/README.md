@@ -1,6 +1,6 @@
 # @thresholdkit/setup
 
-The setup command of the Threshold Community Edition, which has no modules and no tenants. It prepares a PostgreSQL database, 15 or later, for an instance: the logins, the database, the migrations, the rights of the server's login and the first owner. [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) then starts on it.
+The setup command of the Threshold Community Edition, which has no modules and no tenants. It prepares a PostgreSQL database, 15 or later, for an instance: the logins, the database, the migrations, the rights of the server's login and the first owner. The owner's key is a new one in `owner.key`, or [your own](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md#the-first-owner), from `SEED_KEY_HASH`. [`server`](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md) then starts on it.
 
 **Status:** pre-1.0. APIs can change before 1.0.
 

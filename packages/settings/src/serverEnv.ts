@@ -13,12 +13,21 @@ import {
 } from "./instanceSettings";
 import { connectionProblems, mergeConnections } from "./mergeConnections";
 import { printProblems } from "./printProblems";
+import { oneSeedKey, seedKeySchema } from "./seedKeyHash";
 import { settingNames } from "./settingNames";
 
 // What a server is started with, of the variables of its environment.
 export type ServerConfig = Pick<
   Config,
-  "apiDocs" | "autoMigrate" | "database" | "maintenance" | "maintenanceSettings" | "poolSize" | "port"
+  | "apiDocs"
+  | "autoMigrate"
+  | "database"
+  | "maintenance"
+  | "maintenanceSettings"
+  | "poolSize"
+  | "port"
+  | "rootKeyPath"
+  | "seedKeyHash"
 >;
 
 const server = {
@@ -27,7 +36,9 @@ const server = {
   [settingNames.apiDocs]: instanceSchemas[settingNames.apiDocs].optional(),
   [settingNames.autoMigrate]: instanceSchemas[settingNames.autoMigrate].optional(),
   [settingNames.databasePoolSize]: instanceSchemas[settingNames.databasePoolSize].optional(),
-  [settingNames.port]: instanceSchemas[settingNames.port].optional()
+  [settingNames.port]: instanceSchemas[settingNames.port].optional(),
+  [settingNames.rootKeyPath]: instanceSchemas[settingNames.rootKeyPath].optional(),
+  ...seedKeySchema.shape
 };
 
 // What concerns several variables, once each of them is right.
@@ -37,6 +48,9 @@ const toServerConfig = (
     [settingNames.autoMigrate]: autoMigrate = DEFAULT_AUTO_MIGRATE,
     [settingNames.databasePoolSize]: poolSize = DEFAULT_POOL_SIZE,
     [settingNames.port]: port = DEFAULT_PORT,
+    [settingNames.rootKeyPath]: rootKeyPath,
+    [settingNames.seedKeyHash]: hashGiven,
+    [settingNames.seedKeyHashFile]: hashFile,
     ...connections
   }: z.output<z.ZodObject<typeof server>>,
   context: z.RefinementCtx
@@ -47,6 +61,12 @@ const toServerConfig = (
   const source = { invalid: [], maintenance: givenOf(maintenanceSchema.shape), server: givenOf(serverSchema.shape) };
   const conflicts = connectionProblems([source]);
   const merged = conflicts.length === 0 ? mergeConnections([source]) : undefined;
+
+  if (hashGiven && hashFile) {
+    context.addIssue({ code: "custom", message: oneSeedKey.message, path: [oneSeedKey.setting] });
+
+    return z.NEVER;
+  }
 
   if (!merged?.ok) {
     for (const { message, setting } of merged?.problems ?? conflicts) {
@@ -63,7 +83,9 @@ const toServerConfig = (
     maintenance: merged.maintenance.config,
     maintenanceSettings: unique(merged.maintenance.origins.map(({ setting }) => setting)),
     poolSize,
-    port
+    port,
+    rootKeyPath,
+    seedKeyHash: hashGiven ?? hashFile
   };
 };
 

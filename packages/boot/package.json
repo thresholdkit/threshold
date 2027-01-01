@@ -39,6 +39,7 @@
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/settings": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
-    "kysely": "catalog:"
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:"
   }
 }

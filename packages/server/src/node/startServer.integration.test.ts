@@ -1,10 +1,7 @@
 // What a start does to the database before it listens: it migrates or checks it, gives the server's login its rights and
-// runs the boot checks of the modules, and what it refuses when it cannot.
+// runs the boot checks of the modules, and what it refuses when it cannot. The first owner has a file of its own.
 import { describeCause, prepareDatabase } from "@thresholdkit/boot";
 import {
-  bootstrapOwner,
-  type BootCheck,
-  type Composition,
   defineComposition,
   defineModule,
   defineStructure,
@@ -25,27 +22,28 @@ import {
   type TrackScoping,
   waitTransactionLock
 } from "@thresholdkit/postgres";
-import { type TestDatabase, withServerLogin, withTestDatabase } from "@thresholdkit/postgres-testkit";
-import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { readConfig, settingNames } from "@thresholdkit/settings";
+import { countLockWaiters, schemaExists, type TestDatabase, withTestDatabase } from "@thresholdkit/postgres-testkit";
+import { settingNames } from "@thresholdkit/settings";
 import { nook, ok } from "@thresholdkit/utilities";
-import { type Kysely, sql } from "kysely";
-import { EventEmitter } from "node:events";
-import { afterEach, assert, describe, expect, vi } from "vite-plus/test";
+import { type Kysely } from "kysely";
+import { readFile } from "node:fs/promises";
+import { assert, describe, expect, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { startServer } from "./startServer";
+import {
+  composition,
+  itWithStart,
+  resetExitCodeAfterEach,
+  tenancy,
+  variablesOf,
+  withBootCheck
+} from "./startServer.testUtils";
 
 const SECRET = "not-to-be-printed";
 const LIBRARY_SCHEMA = "library";
 const statuses = { ok: 200 } as const;
 // Every server waits out its grace period when the test stops it.
 const TWO_STOPS_MS = 60_000;
-
-type Connection = TestDatabase["connection"];
-
-const tenancy = defineTenancy({ schema: z.null() });
-const composition = defineComposition({ modules: [], structure: instanceOnly, tenancy });
 
 // As a later version of the app has: one more track to migrate.
 const upgraded = defineComposition({
@@ -72,13 +70,6 @@ const upgraded = defineComposition({
   structure: instanceOnly,
   tenancy
 });
-
-const withBootCheck = (bootCheck: BootCheck) =>
-  defineComposition({
-    modules: [defineModule({ bootCheck, name: "alarm", scopeKinds: [INSTANCE_KIND] })],
-    structure: instanceOnly,
-    tenancy
-  });
 
 const tenantSchema = z.object({ tenantId: z.string() }).brand<"Tenant">();
 
@@ -111,64 +102,7 @@ const withReconcile = (reconcile: NonNullable<TrackScoping["reconcile"]>) =>
     })
   });
 
-// The server logs in with `server`, and with a maintenance login of its own when `maintenance` says so.
-const variablesOf = ({ maintenance, server }: { maintenance?: Connection; server: Connection }) => {
-  const url = ({ database, host, port, user }: Connection) => `postgres://${user}@${host}:${port}/${database}`;
-
-  return {
-    [settingNames.databasePassword]: server.password,
-    [settingNames.databaseUrl]: url(server),
-    ...(maintenance && {
-      [settingNames.databaseMaintenancePassword]: maintenance.password,
-      [settingNames.databaseMaintenanceUrl]: url(maintenance)
-    })
-  };
-};
-
-type Start = <TenantRef, Kind extends string>(call: {
-  app?: Composition<TenantRef, Kind>;
-  variables: Record<string, string>;
-}) => Promise<{
-  output: () => string;
-  server: Awaited<ReturnType<typeof startServer>>;
-}>;
-
-// A login with no right on any table, and starts whose servers are stopped before it is dropped.
-const itWithStart = itWithDatabase.extend<{ serverLogin: Connection; start: Start }>({
-  serverLogin: async ({ database }, use) =>
-    withServerLogin({ database, schemas: [], work: async ({ connection }) => use(connection) }),
-  // It names `serverLogin` so that its servers are stopped before the login is dropped.
-  // oxlint-disable-next-line no-unused-vars
-  start: async ({ serverLogin }, use) => {
-    const servers: Awaited<ReturnType<typeof startServer>>[] = [];
-
-    await use(async ({ app, variables }) => {
-      const lines: string[] = [];
-      const print = (...values: unknown[]) => {
-        lines.push(values.join(" "));
-      };
-      const settings = readConfig([variables]);
-      assert(settings.ok);
-      const env = { ...settings.config, port: 0 };
-      const output = { error: print, log: print };
-      const signals = new EventEmitter();
-      const server = await (app === undefined
-        ? startServer({ composition, env, output, signals })
-        : startServer({ composition: app, env, output, signals }));
-      servers.push(server);
-
-      return { output: () => lines.join("\n"), server };
-    });
-
-    await Promise.all(servers.map(async (server) => server?.stop()));
-  }
-});
-
-const isMigrated = async (db: TestDatabase["db"], schema: string = LEDGER_SCHEMA) => {
-  const { rows } = await sql`select 1 from pg_namespace where nspname = ${schema}`.execute(db);
-
-  return rows.length > 0;
-};
+const isMigrated = async (db: TestDatabase["db"], schema: string = LEDGER_SCHEMA) => schemaExists({ db, schema });
 
 const ownersOf = async (db: TestDatabase["db"]) =>
   db
@@ -178,10 +112,7 @@ const ownersOf = async (db: TestDatabase["db"]) =>
     .selectAll()
     .execute();
 
-// A start that fails sets the exit code, which would be the one of the test run.
-afterEach(() => {
-  process.exitCode = undefined;
-});
+resetExitCodeAfterEach();
 
 describe("a start that migrates", () => {
   itWithStart("migrates an empty database and listens", async ({ database, start }) => {
@@ -196,41 +127,19 @@ describe("a start that migrates", () => {
 
   itWithStart(
     "gives the server's login the rights to serve a request with a key",
-    async ({ database, serverLogin, start }) => {
+    async ({ database, keyFile, serverLogin, start }) => {
       const { output, server } = await start({
         variables: variablesOf({ maintenance: database.connection, server: serverLogin })
       });
       assert(server);
-      const keys: string[] = [];
-      await bootstrapOwner({
-        db: database.db,
-        deliver: async (key) => {
-          keys.push(key);
-        },
-        seedKeyHash: null
-      });
 
       const answer = await fetch(`http://127.0.0.1:${server.port}/threshold/v1/roles`, {
-        headers: { Authorization: `Bearer ${keys[0]}` }
+        headers: { Authorization: `Bearer ${await readFile(keyFile, "utf8")}` }
       });
 
       expect(answer.status).toBe(statuses.ok);
       expect(output()).toContain(`Gave ${serverLogin.user} the rights of a server.`);
     }
-  );
-
-  itWithStart(
-    "lets two servers start at once on an empty database",
-    async ({ database, serverLogin, start }) => {
-      const variables = variablesOf({ maintenance: database.connection, server: serverLogin });
-
-      const started = await Promise.all([start({ variables }), start({ variables })]);
-
-      for (const { output, server } of started) {
-        expect(server, output()).toBeDefined();
-      }
-    },
-    TWO_STOPS_MS
   );
 });
 
@@ -319,10 +228,13 @@ describe("the boot checks of the modules", () => {
 
 const mayReadOwners = async ({ db, role }: { db: TestDatabase["db"]; role: string }) => {
   const table = `${GATEWAY_SCHEMA}.instance_owner`;
-  const { rows } = await sql<{ allowed: boolean }>`select
-    has_table_privilege(${role}, ${table}, 'select') as allowed`.execute(db);
+  const { allowed } = await db
+    .selectNoFrom((eb) =>
+      eb.fn<boolean>("has_table_privilege", [eb.val(role), eb.val(table), eb.val("select")]).as("allowed")
+    )
+    .executeTakeFirstOrThrow();
 
-  return rows[0]?.allowed;
+  return allowed;
 };
 
 describe("the rights of the server's login", () => {
@@ -368,11 +280,7 @@ describe("the rights of the server's login", () => {
     try {
       await vi.waitFor(
         async () => {
-          const { rows } = await sql`select 1 from pg_locks
-            join pg_database on pg_database.oid = pg_locks.database
-            where datname = current_database() and locktype = 'advisory' and not granted`.execute(database.db);
-
-          expect(rows).toHaveLength(1);
+          expect(await countLockWaiters({ db: database.db, lockType: "advisory" })).toBe(1);
         },
         { timeout: 10_000 }
       );

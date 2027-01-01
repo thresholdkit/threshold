@@ -55,10 +55,16 @@ A server checks its own environment with `serverEnv`, the options of `createEnv`
 | `API_DOCS`                                                            | `false` turns the [API document and its page](https://github.com/thresholdkit/threshold/blob/main/packages/docs/README.md) off                                                          | true                       |
 | `DATABASE_POOL_SIZE`                                                  | Connections that serve requests, at least 7                                                                                                                                             | 10                         |
 | `PORT`                                                                | The port to serve on                                                                                                                                                                    | 3000                       |
+| `ROOT_KEY_PATH`                                                       | Where a [server's start](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#the-first-owner) writes the key of the first owner                               |                            |
+| `SEED_KEY_HASH`, `SEED_KEY_HASH_FILE`                                 | The [hash of a key](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#make-a-seed-key) of your own for the first owner                                      |                            |
 
 A connection is given as a URL, in parts, or both. With only one login for both connections, it owns the tables and serves requests, so row level security does not protect the gateway's tables. For [that protection](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#protect-the-gateway-tables), give the server a login that does not own the tables, and the maintenance connection the owner's. A maintenance login has a password of its own: it never takes the server's.
 
 The two connections name the same database. A [server's start](https://github.com/thresholdkit/threshold/blob/main/packages/server/README.md#what-a-start-does-to-the-database) and the [setup](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md) refuse two names at one host and port, which `compareDatabases` tells. `readConfig` does not refuse them.
+
+`ROOT_KEY_PATH` is a path to write to. It does not end in `_FILE`, which here means a file to read a secret from.
+
+`SEED_KEY_HASH` is 64 hex digits. It is held as a secret is: `readSeedKeyLocation` says where the strongest source has it, and `readSeedKeyHash` reads it, and refuses another value without repeating it. One source gives it once.
 
 An empty setting counts as not set. A platform may set `DATABASE_PORT` itself: a value that is not a port is refused, also beside a `DATABASE_URL` of the same source.
 

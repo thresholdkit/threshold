@@ -1,4 +1,4 @@
-import { createDb, describeCause } from "@thresholdkit/boot";
+import { createDb, describeCause, type OwnerPolicy } from "@thresholdkit/boot";
 import {
   compareDatabases,
   createSecrets,
@@ -9,7 +9,7 @@ import {
   settingNames,
   errorCode
 } from "@thresholdkit/settings";
-import { nook, ok, unique } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { AddressTarget } from "./setupPrompts";
 
@@ -22,12 +22,15 @@ import { setupRefusals } from "./setupProblems";
 export const settingsOf = (origins: readonly Origin[]) => unique(origins.map(({ setting }) => setting));
 
 // The setup with everything said by settings, which asks nothing: migrates with the maintenance login, gives the
-// server's login its rights and creates the first owner.
+// server's login its rights and creates the first owner as `ownerPolicy` says.
 export const setupFromSettings = async ({
   composition,
   confirm,
   keyFile,
+  ownerPolicy,
   report,
+  seedKeyHash,
+  seedKeyName,
   sourceNames = [],
   sources
 }: {
@@ -35,7 +38,12 @@ export const setupFromSettings = async ({
   // Asked before anything is opened or changed.
   confirm?: (plan: { origins: readonly Origin[]; target: Omit<AddressTarget, "settings"> }) => Promise<boolean>;
   keyFile: string;
+  ownerPolicy: OwnerPolicy;
   report: (line: string) => void;
+  // Read from the sources with `readSeedKeyHash`, before this is called.
+  seedKeyHash: Nullable<Buffer>;
+  // The setting of the seed key and where it came from, when there is one.
+  seedKeyName?: string;
   // What a problem of a value calls its source.
   sourceNames?: readonly string[];
   // The strongest first.
@@ -117,13 +125,27 @@ export const setupFromSettings = async ({
   });
 
   try {
-    const result = await setupInstance({ composition, db, keyFile, report, serverLogin });
+    const result = await setupInstance({
+      composition,
+      db,
+      keyFile,
+      ownerPolicy,
+      report,
+      seedKeyHash,
+      seedKeyName,
+      serverLogin
+    });
 
     return result.ok
       ? ok()
       : nook({
           problems: [
-            describeProblem({ problem: result.problem, serverSource: namedSettings(origins.database), source })
+            describeProblem({
+              problem: result.problem,
+              seedKeyName,
+              serverSource: namedSettings(origins.database),
+              source
+            })
           ]
         });
   } catch (error) {

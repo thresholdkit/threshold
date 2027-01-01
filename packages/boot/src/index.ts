@@ -1,9 +1,12 @@
 export type { BootComposition } from "./bootComposition";
 export { bootRefusals } from "./bootRefusals";
-export { createFirstOwner } from "./createFirstOwner";
+export { checkOwnerKey } from "./checkOwnerKey";
+export { createFirstOwner, describeSeedKeyIgnored, type FirstOwnerRefusal } from "./createFirstOwner";
 export { describeCause, INSUFFICIENT_PRIVILEGE } from "./describeCause";
+export { describeOwnerRefusal } from "./describeOwnerRefusal";
 export { hasOwner } from "./hasOwner";
 export { createDb, probe } from "./maintenanceDb";
+export { type BootCommand, bootCommands, type OwnerPolicy, ownerPolicies } from "./ownerPolicies";
 export { prepareDatabase } from "./prepareDatabase";
 export { describeBootWarning, runBootChecks } from "./runBootChecks";
 export { isTaken, writeSecretFile } from "./secretFile";

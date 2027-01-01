@@ -1,9 +1,10 @@
-import type { Refused } from "@thresholdkit/utilities";
-
+import { type Refused, createCommands, ok } from "@thresholdkit/utilities";
 import { expectTypeOf } from "vite-plus/test";
 import { z } from "zod";
 
 import { createRouter } from "../composition/createRouter";
+import { defineAction } from "../composition/defineAction";
+import { defineActions } from "../composition/defineActions";
 import { defineModule } from "../composition/defineModule";
 import { catalogOperations } from "./catalogOperations";
 import { pageActions } from "./createRouter.testUtils";
@@ -146,13 +147,49 @@ createRouter((router) => {
 createRouter((router) =>
   router.group("/a", { query: z.object({ draftId: z.string() }) }, (drafts) => {
     expectTypeOf<RefusedPath<typeof drafts.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
-      "/" & Refused<"add options with `input` or `query`: the query of the group does not fit the action's input">
+      "/" & Refused<"add options with `input`: the query of the group does not fit the action's input">
     >();
     expectTypeOf<RefusedPath<typeof drafts.post<"/", typeof pageActions.create>>>().toEqualTypeOf<
       "/" & Refused<"add options with `input`: a group with a query is around this route">
     >();
 
     return drafts;
+  })
+);
+
+// A query of the route helps only where the action takes what the group's query gives, and needs more.
+const draftInput = z.strictObject({ draftId: z.string(), page: z.number() });
+const draftActions = defineActions({
+  actions: {
+    list: defineAction({
+      class: "read",
+      input: draftInput,
+      output: z.object({}),
+      policy: { list: true },
+      run: async () => ok({ output: {} }),
+      summary: "A test action."
+    })
+  },
+  commands: createCommands("drafts", ["list"])
+});
+
+createRouter((router) =>
+  router.group("/a", { query: z.object({ draftId: z.string() }) }, (drafts) => {
+    expectTypeOf<RefusedPath<typeof drafts.get<"/", typeof draftActions.list>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `query` or `input`: the query of the group lacks a param of the action's input">
+    >();
+
+    return drafts.get("/", draftActions.list, { query });
+  })
+);
+
+createRouter((router) =>
+  router.group("/a", { query: z.object({ page: z.string() }) }, (pages) => {
+    expectTypeOf<RefusedPath<typeof pages.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
+      "/" & Refused<"add options with `input`: the query of the group does not fit the action's input">
+    >();
+
+    return pages;
   })
 );
 

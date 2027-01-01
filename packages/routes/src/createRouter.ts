@@ -204,10 +204,21 @@ type RouteOptions<
         Mapping<Action, Body, Query, ParamsOf<Path>, Shared>
       >);
 
+// Whether the action takes every param of the shared query as it is, so that a query of the route can add what is missing.
+type SharedCanStay<Action extends RoutedAction, Shared> = [
+  Exclude<keyof Shared, keyof z.input<Action["input"]>>
+] extends [never]
+  ? Shared extends Pick<z.input<Action["input"]>, Extract<keyof Shared, keyof z.input<Action["input"]>>>
+    ? true
+    : false
+  : false;
+
 // Why a route cannot do without options.
-type OptionsReason<Method extends RouteMethod, Shared> = Method extends NoBody
+type OptionsReason<Method extends RouteMethod, Action extends RoutedAction, Shared> = Method extends NoBody
   ? HasSharedQuery<Shared> extends true
-    ? "add options with `input` or `query`: the query of the group does not fit the action's input"
+    ? SharedCanStay<Action, Shared> extends true
+      ? "add options with `query` or `input`: the query of the group lacks a param of the action's input"
+      : "add options with `input`: the query of the group does not fit the action's input"
     : "add options with `query` or `input`: the route passes on nothing that fits the action's input"
   : "add options with `input`: a group with a query is around this route";
 
@@ -224,7 +235,7 @@ type OptionsRefusal<Method extends RouteMethod, Action extends RoutedAction, Sha
   FitsWithoutOptions<Method, Action, Shared, Unused> extends true
     ? unknown
     : [Unused] extends [never]
-      ? Refused<OptionsReason<Method, Shared>>
+      ? Refused<OptionsReason<Method, Action, Shared>>
       : Refused<`add options with \`input\` or a \`target\`: nothing takes the path param ${Unused}`>;
 
 // A route that is refused takes its options as required, also where they could be left out. A call with two arguments

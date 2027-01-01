@@ -1,5 +1,3 @@
-import type { Nullable } from "@thresholdkit/utilities";
-
 // These prove keys, ownership and apply through the app's instance against PostgreSQL. The Door runs with a login that does
 // not own the tables, as a server does; migration, bootstrap and recovery run with the owner's.
 import { composition } from "@thresholdkit/community";
@@ -8,7 +6,7 @@ import { GATEWAY_SCHEMA, createKeySubject, bootstrapOwner, recoverOwner } from "
 import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { ok } from "@thresholdkit/utilities";
+import { type Nullable, ok } from "@thresholdkit/utilities";
 import { assert, describe, expect } from "vite-plus/test";
 import { z } from "zod";
 

@@ -6,14 +6,15 @@ import type { BoundRole } from "./effectivePermissions";
 
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineAuthorizer } from "./authorizer";
+import { accessPermissions } from "./permissions";
 
 const chain = [{ id: "w1", kind: "workspace" }, { id: "r1", kind: "region" }, { kind: "instance" }] as const;
 const catalog = new Map([
-  ["catalog:read", ["instance", "region", "workspace"]],
-  ["roles:manage", ["instance"]]
+  [accessPermissions.catalogRead, ["instance", "region", "workspace"]],
+  [accessPermissions.rolesManage, ["instance"]]
 ]);
-const readAtWorkspace = { ownerScope: null, permissions: ["catalog:read"], scope: chain[0] };
-const readPolicy = { permission: "catalog:read" };
+const readAtWorkspace = { ownerScope: null, permissions: [accessPermissions.catalogRead], scope: chain[0] };
+const readPolicy = { permission: accessPermissions.catalogRead };
 const ownerPolicy = { owner: true } as const;
 const openPolicy = { list: true } as const;
 
@@ -109,7 +110,9 @@ describe("defineAuthorizer", () => {
   it("refuses an open policy below the instance to a caller with no relation to the chain", async () => {
     const { authorizer } = createFixture({ ownedWorkspace: "w2" });
     const caller = callerWith({
-      boundRoles: [{ ownerScope: null, permissions: ["catalog:read"], scope: { id: "w2", kind: "workspace" } }]
+      boundRoles: [
+        { ownerScope: null, permissions: [accessPermissions.catalogRead], scope: { id: "w2", kind: "workspace" } }
+      ]
     });
 
     expect(await authorizer.allows({ caller, chain, policy: openPolicy })).toBe(false);

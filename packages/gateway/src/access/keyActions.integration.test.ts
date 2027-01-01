@@ -2,11 +2,13 @@
 // in what order rows are locked, which keys a list reaches, and that no user's name is ever cast to a uuid.
 import { describe, expect, vi } from "vite-plus/test";
 
+import { accessPermissions } from "../authorization/permissions";
 import { clockTimestamp } from "../database/expressions/columnTypes";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { gatewayTables } from "../database/gatewayTables";
 import { findCaller } from "../identity/callerReader";
 import { isKey } from "../identity/keyFormat";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { bindRole, insertKey, insertRole, revokedAtOf } from "../testing/accessRows.testUtils";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
 import {
@@ -50,7 +52,10 @@ describe("key actions against Postgres", () => {
     async ({ database: { db }, server: { db: server }, prepared }) => {
       const { act, create, roleId } = prepared;
       const tables = gatewayTables(db);
-      await tables.insertInto("role_permissions").values({ permission: "keys:manage", role_id: roleId }).execute();
+      await tables
+        .insertInto("role_permissions")
+        .values({ permission: accessPermissions.keysManage, role_id: roleId })
+        .execute();
 
       const created = await create();
 
@@ -67,7 +72,7 @@ describe("key actions against Postgres", () => {
         ownsInstance: false,
         subject: `key:${id}`
       });
-      expect(await act({ action: "keys.list", input: {} })).toMatchObject({
+      expect(await act({ action: accessActions.keys.list.name, input: {} })).toMatchObject({
         result: { output: { keys: [{ id, lastFour: key.slice(-SHOWN_CHARACTERS), name: "deploy" }] } }
       });
       const stored = await tables.selectFrom("keys").select(["name", "last_four as lastFour"]).execute();
@@ -80,18 +85,26 @@ describe("key actions against Postgres", () => {
     const { act, roleId, written } = prepared;
     await gatewayTables(db)
       .insertInto("role_permissions")
-      .values({ permission: "catalog:read", role_id: roleId })
+      .values({ permission: accessPermissions.catalogRead, role_id: roleId })
       .execute();
     const createBy = async (permissions: readonly string[]) => {
       const manager = await insertKey({ db });
       const held = await insertRole({ db, name: permissions.join(","), permissions, scopeKind: "workspace" });
       await bindRole({ db, roleId: held, scope: TARGET, subject: manager.subject });
 
-      return act({ action: "keys.create", credential: manager.plaintext, input: { name: "deploy", roleId } });
+      return act({
+        action: accessActions.keys.create.name,
+        credential: manager.plaintext,
+        input: { name: "deploy", roleId }
+      });
     };
 
-    expect(await createBy(["catalog:read", "keys:manage"])).toStrictEqual(failed("forbidden"));
-    expect(await createBy(["bindings:manage", "keys:manage"])).toStrictEqual(failed("escalation"));
+    expect(await createBy([accessPermissions.catalogRead, accessPermissions.keysManage])).toStrictEqual(
+      failed("forbidden")
+    );
+    expect(await createBy([accessPermissions.bindingsManage, accessPermissions.keysManage])).toStrictEqual(
+      failed("escalation")
+    );
     // The caller's key and the two managers, with their one binding each.
     expect(await written()).toStrictEqual({ bindings: 2, keys: 3 });
   });
@@ -104,7 +117,7 @@ describe("key actions against Postgres", () => {
     // Finer than Postgres keeps, which would round it into the year 10000 and break the list.
     expect(await create("9999-12-31T23:59:59.9999999Z")).toMatchObject(done);
     expect(await written()).toStrictEqual({ bindings: 1, keys: 2 });
-    expect(await act({ action: "keys.list", input: {} })).toMatchObject({
+    expect(await act({ action: accessActions.keys.list.name, input: {} })).toMatchObject({
       result: { ok: true, output: { keys: [{ expiresAt: "9999-12-31T23:59:59.999Z" }] } }
     });
   });
@@ -145,15 +158,22 @@ describe("key actions against Postgres", () => {
     const { act, create, roleId } = prepared;
     await create();
 
-    expect(await act({ action: "bindings.grant", input: { roleId, subject: "user:not-a-uuid" } })).toMatchObject(done);
-    expect(await act({ action: "keys.list", input: {} })).toMatchObject({
+    expect(
+      await act({ action: accessActions.bindings.grant.name, input: { roleId, subject: "user:not-a-uuid" } })
+    ).toMatchObject(done);
+    expect(await act({ action: accessActions.keys.list.name, input: {} })).toMatchObject({
       result: { ok: true, output: { keys: [{ name: "deploy", revokedAt: null }] } }
     });
   });
 
   itWithKeyCaller("lists only the keys bound at exactly the target", async ({ database: { db }, prepared }) => {
     const { act, roleId } = prepared;
-    const parentRole = await insertRole({ db, name: "reader", permissions: ["catalog:read"], scopeKind: "instance" });
+    const parentRole = await insertRole({
+      db,
+      name: "reader",
+      permissions: [accessPermissions.catalogRead],
+      scopeKind: "instance"
+    });
     const here = await insertKey({ db });
     const above = await insertKey({ db });
     const beside = await insertKey({ db });
@@ -162,7 +182,7 @@ describe("key actions against Postgres", () => {
     await bindRole({ db, roleId, scope: SIBLING, subject: beside.subject });
 
     // The whole entry, so nothing else of the row, such as the hash, comes out.
-    expect(await act({ action: "keys.list", input: {} })).toStrictEqual({
+    expect(await act({ action: accessActions.keys.list.name, input: {} })).toStrictEqual({
       notices: [],
       ok: true,
       result: {
@@ -182,10 +202,10 @@ describe("key actions against Postgres", () => {
       }
     });
 
-    expect(await act({ action: "keys.revoke", input: { keyId: here.id } })).toStrictEqual(keyRevoked);
+    expect(await act({ action: accessActions.keys.revoke.name, input: { keyId: here.id } })).toStrictEqual(keyRevoked);
     const revokedAt = await revokedAtOf({ db, id: here.id });
 
-    expect(await act({ action: "keys.list", input: {} })).toMatchObject({
+    expect(await act({ action: accessActions.keys.list.name, input: {} })).toMatchObject({
       result: { output: { keys: [{ id: here.id, revokedAt: revokedAt?.toISOString() }] } }
     });
   });
@@ -217,7 +237,12 @@ describe("key actions against Postgres", () => {
         },
         blocker,
         db,
-        work: () => act({ action: "keys.create", input: { name: "deploy", roleId: viewer.id }, target: "instance" })
+        work: () =>
+          act({
+            action: accessActions.keys.create.name,
+            input: { name: "deploy", roleId: viewer.id },
+            target: "instance"
+          })
       });
 
       expect(created).toMatchObject(done);

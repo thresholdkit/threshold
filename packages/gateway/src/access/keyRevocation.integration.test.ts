@@ -6,8 +6,10 @@ import { describe, expect, vi } from "vite-plus/test";
 
 import type { ScopeRef } from "../structure/defineStructure";
 
+import { accessPermissions } from "../authorization/permissions";
 import { workspaces } from "../composition/composition.testUtils";
 import { gatewayTables } from "../database/gatewayTables";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { bindRole, insertKey, insertRole, instanceRoleId, revokedAtOf } from "../testing/accessRows.testUtils";
 import {
   INSTANCE,
@@ -74,7 +76,12 @@ describe("key revocations against Postgres", () => {
       const own = await insertKey({ db });
       await give({ db, owner: own.subject });
 
-      const answer = await act({ action: "keys.revoke", by: own, input: { keyId: own.id }, target: "instance" });
+      const answer = await act({
+        action: accessActions.keys.revoke.name,
+        by: own,
+        input: { keyId: own.id },
+        target: "instance"
+      });
 
       expect(answer).toStrictEqual(failed("owner_key"));
       expect(await revokedAtOf({ db, id: own.id })).toBeNull();
@@ -109,7 +116,12 @@ describe("key revocations against Postgres", () => {
         await bindRole({ db, roleId, scope: at, subject: key.subject });
       }
 
-      const asked = { action: "keys.revoke", by: alice, input: { keyId: key.id }, target: atAlicesWorkspace };
+      const asked = {
+        action: accessActions.keys.revoke.name,
+        by: alice,
+        input: { keyId: key.id },
+        target: atAlicesWorkspace
+      };
 
       expect(await act(asked)).toStrictEqual(answer);
       expect(await revokedAtOf({ db, id: key.id })).toStrictEqual(revokedAt);
@@ -122,7 +134,7 @@ describe("key revocations against Postgres", () => {
       const { act, caller } = prepared;
       const named = await insertKey({ db });
       const other = await insertKey({ db });
-      const revoke = (keyId: string) => act({ action: "keys.revoke", input: { keyId } });
+      const revoke = (keyId: string) => act({ action: accessActions.keys.revoke.name, input: { keyId } });
 
       expect(await revoke(named.id)).toStrictEqual(keyRevoked);
       const revokedAt = await revokedAtOf({ db, id: named.id });
@@ -144,7 +156,7 @@ describe("key revocations against Postgres", () => {
       await bindRole({ db, roleId, scope: TARGET, subject: own.subject });
       // Written in capitals, it is still the caller's own, for which it needs no permission.
       const keyId = own.id.toUpperCase();
-      const revoke = () => act({ action: "keys.revoke", credential: own.plaintext, input: { keyId } });
+      const revoke = () => act({ action: accessActions.keys.revoke.name, credential: own.plaintext, input: { keyId } });
 
       expect(await revoke()).toStrictEqual(keyRevoked);
       expect(await revokedAtOf({ db, id: own.id })).toBeInstanceOf(Date);
@@ -155,7 +167,7 @@ describe("key revocations against Postgres", () => {
   // A manager of the workspace that owns nothing, and holds what revoking there needs.
   const addManager = async (db: Kysely<unknown>) => {
     const manager = await insertKey({ db });
-    const permissions = ["bindings:manage", "keys:manage"];
+    const permissions = [accessPermissions.bindingsManage, accessPermissions.keysManage];
     const roleId = await insertRole({ db, name: "key manager", permissions, scopeKind: "workspace" });
     await bindRole({ db, roleId, scope: TARGET, subject: manager.subject });
 
@@ -191,7 +203,7 @@ describe("key revocations against Postgres", () => {
     {
       code: "escalation",
       setUp: async ({ db }) => {
-        const permissions = ["catalog:read"];
+        const permissions = [accessPermissions.catalogRead];
         const strongerId = await insertRole({ db, name: "stronger", permissions, scopeKind: "workspace" });
 
         return bindNewKey({ db, roleId: strongerId, scope: TARGET });
@@ -204,7 +216,11 @@ describe("key revocations against Postgres", () => {
       const manager = await addManager(db);
       const keyId = await setUp({ db, roleId });
 
-      const answer = await act({ action: "keys.revoke", credential: manager.plaintext, input: { keyId } });
+      const answer = await act({
+        action: accessActions.keys.revoke.name,
+        credential: manager.plaintext,
+        input: { keyId }
+      });
       const { revokedKeys } = await gatewayTables(db)
         .selectFrom("keys")
         .select((eb) => eb.cast<number>(eb.fn.countAll(), "integer").as("revokedKeys"))
@@ -223,7 +239,9 @@ describe("key revocations against Postgres", () => {
       const id = await bindNewKey({ db, roleId, scope: TARGET });
       const input = { keyId: id.toUpperCase() };
 
-      expect(await act({ action: "keys.revoke", credential: manager.plaintext, input })).toStrictEqual(keyRevoked);
+      expect(await act({ action: accessActions.keys.revoke.name, credential: manager.plaintext, input })).toStrictEqual(
+        keyRevoked
+      );
       expect(await revokedAtOf({ db, id })).toBeInstanceOf(Date);
     }
   );
@@ -235,7 +253,12 @@ describe("key revocations against Postgres", () => {
       const admin = await instanceRoleId({ db, name: "admin" });
       await bindRole({ db, roleId: admin, scope: INSTANCE, subject: manager.subject });
       const { id } = await insertKey({ db });
-      const asked = { action: "keys.revoke", credential: manager.plaintext, input: { keyId: id }, target: "instance" };
+      const asked = {
+        action: accessActions.keys.revoke.name,
+        credential: manager.plaintext,
+        input: { keyId: id },
+        target: "instance"
+      };
 
       expect(await act(asked)).toStrictEqual(keyRevoked);
       expect(await revokedAtOf({ db, id })).toBeInstanceOf(Date);
@@ -246,12 +269,17 @@ describe("key revocations against Postgres", () => {
     "tells a caller without keys:manage at %s nothing about a key that does not exist",
     async ([target], { database: { db }, prepared: { act } }) => {
       const caller = await insertKey({ db });
-      const permissions = ["bindings:manage"];
+      const permissions = [accessPermissions.bindingsManage];
       for (const scope of [TARGET, INSTANCE]) {
         const roleId = await insertRole({ db, name: `${scope.kind} binder`, permissions, scopeKind: scope.kind });
         await bindRole({ db, roleId, scope, subject: caller.subject });
       }
-      const asked = { action: "keys.revoke", credential: caller.plaintext, input: { keyId: MISSING_ID }, target };
+      const asked = {
+        action: accessActions.keys.revoke.name,
+        credential: caller.plaintext,
+        input: { keyId: MISSING_ID },
+        target
+      };
 
       expect(await act(asked)).toStrictEqual(failed("forbidden"));
     }
@@ -265,13 +293,14 @@ describe("key revocations against Postgres", () => {
       await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
       const roleWith = async (permissions: readonly string[]) =>
         insertRole({ db, name: permissions.join(","), permissions, scopeKind: "workspace" });
-      const manage = await roleWith(["bindings:manage", "keys:manage"]);
-      const onlyBindings = await roleWith(["bindings:manage"]);
-      const onlyKeys = await roleWith(["keys:manage"]);
-      const reader = await roleWith(["catalog:read"]);
+      const manage = await roleWith([accessPermissions.bindingsManage, accessPermissions.keysManage]);
+      const onlyBindings = await roleWith([accessPermissions.bindingsManage]);
+      const onlyKeys = await roleWith([accessPermissions.keysManage]);
+      const reader = await roleWith([accessPermissions.catalogRead]);
       const manager = await insertKey({ db });
       await bindRole({ db, roleId: manage, scope: TARGET, subject: manager.subject });
-      const revoke = (keyId: string) => act({ action: "keys.revoke", credential: manager.plaintext, input: { keyId } });
+      const revoke = (keyId: string) =>
+        act({ action: accessActions.keys.revoke.name, credential: manager.plaintext, input: { keyId } });
       // A key bound at the target and at one other scope, where the manager holds `held`.
       const keyAlsoBoundAt = async ({
         held = null,
@@ -302,7 +331,12 @@ describe("key revocations against Postgres", () => {
         id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f13",
         roleId: reader
       });
-      const boarder = await insertRole({ db, name: "boarder", permissions: ["catalog:read"], scopeKind: "board" });
+      const boarder = await insertRole({
+        db,
+        name: "boarder",
+        permissions: [accessPermissions.catalogRead],
+        scopeKind: "board"
+      });
       const unresolved = await keyAlsoBoundAt({
         id: "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f14",
         kind: "board",
@@ -322,7 +356,9 @@ describe("key revocations against Postgres", () => {
       }
 
       // The instance owner may, also where no scope resolves any more.
-      expect(await act({ action: "keys.revoke", input: { keyId: unresolved.id } })).toStrictEqual(keyRevoked);
+      expect(await act({ action: accessActions.keys.revoke.name, input: { keyId: unresolved.id } })).toStrictEqual(
+        keyRevoked
+      );
 
       // The refused manager can still end the key's access at its own scope, after which the key is none of its concern.
       const { id: bindingId } = await tables
@@ -331,7 +367,11 @@ describe("key revocations against Postgres", () => {
         .where("subject", "=", unrelated.subject)
         .where("scope_id", "=", WORKSPACE_ID)
         .executeTakeFirstOrThrow();
-      const removed = await act({ action: "bindings.revoke", credential: manager.plaintext, input: { bindingId } });
+      const removed = await act({
+        action: accessActions.bindings.revoke.name,
+        credential: manager.plaintext,
+        input: { bindingId }
+      });
 
       expect(removed).toStrictEqual(revoked);
       expect(await revoke(unrelated.id)).toStrictEqual(failed("key_not_found"));
@@ -350,7 +390,7 @@ describe("key revocations against Postgres", () => {
       const manage = await insertRole({
         db,
         name: "manage",
-        permissions: ["bindings:manage", "keys:manage"],
+        permissions: [accessPermissions.bindingsManage, accessPermissions.keysManage],
         scopeKind: "workspace"
       });
       const manager = await insertKey({ db });
@@ -380,7 +420,7 @@ describe("key revocations against Postgres", () => {
       const door = defineTestDoor({ db: server, structure: { ...workspaces, resolve } });
 
       const answer = await door.act({
-        action: "keys.revoke",
+        action: accessActions.keys.revoke.name,
         credential: manager.plaintext,
         input: async () => ok({ input: { keyId: key.id } }),
         requestId: "request",

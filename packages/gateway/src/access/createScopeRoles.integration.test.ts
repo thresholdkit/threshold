@@ -1,6 +1,7 @@
 // Only a server shows that the roles leave with the caller's transaction and that Postgres takes the ids made here.
 import { describe, expect } from "vite-plus/test";
 
+import { accessPermissions } from "../authorization/permissions";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { array } from "../identity/expressions/array";
@@ -8,7 +9,7 @@ import { createScopeRoles } from "./createScopeRoles";
 
 const SCOPE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const scope = { id: SCOPE_ID, kind: "workspace" };
-const roles = [{ name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" }];
+const roles = [{ name: "auditor", permissions: [accessPermissions.catalogRead], scopeKind: "workspace" }];
 
 const itWithScopeKind = createItWithServer(async ({ database: { db } }) => {
   await gatewayTables(db).insertInto("scope_kinds").values({ name: "workspace" }).execute();
@@ -37,7 +38,7 @@ describe("createScopeRoles against Postgres", () => {
       await server.transaction().execute((tx) => createScopeRoles({ roles, scope, tx }));
 
       expect(await readOwned()).toStrictEqual([
-        { name: "auditor", ownerScopeKind: "workspace", permission: "catalog:read" }
+        { name: "auditor", ownerScopeKind: "workspace", permission: accessPermissions.catalogRead }
       ]);
 
       // Neither a role without permissions nor no role at all is an error.

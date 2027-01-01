@@ -14,6 +14,7 @@ import { array } from "../identity/expressions/array";
 import { keySubject } from "../identity/expressions/keySubject";
 import { createKey, hashKey, isKey } from "../identity/keyFormat";
 import { createKeySubject, isKeySubject, keyIdFrom, type Subject, subjectSchema } from "../identity/subject";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { sessionIdOf } from "./blockedSessions.testUtils";
 import { bootstrapOwner } from "./bootstrapOwner";
 import { keyRevoked } from "./keyScenario.testUtils";
@@ -550,13 +551,18 @@ describe("recoverOwner against Postgres", () => {
         create: {
           code: "forbidden",
           run: async () =>
-            scenario.act({ action: "keys.create", by: alice, input: { name: "x", roleId }, target: "instance" })
+            scenario.act({
+              action: accessActions.keys.create.name,
+              by: alice,
+              input: { name: "x", roleId },
+              target: "instance"
+            })
         },
         grant: {
           code: "forbidden",
           run: async () =>
             scenario.act({
-              action: "bindings.grant",
+              action: accessActions.bindings.grant.name,
               by: alice,
               input: { roleId, subject: bob.subject },
               target: "instance"
@@ -718,11 +724,16 @@ describe("recoverOwner against Postgres", () => {
     const writes = [
       ...leaked.map(
         (by) => async () =>
-          scenario.act({ action: "keys.create", by, input: { name: "x", roleId }, target: "instance" })
+          scenario.act({ action: accessActions.keys.create.name, by, input: { name: "x", roleId }, target: "instance" })
       ),
       ...leaked.map(
         (by) => async () =>
-          scenario.act({ action: "bindings.grant", by, input: { roleId, subject: carol.subject }, target: "instance" })
+          scenario.act({
+            action: accessActions.bindings.grant.name,
+            by,
+            input: { roleId, subject: carol.subject },
+            target: "instance"
+          })
       ),
       ...leaked.map((to) => async () => scenario.transfer({ by: root, target: atCarolsBoard, to: to.subject })),
       async () => scenario.revoke({ by: alice, key: bob })

@@ -8,6 +8,7 @@ import { describe, expect, vi } from "vite-plus/test";
 import type { ActionContext } from "../composition/defineAction";
 import type { ScopeChain } from "../structure/defineStructure";
 
+import { accessPermissions } from "../authorization/permissions";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { commitWhenBlocking } from "./blockedSessions.testUtils";
@@ -24,13 +25,16 @@ const atOtherWorkspace = [
   { kind: "instance" }
 ] as const satisfies ScopeChain;
 const actions = defineRoleActions({
-  catalog: new Map([["catalog:read", ["instance", "workspace"]]]),
+  catalog: new Map([[accessPermissions.catalogRead, ["instance", "workspace"]]]),
   membershipKind: "workspace",
   scopeKinds: ["instance", "workspace"]
 });
 
 const contextFor = (db: Kysely<unknown>): ActionContext => ({
-  access: async () => ({ isOwner: false, permissions: new Set(["catalog:read", "roles:manage"]) }),
+  access: async () => ({
+    isOwner: false,
+    permissions: new Set([accessPermissions.catalogRead, accessPermissions.rolesManage])
+  }),
   accessAt: async () => null,
   checkNewOwner: async () => ok(),
   db,
@@ -52,7 +56,7 @@ const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unk
 // A workspace role, owned by the scope of `kind` that has the workspace's id.
 const createRole = ({ db, kind, name }: { db: Kysely<unknown>; kind: string; name: string }) =>
   db.transaction().execute(async (tx) => {
-    const roles = [{ name, permissions: ["catalog:read"], scopeKind: "workspace" }];
+    const roles = [{ name, permissions: [accessPermissions.catalogRead], scopeKind: "workspace" }];
 
     await createScopeRoles({ roles, scope: { id: WORKSPACE_ID, kind }, tx });
   });
@@ -186,9 +190,9 @@ describe("role actions against Postgres", () => {
   );
 
   itWithRole("creates a role of the target with its permissions, and lists it", async ({ server: { db: server } }) => {
-    const input = { name: "clerk", permissions: ["catalog:read"], scopeKind: "workspace" };
+    const input = { name: "clerk", permissions: [accessPermissions.catalogRead], scopeKind: "workspace" };
     // A permission named twice is stored once.
-    const twice = { ...input, permissions: ["catalog:read", "catalog:read"] };
+    const twice = { ...input, permissions: [accessPermissions.catalogRead, accessPermissions.catalogRead] };
 
     expect(await actions.create.run({ context: contextFor(server), input: twice })).toMatchObject({
       ok: true
@@ -229,11 +233,11 @@ describe("role actions against Postgres", () => {
     } as const satisfies ActionContext;
     // Where the instance is the membership kind, the roles of every kind are made at it.
     const atMembership = defineRoleActions({
-      catalog: new Map([["catalog:read", ["instance", "workspace"]]]),
+      catalog: new Map([[accessPermissions.catalogRead, ["instance", "workspace"]]]),
       membershipKind: "instance",
       scopeKinds: ["instance", "workspace"]
     });
-    const permissions = ["catalog:read"];
+    const permissions = [accessPermissions.catalogRead];
 
     await actions.create.run({ context, input: { name: "clerk", permissions, scopeKind: "instance" } });
     await atMembership.create.run({ context, input: { name: "porter", permissions, scopeKind: "workspace" } });
@@ -249,7 +253,7 @@ describe("role actions against Postgres", () => {
   });
 
   itWithRole("answers conflict for a name the scope already has", async ({ server: { db: server } }) => {
-    const input = { name: "auditor", permissions: ["catalog:read"], scopeKind: "workspace" };
+    const input = { name: "auditor", permissions: [accessPermissions.catalogRead], scopeKind: "workspace" };
 
     expect(await actions.create.run({ context: contextFor(server), input })).toStrictEqual({
       code: "conflict",

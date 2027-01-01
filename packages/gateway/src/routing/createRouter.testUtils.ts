@@ -1,6 +1,7 @@
 import { ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { actionClasses } from "../composition/actionClasses";
 import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
 
@@ -8,7 +9,7 @@ const listed = z.object({ ids: z.array(z.string()) });
 
 const createNamed = () =>
   defineAction({
-    class: "management",
+    class: actionClasses.management,
     input: z.strictObject({ name: z.string() }),
     output: z.object({ id: z.string() }),
     policy: { list: true },
@@ -17,7 +18,7 @@ const createNamed = () =>
   });
 
 const listPageIds = defineAction({
-  class: "read",
+  class: actionClasses.read,
   input: z.strictObject({ page: z.number() }),
   output: listed,
   policy: { list: true },

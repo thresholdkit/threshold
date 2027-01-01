@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { defineStructure } from "../structure/defineStructure";
 import { instanceOnly } from "../structure/instanceOnly";
+import { actionClasses } from "./actionClasses";
 import {
   createWorkspace,
   listPages,
@@ -141,7 +142,7 @@ defineComposition({
   tenancy: noTenancy
 });
 defineAction({
-  class: "read",
+  class: actionClasses.read,
   input: z.object({ page: z.number() }),
   output: z.object({ id: z.string() }),
   policy: { list: true },

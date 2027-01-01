@@ -9,6 +9,9 @@ import type { BoundRole } from "../authorization/effectivePermissions";
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 
 import { accessErrors } from "../access/accessErrors";
+import { createPermissions } from "../authorization/createPermissions";
+import { accessPermissions } from "../authorization/permissions";
+import { actionClasses } from "../composition/actionClasses";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { createRouter } from "../composition/createRouter";
 import { type ActionContext, actionErrors, defineAction } from "../composition/defineAction";
@@ -18,6 +21,7 @@ import { type AdmissionCheck, type Notice, defineModule } from "../composition/d
 import { type Caller, findCaller } from "../identity/callerReader";
 import { createKey } from "../identity/keyFormat";
 import { createKeySubject } from "../identity/subject";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineDoor, type DoorInput } from "./defineDoor";
 
@@ -25,6 +29,9 @@ import { defineDoor, type DoorInput } from "./defineDoor";
 vi.mock(import("../identity/callerReader"), () => ({ findCaller: vi.fn() }));
 
 type TenantRef = z.output<typeof workspaceTenancy.schema>;
+
+const pagePermissions = createPermissions("pages", ["read"]);
+const pageCommands = createCommands("pages", ["read"]);
 
 const CHECKSUM_LENGTH = 64;
 const { plaintext: key } = createKey();
@@ -34,7 +41,7 @@ const workspace = { id: workspaceId, kind: "workspace" } as const;
 const notice = { code: "trial", severity: "info" } satisfies Notice;
 const member = {
   ownerScope: null,
-  permissions: ["pages:read", "catalog:read", "catalog:migrate"],
+  permissions: [pagePermissions.read, accessPermissions.catalogRead, accessPermissions.catalogMigrate],
   scope: workspace
 } satisfies BoundRole;
 const atInstance = { ...member, scope: { kind: "instance" } } satisfies BoundRole;
@@ -72,7 +79,7 @@ const createFixture = ({
   const ownerOf = vi.fn<OwnerStore["ownerOf"]>(async () => null);
   const contexts: ActionContext[] = [];
   const read = defineAction({
-    class: "read",
+    class: actionClasses.read,
     errors: [accessErrors.conflict],
     input: z.object({
       name: z.string().transform((name) => {
@@ -82,7 +89,7 @@ const createFixture = ({
       })
     }),
     output: z.string(),
-    policy: { permission: "pages:read" },
+    policy: { permission: pagePermissions.read },
     run: async ({ context, input }) => {
       contexts.push(context);
 
@@ -90,13 +97,13 @@ const createFixture = ({
     },
     summary: "A test action."
   });
-  const actions = defineActions({ actions: { read }, commands: createCommands("pages", ["read"]) });
+  const actions = defineActions({ actions: { read }, commands: pageCommands });
   const pages = defineModule({
     actions,
     admission,
     name: "pages",
     owners: { workspace: { ownedBy, ownerOf, transfer: async () => ok(), transferAll: async () => [] } },
-    permissions: { "pages:read": ["instance", "workspace"] },
+    permissions: { [pagePermissions.read]: ["instance", "workspace"] },
     router: createRouter((router) => router.post("/", actions.read)),
     scopeKinds: ["instance", "workspace"]
   });
@@ -141,7 +148,7 @@ const given =
   <Input>(input: Input) =>
   async () =>
     ok({ input });
-const act = { ...call, action: "pages.read", input: given({ name: "home" }) };
+const act = { ...call, action: pageCommands.read, input: given({ name: "home" }) };
 const ledger = { ...call, action: catalogCommands.ledger, input: given({}) };
 
 const sendApply = ({ door }: Fixture) =>
@@ -180,8 +187,8 @@ describe("defineDoor", () => {
   });
 
   it("runs the gateway's own role actions under their policies", async () => {
-    const manager = { ...atInstance, permissions: ["roles:manage"] };
-    const remove = { ...call, action: "roles.delete", input: given({}), target: "instance" };
+    const manager = { ...atInstance, permissions: [accessPermissions.rolesManage] };
+    const remove = { ...call, action: accessActions.roles.delete.name, input: given({}), target: "instance" };
 
     expect(await createFixture().door.act(remove)).toStrictEqual({ code: "forbidden", ok: false });
     expect(await createFixture({ boundRoles: [manager] }).door.act(remove)).toStrictEqual({
@@ -201,16 +208,16 @@ describe("defineDoor", () => {
       ask: ({ door }: Fixture) => door.run({ ...call, action: catalogCommands.read, input: given({ version: null }) })
     },
     { action: "catalog.apply", actionClass: "operation", ask: sendApply },
-    { action: "bindings.grant", actionClass: "management", ask: askAsOwner("bindings.grant") },
-    { action: "bindings.list", actionClass: "read", ask: askAsOwner("bindings.list") },
-    { action: "bindings.revoke", actionClass: "security", ask: askAsOwner("bindings.revoke") },
-    { action: "keys.create", actionClass: "management", ask: askAsOwner("keys.create") },
-    { action: "keys.list", actionClass: "read", ask: askAsOwner("keys.list") },
-    { action: "keys.revoke", actionClass: "security", ask: askAsOwner("keys.revoke") },
-    { action: "ownership.transfer", actionClass: "security", ask: askAsOwner("ownership.transfer") },
-    { action: "roles.create", actionClass: "management", ask: askAsOwner("roles.create") },
-    { action: "roles.delete", actionClass: "management", ask: askAsOwner("roles.delete") },
-    { action: "roles.list", actionClass: "read", ask: askAsOwner("roles.list") }
+    { action: "bindings.grant", actionClass: "management", ask: askAsOwner(accessActions.bindings.grant.name) },
+    { action: "bindings.list", actionClass: "read", ask: askAsOwner(accessActions.bindings.list.name) },
+    { action: "bindings.revoke", actionClass: "security", ask: askAsOwner(accessActions.bindings.revoke.name) },
+    { action: "keys.create", actionClass: "management", ask: askAsOwner(accessActions.keys.create.name) },
+    { action: "keys.list", actionClass: "read", ask: askAsOwner(accessActions.keys.list.name) },
+    { action: "keys.revoke", actionClass: "security", ask: askAsOwner(accessActions.keys.revoke.name) },
+    { action: "ownership.transfer", actionClass: "security", ask: askAsOwner(accessActions.ownership.transfer.name) },
+    { action: "roles.create", actionClass: "management", ask: askAsOwner(accessActions.roles.create.name) },
+    { action: "roles.delete", actionClass: "management", ask: askAsOwner(accessActions.roles.delete.name) },
+    { action: "roles.list", actionClass: "read", ask: askAsOwner(accessActions.roles.list.name) }
   ])(
     "asks the admission check about $action as $actionClass, in the scope's whole chain",
     async ({ action, actionClass, ask }) => {
@@ -517,7 +524,7 @@ describe("defineDoor", () => {
     const foreign = { ...member, ownerScope: { id: otherWorkspaceId, kind: "workspace" } };
     const { door } = createFixture({ boundRoles: [foreign] });
 
-    expect(await door.act({ ...call, action: "roles.list", input: given({}) })).toStrictEqual({
+    expect(await door.act({ ...call, action: accessActions.roles.list.name, input: given({}) })).toStrictEqual({
       code: "forbidden",
       ok: false
     });
@@ -525,7 +532,11 @@ describe("defineDoor", () => {
 
   it("answers what the caller holds at another scope", async () => {
     const elsewhereId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f02";
-    const elsewhere = { ...member, permissions: ["catalog:read"], scope: { id: elsewhereId, kind: "workspace" } };
+    const elsewhere = {
+      ...member,
+      permissions: [accessPermissions.catalogRead],
+      scope: { id: elsewhereId, kind: "workspace" }
+    };
     const { contexts, door, ownerOf } = createFixture({ boundRoles: [member, elsewhere] });
     const full = { isOwner: false, permissions: new Set(member.permissions) };
 
@@ -567,7 +578,7 @@ describe("defineDoor", () => {
     },
     { found: () => null, permissions: [], what: "nothing once its key is revoked" }
   ])("gives a caller at the instance $what", async ({ found, permissions }) => {
-    const reader = { ...atInstance, permissions: ["catalog:read"] };
+    const reader = { ...atInstance, permissions: [accessPermissions.catalogRead] };
     const { caller, contexts, db, door } = createFixture({ boundRoles: [member, reader] });
 
     await door.act(act);

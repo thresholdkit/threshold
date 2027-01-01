@@ -5,7 +5,9 @@ import { z } from "zod";
 
 import type { DefinedModule } from "./definedModule";
 
+import { createPermissions } from "../authorization/createPermissions";
 import { defineErrors } from "../errors/defineErrors";
+import { actionClasses } from "./actionClasses";
 import { listPages } from "./composition.testUtils";
 import { createRouter } from "./createRouter";
 import { actionErrors, defineAction } from "./defineAction";
@@ -13,12 +15,13 @@ import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
 
 const pageCommands = createCommands("pages", ["create", "list"]);
+const pagePermissions = createPermissions("pages", ["create"]);
 
 const createPage = defineAction({
-  class: "management",
+  class: actionClasses.management,
   input: z.object({}),
   output: z.object({}),
-  policy: { permission: "pages:create" },
+  policy: { permission: pagePermissions.create },
   run: async () => ok({ output: {} }),
   summary: "A test action."
 });
@@ -38,7 +41,7 @@ const pageQuery = z.object({ page: z.coerce.number() });
 export const pages = defineModule({
   actions,
   name: "pages",
-  permissions: { "pages:create": ["instance"] },
+  permissions: { [pagePermissions.create]: ["instance"] },
   router: createRouter((router) => router.post("/", actions.create).get("/", actions.list, { query: pageQuery })),
   scopeKinds: ["instance"]
 });
@@ -52,10 +55,10 @@ expectTypeOf(pages).toEqualTypeOf<
 const inPlaceActions = defineActions({
   actions: {
     create: defineAction({
-      class: "management",
+      class: actionClasses.management,
       input: z.object({}),
       output: z.object({}),
-      policy: { permission: "pages:create" },
+      policy: { permission: pagePermissions.create },
       run: async () => ok({ output: {} }),
       summary: "A test action."
     }),
@@ -67,7 +70,7 @@ const inPlaceActions = defineActions({
 export const inPlace = defineModule({
   actions: inPlaceActions,
   name: "pages",
-  permissions: { "pages:create": ["instance"] },
+  permissions: { [pagePermissions.create]: ["instance"] },
   router: createRouter((router) =>
     router.post("/", inPlaceActions.create).get("/", inPlaceActions.list, { query: pageQuery })
   ),
@@ -78,7 +81,7 @@ export const inPlace = defineModule({
 const withoutPermission = defineActions({
   actions: {
     create: defineAction({
-      class: "management",
+      class: actionClasses.management,
       input: z.object({}),
       output: z.object({}),
       policy: { owner: true },
@@ -86,7 +89,7 @@ const withoutPermission = defineActions({
       summary: "A test action."
     }),
     list: defineAction({
-      class: "read",
+      class: actionClasses.read,
       input: z.object({}),
       output: z.object({}),
       policy: { list: true },
@@ -110,7 +113,7 @@ const pageErrors = defineErrors({
 
 // A declared code, and `invalid_input`, which no action lists.
 export const failing = defineAction({
-  class: "read",
+  class: actionClasses.read,
   errors: [pageErrors.pageGone],
   input: z.object({ page: z.number() }),
   output: z.object({}),

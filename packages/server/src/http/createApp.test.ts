@@ -1,6 +1,7 @@
 import { tenancy } from "@thresholdkit/community";
 import {
   accessErrors,
+  actionClasses,
   createPermissions,
   createScopeKinds,
   defineAction,
@@ -61,7 +62,7 @@ const pageErrors = defineErrors({
 const pageActions = defineActions({
   actions: {
     create: defineAction({
-      class: "management",
+      class: actionClasses.management,
       input: pageInput,
       output: z.object({ id: text }),
       policy,
@@ -69,7 +70,7 @@ const pageActions = defineActions({
       summary: "Creates a page."
     }),
     list: defineAction({
-      class: "read",
+      class: actionClasses.read,
       input: z.strictObject({ limit: optionalText }),
       output: z.object({ titles }),
       policy,
@@ -77,7 +78,7 @@ const pageActions = defineActions({
       summary: "Lists the pages."
     }),
     mine: defineAction({
-      class: "read",
+      class: actionClasses.read,
       input: z.strictObject({}),
       output: nothing,
       policy,
@@ -85,7 +86,7 @@ const pageActions = defineActions({
       summary: "Lists the caller's pages."
     }),
     publish: defineAction({
-      class: "operation",
+      class: actionClasses.operation,
       input: pageId,
       output: nothing,
       policy,
@@ -93,7 +94,7 @@ const pageActions = defineActions({
       summary: "Publishes a page."
     }),
     read: defineAction({
-      class: "read",
+      class: actionClasses.read,
       errors: [pageErrors.pageGone],
       input: pageId,
       output: z.object({ title: text }),
@@ -102,7 +103,7 @@ const pageActions = defineActions({
       summary: "Reads a page."
     }),
     remove: defineAction({
-      class: "management",
+      class: actionClasses.management,
       input: pageId,
       output: nothing,
       policy,

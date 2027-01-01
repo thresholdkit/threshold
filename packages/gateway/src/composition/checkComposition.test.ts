@@ -3,9 +3,12 @@ import { ok, createCommands } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { createPermissions } from "../authorization/createPermissions";
+import { accessPermissions } from "../authorization/permissions";
 import { ruleErrors } from "../authorization/rules";
 import { GATEWAY_SCHEMA } from "../database/gatewaySchema";
 import { type ActionError } from "../errors/defineErrors";
+import { actionClasses } from "./actionClasses";
 import { checkComposition } from "./checkComposition";
 import { listPages, ownerStore, workspaceModule } from "./composition.testUtils";
 import { createRouter } from "./createRouter";
@@ -18,11 +21,12 @@ const FIXTURE_SCHEMA = "a";
 const scopeKinds = ["instance", "workspace"];
 const provider = { getMigrations: async () => ({}) };
 const pageQuery = z.object({ page: z.coerce.number() });
+const aPermissions = createPermissions("a", ["do"]);
 const actions = defineActions({ actions: { list: listPages }, commands: createCommands("a", ["list"]) });
 const shared = {
   actions,
   owners: { workspace: ownerStore },
-  permissions: { "a:do": ["instance"] },
+  permissions: { [aPermissions.do]: ["instance"] },
   router: createRouter((router) => router.get("/", actions.list, { query: pageQuery })),
   scopeKinds: ["instance", "workspace"],
   track: { name: "a", provider, schema: FIXTURE_SCHEMA, tenancy: "instance" }
@@ -105,7 +109,7 @@ describe("checkComposition", () => {
   it("reports a permission that is built in", () => {
     const module = defineModule({
       name: "a",
-      permissions: { "keys:manage": ["instance"] },
+      permissions: { [accessPermissions.keysManage]: ["instance"] },
       scopeKinds: ["instance"]
     });
 
@@ -167,10 +171,10 @@ describe("checkComposition", () => {
 
   it("accepts routes at the module's path, a built-in permission and names that only look reserved", () => {
     const keysAction = defineAction({
-      class: "read",
+      class: actionClasses.read,
       input: z.null(),
       output: z.null(),
-      policy: { permission: "keys:manage" },
+      policy: { permission: accessPermissions.keysManage },
       run: async () => ok({ output: null }),
       summary: "A test action."
     });
@@ -213,7 +217,7 @@ describe("checkComposition", () => {
   // A module of its own name, with one action that declares `errors`.
   const failingModule = ({ errors, name }: { errors: readonly TestError[]; name: string }) => {
     const failing = defineAction({
-      class: "read",
+      class: actionClasses.read,
       errors,
       input: pageQuery,
       output: z.array(z.string()),

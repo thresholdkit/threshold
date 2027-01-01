@@ -11,6 +11,7 @@ import { defineModule } from "../composition/defineModule";
 import { gatewayTables } from "../database/gatewayTables";
 import { createItWithServer } from "../database/itWithServer.testUtils";
 import { defineDoor } from "../requests/defineDoor";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { insertKey } from "../testing/accessRows.testUtils";
 
 export const WORKSPACE_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
@@ -69,7 +70,8 @@ const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unk
     input: unknown;
     target?: string;
   }) => door.act({ action, credential, input: async () => ok({ input }), requestId: "request", target });
-  const create = (expiresAt?: string) => act({ action: "keys.create", input: { expiresAt, name: "deploy", roleId } });
+  const create = (expiresAt?: string) =>
+    act({ action: accessActions.keys.create.name, input: { expiresAt, name: "deploy", roleId } });
   const written = async () =>
     tables
       .selectNoFrom((eb) => [

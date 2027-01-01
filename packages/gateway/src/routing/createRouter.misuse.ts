@@ -3,6 +3,7 @@ import { createRouterFactory, defineRoutedAction, type RoutedAction } from "@thr
 import { ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { actionClasses } from "../composition/actionClasses";
 import { createRouter } from "../composition/createRouter";
 import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
@@ -268,7 +269,7 @@ const byId = z.object({ id: z.string() });
 const { find } = defineActions({
   actions: {
     find: defineAction({
-      class: "read",
+      class: actionClasses.read,
       input: z.union([byName, byId]),
       output: z.null(),
       policy: { list: true },
@@ -305,7 +306,12 @@ createRouter((router) =>
 const loose = createRouterFactory<RoutedAction, "read">()((router) =>
   router.get(
     "/",
-    defineRoutedAction({ class: "read", input: z.strictObject({}), name: "status:ping", output: z.object({}) })
+    defineRoutedAction({
+      class: actionClasses.read,
+      input: z.strictObject({}),
+      name: "status:ping",
+      output: z.object({})
+    })
   )
 );
 

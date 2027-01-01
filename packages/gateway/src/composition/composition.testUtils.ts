@@ -1,15 +1,18 @@
 import { nook, ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { createPermissions } from "../authorization/createPermissions";
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
 import { defineStructure } from "../structure/defineStructure";
 import { defineTenancy } from "../tenancy/defineTenancy";
 import { separationOf } from "../testing/separation.testUtils";
+import { actionClasses } from "./actionClasses";
 import { createRouter } from "./createRouter";
 import { defineAction } from "./defineAction";
 import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
 
+const workspacePermissions = createPermissions("workspaces", ["create"]);
 const workspaceSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Workspace">();
 const lookalikeSchema = z.strictObject({ workspaceId: z.uuid() }).readonly().brand<"Lookalike">();
 const regionSchema = z.strictObject({ regionId: z.uuid(), workspaceId: z.uuid() }).readonly().brand<"Region">();
@@ -78,16 +81,16 @@ export const ownerStore = defineOwnerStore({
 });
 
 export const createWorkspace = defineAction({
-  class: "management",
+  class: actionClasses.management,
   input: z.object({ name: z.string() }),
   output: z.object({ id: z.string() }),
-  policy: { permission: "workspaces:create" },
+  policy: { permission: workspacePermissions.create },
   run: async ({ context, input }) => ok({ output: { id: `${input.name}-${context.principal}` } }),
   summary: "A test action."
 });
 
 export const listPages = defineAction({
-  class: "read",
+  class: actionClasses.read,
   input: z.object({ page: z.number() }),
   output: z.array(z.string()),
   policy: { list: true },
@@ -106,7 +109,7 @@ export const workspaceModule = defineModule({
   actions: workspaceActions,
   name: "workspaces",
   owners: { workspace: ownerStore },
-  permissions: { "workspaces:create": ["instance"] },
+  permissions: { [workspacePermissions.create]: ["instance"] },
   router: createRouter((router) =>
     router.post("/", workspaceActions.create).get("/all", workspaceActions.list, { query: pageQuery })
   ),

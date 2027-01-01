@@ -5,6 +5,7 @@ import { type Kysely, type KyselyPlugin, type OperationNode, SelectQueryNode, ty
 import { z } from "zod";
 
 import { accessPermissions } from "../authorization/permissions";
+import { actionClasses } from "../composition/actionClasses";
 import { workspaceTenancy } from "../composition/composition.testUtils";
 import { createRouter } from "../composition/createRouter";
 import { type Policy, defineAction } from "../composition/defineAction";
@@ -19,6 +20,7 @@ import { defineOwnerStore, ownershipErrors } from "../ownership/defineOwnerStore
 import { defineDoor } from "../requests/defineDoor";
 import { writeTransaction } from "../shared/writeTransaction";
 import { INSTANCE_KIND, defineStructure } from "../structure/defineStructure";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { sessionIdOf, waitForBlocked } from "./blockedSessions.testUtils";
 import { checkNewOwner, newOwnerErrors } from "./checkNewOwner";
 
@@ -252,7 +254,7 @@ const createInput = z.strictObject({ owner: subjectSchema });
 // What an action of a module does to create a scope: a card at a board, or a workspace at the instance.
 const defineCreate = ({ pauses, policy }: { pauses: Pauses; policy: Policy<typeof accessPermissions.keysManage> }) =>
   defineAction({
-    class: "management",
+    class: actionClasses.management,
     errors: newOwnerErrors.all(),
     input: createInput,
     output: z.object({}),
@@ -436,10 +438,10 @@ export const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kys
   const transferOn =
     (handle: Kysely<unknown>) =>
     async ({ by, target = atWorkspace, to }: { by: Key; target?: string; to: Subject }) =>
-      actOn(handle)({ action: "ownership.transfer", by, input: { to }, target });
+      actOn(handle)({ action: accessActions.ownership.transfer.name, by, input: { to }, target });
   const transfer = transferOn(server);
   const revoke = async ({ by, key }: { by: Key; key: Key }) =>
-    act({ action: "keys.revoke", by, input: { keyId: key.id }, target: "instance" });
+    act({ action: accessActions.keys.revoke.name, by, input: { keyId: key.id }, target: "instance" });
   // The owner of every scope, by the scope's id.
   const owners = async () => {
     const { byScope } = await scopesOf(db)

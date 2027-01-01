@@ -31,8 +31,8 @@ type TenantDefinition<Schema extends TenantSchema, SeparatingField extends strin
   separatedBy: TenantSeparation<SeparatingField> & SeparationFits<z.output<Schema>, NoInfer<SeparatingField>>;
 };
 
-type TenantOutput<Schema extends TenantSchema> = {
-  binding: TenantBinding<z.output<Schema>>;
+/** What `defineTenancy` gives for a schema with tenants. It has a name so that a package can export the result. */
+export type SeparatedTenancy<Schema extends TenantSchema> = Pick<Tenancy<z.output<Schema>>, "binding"> & {
   schema: Schema;
   scoping: TrackScoping;
 };
@@ -50,10 +50,10 @@ type DefinitionInput<Schema extends TenantSchema> = {
 export function defineTenancy(definition: { schema: z.ZodNull }): Tenancy<null>;
 export function defineTenancy<Schema extends TenantSchema, const SeparatingField extends string>(
   definition: TenantDefinition<Schema, SeparatingField>
-): TenantOutput<Schema>;
+): SeparatedTenancy<Schema>;
 export function defineTenancy<Schema extends TenantSchema>(
   definition: DefinitionInput<Schema>
-): Tenancy<null> | TenantOutput<Schema> {
+): Tenancy<null> | SeparatedTenancy<Schema> {
   const { schema, separatedBy } = definition;
 
   if (isNullSchema(schema)) {

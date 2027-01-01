@@ -208,7 +208,7 @@ describe("checkComposition", () => {
   const gone = { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." } as const;
 
   // `run` is held to the codes of the list, so each code of the tests is written out.
-  type TestError = ActionError & { readonly code: "forbidden" | "pageGone" | "page_gone" };
+  type TestError = ActionError & { readonly code: "forbidden" | "page-gone" | "page_gone" };
 
   // A module of its own name, with one action that declares `errors`.
   const failingModule = ({ errors, name }: { errors: readonly TestError[]; name: string }) => {
@@ -238,8 +238,8 @@ describe("checkComposition", () => {
       what: "a blank summary"
     },
     {
-      error: { ...gone, code: "pageGone" } as const,
-      problem: 'action "a.failing" has an error code "pageGone" that is not snake_case',
+      error: { ...gone, code: "page-gone" } as const,
+      problem: 'action "a.failing" has an error code "page-gone" that is not snake_case',
       what: "a code that is not snake_case"
     }
   ])("reports an error with $what", ({ error, problem }) => {

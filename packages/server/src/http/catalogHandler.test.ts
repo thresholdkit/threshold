@@ -46,7 +46,7 @@ const applyRequest = {
 };
 const ready = { headVersion: null, type: "ready" } satisfies ApplyMessage;
 const failed = {
-  code: "internalError",
+  code: "internal_error",
   detail: "The migration failed unexpectedly",
   type: "error"
 } satisfies ApplyMessage;

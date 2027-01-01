@@ -232,8 +232,8 @@ describe("two servers of one instance", () => {
     expect(winner).toStrictEqual(appliedMessages({ after: entry.catalogVersion, before: head }));
     expect(loser).toStrictEqual([
       expect.toBeOneOf([
-        { code: "inProgress", detail: "Another migration is running", type: "error" },
-        { code: "alreadyApplied", detail: `Migration ${entry.name} is already applied`, type: "error" }
+        { code: "in_progress", detail: "Another migration is running", type: "error" },
+        { code: "already_applied", detail: `Migration ${entry.name} is already applied`, type: "error" }
       ])
     ]);
     expect(ledger.filter(({ name }) => name === entry.name)).toStrictEqual([entry]);

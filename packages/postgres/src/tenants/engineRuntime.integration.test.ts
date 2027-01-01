@@ -29,7 +29,7 @@ const TERMINATE_TIMEOUT_MS = 5000;
 
 const emptyModel = { grants: {}, limits: {}, namespaces: {}, plans: {} };
 const notFound = { code: "version_not_found", message: "The catalog version was not found", ok: false };
-const busy = { code: "inProgress", detail: "Another migration is running", type: "error" };
+const busy = { code: "in_progress", detail: "Another migration is running", type: "error" };
 
 const fileOf = (migration: string): ApplyCommand["request"]["files"][number] => ({
   checksum: CHECKSUM,
@@ -152,7 +152,7 @@ describe("an apply against Postgres", () => {
     const retried = await collect(runtime.apply());
 
     expect(retried).toStrictEqual([
-      { code: "alreadyApplied", detail: `Migration ${MIGRATION} is already applied`, type: "error" }
+      { code: "already_applied", detail: `Migration ${MIGRATION} is already applied`, type: "error" }
     ]);
     expect(await runtime.readLedger()).toStrictEqual([{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }]);
   });
@@ -194,7 +194,7 @@ describe("an apply against Postgres", () => {
     {
       files: "the second file is refused",
       migrations: [SECOND_MIGRATION, SECOND_MIGRATION],
-      outcome: ["ready", "result", "done", "alreadyApplied"]
+      outcome: ["ready", "result", "done", "already_applied"]
     }
   ])("a dry run records nothing when $files", async ({ migrations, outcome }, { runtime }) => {
     await collect(runtime.apply());
@@ -228,7 +228,7 @@ describe("an apply against Postgres", () => {
     const received: unknown[] = [];
 
     await expect(collect(runtime.apply({ recheck: () => Promise.reject(failure) }), received)).rejects.toBe(failure);
-    expect(received.at(-1)).toMatchObject({ code: "internalError" });
+    expect(received.at(-1)).toMatchObject({ code: "internal_error" });
     expect(await runtime.readLedger()).toStrictEqual([]);
   });
 
@@ -245,7 +245,7 @@ describe("an apply against Postgres", () => {
       });
 
       await expect(collect(lost, received)).rejects.toThrow(Error);
-      expect(received.at(-1)).toMatchObject({ code: "internalError" });
+      expect(received.at(-1)).toMatchObject({ code: "internal_error" });
       expect(await runtime.readLedger()).toStrictEqual([]);
 
       const retried = await collect(runtime.apply());
@@ -264,7 +264,7 @@ describe("an apply against Postgres", () => {
 
       try {
         await expect(collect(runtime.apply(), received)).rejects.toThrow("timeout exceeded when trying to connect");
-        expect(received).toMatchObject([{ code: "internalError" }]);
+        expect(received).toMatchObject([{ code: "internal_error" }]);
       } finally {
         held.release();
       }
@@ -287,7 +287,7 @@ describe("an apply against Postgres", () => {
     try {
       await tryTransactionLock({ key, mode: "exclusive", tx: holder });
 
-      expect(await collect(runtime.apply())).toStrictEqual([{ code: "inProgress", detail, type: "error" }]);
+      expect(await collect(runtime.apply())).toStrictEqual([{ code: "in_progress", detail, type: "error" }]);
       expect(await runtime.readLedger()).toStrictEqual([]);
     } finally {
       await holder.rollback().execute();

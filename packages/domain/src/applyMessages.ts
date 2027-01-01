@@ -10,18 +10,18 @@ export const applyMessageTypes = {
 export type ApplyMessageType = UnionOf<typeof applyMessageTypes>;
 
 export const applyErrorCodes = {
-  alreadyApplied: "alreadyApplied",
-  alreadyExists: "alreadyExists",
-  checksumMismatch: "checksumMismatch",
-  headMismatch: "headMismatch",
-  inProgress: "inProgress",
-  internalError: "internalError",
-  invalidConfiguration: "invalidConfiguration",
-  outOfOrder: "outOfOrder",
-  sessionTimeout: "sessionTimeout",
+  alreadyApplied: "already_applied",
+  alreadyExists: "already_exists",
+  checksumMismatch: "checksum_mismatch",
+  headMismatch: "head_mismatch",
+  inProgress: "in_progress",
+  internalError: "internal_error",
+  invalidConfiguration: "invalid_configuration",
+  outOfOrder: "out_of_order",
+  sessionTimeout: "session_timeout",
   unauthorized: "unauthorized",
-  unknownReference: "unknownReference"
-} as const;
+  unknownReference: "unknown_reference"
+} as const satisfies Record<string, Lowercase<string>>;
 
 export type ApplyErrorCode = UnionOf<typeof applyErrorCodes>;
 

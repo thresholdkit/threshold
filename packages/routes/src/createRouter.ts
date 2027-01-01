@@ -143,8 +143,10 @@ type Response<Action extends RoutedAction, Schema extends z.core.$ZodType> =
     }
   | { respond?: never; response?: never };
 
-// The optional form is made with `Partial`, which keeps the comment.
-type InputOption<Input> = {
+// The optional form is made with `Partial`, which keeps the comment. The compiler names this type where `input` is
+// missing, so `_Reason` is there to be printed, and stands first so that a long line does not cut it off. No member
+// has it, so that options typed for one route still fit another.
+type InputOption<_Reason extends string, Input> = {
   /**
    * Builds the action's input from `params`, `query` and `body`. It may be left out only when what the action gets
    * without it already fits: the body, or the query of a `get` or a `delete`. A `post`, `put` or `patch` with a query
@@ -156,6 +158,35 @@ type InputOption<Input> = {
 // The params of a path that no target takes: the route's own, or else that of the groups around it.
 type Untaken<Path extends string, Taken extends string, GroupParam extends string> =
   Widened<Path> extends true ? never : Exclude<ParamOf<Path>, [Taken] extends [never] ? GroupParam : Taken>;
+
+type IsOne<Member, All = Member> = [Member] extends [never]
+  ? false
+  : Member extends All
+    ? [All] extends [Member]
+      ? true
+      : false
+    : never;
+
+// A route has one target, which takes one param and stands in for that of the groups around it. So it takes what is
+// left only where the full path has a single param.
+type TakesUntaken<Params extends string> = IsOne<Params> extends true ? "`input` or a `target`" : "`input`";
+
+// Why options that are there need `input`. Exported for the type test only, which is the one way to check the text.
+// A target helps only where what the action gets fits, and the param is all that is missing.
+export type InputReason<
+  Method extends RouteMethod,
+  Query,
+  Shared,
+  Unused extends string,
+  Params extends string,
+  Fits extends boolean
+> = Fits extends false
+  ? Method extends NoBody
+    ? "add `input`: what the action gets without it does not fit"
+    : [HasSharedQuery<Shared>, [Query] extends [never] ? false : true] extends [false, false]
+      ? "add `input`: the body does not fit the action's input"
+      : "add `input`: this method does not pass a query to the action"
+  : `add ${TakesUntaken<Params>}: nothing takes the path param ${Unused}`;
 
 type RouteOptions<
   Method extends RouteMethod,
@@ -185,21 +216,96 @@ type RouteOptions<
     true,
     never
   ]
-    ? Partial<InputOption<Mapping<Action, Body, Query, ParamsOf<Path>, Shared>>>
-    : InputOption<Mapping<Action, Body, Query, ParamsOf<Path>, Shared>>);
+    ? Partial<InputOption<string, Mapping<Action, Body, Query, ParamsOf<Path>, Shared>>>
+    : InputOption<
+        InputReason<
+          Method,
+          Query,
+          Shared,
+          Untaken<Path, TargetParam, GroupParam>,
+          ParamOf<Path>,
+          FitsWithoutInput<Method, Action, Body, Query, Shared>
+        >,
+        Mapping<Action, Body, Query, ParamsOf<Path>, Shared>
+      >);
+
+// Whether the action takes every param of the shared query as it is, so that a query of the route can add what is missing.
+type SharedCanStay<Action extends RoutedAction, Shared> = [
+  Exclude<keyof Shared, keyof z.input<Action["input"]>>
+] extends [never]
+  ? Shared extends Pick<z.input<Action["input"]>, Extract<keyof Shared, keyof z.input<Action["input"]>>>
+    ? true
+    : false
+  : false;
+
+// A query is an object, so it cannot make the input of an action that takes none.
+type TakesObject<Input> = unknown extends Input
+  ? true
+  : [Exclude<Extract<Input, object>, readonly unknown[]>] extends [never]
+    ? false
+    : true;
+
+// Whether a query alone can settle it: the action takes an object, and no path param is left for `input` to take.
+type QueryCanHelp<Action extends RoutedAction, Unused extends string> = [Unused] extends [never]
+  ? TakesObject<z.input<Action["input"]>>
+  : false;
+
+// Why a route cannot do without options, where a target alone does not help.
+type OptionsReason<
+  Method extends RouteMethod,
+  Action extends RoutedAction,
+  Shared,
+  Unused extends string
+> = Method extends NoBody
+  ? HasSharedQuery<Shared> extends true
+    ? [SharedCanStay<Action, Shared>, QueryCanHelp<Action, Unused>] extends [true, true]
+      ? "add options with `query` or `input`: the query of the group lacks a param of the action's input"
+      : "add options with `input`: the query of the group does not fit the action's input"
+    : QueryCanHelp<Action, Unused> extends true
+      ? "add options with `query` or `input`: the route passes on nothing that fits the action's input"
+      : "add options with `input`: the route passes on nothing that fits the action's input"
+  : "add options with `input`: a group with a query is around this route";
 
 // Without options nothing is declared, so a route may leave them out only when what it passes on already fits, and the
 // groups around it take its params.
+type FitsWithoutOptions<Method extends RouteMethod, Action extends RoutedAction, Shared, Unused extends string> = [
+  FitsWithoutInput<Method, Action, never, never, Shared>,
+  Unused
+] extends [true, never]
+  ? true
+  : false;
+
+type OptionsRefusal<
+  Method extends RouteMethod,
+  Action extends RoutedAction,
+  Shared,
+  Unused extends string,
+  Params extends string
+> =
+  FitsWithoutOptions<Method, Action, Shared, Unused> extends true
+    ? unknown
+    : FitsWithoutInput<Method, Action, never, never, Shared> extends true
+      ? Refused<`add options with ${TakesUntaken<Params>}: nothing takes the path param ${Unused}`>
+      : Refused<OptionsReason<Method, Action, Shared, Unused>>;
+
+// A route that is refused takes its options as required, also where they could be left out. A call with two arguments
+// then reports the first signature alone, not a failure of both.
 type OptionsArguments<
   Method extends RouteMethod,
   Action extends RoutedAction,
   Shared,
   Unused extends string,
+  Refusal,
   Options
-> = [FitsWithoutInput<Method, Action, never, never, Shared>, Unused] extends [true, never]
+> = [FitsWithoutOptions<Method, Action, Shared, Unused>, unknown extends Refusal ? true : false] extends [true, true]
   ? [options?: Options]
   : [options: Options];
 
+// A route's path is refused for one thing at a time: two refusals at once would leave `never` in the error.
+type PathRefusal<Refusal, Otherwise> = unknown extends Refusal ? Otherwise : Refusal;
+
+// A route without options has a signature of its own to say why it needs them: where an argument is missing, the
+// compiler only counts. The other one takes its options as a rest tuple, so that they can be spread into it.
 type AddRoute<
   Bound extends RoutedAction,
   ReadClass extends string,
@@ -210,46 +316,72 @@ type AddRoute<
   GroupParam extends string,
   Kinds extends string,
   Method extends RouteMethod
-> = <
-  const Path extends `/${string}`,
-  Action extends Bound,
-  Body extends z.core.$ZodType = never,
-  Query extends z.ZodObject = never,
-  Schema extends z.core.$ZodType = never,
-  TargetParam extends ParamOf<Join<Base, Path>> = never,
-  const TargetKind extends string = never
->(
-  path: Path & RouteRefusal<Method, Path, Join<Base, Path>, Routes, NoInfer<Action>["class"], ReadClass>,
-  action: Action,
-  ...options: OptionsArguments<
-    Method,
-    NoInfer<Action>,
+> = {
+  <const Path extends `/${string}`, Action extends Bound>(
+    path: Path &
+      PathRefusal<
+        RouteRefusal<Method, Path, Join<Base, Path>, Routes, NoInfer<Action>["class"], ReadClass>,
+        OptionsRefusal<
+          Method,
+          NoInfer<Action>,
+          Shared,
+          Untaken<Join<Base, Path>, never, GroupParam>,
+          ParamOf<Join<Base, Path>>
+        >
+      >,
+    action: Action
+  ): Router<
+    Bound,
+    ReadClass,
+    Base,
+    Routes | `${Method} ${Join<Base, Path>}`,
+    Names | Action["name"],
     Shared,
-    Untaken<Join<Base, Path>, never, GroupParam>,
-    RouteOptions<
+    GroupParam,
+    Kinds
+  >;
+  <
+    const Path extends `/${string}`,
+    Action extends Bound,
+    Body extends z.core.$ZodType = never,
+    Query extends z.ZodObject = never,
+    Schema extends z.core.$ZodType = never,
+    TargetParam extends ParamOf<Join<Base, Path>> = never,
+    const TargetKind extends string = never
+  >(
+    path: Path & RouteRefusal<Method, Path, Join<Base, Path>, Routes, NoInfer<Action>["class"], ReadClass>,
+    action: Action,
+    ...options: OptionsArguments<
       Method,
       NoInfer<Action>,
-      Body,
-      Query,
-      Schema,
-      Join<Base, Path>,
       Shared,
-      GroupParam,
-      TargetParam,
-      TargetKind
+      Untaken<Join<Base, Path>, never, GroupParam>,
+      RouteRefusal<Method, Path, Join<Base, Path>, Routes, NoInfer<Action>["class"], ReadClass>,
+      RouteOptions<
+        Method,
+        NoInfer<Action>,
+        Body,
+        Query,
+        Schema,
+        Join<Base, Path>,
+        Shared,
+        GroupParam,
+        TargetParam,
+        TargetKind
+      >
     >
-  >
-) => Router<
-  Bound,
-  ReadClass,
-  Base,
-  Routes | `${Method} ${Join<Base, Path>}`,
-  Names | Action["name"],
-  Shared,
-  GroupParam,
-  // NoInfer keeps the contextual type of a returned chain from deciding the kind.
-  Kinds | NoInfer<TargetKind>
->;
+  ): Router<
+    Bound,
+    ReadClass,
+    Base,
+    Routes | `${Method} ${Join<Base, Path>}`,
+    Names | Action["name"],
+    Shared,
+    GroupParam,
+    // NoInfer keeps the contextual type of a returned chain from deciding the kind.
+    Kinds | NoInfer<TargetKind>
+  >;
+};
 
 // What `createRouter` and `group` take: it gets the router to chain on and returns the chain.
 type Chain<
@@ -407,10 +539,28 @@ const toRouter = (routes: readonly RouteDefinition[]) => {
   };
 };
 
+/** The router that a `createRouter` gives: under no path and no group. */
+export type RootRouter<
+  Bound extends RoutedAction,
+  ReadClass extends string,
+  Routes extends string,
+  Names extends string,
+  Kinds extends string
+> = Router<Bound, ReadClass, "", Routes, Names, NoSharedQuery, never, Kinds>;
+
+/** What a `createRouter` takes: it gets the router to chain on and returns the chain. */
+export type RootChain<
+  Bound extends RoutedAction,
+  ReadClass extends string,
+  Routes extends string,
+  Names extends string,
+  Kinds extends string
+> = Chain<Bound, ReadClass, "", never, Routes, Names, NoSharedQuery, never, never, Kinds>;
+
 /** Gives the `createRouter` of one kind of action. `ReadClass` is the class of an action that a `GET` may run. */
 export const createRouterFactory =
   <Bound extends RoutedAction, ReadClass extends string>() =>
   <Routes extends string, Names extends string, Kinds extends string>(
-    build: Chain<Bound, ReadClass, "", never, Routes, Names, NoSharedQuery, never, never, Kinds>
+    build: RootChain<Bound, ReadClass, Routes, Names, Kinds>
   ) =>
     build(toRouter([]) as unknown as Router<Bound, ReadClass, "", never, never>);

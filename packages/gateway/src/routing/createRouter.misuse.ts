@@ -113,6 +113,19 @@ createRouter((router) =>
 );
 
 createRouter((router) =>
+  router.group("/a", { query: draft }, (a) =>
+    // @ts-expect-error a GET without options whose action does not take the group's query param
+    a.get("/", pageActions.list)
+  )
+);
+createRouter((router) =>
+  router.group("/a", { query: draft }, (a) =>
+    // @ts-expect-error a POST with options and without `input` under a group query
+    a.post("/", pageActions.create, {})
+  )
+);
+
+createRouter((router) =>
   // @ts-expect-error a group target from a param that the group's full path does not have
   router.group("/:boardId", { target: { kind: "board", param: "id" } }, (board) => board)
 );
@@ -179,6 +192,8 @@ createRouter((router) =>
 
 // @ts-expect-error a path param that nothing takes, with no options
 createRouter((router) => router.post("/:boardId", pageActions.create));
+// @ts-expect-error a path param that nothing takes, with `undefined` for the options
+createRouter((router) => router.post("/:boardId", pageActions.create, undefined));
 createRouter((router) =>
   // @ts-expect-error a path param that neither a target nor `input` takes
   router.get("/:pageId", pageActions.list, { query })

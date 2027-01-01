@@ -3,11 +3,14 @@ import { bootRefusals } from "@thresholdkit/boot";
 export const setupRefusals = {
   bootRefused: "boot_refused",
   databaseUnreachable: "database_unreachable",
-  keyFileInTheWay: "key_file_in_the_way",
+  keyFileInTheWay: bootRefusals.keyFileInTheWay,
   keyNotWritten: bootRefusals.keyNotWritten,
+  loginNotOwner: bootRefusals.loginNotOwner,
   loginRefused: "login_refused",
   notCreated: "not_created",
   rightMissing: "right_missing",
+  seedKeyInactive: bootRefusals.seedKeyInactive,
+  seedKeyRequired: bootRefusals.seedKeyRequired,
   serverLoginMissing: "server_login_missing",
   settingsFileInTheWay: "settings_file_in_the_way",
   socketPath: "socket_path",
@@ -20,9 +23,12 @@ export type SetupProblem =
   | { code: typeof setupRefusals.databaseUnreachable; cause: unknown }
   | { code: typeof setupRefusals.keyFileInTheWay; keyFile: string }
   | { code: typeof setupRefusals.keyNotWritten; cause: unknown; keyFile: string }
+  | { code: typeof setupRefusals.loginNotOwner }
   | { code: typeof setupRefusals.loginRefused; cause: unknown; login: string }
   | { code: typeof setupRefusals.notCreated; cause: unknown; leftBehind: readonly string[] }
   | { code: typeof setupRefusals.rightMissing; login: string; right: string }
+  | { code: typeof setupRefusals.seedKeyInactive }
+  | { code: typeof setupRefusals.seedKeyRequired }
   | { code: typeof setupRefusals.serverLoginMissing; login: string }
   | { code: typeof setupRefusals.settingsFileInTheWay; settingsFile: string }
   | { code: typeof setupRefusals.socketPath }

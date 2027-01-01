@@ -19,13 +19,13 @@ What works today:
 - An instance starts from settings and secrets, and runs requests in the process that made it.
 - The Community Edition [sets up its database](apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner.
 - The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, and describes itself in an [OpenAPI document](packages/docs#readme), and shows it on a [page](packages/docs#the-page) at `/docs`.
-- The Community Edition [starts as a server](#start-the-community-edition) over HTTP, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way.
+- The Community Edition [starts as a server](#start-the-community-edition) over HTTP, creates its first owner on an empty database, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way.
 
 What does not work yet:
 
 - **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
 - **No entitlement checks.** You cannot ask what a customer may use.
-- **No Docker image.** You run it from this repository with Vite+, and the server does not create the first owner by itself: `npx @thresholdkit/setup` does. It migrates its database when it starts.
+- **No Docker image.** You run it from this repository with Vite+. When it starts, the server migrates its database and creates the first owner.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.
 

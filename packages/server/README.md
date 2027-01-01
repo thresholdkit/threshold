@@ -4,20 +4,20 @@ The server side of one Threshold instance. This package is responsible for:
 
 - wiring one instance from your composition, the settings and the secrets, and closing it,
 - turning the routes of your composition into an HTTP app,
-- [preparing the database](#what-a-start-does-to-the-database) when a server starts: migrating or checking it,
+- [preparing the database](#what-a-start-does-to-the-database) when a server starts: migrating or checking it, and creating the [first owner](#the-first-owner),
 - serving that app over Node HTTP, and stopping it after the work under way.
 
 It leaves the rest to others:
 
 - [`settings`](https://github.com/thresholdkit/threshold/tree/main/packages/settings#readme): reading the settings and secrets of an instance.
 - [`docs`](https://github.com/thresholdkit/threshold/tree/main/packages/docs#readme): the API documentation of an instance.
-- [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md): creating the logins, the database and the first owner.
+- [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md): creating the logins and the database.
 - [`boot`](https://github.com/thresholdkit/threshold/blob/main/packages/boot/README.md): the steps that prepare a database.
 - [`gateway`](https://github.com/thresholdkit/threshold/tree/main/packages/gateway#readme): what your app is made of, and who may run a request.
 - [`engine`](https://github.com/thresholdkit/threshold/tree/main/packages/engine#readme): migration applies, ledger reads and catalog reads.
 - [`postgres`](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#readme): connections, transactions and migrations.
 
-[`startServer`](#listen-and-stop) migrates the database before it listens. `createThreshold` migrates nothing, and neither of them creates the first owner: [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) does.
+[`startServer`](#listen-and-stop) migrates the database and creates the [first owner](#the-first-owner) before it listens. `createThreshold` does neither.
 
 **Status:** pre-1.0 and not published to npm. APIs can change before 1.0.
 
@@ -189,15 +189,15 @@ For an app of its own, one call does everything below, with the [variables of th
 
 ```ts
 import { createEnv } from "@t3-oss/env-core";
-import { startServer } from "@thresholdkit/server";
+import { ownerPolicies, startServer } from "@thresholdkit/server";
 import { serverEnv } from "@thresholdkit/settings";
 
 const env = createEnv({ ...serverEnv, runtimeEnv: process.env });
 
-await startServer({ composition, env });
+await startServer({ composition, env, ownerPolicy: ownerPolicies.onStart });
 ```
 
-It reads the passwords, [prepares the database](#what-a-start-does-to-the-database), makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`.
+It reads the passwords, [prepares the database](#what-a-start-does-to-the-database), creates the [first owner](#the-first-owner) when there is none, makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`.
 
 ### What a start does to the database
 
@@ -206,6 +206,7 @@ Before it listens, `startServer` works on the database with the maintenance conn
 1. It migrates the tracks of the composition. With `AUTO_MIGRATE=false` it only checks them, and refuses a database with migrations to run.
 2. When the server has a login of its own, a start that migrates gives that login its rights, on a database that was already up to date too.
 3. It runs the `bootCheck` of each module, in module order. A warning is printed with the module's name, and a refusal ends the start with its code, after the warnings of the modules before it.
+4. It creates the [first owner](#the-first-owner) when the instance has none.
 
 Each step prints a line. A database that is newer than the server does not stop the start. Servers that start at once on one database wait for each other. The grant of rights gives up after 30 seconds of waiting for a lock, and the start is then refused. A refusal is printed with the setting or the module that it is about, never with a password or a message of the driver, the exit code of the process is `1` and nothing listens.
 
@@ -215,11 +216,63 @@ Keep in mind:
 - In a rolling deploy, a server of the old version that grants while one of the new version migrates might make one of them fail its start. The failed transaction is rolled back, and starting that server again is the remedy.
 - A migration can block the queries of servers that are still running.
 
-With a maintenance connection, the server holds the password of the login that owns the tables, which row level security does not restrict. To keep it away from the server, prepare the database with [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) and start the server with `DATABASE_URL` alone: it starts when no migration is to run, and refuses otherwise. A start creates no owner, so the [first owner](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#create-the-first-owner) comes from the setup.
+With a maintenance connection, the server holds the password of the login that owns the tables, which row level security does not restrict. To keep it away from the server, prepare the database with [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) and start the server with `DATABASE_URL` alone: it starts when no migration is to run and the instance has an owner, and refuses otherwise.
+
+### The first owner
+
+An instance needs an owner: the API key that may do everything. `ownerPolicy` says who may create the first one, and has no default:
+
+| `ownerPolicy`             | A start on an instance without an owner                    | The setup                             |
+| ------------------------- | ---------------------------------------------------------- | ------------------------------------- |
+| `ownerPolicies.onStart`   | creates it, from `SEED_KEY_HASH` or as a new key           | creates it, from either               |
+| `ownerPolicies.setupOnly` | is refused with `not_bootstrapped`, with a seed key or not | creates it, from `SEED_KEY_HASH` only |
+
+- **A new key:** the start writes it to the file at `ROOT_KEY_PATH`, readable by its user only, and never prints it. On Windows the rights of the directory decide who can read it. Without the path it is refused with `root_key_output_missing`. Move the key to a safe place and delete the file. The file system of the path must support hard links.
+- **A seed key:** you make the key, and give the server only its hash, in `SEED_KEY_HASH` or in the file that `SEED_KEY_HASH_FILE` names. No file is written. [Make one](#make-a-seed-key).
+- **A file in the way:** a start never replaces a file. One at `ROOT_KEY_PATH` refuses a start that is about to write a new key there, with `key_file_in_the_way`. Move or delete it. With a seed key it is not in the way.
+- **The directory of the key:** only the server's user should be able to write it. Anyone else who can write there can block a start with a file of their own, or remove or swap the key. If the owner's key is lost or was swapped, [`recoverOwner`](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#recover-ownership) of `gateway` is the way back.
+- **Several servers** that start at once on one database create one owner. The key is in the file of the one that did: with a file system of its own for each server, look on that server.
+- **Logins:** create the owner with the login that owns the tables. One to which row level security applies, such as the server's own of two logins, is refused with `login_not_owner`, which names `DATABASE_MAINTENANCE_URL`. Once there is an owner, this step asks for no particular login.
+
+Once there is an owner, a start makes no key, whatever the policy. When `SEED_KEY_HASH` is set and its key is not the owner's, it prints a warning with `seed_key_ignored`: the setting has no effect. A seed key that is revoked or has an expiry cannot become the first owner, and refuses the start with `seed_key_inactive`.
+
+A start that is refused here makes no owner, no key and no key file. One that fails later does leave them, for example when its port is taken: the owner is made, and the next start goes on with it. If the commit itself fails after the key was written, the file stays. Keep it until the next start: when that says the file is in the way, no owner was made, and you can delete it.
+
+### Make a seed key
+
+A key is `th_sk_` and 32 random bytes in base64url, and its hash is the SHA-256 of that whole text, as 64 hex digits. On Linux and macOS:
+
+```sh
+KEY="th_sk_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
+if [ "${#KEY}" -eq 49 ]; then
+  printf %s "$KEY" | sha256sum | cut -d' ' -f1   # the value of SEED_KEY_HASH
+  echo "$KEY"                                    # keep it in your secret manager
+else
+  echo "No key was made." >&2
+fi
+```
+
+Where `sha256sum` is missing, as on macOS, use `shasum -a 256` in its place. The length is checked because a failed `openssl` would leave a short text, whose hash no key could ever match. Do not hash with `echo`, which adds a newline: nobody has the key of that hash.
+
+On Windows, in PowerShell:
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $bytes = New-Object byte[] 32
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $key = 'th_sk_' + [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+  $hash = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes($key))
+  -join ($hash | ForEach-Object { $_.ToString('x2') })   # the value of SEED_KEY_HASH
+  $key                                                   # keep it in your secret manager
+}
+```
+
+For `SEED_KEY_HASH_FILE`, write the hash with `Set-Content -Encoding ascii`: `>` of Windows PowerShell 5.1 writes UTF-16, which is refused.
 
 ### Variables of the environment
 
-[`createEnv`](https://env.t3.gg/docs/core) of `@t3-oss/env-core` checks them, with `serverEnv` of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings): the connection that serves, from `DATABASE_URL` or its parts, `DATABASE_POOL_SIZE`, `PORT`, `API_DOCS`, `AUTO_MIGRATE` and the maintenance connection, from `DATABASE_MAINTENANCE_URL` or its login and password. Without those, the maintenance connection is the one that serves. Every variable that is missing or wrong is printed by its name, never with its value, and the process ends with code `1`. An empty variable counts as not set, and is removed from the record that you pass.
+[`createEnv`](https://env.t3.gg/docs/core) of `@t3-oss/env-core` checks them, with `serverEnv` of [`settings`](https://github.com/thresholdkit/threshold/blob/main/packages/settings/README.md#settings): the connection that serves, from `DATABASE_URL` or its parts, `DATABASE_POOL_SIZE`, `PORT`, `API_DOCS`, `AUTO_MIGRATE`, `ROOT_KEY_PATH`, `SEED_KEY_HASH` or `SEED_KEY_HASH_FILE`, and the maintenance connection, from `DATABASE_MAINTENANCE_URL` or its login and password. Without those, the maintenance connection is the one that serves. Every variable that is missing or wrong is printed by its name, never with its value, and the process ends with code `1`. An empty variable counts as not set, and is removed from the record that you pass.
 
 An app adds its own variables in a second `createEnv`, which extends the first:
 

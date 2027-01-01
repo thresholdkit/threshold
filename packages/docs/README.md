@@ -18,9 +18,9 @@ Give [`startServer`](https://github.com/thresholdkit/threshold/blob/main/package
 
 ```ts
 import { withDocs } from "@thresholdkit/docs";
-import { startServer } from "@thresholdkit/server";
+import { ownerPolicies, startServer } from "@thresholdkit/server";
 
-await startServer({ composition: withDocs(composition), env });
+await startServer({ composition: withDocs(composition), env, ownerPolicy: ownerPolicies.onStart });
 ```
 
 The server adds it unless `API_DOCS` is `false`. Then nothing is built.

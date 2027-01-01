@@ -2,7 +2,7 @@
 import { composition } from "@thresholdkit/community";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
-import { setupInstance } from "@thresholdkit/setup-kit";
+import { ownerPolicies, setupInstance } from "@thresholdkit/setup-kit";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,7 +26,9 @@ export const itWithPreparedInstance = itWithServerLogin.extend<{ instance: Insta
         composition,
         db: database.db,
         keyFile,
+        ownerPolicy: ownerPolicies.onStart,
         report: () => undefined,
+        seedKeyHash: null,
         serverLogin: serverLogin.user
       });
 

@@ -1,4 +1,6 @@
-import { createSecrets, printProblems, type ServerConfig, settingNames } from "@thresholdkit/settings";
+import type { OwnerPolicy } from "@thresholdkit/boot";
+
+import { createSecrets, printProblems, readSeedKeyHash, type ServerConfig, settingNames } from "@thresholdkit/settings";
 
 import type { ServedComposition } from "./servedComposition";
 
@@ -12,18 +14,22 @@ type Output = Pick<Console, "error" | "log">;
 
 const exitCodes = { failed: 1 } as const;
 
-// Reads the passwords, prepares the database, serves the instance over HTTP and stops on the signals that ask it to end.
+// Reads the secrets, prepares the database, creates the first owner as `ownerPolicy` says, serves the instance over HTTP
+// and stops on the signals that ask it to end.
 // Gives nothing when it cannot start, and then it has printed why and set the exit code of the process.
 export const startServer = async <TenantRef, Kind extends string>({
   composition,
   env,
   output = console,
+  ownerPolicy,
   signals
 }: {
   composition: ServedComposition<TenantRef, Kind>;
   // What `createEnv` made of the variables of the environment with `serverEnv`.
   env: ServerConfig;
   output?: Output;
+  // Whether a start may create the first owner. It has no default.
+  ownerPolicy: OwnerPolicy;
   signals?: Parameters<typeof stopOnSignals>[0]["signals"];
 }) => {
   const read = await createSecrets({
@@ -48,11 +54,21 @@ export const startServer = async <TenantRef, Kind extends string>({
     return;
   }
 
+  const seed = await readSeedKeyHash(env.seedKeyHash);
+
+  if (!seed.ok) {
+    printProblems({ output, problems: [seed.problem] });
+    process.exitCode = exitCodes.failed;
+    return;
+  }
+
   const prepared = await prepareInstance({
     composition,
     config: env,
+    ownerPolicy,
     password: () => read.secrets.get(settingNames.databaseMaintenancePassword),
-    report: (line) => output.log(line)
+    report: (line) => output.log(line),
+    seedKeyHash: seed.seedKeyHash
   });
 
   if (!prepared.ok) {

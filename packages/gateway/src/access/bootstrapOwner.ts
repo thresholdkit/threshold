@@ -126,6 +126,21 @@ const isSeedKeyIgnored = async ({ db, seedKeyHash }: { db: Kysely<unknown>; seed
   return keyId === null || owner !== createKeySubject(keyId);
 };
 
+type InstanceOwnerState = { hasOwner: false } | { hasOwner: true; seedKeyIgnored: boolean };
+
+// Whether the instance has an owner, and whether the seed key of `seedKeyHash` has no effect because of it. It writes
+// nothing and names the rows it reads, so unlike `bootstrapOwner` it also works for a login that the policies apply to.
+export const readInstanceOwner = async ({
+  db,
+  seedKeyHash
+}: {
+  db: Kysely<unknown>;
+  seedKeyHash: Nullable<Buffer>;
+}): Promise<InstanceOwnerState> =>
+  (await instanceOwnerStore.ownerOf({ db, scopeId: INSTANCE_KIND })) === null
+    ? { hasOwner: false }
+    : { hasOwner: true, seedKeyIgnored: await isSeedKeyIgnored({ db, seedKeyHash }) };
+
 // Read outside the transaction, so that it judges the owner that won, also when this call lost the race.
 const answerAlreadyBootstrapped = async ({ db, seedKeyHash }: { db: Kysely<unknown>; seedKeyHash: Nullable<Buffer> }) =>
   ok({ outcome: bootstrapOutcomes.alreadyBootstrapped, seedKeyIgnored: await isSeedKeyIgnored({ db, seedKeyHash }) });

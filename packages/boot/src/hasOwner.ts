@@ -1,17 +1,16 @@
 import type { MaintenanceDb } from "@thresholdkit/postgres";
 
-import { bootstrapOwner } from "@thresholdkit/gateway";
+import { readInstanceOwner } from "@thresholdkit/gateway";
 import { errorCode } from "@thresholdkit/settings";
 
 const UNDEFINED_TABLE = "42P01";
 
-// Without a key to deliver, `bootstrapOwner` writes nothing and succeeds only when there is an owner. A database that
-// was never migrated has no table to ask.
+// A database that was never migrated has no table to ask.
 export const hasOwner = async (db: MaintenanceDb) => {
   try {
-    const answer = await bootstrapOwner({ db, deliver: null, seedKeyHash: null });
+    const owner = await readInstanceOwner({ db, seedKeyHash: null });
 
-    return answer.ok;
+    return owner.hasOwner;
   } catch (error) {
     if (errorCode(error) === UNDEFINED_TABLE) {
       return false;

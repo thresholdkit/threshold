@@ -159,7 +159,17 @@ type InputOption<_Reason extends string, Input> = {
 type Untaken<Path extends string, Taken extends string, GroupParam extends string> =
   Widened<Path> extends true ? never : Exclude<ParamOf<Path>, [Taken] extends [never] ? GroupParam : Taken>;
 
-type UntakenReason<Unused extends string> = `add \`input\` or a \`target\`: nothing takes the path param ${Unused}`;
+type IsOne<Member, All = Member> = [Member] extends [never]
+  ? false
+  : Member extends All
+    ? [All] extends [Member]
+      ? true
+      : false
+    : never;
+
+// A route has one target, which takes one param and stands in for that of the groups around it. So it takes what is
+// left only where the full path has a single param.
+type TakesUntaken<Params extends string> = IsOne<Params> extends true ? "`input` or a `target`" : "`input`";
 
 // Why options that are there need `input`. Exported for the type test only, which is the one way to check the text.
 // A target helps only where what the action gets fits, and the param is all that is missing.
@@ -168,6 +178,7 @@ export type InputReason<
   Query,
   Shared,
   Unused extends string,
+  Params extends string,
   Fits extends boolean
 > = Fits extends false
   ? Method extends NoBody
@@ -175,7 +186,7 @@ export type InputReason<
     : [HasSharedQuery<Shared>, [Query] extends [never] ? false : true] extends [false, false]
       ? "add `input`: the body does not fit the action's input"
       : "add `input`: this method does not pass a query to the action"
-  : UntakenReason<Unused>;
+  : `add ${TakesUntaken<Params>}: nothing takes the path param ${Unused}`;
 
 type RouteOptions<
   Method extends RouteMethod,
@@ -212,6 +223,7 @@ type RouteOptions<
           Query,
           Shared,
           Untaken<Path, TargetParam, GroupParam>,
+          ParamOf<Path>,
           FitsWithoutInput<Method, Action, Body, Query, Shared>
         >,
         Mapping<Action, Body, Query, ParamsOf<Path>, Shared>
@@ -263,11 +275,17 @@ type FitsWithoutOptions<Method extends RouteMethod, Action extends RoutedAction,
   ? true
   : false;
 
-type OptionsRefusal<Method extends RouteMethod, Action extends RoutedAction, Shared, Unused extends string> =
+type OptionsRefusal<
+  Method extends RouteMethod,
+  Action extends RoutedAction,
+  Shared,
+  Unused extends string,
+  Params extends string
+> =
   FitsWithoutOptions<Method, Action, Shared, Unused> extends true
     ? unknown
     : FitsWithoutInput<Method, Action, never, never, Shared> extends true
-      ? Refused<`add options with \`input\` or a \`target\`: nothing takes the path param ${Unused}`>
+      ? Refused<`add options with ${TakesUntaken<Params>}: nothing takes the path param ${Unused}`>
       : Refused<OptionsReason<Method, Action, Shared, Unused>>;
 
 // A route that is refused takes its options as required, also where they could be left out. A call with two arguments
@@ -303,7 +321,13 @@ type AddRoute<
     path: Path &
       PathRefusal<
         RouteRefusal<Method, Path, Join<Base, Path>, Routes, NoInfer<Action>["class"], ReadClass>,
-        OptionsRefusal<Method, NoInfer<Action>, Shared, Untaken<Join<Base, Path>, never, GroupParam>>
+        OptionsRefusal<
+          Method,
+          NoInfer<Action>,
+          Shared,
+          Untaken<Join<Base, Path>, never, GroupParam>,
+          ParamOf<Join<Base, Path>>
+        >
       >,
     action: Action
   ): Router<

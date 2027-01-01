@@ -208,6 +208,25 @@ createRouter((router) => {
   });
 });
 
+// A route has one target, so it does not help where the full path has two params, also when a group takes one of them.
+createRouter((router) => {
+  expectTypeOf<RefusedPath<typeof router.post<"/:boardId/cards/:cardId", typeof pageActions.create>>>().toEqualTypeOf<
+    "/:boardId/cards/:cardId" &
+      Refused<
+        | "add options with `input`: nothing takes the path param boardId"
+        | "add options with `input`: nothing takes the path param cardId"
+      >
+  >();
+
+  return router.group("/:boardId", { target: { kind: "board", param: "boardId" } }, (board) => {
+    expectTypeOf<RefusedPath<typeof board.post<"/:cardId", typeof pageActions.create>>>().toEqualTypeOf<
+      "/:cardId" & Refused<"add options with `input`: nothing takes the path param cardId">
+    >();
+
+    return board;
+  });
+});
+
 // A query is an object, so it does not help an action whose input is none.
 const nameActions = defineActions({
   actions: {

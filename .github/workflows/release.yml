@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
@@ -99,7 +99,7 @@ jobs:
           path: pnpm-publish-summary.json
 
   image:
-    needs: verify
+    needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ghcr-publish # waits for the user's approval
@@ -112,7 +112,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
       - id: name
         run: |
           set -euo pipefail
@@ -142,6 +143,17 @@ jobs:
             echo "$output" >&2
             exit 1
           fi
+      # A manual run can be on a later commit of main, whose code is not in the version.
+      - if: steps.exists.outputs.found == 'false'
+        env:
+          VERSION: ${{ steps.name.outputs.version }}
+        run: |
+          set -euo pipefail
+          version_commit="$(git log -1 --format=%H -G'"version":' -- package.json)"
+          if [ "$(git rev-parse HEAD)" != "$version_commit" ]; then
+            echo "Refusing to publish $VERSION: HEAD is not the commit that set the root version ($version_commit)." >&2
+            exit 1
+          fi
       - if: steps.exists.outputs.found == 'false'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - if: steps.exists.outputs.found == 'false'
@@ -155,10 +167,16 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ steps.name.outputs.version }}
             org.opencontainers.image.revision=${{ steps.name.outputs.revision }}
-      # Runs also when the version existed, so that a rerun repairs a channel tag that a failed run did not move.
+      # Runs also when the version existed, so that a rerun repairs a channel tag that a failed run did not move. Once main
+      # is on another version, the channel belongs to that one, and a rerun of an older release must not move it back.
       - env:
           VERSION: ${{ steps.name.outputs.version }}
           CHANNEL: ${{ steps.name.outputs.channel }}
         run: |
           set -euo pipefail
+          current="$(git show origin/main:package.json | jq -r .version)"
+          if [ "$current" != "$VERSION" ]; then
+            echo "::notice::main is on $current, so $CHANNEL does not move to $VERSION"
+            exit 0
+          fi
           docker buildx imagetools create --tag "$IMAGE:$CHANNEL" "$IMAGE:$VERSION"

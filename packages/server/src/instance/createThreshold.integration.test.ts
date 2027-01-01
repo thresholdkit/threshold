@@ -1,5 +1,3 @@
-import type { Nullable } from "@thresholdkit/utilities";
-
 // These start an instance from settings and secrets, with a login that does not own the tables, as a server does.
 import { composition, tenancy } from "@thresholdkit/community";
 import { type EngineDB, ENGINE_SCHEMA, catalogCommands, engineTrack } from "@thresholdkit/engine";
@@ -8,7 +6,7 @@ import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { type TestDatabase, withServerLogin } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
-import { ok } from "@thresholdkit/utilities";
+import { type Nullable, ok } from "@thresholdkit/utilities";
 import { sql } from "kysely";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

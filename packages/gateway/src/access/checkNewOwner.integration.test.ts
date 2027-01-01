@@ -165,7 +165,7 @@ describe("the first owner of a new scope against Postgres", () => {
     "refuses to create for a caller whose role was removed after it was admitted",
     async ({ database: { db }, prepared: { bob, createScope, owners, pauses } }) => {
       const workspace = { id: WORKSPACE_ID, kind: "workspace" };
-      const permissions = ["keys:manage"];
+      const permissions = [accessPermissions.keysManage];
       const roleId = await insertRole({ db, name: "creator", permissions, scopeKind: "workspace" });
       const bindingId = await bindRole({ db, roleId, scope: workspace, subject: bob.subject });
       pauses.admitted = async () => {

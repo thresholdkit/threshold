@@ -8,6 +8,7 @@ import { anyOf, arrayAgg } from "@thresholdkit/postgres";
 import { ok } from "@thresholdkit/utilities";
 import { describe, expect, vi } from "vite-plus/test";
 
+import { accessPermissions } from "../authorization/permissions";
 import { workspaceTenancy, workspaces } from "../composition/composition.testUtils";
 import { defineComposition } from "../composition/defineComposition";
 import { defineModule } from "../composition/defineModule";
@@ -18,6 +19,7 @@ import { createItWithServer } from "../database/itWithServer.testUtils";
 import { array } from "../identity/expressions/array";
 import { defineOwnerStore } from "../ownership/defineOwnerStore";
 import { defineDoor } from "../requests/defineDoor";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { bindRole, insertKey, insertRole, instanceRoleId } from "../testing/accessRows.testUtils";
 import { BLOCKED_TIMEOUT_MS, commitWhenBlocking } from "./blockedSessions.testUtils";
 import { BOARD_ID, itWithScopes } from "./ownershipScenario.testUtils";
@@ -79,7 +81,7 @@ const prepare = async ({ db, server }: { db: Kysely<unknown>; server: Kysely<unk
   const act = ({ action, input, target }: { action: string; input: unknown; target: string }) =>
     door.act({ action, credential: caller.plaintext, input: async () => ok({ input }), requestId: "request", target });
   const grant = ({ roleId, target }: { roleId: string; target: string }) =>
-    act({ action: "bindings.grant", input: { roleId, subject: receiver.subject }, target });
+    act({ action: accessActions.bindings.grant.name, input: { roleId, subject: receiver.subject }, target });
   const receiverBindings = () =>
     tables
       .selectFrom("role_bindings")
@@ -205,7 +207,7 @@ describe("binding grants against Postgres", () => {
       // The caller, an admin, does not hold roles:manage at a workspace.
       await tables
         .insertInto("role_permissions")
-        .values({ permission: "roles:manage", role_id: workspaceRoleId })
+        .values({ permission: accessPermissions.rolesManage, role_id: workspaceRoleId })
         .execute();
 
       expect(await grant({ roleId: boardRoleId, target: atWorkspace })).toStrictEqual(failed("kind_mismatch"));
@@ -331,7 +333,10 @@ const prepareBindings = async ({ db, prepared }: { db: Kysely<unknown>; prepared
     .select((eb) => arrayAgg(eb.ref("id")).as("roleIds"))
     .executeTakeFirstOrThrow();
   const [readerId = "", boarderId = ""] = roleIds;
-  await tables.insertInto("role_permissions").values({ permission: "catalog:read", role_id: readerId }).execute();
+  await tables
+    .insertInto("role_permissions")
+    .values({ permission: accessPermissions.catalogRead, role_id: readerId })
+    .execute();
   const bind = async (binding: { role_id: string; scope_id: string; scope_kind: string; subject: string }) => {
     const { id } = await tables.insertInto("role_bindings").values(binding).returning("id").executeTakeFirstOrThrow();
 
@@ -374,7 +379,7 @@ const done = (output: object) => ({ notices: [], ok: true, result: { ok: true, o
 describe("binding lists and revocations against Postgres", () => {
   itWithGrant("lists only the bindings at exactly the target", async ({ database: { db }, prepared }) => {
     const { own, plain, readerId, reading } = await prepareBindings({ db, prepared });
-    const list = (target: string) => prepared.act({ action: "bindings.list", input: {}, target });
+    const list = (target: string) => prepared.act({ action: accessActions.bindings.list.name, input: {}, target });
 
     expect(await list(atWorkspace)).toStrictEqual(
       done({
@@ -394,7 +399,7 @@ describe("binding lists and revocations against Postgres", () => {
     const roleId = await instanceRoleId({ db, name: "viewer" });
     const bindingId = await bindRole({ db, roleId, scope: { kind: "instance" }, subject: receiver.subject });
 
-    const answer = await act({ action: "bindings.revoke", input: { bindingId }, target: "instance" });
+    const answer = await act({ action: accessActions.bindings.revoke.name, input: { bindingId }, target: "instance" });
 
     expect(answer).toStrictEqual(done({}));
     expect(await receiverBindings()).toStrictEqual([]);
@@ -405,7 +410,7 @@ describe("binding lists and revocations against Postgres", () => {
     const before = await remaining();
     expect(before).toContain(reading);
     const revoke = () =>
-      prepared.act({ action: "bindings.revoke", input: { bindingId: reading }, target: atWorkspace });
+      prepared.act({ action: accessActions.bindings.revoke.name, input: { bindingId: reading }, target: atWorkspace });
 
     expect(await revoke()).toStrictEqual(done({}));
     expect(await remaining()).toStrictEqual(before.filter((id) => id !== reading));
@@ -418,7 +423,7 @@ describe("binding lists and revocations against Postgres", () => {
       const { otherKind, own, plain, remaining, sibling } = await prepareBindings({ db, prepared });
       const before = await remaining();
       const revoke = ({ bindingId, target }: { bindingId: string; target: string }) =>
-        prepared.act({ action: "bindings.revoke", input: { bindingId }, target });
+        prepared.act({ action: accessActions.bindings.revoke.name, input: { bindingId }, target });
 
       for (const bindingId of [sibling, otherKind, own.id, MISSING_ID]) {
         expect(await revoke({ bindingId, target: atWorkspace })).toStrictEqual(failed("binding_not_found"));
@@ -438,12 +443,12 @@ describe("binding lists and revocations against Postgres", () => {
       await tables
         .deleteFrom("role_permissions")
         .where("role_id", "=", await instanceRoleId({ db, name: "admin" }))
-        .where("permission", "<>", "bindings:manage")
+        .where("permission", "<>", accessPermissions.bindingsManage)
         .execute();
       const before = await remaining();
 
       const revoke = (bindingId: string) =>
-        prepared.act({ action: "bindings.revoke", input: { bindingId }, target: atWorkspace });
+        prepared.act({ action: accessActions.bindings.revoke.name, input: { bindingId }, target: atWorkspace });
 
       expect(await revoke(reading)).toStrictEqual(failed("escalation"));
       // Its role holds the same permission. Elsewhere, it must answer like a missing one and tell nothing about it.
@@ -461,7 +466,12 @@ describe("a role that a workspace owns against Postgres", () => {
       const roleId = await insertRole({ db, name: "board editor", owner, scopeKind: "board" });
       const input = { roleId, subject: bob.subject };
 
-      const answer = await act({ action: "bindings.grant", by: alice, input, target: `board:${BOARD_ID}` });
+      const answer = await act({
+        action: accessActions.bindings.grant.name,
+        by: alice,
+        input,
+        target: `board:${BOARD_ID}`
+      });
 
       expect(answer).toMatchObject({ result: { ok: true } });
     }

@@ -5,6 +5,7 @@ import type { Kysely } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
 import { gatewayTables } from "../database/gatewayTables";
+import { accessActions } from "../testing/accessActions.testUtils";
 import { revokedAtOf } from "../testing/accessRows.testUtils";
 import { keyRevoked } from "./keyScenario.testUtils";
 import {
@@ -40,7 +41,7 @@ const alicesScopes = [
 type Act = (a: { action: string; by: Key; input: unknown; target: string }) => Promise<unknown>;
 
 const takeOver = async ({ act, by, keyId }: { act: Act; by: Key; keyId: string }) =>
-  act({ action: "keys.revoke", by, input: { keyId, takeOver: true }, target: "instance" });
+  act({ action: accessActions.keys.revoke.name, by, input: { keyId, takeOver: true }, target: "instance" });
 
 const liveness = async ({ db, key }: { db: Kysely<unknown>; key: Key }) =>
   (await revokedAtOf({ db, id: key.id })) === null;
@@ -58,7 +59,9 @@ describe("keys.revoke with takeOver", () => {
         [WORKSPACE_ID]: root.subject
       });
       expect(await liveness({ db, key: alice })).toBe(false);
-      expect(await act({ action: "keys.list", by: alice, input: {}, target: atWorkspace })).toMatchObject({
+      expect(
+        await act({ action: accessActions.keys.list.name, by: alice, input: {}, target: atWorkspace })
+      ).toMatchObject({
         ok: false
       });
     }

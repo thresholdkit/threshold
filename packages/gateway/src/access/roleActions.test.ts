@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ActionContext } from "../composition/defineAction";
 import type { ScopeChain } from "../structure/defineStructure";
 
+import { accessPermissions } from "../authorization/permissions";
 import { createTestDb } from "../testing/testDb.testUtils";
 import { defineRoleActions } from "./roleActions";
 
@@ -18,9 +19,9 @@ const board = { id: BOARD_ID, kind: "board" };
 const atWorkspace = [workspace, instance] as const satisfies ScopeChain;
 const atBoard = [board, workspace, instance] as const satisfies ScopeChain;
 const catalog = new Map([
-  ["catalog:read", ["instance", "workspace", "board"]],
-  ["keys:manage", ["instance", "workspace", "board"]],
-  ["roles:manage", ["instance", "workspace"]]
+  [accessPermissions.catalogRead, ["instance", "workspace", "board"]],
+  [accessPermissions.keysManage, ["instance", "workspace", "board"]],
+  [accessPermissions.rolesManage, ["instance", "workspace"]]
 ]);
 const actions = defineRoleActions({
   catalog,
@@ -37,7 +38,10 @@ const contextWith = ({
 } = {}) => {
   const { db, transactions } = createTestDb({ failure });
   const context: ActionContext = {
-    access: async () => ({ isOwner: false, permissions: new Set(["catalog:read", "roles:manage"]) }),
+    access: async () => ({
+      isOwner: false,
+      permissions: new Set([accessPermissions.catalogRead, accessPermissions.rolesManage])
+    }),
     accessAt: async () => null,
     checkNewOwner: async () => ok(),
     db,
@@ -51,7 +55,11 @@ const contextWith = ({
   return { context, transactions };
 };
 
-const newRole = { name: "auditor", permissions: ["catalog:read", "catalog:read"], scopeKind: "board" };
+const newRole = {
+  name: "auditor",
+  permissions: [accessPermissions.catalogRead, accessPermissions.catalogRead],
+  scopeKind: "board"
+};
 
 describe("roles.create", () => {
   const { create } = actions;
@@ -72,8 +80,8 @@ describe("roles.create", () => {
 
   it.each([
     { code: "unknown_permission", permissions: ["catalog:raed"] },
-    { code: "permission_not_applicable", permissions: ["roles:manage"] },
-    { code: "escalation", permissions: ["keys:manage"] }
+    { code: "permission_not_applicable", permissions: [accessPermissions.rolesManage] },
+    { code: "escalation", permissions: [accessPermissions.keysManage] }
   ])("answers $code", async ({ code, permissions }) => {
     const { context } = contextWith();
 

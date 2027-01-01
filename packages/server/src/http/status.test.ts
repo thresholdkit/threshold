@@ -1,4 +1,5 @@
 import {
+  actionClasses,
   createPermissions,
   defineAction,
   defineActions,
@@ -30,7 +31,7 @@ const createNamedModule = (name: string) => {
   const actions = defineActions({
     actions: {
       read: defineAction({
-        class: "read",
+        class: actionClasses.read,
         input: z.strictObject({}),
         output: z.object({}),
         policy: { permission: permissions.read },

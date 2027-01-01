@@ -1,10 +1,12 @@
 // Who works where, decided from bindings and roles as the database holds them: the scope ids read back have to match\n// the ids in a resolved chain.
 import type { Kysely } from "kysely";
 
-import { ok } from "@thresholdkit/utilities";
+import { createCommands, ok } from "@thresholdkit/utilities";
 import { describe, expect } from "vite-plus/test";
 
 import { defineComposedAuthorizer } from "../authorization/authorizer";
+import { accessPermissions } from "../authorization/permissions";
+import { actionClasses } from "../composition/actionClasses";
 import { workspaces } from "../composition/composition.testUtils";
 import { defineModule } from "../composition/defineModule";
 import { gatewayTables } from "../database/gatewayTables";
@@ -16,7 +18,12 @@ import { defineGate } from "./gate";
 const BOUND_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const SIBLING_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f01";
 
-const operation = { actionClass: "read", bind: () => "bound", policy: { permission: "catalog:read" } } as const;
+const pageCommands = createCommands("pages", ["read"]);
+const operation = {
+  actionClass: actionClasses.read,
+  bind: () => "bound",
+  policy: { permission: accessPermissions.catalogRead }
+} as const;
 const openOperation = { ...operation, policy: { list: true } } as const;
 
 type Holder = "member" | "outsider" | "stranger" | "viewer";
@@ -61,7 +68,10 @@ const itWithGate = createItWithServer(async ({ database: { db } }) => {
       .returning("id")
       .executeTakeFirstOrThrow();
 
-    await tables.insertInto("role_permissions").values({ permission: "catalog:read", role_id: id }).execute();
+    await tables
+      .insertInto("role_permissions")
+      .values({ permission: accessPermissions.catalogRead, role_id: id })
+      .execute();
 
     return id;
   };
@@ -113,7 +123,9 @@ describe("defineGate against Postgres", () => {
   ])("$rule", async ({ asked, who }, { prepared, server: { db } }) => {
     const { plaintext, subject } = prepared[who];
 
-    expect(await gateOn(db)({ ...asked, action: "pages.read", credential: plaintext, now: new Date() })).toMatchObject({
+    expect(
+      await gateOn(db)({ ...asked, action: pageCommands.read, credential: plaintext, now: new Date() })
+    ).toMatchObject({
       ok: true,
       principal: subject
     });
@@ -130,7 +142,9 @@ describe("defineGate against Postgres", () => {
   ])("$rule", async ({ asked, who }, { prepared, server: { db } }) => {
     const { plaintext } = prepared[who];
 
-    expect(await gateOn(db)({ ...asked, action: "pages.read", credential: plaintext, now: new Date() })).toMatchObject({
+    expect(
+      await gateOn(db)({ ...asked, action: pageCommands.read, credential: plaintext, now: new Date() })
+    ).toMatchObject({
       code: "forbidden",
       ok: false
     });

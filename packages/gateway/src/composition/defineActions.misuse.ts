@@ -2,8 +2,10 @@ import { failureStatuses } from "@thresholdkit/routes";
 import { nook, ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { createPermissions } from "../authorization/createPermissions";
 import { type ActionError, defineErrors } from "../errors/defineErrors";
 import { gateErrors } from "../requests/gateErrors";
+import { actionClasses } from "./actionClasses";
 import { createWorkspace, listPages } from "./composition.testUtils";
 import { createRouter } from "./createRouter";
 import { defineAction } from "./defineAction";
@@ -11,6 +13,7 @@ import { defineActions } from "./defineActions";
 import { defineModule } from "./defineModule";
 
 const pageCommands = createCommands("pages", ["create", "list"]);
+const pagePermissions = createPermissions("pages", ["create"]);
 
 // @ts-expect-error the command "list" has no action
 export const missing = defineActions({ actions: { create: createWorkspace }, commands: pageCommands });
@@ -23,7 +26,7 @@ export const extra = defineActions({
 
 // @ts-expect-error an action says what it does
 defineAction({
-  class: "read",
+  class: actionClasses.read,
   input: z.object({}),
   output: z.object({}),
   policy: { list: true },
@@ -36,7 +39,7 @@ const pages = defineActions({ actions: { create: createWorkspace, list: listPage
 export const unknown = pages.delete;
 
 const archive = defineAction({
-  class: "management",
+  class: actionClasses.management,
   input: z.object({}),
   output: z.object({}),
   policy: { permission: "pages:archive" },
@@ -56,7 +59,7 @@ defineModule({
   // @ts-expect-error the module declares another permission
   actions: archiving,
   name: "pages",
-  permissions: { "pages:create": ["instance"] },
+  permissions: { [pagePermissions.create]: ["instance"] },
   router,
   scopeKinds: ["instance"]
 });
@@ -81,7 +84,12 @@ defineModule({ actions: reserved, name: "pages", router: reservedRouter, scopeKi
 const pageErrors = defineErrors({
   pageGone: { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." }
 });
-const failing = { class: "read", input: z.object({}), output: z.object({}), policy: { list: true } } as const;
+const failing = {
+  class: actionClasses.read,
+  input: z.object({}),
+  output: z.object({}),
+  policy: { list: true }
+} as const;
 
 defineAction({
   ...failing,
@@ -170,7 +178,7 @@ defineModule({
   // @ts-expect-error a permission typed as `string`, beside declared ones
   actions: looseActions,
   name: "pages",
-  permissions: { "pages:create": ["instance"] },
+  permissions: { [pagePermissions.create]: ["instance"] },
   router: looseRouter,
   scopeKinds: ["instance"]
 });

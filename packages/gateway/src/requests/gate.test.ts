@@ -1,4 +1,4 @@
-import { nook, ok } from "@thresholdkit/utilities";
+import { createCommands, nook, ok } from "@thresholdkit/utilities";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { BoundRole } from "../authorization/effectivePermissions";
@@ -6,6 +6,8 @@ import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { Structure } from "../structure/defineStructure";
 
 import { defineComposedAuthorizer } from "../authorization/authorizer";
+import { createPermissions } from "../authorization/createPermissions";
+import { actionClasses } from "../composition/actionClasses";
 import { workspaces } from "../composition/composition.testUtils";
 import { type AdmissionCheck, type Notice, defineModule } from "../composition/defineModule";
 import { type Caller, findCaller } from "../identity/callerReader";
@@ -20,21 +22,23 @@ vi.mock(import("../identity/callerReader"), () => ({ findCaller: vi.fn() }));
 const { plaintext: key } = createKey();
 const workspaceId = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f00";
 const workspace = { id: workspaceId, kind: "workspace" } as const;
+const pagePermissions = createPermissions("pages", ["read"]);
+const pageCommands = createCommands("pages", ["read"]);
 const notice = { code: "trial", severity: "info" } satisfies Notice;
 const operation = {
-  actionClass: "read",
+  actionClass: actionClasses.read,
   bind: () => "bound",
-  policy: { permission: "pages:read" }
+  policy: { permission: pagePermissions.read }
 } as const;
 const openOperation = { ...operation, policy: { list: true } } as const;
 const call = {
-  action: "pages.read",
+  action: pageCommands.read,
   credential: key,
   now: new Date("2026-01-01T00:00:00Z"),
   operation,
   target: `workspace:${workspaceId}`
 } as const;
-const reader = { ownerScope: null, permissions: ["pages:read"], scope: workspace } satisfies BoundRole;
+const reader = { ownerScope: null, permissions: [pagePermissions.read], scope: workspace } satisfies BoundRole;
 
 const createFixture = ({
   admits = true,
@@ -71,7 +75,7 @@ const createFixture = ({
     owners: {
       workspace: { ownedBy: async () => [], ownerOf, transfer: async () => ok(), transferAll: async () => [] }
     },
-    permissions: { "pages:read": ["instance", "workspace"] },
+    permissions: { [pagePermissions.read]: ["instance", "workspace"] },
     scopeKinds: ["instance", "workspace"]
   });
   const structure = {
@@ -138,7 +142,7 @@ describe("defineGate", () => {
 
   it("takes the default scope when there is no target", async () => {
     const { gate } = createFixture({
-      boundRoles: [{ ownerScope: null, permissions: ["pages:read"], scope: { kind: "instance" } }]
+      boundRoles: [{ ownerScope: null, permissions: [pagePermissions.read], scope: { kind: "instance" } }]
     });
 
     expect(await gate({ ...call, target: null })).toMatchObject({

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { DefinedModule } from "../composition/definedModule";
 
+import { actionClasses } from "../composition/actionClasses";
 import { createRouter } from "../composition/createRouter";
 import { defineAction } from "../composition/defineAction";
 import { defineActions } from "../composition/defineActions";
@@ -15,7 +16,7 @@ const pagePermissions = createPermissions("pages", ["create", "archive"]);
 const actions = defineActions({
   actions: {
     create: defineAction({
-      class: "management",
+      class: actionClasses.management,
       input: z.object({}),
       output: z.object({}),
       policy: { permission: pagePermissions.create },

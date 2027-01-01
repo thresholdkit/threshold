@@ -3,6 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { createTestDb } from "../testing/testDb.testUtils";
+import { actionClasses } from "./actionClasses";
 import { type ActionContext, defineAction } from "./defineAction";
 
 const { db } = createTestDb();
@@ -21,7 +22,7 @@ const context = {
 const createDoubling = () => {
   const run = vi.fn(async ({ input }: { input: { page: number } }) => ok({ output: input.page * 2 }));
   const action = defineAction({
-    class: "read",
+    class: actionClasses.read,
     input: z.object({ page: z.coerce.number() }),
     output: z.number(),
     policy: { list: true },
@@ -52,7 +53,7 @@ it("answers invalid_input without calling run", async () => {
 
 const createReading = (output: unknown) =>
   defineAction({
-    class: "read",
+    class: actionClasses.read,
     input: z.object({}),
     output: z.object({ name: z.string() }),
     policy: { list: true },

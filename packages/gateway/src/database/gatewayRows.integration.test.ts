@@ -4,6 +4,7 @@ import { LEDGER_SCHEMA, createPool, prepareStorage, storageRefusals } from "@thr
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
+import { accessPermissions } from "../authorization/permissions";
 import { findCaller } from "../identity/callerReader";
 import { array } from "../identity/expressions/array";
 import { createKey } from "../identity/keyFormat";
@@ -53,7 +54,10 @@ const prepare = async (db: Kysely<unknown>) => {
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    await tables.insertInto("role_permissions").values({ permission: "catalog:read", role_id: id }).execute();
+    await tables
+      .insertInto("role_permissions")
+      .values({ permission: accessPermissions.catalogRead, role_id: id })
+      .execute();
 
     return id;
   };
@@ -266,7 +270,7 @@ const refusedWrites: readonly { named: (fixtures: Fixtures) => Named; what: stri
     write: (tx, { roles }) =>
       gatewayTables(tx)
         .insertInto("role_permissions")
-        .values({ permission: "keys:manage", role_id: roles.second })
+        .values({ permission: accessPermissions.keysManage, role_id: roles.second })
         .execute()
   },
   {
@@ -392,7 +396,11 @@ describe("the gateway's named rows against Postgres", () => {
     async ({ prepared: { first, second }, server: { db } }) => {
       const owning = {
         boundRoles: [
-          { ownerScope: null, permissions: ["catalog:read"], scope: { id: WORKSPACE_ID, kind: "workspace" } }
+          {
+            ownerScope: null,
+            permissions: ["catalog:read"],
+            scope: { id: WORKSPACE_ID, kind: "workspace" }
+          }
         ],
         ownsInstance: true,
         subject: first.subject

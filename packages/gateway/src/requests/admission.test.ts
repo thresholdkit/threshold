@@ -1,15 +1,17 @@
-import { nook, ok } from "@thresholdkit/utilities";
+import { createCommands, nook, ok } from "@thresholdkit/utilities";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { AdmissionCheck, Notice, Module } from "../composition/defineModule";
 
+import { actionClasses } from "../composition/actionClasses";
 import { checkAdmission } from "./admission";
 
+const pageCommands = createCommands("pages", ["list"]);
 const first = { code: "first", severity: "info" } satisfies Notice;
 const second = { code: "second", severity: "warning" } satisfies Notice;
 const call = {
-  action: "pages.list",
-  actionClass: "read",
+  action: pageCommands.list,
+  actionClass: actionClasses.read,
   chain: [{ kind: "instance" }],
   now: new Date("2026-01-01T00:00:00Z")
 } as const;

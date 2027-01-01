@@ -14,6 +14,7 @@ import { Migrator, NO_MIGRATIONS } from "kysely/migration";
 import { describe, expect } from "vite-plus/test";
 import { z } from "zod";
 
+import { createPermissions } from "../authorization/createPermissions";
 import { accessPermissions } from "../authorization/permissions";
 import { array } from "../identity/expressions/array";
 import { INSTANCE_KIND } from "../structure/defineStructure";
@@ -68,7 +69,12 @@ const createModuleTrack = ({ kind, name, permission }: { kind: string; name: str
     tenancy: componentTenancies.instance
   });
 
-const workspacesTrack = createModuleTrack({ kind: "workspace", name: "workspaces", permission: "workspaces:create" });
+const workspacePermissions = createPermissions("workspaces", ["create"]);
+const workspacesTrack = createModuleTrack({
+  kind: "workspace",
+  name: "workspaces",
+  permission: workspacePermissions.create
+});
 
 const prepare = ({ components, db }: Database & { components: readonly ComponentDescriptor[] }) =>
   prepareStorage({ components, db, mode: "apply", scoping: null });
@@ -457,7 +463,7 @@ describe("gatewayTrack against Postgres", () => {
   itWithGateway.for([
     {
       constraint: "role_permissions_permission_fk",
-      name: "workspaces:create",
+      name: workspacePermissions.create,
       table: "permissions",
       what: "a permission that a role holds"
     },

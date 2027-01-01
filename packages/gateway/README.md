@@ -58,6 +58,7 @@ An action belongs to a module. A module's routes are under its name, so the name
 
 ```ts
 import {
+  actionClasses,
   createPermissions,
   defineAction,
   defineActions,
@@ -78,7 +79,7 @@ const workspacePermissions = createPermissions("workspaces", ["create"]);
 const workspaceActions = defineActions({
   actions: {
     create: defineAction({
-      class: "management",
+      class: actionClasses.management,
       // A name that a person types, at most as long as its column.
       input: z.object({ name: defineNameSchema(100) }),
       output: z.object({ name: z.string() }),
@@ -248,6 +249,7 @@ A module's `router` says which HTTP method and path runs each of its actions. Th
 
 ```ts
 import {
+  actionClasses,
   createPermissions,
   createScopeKinds,
   defineAction,
@@ -265,7 +267,7 @@ const scopeKinds = createScopeKinds(["board"]);
 const pageActions = defineActions({
   actions: {
     create: defineAction({
-      class: "management",
+      class: actionClasses.management,
       input: z.strictObject({ title: z.string() }),
       output: z.object({ id: z.string() }),
       policy: { permission: pagePermissions.create },
@@ -273,7 +275,7 @@ const pageActions = defineActions({
       summary: "Creates a page on a board."
     }),
     list: defineAction({
-      class: "read",
+      class: actionClasses.read,
       input: z.strictObject({ boardId: z.string(), limit: z.number() }),
       output: z.object({ titles: z.array(z.string()) }),
       policy: { list: true },
@@ -385,7 +387,7 @@ declare const apiKey: string;
 declare const body: string;
 
 await door.act({
-  action: "pages.create",
+  action: pageActions.create.name,
   credential: apiKey,
   input: async () => {
     try {

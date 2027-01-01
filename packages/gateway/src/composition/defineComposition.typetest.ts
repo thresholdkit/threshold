@@ -2,7 +2,9 @@
 import { ok, createCommands } from "@thresholdkit/utilities";
 import { z } from "zod";
 
+import { accessPermissions } from "../authorization/permissions";
 import { instanceOnly } from "../structure/instanceOnly";
+import { actionClasses } from "./actionClasses";
 import {
   noTenancy,
   ownerStore,
@@ -57,10 +59,10 @@ export const owned = defineComposition({
 const builtIn = defineActions({
   actions: {
     keys: defineAction({
-      class: "read",
+      class: actionClasses.read,
       input: z.null(),
       output: z.null(),
-      policy: { permission: "keys:manage" },
+      policy: { permission: accessPermissions.keysManage },
       run: async () => ok({ output: null }),
       summary: "A test action."
     })

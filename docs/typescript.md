@@ -8,7 +8,7 @@ How code in this repository is written. Layout is in [structure.md](structure.md
 - Avoid `any`, `unknown` and `as` unless necessary. Prefer `satisfies` for a constant against a type, and utility types.
 - Prefer `const`, `===`/`!==` and `?.`/`??`.
 - Never use the `void` keyword before function calls.
-- `Nullable<T>` from `@thresholdkit/utilities`, not `T | null`.
+- `Nullable<T>` from `@thresholdkit/utilities`, not `T | null`. The lint rule `prefer-nullable` reports it.
 - Before adding a type or util, check the utilities package and reuse. Promote to it only with a second real consumer.
 - Fixed value sets are named `as const` objects or arrays, with unions via `UnionOf<typeof values>`.
 - Do not annotate `void` or `undefined` only returns.

@@ -186,6 +186,7 @@ export const lintRules = {
   "threshold/prefer-match-over-compound-ifs": "error",
   "threshold/prefer-match-over-switch": "error",
   "threshold/prefer-match-return-type": "error",
+  "threshold/prefer-nullable": "error",
   "threshold/prefer-p-select": "error",
   "threshold/prefer-record-over-match": "error",
   "threshold/prefer-satisfies-fixtures": "warn",
@@ -271,5 +272,10 @@ export const lintOverrides: Overrides = [
   {
     files: ["packages/{engine,gateway}/src/database/migrations/**/*.ts"],
     rules: { "unicorn/filename-case": "off" }
+  },
+  // Written by kysely-codegen (tools/codegen/generateDbTypes.ts), so `ColumnType<...> | null` is not hand-written.
+  {
+    files: ["packages/engine/src/database/engineDb.ts", "packages/gateway/src/database/gatewayDb.ts"],
+    rules: { "threshold/prefer-nullable": "off" }
   }
 ];

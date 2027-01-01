@@ -1,3 +1,4 @@
+import type { Nullable } from "@thresholdkit/utilities";
 import type { Context } from "hono";
 
 import {
@@ -80,7 +81,7 @@ export const answerDoor = async <Result>({
 }: {
   c: AppContext;
   answer: GateRefusal | { notices: readonly Notice[]; ok: true; result: Result };
-  refused: () => InputRefusal | null;
+  refused: () => Nullable<InputRefusal>;
   succeed: (result: Result) => Promise<Response> | Response;
 }) => {
   if (!answer.ok) {

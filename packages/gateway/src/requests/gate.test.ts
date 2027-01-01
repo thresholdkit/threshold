@@ -1,4 +1,4 @@
-import { nook, ok } from "@thresholdkit/utilities";
+import { nook, type Nullable, ok } from "@thresholdkit/utilities";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { BoundRole } from "../authorization/effectivePermissions";
@@ -45,7 +45,7 @@ const createFixture = ({
   admits?: boolean;
   boundRoles?: readonly BoundRole[];
   known?: boolean;
-  owner?: "user:1" | null;
+  owner?: Nullable<"user:1">;
 } = {}) => {
   const { db } = createTestDb();
   const caller = { boundRoles, ownsInstance: false, subject: createUserSubject("1") } satisfies Caller;

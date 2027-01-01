@@ -1,3 +1,5 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 // Only a server shows what the gateway's policies let a login without ownership of the tables see and change, and that
 // a start refuses a database whose policies differ.
 import { LEDGER_SCHEMA, createPool, prepareStorage, storageRefusals } from "@thresholdkit/postgres";
@@ -42,7 +44,7 @@ const prepare = async (db: Kysely<unknown>) => {
   const first = await insertKey("first");
   const second = await insertKey("second");
   await tables.insertInto("scope_kinds").values({ name: "workspace" }).execute();
-  const insertRole = async ({ name, ownerId }: { name: string; ownerId: string | null }) => {
+  const insertRole = async ({ name, ownerId }: { name: string; ownerId: Nullable<string> }) => {
     const { id } = await tables
       .insertInto("roles")
       .values({
@@ -197,7 +199,7 @@ type Write = (tx: Kysely<unknown>, fixtures: Fixtures) => Promise<unknown>;
 
 // A binding of the second key to the shared role of a workspace, or to the instance's viewer role.
 const insertBinding =
-  (scopeId: string | null): Write =>
+  (scopeId: Nullable<string>): Write =>
   (tx, { roles, second, viewer }) =>
     gatewayTables(tx)
       .insertInto("role_bindings")
@@ -210,7 +212,7 @@ const insertBinding =
       .execute();
 
 const insertRole =
-  (ownerId: string | null): Write =>
+  (ownerId: Nullable<string>): Write =>
   (tx) =>
     gatewayTables(tx)
       .insertInto("roles")

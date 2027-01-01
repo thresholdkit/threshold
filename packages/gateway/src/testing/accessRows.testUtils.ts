@@ -1,3 +1,4 @@
+import type { Nullable } from "@thresholdkit/utilities";
 // Rows of the gateway's own tables, as a fixture writes them: through the owner's login, past every rule of an action.
 import type { Kysely } from "kysely";
 
@@ -14,8 +15,8 @@ export const insertKey = async ({
   revokedAt = null
 }: {
   db: Kysely<unknown>;
-  expiresAt?: Date | null;
-  revokedAt?: Date | null;
+  expiresAt?: Nullable<Date>;
+  revokedAt?: Nullable<Date>;
 }) => {
   const { keyHash, plaintext } = createKey();
   const { id } = await gatewayTables(db)
@@ -37,7 +38,7 @@ export const insertRole = async ({
 }: {
   db: Kysely<unknown>;
   name: string;
-  owner?: Extract<ScopeRef, { id: string }> | null;
+  owner?: Nullable<Extract<ScopeRef, { id: string }>>;
   permissions?: readonly string[];
   scopeKind: string;
 }) => {

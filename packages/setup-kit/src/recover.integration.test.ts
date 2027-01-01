@@ -23,7 +23,7 @@ import {
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { startServer } from "@thresholdkit/server";
 import { readConfig, settingNames } from "@thresholdkit/settings";
-import { ok } from "@thresholdkit/utilities";
+import { type Nullable, ok } from "@thresholdkit/utilities";
 import { type Generated, type Kysely } from "kysely";
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -59,7 +59,7 @@ type Connection = TestDatabase["connection"];
 type Shelves = { shelves: { id: string; owner: string } };
 type GatewayTables = {
   instance_owner: { subject: string };
-  keys: { id: Generated<string>; key_hash: Buffer; name: string; revoked_at: Date | null };
+  keys: { id: Generated<string>; key_hash: Buffer; name: string; revoked_at: Nullable<Date> };
   role_bindings: { role_id: string; scope_kind: string; subject: string };
   roles: { id: string; name: string; scope_kind: string };
 };
@@ -655,7 +655,7 @@ describe("a recovery", () => {
         await vi.waitFor(
           async () => {
             const waiting = await database.db
-              .withTables<{ pg_stat_activity: { datname: string; pid: number; wait_event_type: string | null } }>()
+              .withTables<{ pg_stat_activity: { datname: string; pid: number; wait_event_type: Nullable<string> } }>()
               .selectFrom("pg_stat_activity")
               .select("pid")
               .where("datname", "=", (eb) => eb.fn<string>("current_database"))

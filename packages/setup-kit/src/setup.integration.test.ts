@@ -23,7 +23,7 @@ import {
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { createThreshold, startServer } from "@thresholdkit/server";
 import { readConfig, readSecrets, settingNames, type SettingName } from "@thresholdkit/settings";
-import { nook, ok } from "@thresholdkit/utilities";
+import { nook, type Nullable, ok } from "@thresholdkit/utilities";
 import { type Generated, type Kysely } from "kysely";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -64,7 +64,7 @@ type Connection = TestDatabase["connection"];
 
 type GatewayTables = {
   instance_owner: { subject: string };
-  keys: { id: Generated<string>; key_hash: Buffer; name: string; revoked_at: Date | null };
+  keys: { id: Generated<string>; key_hash: Buffer; name: string; revoked_at: Nullable<Date> };
 };
 
 const gatewayOf = (db: TestDatabase["db"]) => db.withTables<GatewayTables>().withSchema(GATEWAY_SCHEMA);

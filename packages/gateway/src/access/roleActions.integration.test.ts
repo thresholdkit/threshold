@@ -200,7 +200,11 @@ describe("role actions against Postgres", () => {
     expect(await actions.list.run({ context: contextFor(server), input: {} })).toMatchObject({
       output: {
         roles: expect.arrayContaining([
-          expect.objectContaining({ ...input, ownerScope: { id: WORKSPACE_ID, kind: "workspace" } })
+          expect.objectContaining({
+            ...input,
+            ownerScope: { id: WORKSPACE_ID, kind: "workspace" },
+            permissions: ["catalog:read"]
+          })
         ])
       }
     });

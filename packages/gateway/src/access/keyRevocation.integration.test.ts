@@ -84,7 +84,7 @@ describe("key revocations against Postgres", () => {
   // alice owns the workspace and holds no role in it that manages keys.
   itWithScopes.for<{
     answer: object;
-    revokedAt: Date | null;
+    revokedAt: Nullable<Date>;
     scope: { id: string; kind: string };
     what: string;
   }>([

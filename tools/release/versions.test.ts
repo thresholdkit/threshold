@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   type Manifest,
+  type ReleaseViolation,
+  findBlockingViolations,
   findReleaseViolations,
   isSemver,
   nextPatch,
@@ -84,6 +86,40 @@ describe("resolveReleaseTag", () => {
 
   it("returns an empty tag when --tag has no value so it fails as invalid", () => {
     expect(resolveReleaseTag({ args: ["--tag"], rootVersion: "0.1.0" })).toBe("");
+  });
+});
+
+describe("findBlockingViolations", () => {
+  const allViolations = [
+    { code: "invalid_tag", packageName: null },
+    { code: "not_on_main", packageName: null },
+    { code: "version_mismatch", packageName: "@thresholdkit/lint" },
+    { code: "first_publish_required", packageName: "@thresholdkit/lint" }
+  ] as const satisfies readonly ReleaseViolation[];
+  const allow = ["--allow-first-publish"];
+
+  it.each([
+    {
+      args: [],
+      expected: ["invalid_tag", "not_on_main", "version_mismatch", "first_publish_required"],
+      title: "blocks on every violation without the flag",
+      violations: allViolations
+    },
+    {
+      args: allow,
+      expected: ["invalid_tag", "not_on_main", "version_mismatch"],
+      title: "blocks on every other violation with the flag",
+      violations: allViolations
+    },
+    {
+      args: allow,
+      expected: [],
+      title: "lets a release pass whose only violation is a first publish, with the flag",
+      violations: allViolations.filter(({ code }) => code === "first_publish_required")
+    },
+    { args: [], expected: [], title: "lets a release without violations pass", violations: [] }
+  ])("$title", ({ args, expected, violations }) => {
+    expect(codesOf(findBlockingViolations({ args, violations }))).toEqual(expected);
   });
 });
 

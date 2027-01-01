@@ -37,6 +37,20 @@ export const resolveReleaseTag = ({ args, rootVersion }: { args: readonly string
   return args[index + 1] ?? "";
 };
 
+const allowFirstPublishFlag = "--allow-first-publish";
+
+// A release is prepared before its new packages exist on npm, so there the flag lets them pass.
+export const findBlockingViolations = ({
+  args,
+  violations
+}: {
+  args: readonly string[];
+  violations: readonly ReleaseViolation[];
+}): readonly ReleaseViolation[] =>
+  args.includes(allowFirstPublishFlag)
+    ? violations.filter(({ code }) => code !== releaseViolationCode.first_publish_required)
+    : violations;
+
 const isPrerelease = (version: string): boolean => version.includes(prereleaseSeparator);
 
 export const nextPatch = (version: string): string => {

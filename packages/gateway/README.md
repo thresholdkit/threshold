@@ -245,7 +245,7 @@ export const definePause = (isPaused: () => Promise<boolean>) =>
 
 ### Declare routes
 
-A module's `router` says which HTTP method and path runs each of its actions. The router only collects these declarations: the gateway does not serve HTTP. Each option of a route and of a group is documented on its type, which an editor shows.
+A module's `router` says which HTTP method and path runs each of its actions. The router only collects these declarations: the gateway does not serve HTTP. Each option of a route and of a group is documented on its type, which an editor shows. This is `pages.ts`:
 
 ```ts
 import {
@@ -264,7 +264,7 @@ import { z } from "zod";
 const pagePermissions = createPermissions("pages", ["create"]);
 const scopeKinds = createScopeKinds(["board"]);
 
-const pageActions = defineActions({
+export const pageActions = defineActions({
   actions: {
     create: defineAction({
       class: actionClasses.management,
@@ -376,7 +376,7 @@ The Door has three methods. Each takes `input` as a function, and calls it once,
 
 Every request first looks up the caller. When `db` uses a pool from `createPool`, that lookup is [prepared](https://github.com/thresholdkit/threshold/tree/main/packages/postgres#prepared-statements); read what that needs from a pooler.
 
-`input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, the method throws. This runs a `pages.create` action:
+`input` returns `ok({ input })`, or `nook({ code: "invalid_input" })` when the request has no input to give, such as a body that is not JSON. The answer then carries that as its result, with the notices, and the action does not run. What `input` throws, the method throws. This runs the `pages.create` action of the [example above](#declare-routes):
 
 ```ts
 import { type Door, actionErrors } from "@thresholdkit/gateway";

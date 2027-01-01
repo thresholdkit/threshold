@@ -143,13 +143,10 @@ type Response<Action extends RoutedAction, Schema extends z.core.$ZodType> =
     }
   | { respond?: never; response?: never };
 
-declare const inputReason: unique symbol;
-
 // The optional form is made with `Partial`, which keeps the comment. The compiler names this type where `input` is
-// missing, so `Reason` stands first, where a long line does not cut it off.
-type InputOption<Reason extends string, Input> = {
-  // Type-only: without a member of its type, the reason could not be checked in the types.
-  readonly [inputReason]?: Reason;
+// missing, so `_Reason` is there to be printed, and stands first so that a long line does not cut it off. No member
+// has it, so that options typed for one route still fit another.
+type InputOption<_Reason extends string, Input> = {
   /**
    * Builds the action's input from `params`, `query` and `body`. It may be left out only when what the action gets
    * without it already fits: the body, or the query of a `get` or a `delete`. A `post`, `put` or `patch` with a query
@@ -164,8 +161,8 @@ type Untaken<Path extends string, Taken extends string, GroupParam extends strin
 
 type UntakenReason<Unused extends string> = `add \`input\` or a \`target\`: nothing takes the path param ${Unused}`;
 
-// Why options that are there need `input`.
-type InputReason<Method extends RouteMethod, Query, Shared, Unused extends string> = [Unused] extends [never]
+// Why options that are there need `input`. Exported for the type test only, which is the one way to check the text.
+export type InputReason<Method extends RouteMethod, Query, Shared, Unused extends string> = [Unused] extends [never]
   ? Method extends NoBody
     ? "add `input`: what the action gets without it does not fit"
     : [HasSharedQuery<Shared>, [Query] extends [never] ? false : true] extends [false, false]

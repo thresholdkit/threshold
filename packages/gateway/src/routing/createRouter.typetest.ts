@@ -9,7 +9,6 @@ import { catalogOperations } from "./catalogOperations";
 import { pageActions } from "./createRouter.testUtils";
 
 const query = z.object({ page: z.coerce.number() });
-const listed = z.strictObject({ title: z.string() });
 
 const router = createRouter((router) =>
   router
@@ -125,16 +124,13 @@ declare const several: { body: typeof named }[];
 createRouter((router) => router.post("/", pageActions.create, ...maybeOne));
 createRouter((router) => router.post("/", pageActions.create, ...several));
 
-// What the refusals say. The path of a route without options is refused by the first signature of a method, and the
-// `input` that options lack carries its reason in a member that only the types have.
+// What the refusals of a route without options say. The first signature of a method refuses the path.
 type RefusedPath<Add> = Add extends {
   (path: infer Path, action: never): unknown;
   (...args: never[]): unknown;
 }
   ? Path
   : never;
-type Options<Add extends (...args: never[]) => unknown> = NonNullable<Parameters<Add>[2]>;
-type Reason<Given> = NonNullable<Given[Extract<keyof Given, symbol>]>;
 
 createRouter((router) => {
   expectTypeOf<RefusedPath<typeof router.get<"/", typeof pageActions.list>>>().toEqualTypeOf<
@@ -143,19 +139,6 @@ createRouter((router) => {
   expectTypeOf<RefusedPath<typeof router.post<"/:boardId", typeof pageActions.create>>>().toEqualTypeOf<
     "/:boardId" & Refused<"add options with `input` or a `target`: nothing takes the path param boardId">
   >();
-
-  expectTypeOf<
-    Reason<Options<typeof router.get<"/", typeof pageActions.list>>>
-  >().toEqualTypeOf<"add `input`: what the action gets without it does not fit">();
-  expectTypeOf<
-    Reason<Options<typeof router.post<"/", typeof pageActions.create, typeof listed>>>
-  >().toEqualTypeOf<"add `input`: the body does not fit the action's input">();
-  expectTypeOf<
-    Reason<Options<typeof router.post<"/", typeof pageActions.create, never, typeof query>>>
-  >().toEqualTypeOf<"add `input`: this method does not pass a query to the action">();
-  expectTypeOf<
-    Reason<Options<typeof router.post<"/:boardId", typeof pageActions.create>>>
-  >().toEqualTypeOf<"add `input` or a `target`: nothing takes the path param boardId">();
 
   return router;
 });
@@ -168,13 +151,19 @@ createRouter((router) =>
     expectTypeOf<RefusedPath<typeof drafts.post<"/", typeof pageActions.create>>>().toEqualTypeOf<
       "/" & Refused<"add options with `input`: a group with a query is around this route">
     >();
-    expectTypeOf<
-      Reason<Options<typeof drafts.post<"/", typeof pageActions.create>>>
-    >().toEqualTypeOf<"add `input`: this method does not pass a query to the action">();
 
     return drafts;
   })
 );
+
+// Options typed for one path fit a route of another.
+createRouter((router) => {
+  const options: NonNullable<Parameters<typeof router.get<"/", typeof pageActions.list>>[2]> = {
+    input: () => ({ page: 1 })
+  };
+
+  return router.get("/:id", pageActions.list, options);
+});
 
 // What is not written as a literal cannot be checked here.
 declare const somePath: `/${string}`;

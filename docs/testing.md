@@ -40,7 +40,7 @@ The goal is that every business scenario and its edge cases are covered, not tha
 | L1 Types       | What compiles and what does not                                          | `*.typetest.ts` (accepted), `*.misuse.ts` (rejected, each `@ts-expect-error` stating why) | `vp check`                |
 | L2 Unit        | One module or a few, with ports faked                                    | `*.test.ts`, `*.test.tsx`                                                                 | `vp test`                 |
 | L3 Integration | Queries and business behaviour on PostgreSQL, and what mocks cannot show | `*.integration.test.ts`                                                                   | `vp run test:integration` |
-| L4 End to end  | A published command against a real host and database                     | `*.e2e.test.ts`                                                                           | no runner yet             |
+| L4 End to end  | A built server or published command against a real host and database     | `*.e2e.test.ts`                                                                           | `vp run test:e2e`         |
 | Benchmark      | How long a behaviour takes at a realistic size                           | `*.benchmark.ts`                                                                          | `vp run test:benchmark`   |
 
 ## Where tests live
@@ -49,6 +49,13 @@ The goal is that every business scenario and its edge cases are covered, not tha
 - Helpers shared by tests in one folder: `foo.testUtils.ts`. Helpers for several folders, files whose name the code under test fixes, or a whole helper subsystem: `testing/`. Only tests or the test runner import them.
 - A test of a package as a whole (build, packed install, exports) sits beside the module it exercises.
 - Test-only files are not part of build output. A new test suffix needs the build config, the test `exclude` in `vite.config.ts`, `knip.json` and lint rules updated in the same change.
+
+## End-to-end tests
+
+- They prove what only a running product can show, such as [two servers of one instance](../apps/backend/src/twoServers.e2e.test.ts). A case that the app in process can show is an integration test.
+- A test speaks only the product's own protocol to addresses that it is given. Starting, stopping and inspecting what it talks to, such as with Docker, are steps of [the workflow](../.github/workflows/end-to-end.yml).
+- `vp run test:e2e` starts nothing. Its variables of the environment name what is running: the [README of the backend](../apps/backend/README.md#tests) says how to run it.
+- A test may run again on the same instance: make new names, assume no empty tables and leave the instance's owner as it was.
 
 ## Benchmarks
 

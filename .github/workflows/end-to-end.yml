@@ -1,0 +1,110 @@
+name: End-to-end tests
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  end-to-end:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: apps/backend/compose.yaml
+      # A port for each of the two servers.
+      THRESHOLD_PORT: 3100-3101
+      THRESHOLD_E2E_FIRST_URL: http://127.0.0.1:3100
+      THRESHOLD_E2E_SECOND_URL: http://127.0.0.1:3101
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+      - run: vp install --frozen-lockfile
+
+      - name: Make the passwords
+        run: |
+          set -euo pipefail
+          for name in POSTGRES OWNER SERVER; do
+            # Random, then a space, both quotes, a dollar, a backslash and a number sign.
+            password="$(openssl rand -hex 24)"' '\''"$\ #'
+            echo "::add-mask::$password"
+            echo "THRESHOLD_${name}_PASSWORD=$password" >>"$GITHUB_ENV"
+          done
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the image
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          source: .
+          files: apps/backend/compose.yaml
+          targets: server
+          load: true
+          # Bake reads the context from here and not from the Compose file, which looks for the image under this name.
+          set: |
+            server.context=.
+            server.tags=threshold-server
+
+      # Afterwards it prints the logs and removes everything.
+      - name: Start two servers
+        uses: hoverkraft-tech/compose-action@e8592fde6da0e5061cc1e8db89fbcc18b927787d # v3.2.5
+        with:
+          compose-file: apps/backend/compose.yaml
+          up-flags: --no-build --wait --scale server=2
+          down-flags: --volumes --rmi local
+          services-log-level: info
+
+      - name: Take the owner's key
+        run: |
+          set -euo pipefail
+          key="$(docker compose exec -T server cat /var/lib/threshold/owner.key)"
+          echo "::add-mask::$key"
+          # No route tells which key is the owner's.
+          subject="$(docker compose exec -T postgres psql -U postgres -d threshold -tAc 'SELECT subject FROM gateway.instance_owner')"
+          echo "THRESHOLD_E2E_OWNER_KEY=$key" >>"$GITHUB_ENV"
+          echo "THRESHOLD_E2E_OWNER_SUBJECT=$subject" >>"$GITHUB_ENV"
+
+      - name: Test
+        run: vp run test:e2e
+
+      - name: Restart both servers
+        run: |
+          docker compose restart server
+          docker compose up -d --wait --no-recreate --scale server=2
+
+      - name: Test again
+        run: vp run test:e2e
+
+      - name: Stop one server, and ask the other
+        run: |
+          set -euo pipefail
+          docker stop threshold-server-1
+          [ "$(docker inspect --format '{{.State.ExitCode}}' threshold-server-1)" = 0 ]
+          address="$(docker compose port --index 2 server 3000)"
+          curl --fail --silent --show-error "http://$address/status"
+
+      - name: Look for secrets and warnings in the logs
+        run: |
+          set -euo pipefail
+          docker compose logs --no-color >"$RUNNER_TEMP/compose.log"
+          grep -q 'Listening on port' "$RUNNER_TEMP/compose.log"
+          if grep -qF -e "$THRESHOLD_POSTGRES_PASSWORD" -e "$THRESHOLD_OWNER_PASSWORD" -e "$THRESHOLD_SERVER_PASSWORD" \
+            -e "$THRESHOLD_E2E_OWNER_KEY" -e login_ "$RUNNER_TEMP/compose.log"; then
+            echo "::error::The logs hold a password, the owner's key or a warning about the server's login."
+            exit 1
+          fi

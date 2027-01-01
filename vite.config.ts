@@ -103,7 +103,7 @@ export default defineConfig({
       "packages/*/vite.config.ts",
       {
         test: {
-          exclude: ["**/node_modules/**", "**/dist/**", "**/*.integration.test.ts"],
+          exclude: ["**/node_modules/**", "**/dist/**", "**/*.integration.test.ts", "**/*.e2e.test.ts"],
           include: ["tools/**/*.test.ts"],
           name: "root"
         }

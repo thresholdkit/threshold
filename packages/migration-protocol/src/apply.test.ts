@@ -138,7 +138,7 @@ describe("applyMessageSchema", () => {
     { message: { id: 1, type: "result", warnings: [] }, type: "result" },
     {
       message: {
-        code: "headMismatch",
+        code: "head_mismatch",
         detail: "Expected head 2, found 3.",
         id: 2,
         issues: [
@@ -179,17 +179,17 @@ describe("applyMessageSchema", () => {
 
   it("accepts every error code", () => {
     const codes = [
-      "alreadyApplied",
-      "alreadyExists",
-      "checksumMismatch",
-      "headMismatch",
-      "inProgress",
-      "internalError",
-      "invalidConfiguration",
-      "outOfOrder",
-      "sessionTimeout",
+      "already_applied",
+      "already_exists",
+      "checksum_mismatch",
+      "head_mismatch",
+      "in_progress",
+      "internal_error",
+      "invalid_configuration",
+      "out_of_order",
+      "session_timeout",
       "unauthorized",
-      "unknownReference"
+      "unknown_reference"
     ];
 
     for (const code of codes) {

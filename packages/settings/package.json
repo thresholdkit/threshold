@@ -37,7 +37,6 @@
     "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
-    "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

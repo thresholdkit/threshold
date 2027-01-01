@@ -4,7 +4,7 @@ import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 import { composition } from "@thresholdkit/community";
 import { createPool } from "@thresholdkit/postgres";
 import { createThreshold } from "@thresholdkit/server";
-import { createSecrets, readConfig, settingNames } from "@thresholdkit/settings";
+import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
 import { assert } from "vite-plus/test";
 
 const CHECKSUM_LENGTH = 64;
@@ -46,7 +46,7 @@ export const startTestThreshold = async ({ database, host, password, port, user 
 
   assert(settings.ok);
 
-  const read = await createSecrets({
+  const read = await readSecrets({
     locations: { [settingNames.databasePassword]: settings.config.database.password },
     onReadError: () => undefined
   });

@@ -22,7 +22,7 @@ import {
 } from "@thresholdkit/postgres-testkit";
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { createThreshold, startServer } from "@thresholdkit/server";
-import { createSecrets, readConfig, settingNames, type SettingName } from "@thresholdkit/settings";
+import { readConfig, readSecrets, settingNames, type SettingName } from "@thresholdkit/settings";
 import { nook, ok } from "@thresholdkit/utilities";
 import { type Generated, type Kysely } from "kysely";
 import { randomUUID } from "node:crypto";
@@ -380,7 +380,7 @@ describe("setting up by asking", () => {
       });
       const settings = readConfig([parseEnv(await readFile(target.settingsFile, "utf8"))]);
       assert(settings.ok);
-      const read = await createSecrets({
+      const read = await readSecrets({
         locations: { [settingNames.databasePassword]: settings.config.database.password },
         onReadError: () => undefined
       });

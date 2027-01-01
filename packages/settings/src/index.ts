@@ -1,8 +1,10 @@
 export * from "./compareDatabases";
 export * from "./readConfig";
-export * from "./secretLocation";
 export * from "./settingNames";
-export * from "./createSecrets";
+export * from "./defineSecretLocation";
+export * from "./defineSecretStorage";
+export * from "./readSecrets";
+export * from "./secretStorages";
 export { connectionSettings } from "./connectionSettings";
 export * from "./printProblems";
 export * from "./readArguments";

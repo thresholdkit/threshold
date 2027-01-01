@@ -3,7 +3,7 @@ import type { z } from "zod";
 
 import { type FailureOutput, type SuccessOutput, nook, ok, unique } from "@thresholdkit/utilities";
 
-import type { SecretLocation } from "./secretLocation";
+import type { SecretLocation } from "./defineSecretLocation";
 
 import { maintenanceSchema, serverSchema } from "./connectionSettings";
 import { namesSslMode } from "./databaseUrl";

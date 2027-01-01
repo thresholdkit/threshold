@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 
 import { componentTenancies } from "./componentDescriptor";
 import { classifyLedgers, type KnownTrack } from "./preflight";
@@ -77,7 +77,8 @@ describe("classifyLedgers", () => {
     });
 
     expect(result).toMatchObject({ ok: true, state: "databaseAhead" });
-    expect(result.ok && result.tracks).toContainEqual({ known: false, state: "databaseAhead", track: "reports" });
+    assert(result.ok);
+    expect(result.tracks).toContainEqual({ known: false, state: "databaseAhead", track: "reports" });
   });
 
   it("an unknown track beside pending migrations is refused", () => {
@@ -151,7 +152,8 @@ describe("classifyLedgers", () => {
     });
 
     expect(result).toMatchObject({ ok: true, state: "codeAhead" });
-    expect(result.ok && result.tracks).toContainEqual({ known: true, state: "codeAhead", track: "tenancy_alpha" });
+    assert(result.ok);
+    expect(result.tracks).toContainEqual({ known: true, state: "codeAhead", track: "tenancy_alpha" });
   });
 
   it("a policy on an empty database is code ahead", () => {

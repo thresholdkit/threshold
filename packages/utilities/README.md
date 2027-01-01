@@ -30,7 +30,7 @@ export const lookupTier = ({ id }: { id: string }) => {
   const account = findAccount({ id });
 
   if (account === null) {
-    return nook({ code: "accountNotFound" });
+    return nook({ code: "account_not_found" });
   }
 
   return ok({ tier: account.tier });

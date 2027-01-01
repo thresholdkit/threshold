@@ -146,7 +146,7 @@ describe("an apply against Postgres", () => {
     expect(retried.at(-1)).toMatchObject({ after: 1, before: null, type: "done" });
   });
 
-  itWithRuntime("a retry after a lost done answers alreadyApplied", async ({ runtime }) => {
+  itWithRuntime("a retry after a lost done answers already_applied", async ({ runtime }) => {
     await collect(runtime.apply());
 
     const retried = await collect(runtime.apply());
@@ -189,19 +189,26 @@ describe("an apply against Postgres", () => {
     {
       files: "every file is accepted",
       migrations: [SECOND_MIGRATION, THIRD_MIGRATION],
-      outcome: ["ready", "result", "done", "ready", "result", "done"]
+      outcome: [
+        { type: "ready" },
+        { type: "result" },
+        { type: "done" },
+        { type: "ready" },
+        { type: "result" },
+        { type: "done" }
+      ]
     },
     {
       files: "the second file is refused",
       migrations: [SECOND_MIGRATION, SECOND_MIGRATION],
-      outcome: ["ready", "result", "done", "already_applied"]
+      outcome: [{ type: "ready" }, { type: "result" }, { type: "done" }, { code: "already_applied", type: "error" }]
     }
   ])("a dry run records nothing when $files", async ({ migrations, outcome }, { runtime }) => {
     await collect(runtime.apply());
 
     const messages = await collect(runtime.apply({ request: dryRunOf({ expectedHeadVersion: 1, migrations }) }));
 
-    expect(messages.map((message) => (message.type === "error" ? message.code : message.type))).toStrictEqual(outcome);
+    expect(messages).toMatchObject(outcome);
     expect(await runtime.readLedger()).toStrictEqual([{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }]);
 
     const applied = await collect(

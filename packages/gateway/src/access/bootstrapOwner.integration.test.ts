@@ -162,13 +162,13 @@ const alreadyAnswered = (seedKeyIgnored: boolean) => ({
 
 describe("bootstrapOwner against Postgres", () => {
   itWithGateway.for([
-    { first: modes.mint, ignored: false, outcome: "minted", second: modes.mint, statement: ownerInsert },
-    { first: modes.mint, ignored: true, outcome: "minted", second: modes.seed, statement: ownerInsert },
-    { first: modes.seed, ignored: false, outcome: "seeded", second: modes.mint, statement: ownerInsert },
-    { first: modes.seed, ignored: false, outcome: "seeded", second: modes.seed, statement: keyInsert }
+    { deliveries: 1, first: modes.mint, ignored: false, outcome: "minted", second: modes.mint, statement: ownerInsert },
+    { deliveries: 1, first: modes.mint, ignored: true, outcome: "minted", second: modes.seed, statement: ownerInsert },
+    { deliveries: 0, first: modes.seed, ignored: false, outcome: "seeded", second: modes.mint, statement: ownerInsert },
+    { deliveries: 0, first: modes.seed, ignored: false, outcome: "seeded", second: modes.seed, statement: keyInsert }
   ])(
     "makes one owner when a $second starts while a $first is under way",
-    async ({ first, ignored, outcome, second, statement }, { database: { db } }) => {
+    async ({ deliveries, first, ignored, outcome, second, statement }, { database: { db } }) => {
       const { keyHash: seedKeyHash } = createKey();
       const delivered: string[] = [];
 
@@ -183,7 +183,7 @@ describe("bootstrapOwner against Postgres", () => {
       const { keys, owners } = await written(db);
       expect(keys).toHaveLength(1);
       expect(owners).toStrictEqual([{ subject: `key:${keys[0]?.id}` }]);
-      expect(delivered).toHaveLength(first === modes.mint ? 1 : 0);
+      expect(delivered).toHaveLength(deliveries);
     }
   );
 
@@ -293,9 +293,11 @@ describe("bootstrapOwner against Postgres", () => {
       await bootstrapOwner({ db, deliver: null, seedKeyHash: null })
     ];
 
-    expect(answers.map((answer) => answer.ok && answer.outcome)).toStrictEqual(
-      Array.from(answers, () => "already_bootstrapped")
-    );
+    expect(answers).toMatchObject([
+      { ok: true, outcome: "already_bootstrapped" },
+      { ok: true, outcome: "already_bootstrapped" },
+      { ok: true, outcome: "already_bootstrapped" }
+    ]);
     expect(await written(db)).toStrictEqual(before);
     expect(delivered).toHaveLength(1);
   });

@@ -8,7 +8,7 @@ Threshold is being built to decide what each of your customers can use: which fe
 
 ## Status
 
-Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under `@thresholdkit/*`, except `server` and `docs`, which are not published.
+Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under `@thresholdkit/*`.
 
 What works today:
 
@@ -64,7 +64,7 @@ An app declares its shape with `gateway`, prepares its database with `setup-kit`
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
 | [`@thresholdkit/boot`](packages/boot#readme)                                                         | Steps that prepare an instance: migrations, server rights and the first owner               | AGPL-3.0-only |
 | [`@thresholdkit/community`](packages/community#readme)                                               | The composition of the Community Edition                                                    | AGPL-3.0-only |
-| [`@thresholdkit/docs`](packages/docs#readme)                                                         | Describes the API of an instance and shows it on a page. Not published yet                  | AGPL-3.0-only |
+| [`@thresholdkit/docs`](packages/docs#readme)                                                         | Describes the API of an instance and shows it on a page                                     | AGPL-3.0-only |
 | [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages                        | MIT           |
 | [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Migration applies, ledger reads and catalog reads for an authorized caller                  | AGPL-3.0-only |
 | [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Declares an app and its routes, checks and runs requests, manages keys, roles and ownership | AGPL-3.0-only |
@@ -73,7 +73,7 @@ An app declares its shape with `gateway`, prepares its database with `setup-kit`
 | [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks, tenant transactions and row level security     | AGPL-3.0-only |
 | [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
 | [`@thresholdkit/routes`](packages/routes#readme)                                                     | Declares HTTP routes, each running one action, and checks them in the types                 | AGPL-3.0-only |
-| [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance and serves its routes. Not published yet                                | AGPL-3.0-only |
+| [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance and serves its routes                                                   | AGPL-3.0-only |
 | [`@thresholdkit/settings`](packages/settings#readme)                                                 | Reads the settings and secrets of an instance                                               | AGPL-3.0-only |
 | [`@thresholdkit/setup`](packages/setup#readme)                                                       | The setup command of the Community Edition                                                  | AGPL-3.0-only |
 | [`@thresholdkit/setup-kit`](packages/setup-kit#readme)                                               | Prepares a PostgreSQL database for an instance                                              | AGPL-3.0-only |
@@ -103,12 +103,12 @@ Still to come, with no order or date promised:
 
 ## Repository layout
 
-| Path        | Contents                                                                      |
-| ----------- | ----------------------------------------------------------------------------- |
-| `apps/`     | Apps built from the packages. Never published to npm                          |
-| `packages/` | Libraries under `@thresholdkit/*`, which go to npm except `server` and `docs` |
-| `tools/`    | Scripts for code generation, releases and test runs                           |
-| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md)       |
+| Path        | Contents                                                                |
+| ----------- | ----------------------------------------------------------------------- |
+| `apps/`     | Apps built from the packages. Never published to npm                    |
+| `packages/` | Libraries under `@thresholdkit/*`, which go to npm                      |
+| `tools/`    | Scripts for code generation, releases and test runs                     |
+| `docs/`     | Contributor guides, starting with [folder structure](docs/structure.md) |
 
 ## Development
 

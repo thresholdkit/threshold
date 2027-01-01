@@ -1,7 +1,6 @@
 {
   "name": "@thresholdkit/docs",
   "version": "0.1.0-alpha.13",
-  "private": true,
   "description": "Describes the API of a Threshold instance as OpenAPI documents and a page that shows them.",
   "keywords": [
     "entitlements",
@@ -26,6 +25,9 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "vp pack",

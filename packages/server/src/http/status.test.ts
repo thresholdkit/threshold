@@ -22,7 +22,7 @@ import { addStatus, systemStates } from "./status";
 
 // Past the second that a probe waits for the database, and past the second that its answer is kept.
 const PAST_A_SECOND = 1001;
-const statuses = { methodNotAllowed: 405, notFound: 404, ok: 200, unavailable: 503 } as const;
+const statuses = { internalError: 500, methodNotAllowed: 405, notFound: 404, ok: 200, unavailable: 503 } as const;
 
 // A module that is named like the status routes: its routes stay under the API version.
 const createNamedModule = (name: string) => {
@@ -207,6 +207,17 @@ describe("the check of the database", () => {
     await ask("/status/db");
 
     expect(pinged).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again a second after an unexpected error", async () => {
+    const ping = vi.fn(answers).mockRejectedValueOnce(new Error("A bug."));
+    const { ask } = startApp({ ping });
+
+    expect(await ask("/status/db")).toMatchObject({ status: statuses.internalError });
+
+    await vi.advanceTimersByTimeAsync(PAST_A_SECOND);
+
+    expect(await ask("/status/db")).toStrictEqual(isUp);
   });
 
   it("sends no second query while one has not returned", async () => {

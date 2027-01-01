@@ -51,10 +51,13 @@ export const createDatabaseCheck = (ping: () => Promise<PingResult>) => {
 
     const entry = { answer: ask(), until: Number.POSITIVE_INFINITY };
     last = entry;
-    const answered = await entry.answer;
-    entry.until = performance.now() + CACHE_MS;
 
-    return answered;
+    try {
+      return await entry.answer;
+    } finally {
+      // Also after an unexpected error, which would otherwise be the answer for good.
+      entry.until = performance.now() + CACHE_MS;
+    }
   };
 };
 

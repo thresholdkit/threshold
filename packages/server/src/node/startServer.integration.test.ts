@@ -1,6 +1,7 @@
 // What a start does to the database before it listens: it migrates or checks it, gives the server's login its rights and
 // runs the boot checks of the modules, and what it refuses when it cannot. The first owner has a file of its own.
 import { describeCause, prepareDatabase } from "@thresholdkit/boot";
+import { composition, tenancy } from "@thresholdkit/community";
 import {
   defineComposition,
   defineModule,
@@ -30,14 +31,7 @@ import { readFile } from "node:fs/promises";
 import { assert, describe, expect, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import {
-  composition,
-  itWithStart,
-  resetExitCodeAfterEach,
-  tenancy,
-  variablesOf,
-  withBootCheck
-} from "./startServer.testUtils";
+import { itWithStart, resetExitCodeAfterEach, variablesOf, withBootCheck } from "./startServer.testUtils";
 
 const SECRET = "not-to-be-printed";
 const LIBRARY_SCHEMA = "library";

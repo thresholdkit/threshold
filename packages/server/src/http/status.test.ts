@@ -1,8 +1,8 @@
+import { tenancy } from "@thresholdkit/community";
 import {
   createPermissions,
   defineAction,
   defineActions,
-  defineTenancy,
   defineComposition,
   defineModule,
   createRouter,
@@ -53,7 +53,7 @@ const createNamedModule = (name: string) => {
 const composition = defineComposition({
   modules: [createNamedModule("status")],
   structure: instanceOnly,
-  tenancy: defineTenancy({ schema: z.null() })
+  tenancy
 });
 
 const answers = async (): Promise<PingResult> => ok();

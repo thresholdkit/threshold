@@ -1,4 +1,5 @@
 // What a client that knows only the host can rely on: every route of the root API.
+import { composition, tenancy } from "@thresholdkit/community";
 import {
   actionClasses,
   defineAction,
@@ -6,7 +7,6 @@ import {
   defineComposition,
   defineModule,
   createRouter,
-  defineTenancy,
   INSTANCE_KIND,
   instanceOnly
 } from "@thresholdkit/gateway";
@@ -18,8 +18,6 @@ import type { Threshold } from "../instance/createThreshold";
 
 import { createApp } from "./createApp";
 
-const tenancy = defineTenancy({ schema: z.null() });
-const composition = defineComposition({ modules: [], structure: instanceOnly, tenancy });
 const doorKeyActions = defineActions({
   actions: {
     list: defineAction({

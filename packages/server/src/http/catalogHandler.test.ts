@@ -1,15 +1,8 @@
+import { composition } from "@thresholdkit/community";
 import { catalogCommands } from "@thresholdkit/engine";
-import {
-  type ApplyResult,
-  defineTenancy,
-  defineComposition,
-  type GateRefusal,
-  instanceOnly,
-  type Notice
-} from "@thresholdkit/gateway";
+import { type ApplyResult, type GateRefusal, type Notice } from "@thresholdkit/gateway";
 import { nook, type Nullable, ok } from "@thresholdkit/utilities";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { z } from "zod";
 
 import type { Threshold } from "../instance/createThreshold";
 
@@ -32,12 +25,6 @@ const statuses = {
   ok: 200,
   unauthorized: 401
 } as const;
-
-const composition = defineComposition({
-  modules: [],
-  structure: instanceOnly,
-  tenancy: defineTenancy({ schema: z.null() })
-});
 
 const applyRequest = {
   dryRun: false,

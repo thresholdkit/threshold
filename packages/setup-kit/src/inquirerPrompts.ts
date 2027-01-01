@@ -1,7 +1,7 @@
 import { confirm, input, number, password } from "@inquirer/prompts";
 
 import { describeTarget } from "./describeTarget";
-import { loginKinds, type SetupPrompts } from "./setupPrompts";
+import { loginKinds, type RecoverPrompts, type SetupPrompts } from "./setupPrompts";
 
 const DEFAULT_HOST = "localhost";
 const DEFAULT_PORT = 5432;
@@ -52,6 +52,15 @@ export const inquirerPrompts: SetupPrompts = {
       message: exists
         ? `Password of the login ${login}, which exists`
         : `Password for the new login ${login} (empty generates one)`
+    })
+};
+
+export const inquirerRecoverPrompts: RecoverPrompts = {
+  confirmRecovery: async ({ settings }) =>
+    confirm({
+      default: false,
+      message:
+        settings.length === 0 ? "Go on?" : `This uses ${settings.join(", ")} of your environment or of .env. Go on?`
     })
 };
 

@@ -4,7 +4,7 @@ export { checkOwnerKey } from "./checkOwnerKey";
 export { checkRuntimeLogin } from "./checkRuntimeLogin";
 export { createFirstOwner, describeSeedKeyIgnored, type FirstOwnerRefusal } from "./createFirstOwner";
 export { describeCause, INSUFFICIENT_PRIVILEGE } from "./describeCause";
-export { describeOwnerRefusal } from "./describeOwnerRefusal";
+export { describeKeyNotWritten, describeOwnerRefusal } from "./describeOwnerRefusal";
 export { hasOwner } from "./hasOwner";
 export { loginExists } from "./loginExists";
 export { describeLoginFinding, type LoginFinding, loginFindings } from "./loginFindings";

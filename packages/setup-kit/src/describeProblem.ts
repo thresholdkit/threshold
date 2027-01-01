@@ -2,7 +2,13 @@ import { describeCause, describeOwnerRefusal } from "@thresholdkit/boot";
 import { type ConfigProblem, settingNames } from "@thresholdkit/settings";
 import { match, P } from "ts-pattern";
 
-import { type SetupProblem, setupRefusals } from "./setupProblems";
+import { type SetupAction, setupActions, type SetupProblem, setupRefusals } from "./setupProblems";
+
+// What would go wrong with two databases.
+const twoDatabasesRisks: Record<SetupAction, string> = {
+  [setupActions.recover]: "The recovery would change one, and the server might use the other.",
+  [setupActions.setup]: "The setup would migrate one, and the server would start on the other."
+};
 
 // For the operator to run. It holds no password.
 const createLoginText = (login: string) => `create role "${login.replaceAll('"', '""')}" login;`;
@@ -81,8 +87,8 @@ export const describeProblem = ({
       message: `the database was not migrated: ${refusal} (${tracks.join(", ")})${cause === undefined ? "" : `: ${describeCause(cause)}`}`,
       setting: source
     }))
-    .with({ code: setupRefusals.twoDatabases }, ({ maintenance, server }) => ({
-      message: `name two databases at one host and port: ${server} for the server and ${maintenance} for the maintenance. The setup would migrate one, and the server would start on the other. Give both the same database. Nothing was changed.`,
+    .with({ code: setupRefusals.twoDatabases }, ({ action, maintenance, server }) => ({
+      message: `name two databases at one host and port: ${server} for the server and ${maintenance} for the maintenance. ${twoDatabasesRisks[action]} Give both the same database. Nothing was changed.`,
       setting: source
     }))
     .exhaustive();

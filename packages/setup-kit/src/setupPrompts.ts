@@ -27,6 +27,12 @@ export type AddressTarget = SetupTarget & {
   settings: readonly string[];
 };
 
+// What the recovery asks a person. It acts only after a yes.
+export type RecoverPrompts = {
+  // Asked after it said what it will do. `settings` are those that could go unnoticed. No unless said.
+  confirmRecovery: (a: { settings: readonly string[] }) => Promise<boolean>;
+};
+
 // What the setup asks a person. It acts only after `confirm` or `confirmAddress`.
 export type SetupPrompts = {
   administrator: () => Promise<Administrator>;

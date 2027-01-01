@@ -1,4 +1,11 @@
+import type { UnionOf } from "@thresholdkit/utilities";
+
 import { bootRefusals } from "@thresholdkit/boot";
+
+// The two things that the command does to a database.
+export const setupActions = { recover: "recover", setup: "setup" } as const;
+
+export type SetupAction = UnionOf<typeof setupActions>;
 
 export const setupRefusals = {
   bootRefused: "boot_refused",
@@ -33,4 +40,4 @@ export type SetupProblem =
   | { code: typeof setupRefusals.settingsFileInTheWay; settingsFile: string }
   | { code: typeof setupRefusals.socketPath }
   | { code: typeof setupRefusals.storageRefused; cause: unknown; refusal: string; tracks: readonly string[] }
-  | { code: typeof setupRefusals.twoDatabases; maintenance: string; server: string };
+  | { action: SetupAction; code: typeof setupRefusals.twoDatabases; maintenance: string; server: string };

@@ -869,7 +869,7 @@ Once there is an owner, `seedKeyHash` is ignored: changing it does not move the 
 
 ### Recover ownership
 
-`recoverOwner` is the way back in when the instance owner's key is lost, unusable or has leaked. It asks for no caller: whoever holds the [login that owns the tables](#protect-the-gateway-tables) is the authority. That login must also reach the tables of your owner stores, and no row level security may apply to it there. With the server's login, Postgres refuses with `42501` and nothing changes. Call it on an instance whose tables are up to date, with the servers running or stopped:
+`recoverOwner` is the way back in when the instance owner's key is lost, unusable or has leaked. The [`recover`](https://github.com/thresholdkit/threshold/blob/main/packages/setup-kit/README.md#recover-the-owner) of a setup command calls it, and writes the key to a file. It asks for no caller: whoever holds the [login that owns the tables](#protect-the-gateway-tables) is the authority. That login must also reach the tables of your owner stores, and no row level security may apply to it there. With the server's login, Postgres refuses with `42501` and nothing changes. Call it on an instance whose tables are up to date, with the servers running or stopped:
 
 ```ts
 const result = await recoverOwner({ composition: app, db, deliver, revokeOthers: true });

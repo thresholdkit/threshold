@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  end-to-end:
+  tests:
+    name: e2e (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
@@ -108,3 +109,20 @@ jobs:
             echo "::error::The logs hold a password, the owner's key or a warning about the server's login."
             exit 1
           fi
+
+  # The one check to require: it passes only when every job above has passed.
+  e2e:
+    # Without this, a failure above would skip the job, and GitHub counts a skipped check as passed.
+    if: always()
+    needs: [tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

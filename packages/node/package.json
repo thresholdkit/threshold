@@ -1,0 +1,44 @@
+{
+  "name": "@thresholdkit/node",
+  "version": "0.1.0-alpha.15",
+  "description": "The Node.js SDK for Threshold: typed references to the grants of a catalog.",
+  "keywords": [
+    "entitlements",
+    "grants",
+    "sdk",
+    "threshold",
+    "thresholdkit",
+    "typescript"
+  ],
+  "homepage": "https://github.com/thresholdkit/threshold/tree/main/packages/node#readme",
+  "bugs": {
+    "url": "https://github.com/thresholdkit/threshold/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thresholdkit/threshold.git",
+    "directory": "packages/node"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@thresholdkit/domain": "workspace:*",
+    "@thresholdkit/migration-protocol": "workspace:*",
+    "@thresholdkit/utilities": "workspace:*",
+    "ts-pattern": "catalog:"
+  }
+}

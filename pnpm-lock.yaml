@@ -509,6 +509,21 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  packages/node:
+    dependencies:
+      '@thresholdkit/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@thresholdkit/migration-protocol':
+        specifier: workspace:*
+        version: link:../migration-protocol
+      '@thresholdkit/utilities':
+        specifier: workspace:*
+        version: link:../utilities
+      ts-pattern:
+        specifier: 'catalog:'
+        version: 5.9.2
+
   packages/postgres:
     dependencies:
       '@thresholdkit/engine':

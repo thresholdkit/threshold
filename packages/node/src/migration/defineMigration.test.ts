@@ -14,7 +14,7 @@ const sentOps = (ops: ReadonlyArray<unknown>) => {
       {
         checksum: "a".repeat(CHECKSUM_LENGTH),
         migration: "1795600000000_initial",
-        ops: ops.map((op, index) => ({ id: index + 1, op, path: "" }))
+        ops: ops.map((op, index) => ({ hash: "a".repeat(CHECKSUM_LENGTH), id: index + 1, op, path: "" }))
       }
     ]
   };

@@ -19,6 +19,8 @@ import { createThreshold } from "./createThreshold";
 const listedRolesSchema = z.object({ roles: z.object({ id: z.string(), name: z.string() }).array() });
 const APPLIES_AT_ONCE = 3;
 const CHECKSUM_LENGTH = 64;
+// `sha256sum` of the operation below as JSON with sorted keys.
+const OP_HASH = "706192c0cfb6e3d2700bbe3a5941257959bdb0fd109d2342f8e2f7acfb6968d4";
 const migration = {
   dryRun: false,
   expectedHeadVersion: null,
@@ -27,7 +29,12 @@ const migration = {
       checksum: "a".repeat(CHECKSUM_LENGTH),
       migration: "001-first",
       ops: [
-        { id: 1, op: { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } }, path: "grant:sso" }
+        {
+          hash: OP_HASH,
+          id: 1,
+          op: { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } },
+          path: "grant:sso"
+        }
       ]
     }
   ]

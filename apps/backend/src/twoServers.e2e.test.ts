@@ -151,7 +151,7 @@ const nextMigration = async (server: ReturnType<typeof serverAt>) => {
     request: {
       ...applyRequest,
       expectedHeadVersion: head,
-      files: [{ ...file, migration, ops: createGrantOps(migration) }]
+      files: [{ ...file, migration, ops: await createGrantOps(migration) }]
     }
   };
 };

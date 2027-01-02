@@ -9,6 +9,8 @@ const CHECKSUM_LENGTH = 64;
 const DRY_RUN_FILE_COUNT = 3;
 const DRY_RUN_HEAD_VERSION = 4;
 const GAP_ID = 3;
+// The schema checks its shape only, so it is not that of the operation.
+const HASH = "a".repeat(CHECKSUM_LENGTH);
 
 const grantOp = { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } } satisfies Op;
 
@@ -19,7 +21,7 @@ const realRequest = {
     {
       checksum: "b".repeat(CHECKSUM_LENGTH),
       migration: "1796855800165_init",
-      ops: [{ id: 1, op: grantOp, path: "grant:sso" }]
+      ops: [{ hash: HASH, id: 1, op: grantOp, path: "grant:sso" }]
     }
   ]
 } satisfies ApplyRequest;
@@ -41,7 +43,7 @@ describe("applyRequestSchema", () => {
       files: Array.from({ length: DRY_RUN_FILE_COUNT }, (_, index) => ({
         checksum: "b".repeat(CHECKSUM_LENGTH),
         migration: `179685580016${index}_init`,
-        ops: [{ id: 1, op: grantOp, path: "grant:sso" }]
+        ops: [{ hash: HASH, id: 1, op: grantOp, path: "grant:sso" }]
       }))
     };
 
@@ -64,9 +66,9 @@ describe("applyRequestSchema", () => {
 
   it("accepts op ids 1..n in order", () => {
     const request = withOps([
-      { id: 1, op: grantOp, path: "grant:sso" },
-      { id: 2, op: grantOp, path: "grant:sso" },
-      { id: 3, op: grantOp, path: "grant:sso" }
+      { hash: HASH, id: 1, op: grantOp, path: "grant:sso" },
+      { hash: HASH, id: 2, op: grantOp, path: "grant:sso" },
+      { hash: HASH, id: 3, op: grantOp, path: "grant:sso" }
     ]);
 
     expect(applyRequestSchema.parse(request)).toStrictEqual(request);
@@ -77,13 +79,17 @@ describe("applyRequestSchema", () => {
     { ids: [1, GAP_ID], index: 1, what: "with a gap" },
     { ids: [1, 1], index: 1, what: "with a duplicate" }
   ])("rejects op ids $what at the first offending id", ({ ids, index }) => {
-    const result = applyRequestSchema.safeParse(withOps(ids.map((id) => ({ id, op: grantOp, path: "grant:sso" }))));
+    const result = applyRequestSchema.safeParse(
+      withOps(ids.map((id) => ({ hash: HASH, id, op: grantOp, path: "grant:sso" })))
+    );
 
     expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "ops", index, "id"]]);
   });
 
   it("rejects op ids starting at 0", () => {
-    expect(applyRequestSchema.safeParse(withOps([{ id: 0, op: grantOp, path: "grant:sso" }])).success).toBe(false);
+    expect(applyRequestSchema.safeParse(withOps([{ hash: HASH, id: 0, op: grantOp, path: "grant:sso" }])).success).toBe(
+      false
+    );
   });
 
   it("rejects a migration name over 255 chars", () => {
@@ -110,6 +116,20 @@ describe("applyRequestSchema", () => {
     const named = { ...realRequest, files: [{ ...realRequest.files[0], migration: "1796855800165_Überプラン_2 🚀" }] };
 
     expect(applyRequestSchema.parse(named)).toStrictEqual(named);
+  });
+
+  it.each([
+    { hash: undefined, what: "no hash" },
+    { hash: "A".repeat(CHECKSUM_LENGTH), what: "a hash that is not lowercase hex" }
+  ])("rejects an op with $what", ({ hash }) => {
+    const request = {
+      ...realRequest,
+      files: [{ ...realRequest.files[0], ops: [{ hash, id: 1, op: grantOp, path: "grant:sso" }] }]
+    };
+
+    expect(applyRequestSchema.safeParse(request).error?.issues.map((issue) => issue.path)).toStrictEqual([
+      ["files", 0, "ops", 0, "hash"]
+    ]);
   });
 
   it("rejects a file checksum that is not 64 lowercase hex chars", () => {

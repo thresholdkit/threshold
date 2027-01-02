@@ -1,6 +1,5 @@
-import type { ApplyRequest } from "@thresholdkit/migration-protocol";
-
 import { applyErrorCodes } from "@thresholdkit/domain";
+import { type ApplyRequest, hashValue } from "@thresholdkit/migration-protocol";
 import { ok, type UnionOf } from "@thresholdkit/utilities";
 import { relative } from "node:path";
 import { match } from "ts-pattern";
@@ -53,7 +52,9 @@ const loadEach = async (files: ReadonlyArray<MigrationFile>) => {
       return loaded;
     }
 
-    const ops = loaded.ops.map((op, index) => ({ id: index + 1, op, path: `steps[${index}]` }));
+    const ops = await Promise.all(
+      loaded.ops.map(async (op, index) => ({ hash: await hashValue(op), id: index + 1, op, path: `steps[${index}]` }))
+    );
     migrations.push({ file: { checksum: file.checksum, migration: file.name, ops } });
   }
 

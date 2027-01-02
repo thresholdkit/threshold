@@ -14,7 +14,13 @@ const fileOf = (migration: string) => ({
   checksum: "a".repeat(CHECKSUM_LENGTH),
   migration,
   ops: [
-    { id: 1, op: { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } }, path: "steps[0]" }
+    {
+      // Not read by the stand-in server.
+      hash: "b".repeat(CHECKSUM_LENGTH),
+      id: 1,
+      op: { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } },
+      path: "steps[0]"
+    }
   ] satisfies ApplyRequest["files"][number]["ops"]
 });
 

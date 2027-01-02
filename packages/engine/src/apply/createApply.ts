@@ -29,6 +29,7 @@ import {
 import { type ErrorRefusal, applyErrorDetails, toDataFaultDetail, toErrorMessage } from "./applyErrors";
 import { createApplySlots } from "./applySlots";
 import { checkBegin, headOf } from "./checkBegin";
+import { checkSteps } from "./checkSteps";
 import { createMessageQueue } from "./messageQueue";
 
 const APPLY_TIMEOUT_MINUTES = 10;
@@ -210,6 +211,13 @@ export const createApply = <TenantRef>({
 
       if (!check.ok) {
         return refused({ code: check.code, detail: check.detail });
+      }
+
+      // All steps of the file, before the first write.
+      const steps = await checkSteps({ file });
+
+      if (!steps.ok) {
+        return refused({ code: steps.code, detail: steps.detail, id: steps.id });
       }
 
       const after = (before ?? 0) + VERSION_INCREMENT;

@@ -27,7 +27,7 @@ const SECOND_NAME = "002-second";
 const EARLIER_NAME = "000-earlier";
 const emptyCatalog = { grants: {}, limits: {}, namespaces: {}, plans: {} };
 
-const requestOf = ({
+const requestOf = async ({
   checksum = file.checksum,
   expectedHeadVersion = null,
   key = "sso",
@@ -35,7 +35,7 @@ const requestOf = ({
 }: { checksum?: string; expectedHeadVersion?: Nullable<number>; key?: string; migration?: string } = {}) => ({
   ...applyRequest,
   expectedHeadVersion,
-  files: [{ ...file, checksum, migration, ops: createGrantOps(key) }]
+  files: [{ ...file, checksum, migration, ops: await createGrantOps(key) }]
 });
 
 const ready = { headVersion: null, type: "ready" };
@@ -89,8 +89,8 @@ const listedBindingsSchema = z.object({ bindings: listedBindings });
 const startClient = (api: ApiClient) => {
   const { createKey, send } = api;
 
-  const apply = ({ body = requestOf(), key, signal }: { body?: unknown; key?: string; signal?: AbortSignal } = {}) =>
-    send({ body, key, method: "POST", path: "/threshold/v1/catalog/apply", signal });
+  const apply = async ({ body, key, signal }: { body?: unknown; key?: string; signal?: AbortSignal } = {}) =>
+    send({ body: body ?? (await requestOf()), key, method: "POST", path: "/threshold/v1/catalog/apply", signal });
 
   const applied = async (body?: unknown) => {
     const response = await apply({ body });
@@ -274,27 +274,35 @@ describe("the app's catalog routes", () => {
   });
 
   itWithClient("answers a dry run like an apply and keeps nothing", async ({ client }) => {
-    expect(await client.applied({ ...requestOf(), dryRun: true })).toMatchObject([ready, result, done]);
+    expect(await client.applied({ ...(await requestOf()), dryRun: true })).toMatchObject([ready, result, done]);
     expect(await client.ledger()).toStrictEqual([]);
   });
 
   itWithClient.for([
     {
       code: "checksum_mismatch",
-      next: requestOf({ checksum: "b".repeat(file.checksum.length), expectedHeadVersion: 1 }),
+      next: async () => requestOf({ checksum: "b".repeat(file.checksum.length), expectedHeadVersion: 1 }),
       what: "an applied migration with other contents"
     },
-    { code: "already_applied", next: requestOf({ expectedHeadVersion: 1 }), what: "a migration applied before" },
+    {
+      code: "already_applied",
+      next: async () => requestOf({ expectedHeadVersion: 1 }),
+      what: "a migration applied before"
+    },
     {
       code: "out_of_order",
-      next: requestOf({ expectedHeadVersion: 1, migration: EARLIER_NAME }),
+      next: async () => requestOf({ expectedHeadVersion: 1, migration: EARLIER_NAME }),
       what: "a migration that sorts before the applied one"
     },
-    { code: "head_mismatch", next: requestOf({ migration: SECOND_NAME }), what: "an outdated expected head" }
+    {
+      code: "head_mismatch",
+      next: async () => requestOf({ migration: SECOND_NAME }),
+      what: "an outdated expected head"
+    }
   ])("answers $code in the stream to $what", async ({ code, next }, { client }) => {
     await client.applied();
 
-    expect(await client.applied(next)).toMatchObject([{ code, type: "error" }]);
+    expect(await client.applied(await next())).toMatchObject([{ code, type: "error" }]);
     expect(await client.ledger()).toHaveLength(1);
   });
 
@@ -324,7 +332,7 @@ describe("the app's catalog routes", () => {
         {
           pull: async (controller) => {
             await client.send({ body: { keyId: migrator.id }, method: "POST", path: "/threshold/v1/keys/revoke" });
-            const request = JSON.stringify({ ...requestOf(), dryRun });
+            const request = JSON.stringify({ ...(await requestOf()), dryRun });
             controller.enqueue(new TextEncoder().encode(request));
             controller.close();
           }
@@ -347,14 +355,24 @@ describe("the app's catalog routes", () => {
   );
 
   itWithClient("answers 400 with the refused field to a malformed request", async ({ client }) => {
-    const response = await client.apply({ body: { ...requestOf(), dryRun: "yes" } });
+    const response = await client.apply({ body: { ...(await requestOf()), dryRun: "yes" } });
 
     expect(response.status).toBe(statuses.badRequest);
     expect(await response.json()).toMatchObject({ code: "invalid_input", fields: [["dryRun"]] });
   });
 
+  itWithClient("answers 400 to an apply whose operations have no hashes", async ({ client }) => {
+    const grantOps = await createGrantOps("sso");
+    const ops = grantOps.map(({ hash: _hash, ...entry }) => entry);
+    const response = await client.apply({ body: { ...applyRequest, files: [{ ...file, ops }] } });
+
+    expect(response.status).toBe(statuses.badRequest);
+    expect(await response.json()).toMatchObject({ code: "invalid_input", fields: [["files", 0, "ops", 0, "hash"]] });
+    expect(await client.ledger()).toStrictEqual([]);
+  });
+
   itWithClient("answers 413 to a request over the limit", async ({ client }) => {
-    const response = await client.apply({ body: requestOf({ migration: "a".repeat(bodyLimits.apply + 1) }) });
+    const response = await client.apply({ body: await requestOf({ migration: "a".repeat(bodyLimits.apply + 1) }) });
 
     expect(response.status).toBe(statuses.contentTooLarge);
     expect(await client.ledger()).toStrictEqual([]);
@@ -443,9 +461,11 @@ describe("the app's catalog routes", () => {
   );
 
   itWithClient("refuses a dry run of two files as a whole, after the done of the first", async ({ client }) => {
-    const files = [...requestOf({ migration: SECOND_NAME }).files, ...requestOf({ migration: EARLIER_NAME }).files];
+    const second = await requestOf({ migration: SECOND_NAME });
+    const earlier = await requestOf({ migration: EARLIER_NAME });
+    const files = [...second.files, ...earlier.files];
 
-    expect(await client.applied({ ...requestOf(), dryRun: true, files })).toMatchObject([
+    expect(await client.applied({ ...(await requestOf()), dryRun: true, files })).toMatchObject([
       ready,
       result,
       done,
@@ -467,7 +487,7 @@ describe("the app's catalog routes", () => {
     await vi.waitFor(async () => expect(await client.ledger()).toHaveLength(1));
 
     expect(
-      await client.applied(requestOf({ expectedHeadVersion: 1, key: "history-days", migration: SECOND_NAME }))
+      await client.applied(await requestOf({ expectedHeadVersion: 1, key: "history-days", migration: SECOND_NAME }))
     ).toMatchObject([{ headVersion: 1, type: "ready" }, result, { after: 2, type: "done" }]);
     await client.createRole("auditor");
     expect(await next()).toStrictEqual(result);

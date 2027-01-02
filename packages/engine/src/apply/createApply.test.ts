@@ -1,6 +1,6 @@
-import { type ApplyMessage, applyMessageSchema } from "@thresholdkit/migration-protocol";
+import { type ApplyMessage, applyMessageSchema, hashValue } from "@thresholdkit/migration-protocol";
 import { type Nullable, nook, ok } from "@thresholdkit/utilities";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, assert, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ApplyOp } from "../catalog/applyOp";
 import type { CatalogModel } from "../catalog/readCatalogModel";
@@ -29,14 +29,21 @@ const NEVER = new Promise<never>(() => undefined);
 const EMPTY_CATALOG = { grants: {}, limits: {}, namespaces: {}, plans: {} } satisfies CatalogModel;
 const acceptOp: ApplyOp = ({ catalog }) => ok({ catalog, warnings: [] });
 
-const fileNamed = ({ migration, ops = 1 }: { migration: string; ops?: number }): ApplyFile => ({
+const entryOf = async ({ index, migration }: { index: number; migration: string }) => {
+  const op = {
+    definition: "grant",
+    key: `sso-${migration}-${index}`,
+    op: "create",
+    spec: { type: "boolean" }
+  } as const;
+
+  return { hash: await hashValue(op), id: index + 1, op, path: `items/n${index}` };
+};
+
+const fileNamed = async ({ migration, ops = 1 }: { migration: string; ops?: number }): Promise<ApplyFile> => ({
   checksum: CHECKSUM,
   migration,
-  ops: Array.from({ length: ops }, (_unused, index) => ({
-    id: index + 1,
-    op: { definition: "grant", key: `sso-${migration}-${index}`, op: "create", spec: { type: "boolean" } },
-    path: `items/n${index}`
-  }))
+  ops: await Promise.all(Array.from({ length: ops }, (_unused, index) => entryOf({ index, migration })))
 });
 
 const realCall = ({ expectedHeadVersion = null, file }: { expectedHeadVersion?: Nullable<number>; file: ApplyFile }) =>
@@ -200,7 +207,7 @@ const setUp = ({
   return { apply, applyWith, calls, controller, guard, issuer, storage };
 };
 
-const first = fileNamed({ migration: "001-first", ops: 2 });
+const first = await fileNamed({ migration: "001-first", ops: 2 });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -429,7 +436,7 @@ describe("createApply", () => {
   it("a dry run streams ready to done for each file and rolls back", async () => {
     const { apply, storage } = setUp();
 
-    const files = [fileNamed({ migration: "001-first" }), fileNamed({ migration: "002-second" })];
+    const files = [await fileNamed({ migration: "001-first" }), await fileNamed({ migration: "002-second" })];
 
     const { failure, received } = await collect(apply({ call: dryCall({ files }) }));
 
@@ -615,6 +622,22 @@ const applied = ({ name, checksum = CHECKSUM }: { name: string; checksum?: strin
 });
 
 describe("createApply settles its transaction", () => {
+  it("writes nothing of a file with a step that does not match its hash", async () => {
+    const { apply, calls, storage } = setUp();
+    const [intact, changed] = first.ops;
+
+    assert(intact && changed);
+
+    const file = { ...first, ops: [intact, { ...changed, hash: intact.hash }] };
+    const { received } = await collect(apply({ call: realCall({ file }) }));
+
+    expect(received).toStrictEqual([
+      { code: "step_mismatch", detail: "Step 2 does not match its hash", id: 2, type: "error" }
+    ]);
+    expect(calls).not.toContain("openVersion");
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
   it("commits a success once", async () => {
     const { apply, storage } = setUp();
 
@@ -833,7 +856,7 @@ type Scenario = {
     advance: () => Promise<void>;
     applyFirst: () => AsyncIterable<ApplyMessage>;
     controller: AbortController;
-    settle: () => Promise<void>;
+    untilRechecked: () => Promise<void>;
   }) => Promise<void>;
 };
 
@@ -874,9 +897,10 @@ describe("createApply slot, timer and listener release", () => {
     {
       name: "a deadline",
       recheck: () => NEVER,
-      run: async ({ advance, applyFirst }) => {
+      run: async ({ advance, applyFirst, untilRechecked }) => {
         const reading = collect(applyFirst());
 
+        await untilRechecked();
         await advance();
         await reading;
       }
@@ -900,7 +924,7 @@ describe("createApply slot, timer and listener release", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
     const release = Promise.withResolvers<boolean>();
-    const { apply, controller } = setUp({
+    const { apply, controller, guard } = setUp({
       overridesFor,
       recheck: async (a) => (a.index === 0 && recheck !== undefined ? recheck(a) : release.promise)
     });
@@ -912,7 +936,7 @@ describe("createApply slot, timer and listener release", () => {
       },
       applyFirst,
       controller,
-      settle: flush
+      untilRechecked: () => untilCalled(guard.recheck)
     });
 
     const fresh = Array.from({ length: MAX_ACTIVE_APPLIES }, () =>
@@ -1108,7 +1132,7 @@ describe("createApply reports what an operation says", () => {
     const applyOp: ApplyOp = ({ catalog }) => ok({ catalog, warnings: [issueNamed("unused")] });
     const { apply } = setUp({ applyOp });
 
-    const call = realCall({ file: fileNamed({ migration: "001-first" }) });
+    const call = realCall({ file: await fileNamed({ migration: "001-first" }) });
 
     const { received } = await collect(apply({ call }));
 
@@ -1234,7 +1258,7 @@ describe("createApply reports what an operation says", () => {
 
   it("settles constraints for every file of a dry run", async () => {
     const { apply, calls } = setUp();
-    const files = [fileNamed({ migration: "001-first" }), fileNamed({ migration: "002-second" })];
+    const files = [await fileNamed({ migration: "001-first" }), await fileNamed({ migration: "002-second" })];
 
     await collect(apply({ call: dryCall({ files }) }));
 

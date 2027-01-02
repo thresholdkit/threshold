@@ -45,6 +45,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@thresholdkit/migration-protocol": "workspace:*",
     "@thresholdkit/postgres-testkit": "workspace:*"
   }
 }

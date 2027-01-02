@@ -9,7 +9,14 @@ import {
 import { z } from "zod";
 
 import { opSchema } from "./ops";
-import { checksumSchema, issuePathSchema, issueSchema, nullableIntSchema, opIdSchema } from "./primitives";
+import {
+  STORABLE_TEXT_PATTERN,
+  checksumSchema,
+  issuePathSchema,
+  issueSchema,
+  nullableIntSchema,
+  opIdSchema
+} from "./primitives";
 
 export type ProtocolIssue = z.infer<typeof issueSchema>;
 
@@ -35,9 +42,6 @@ const opsSchema = z.array(opEntrySchema).superRefine((ops, context) => {
     path: [badIndex, "id"]
   });
 });
-
-// PostgreSQL text holds no NUL, and half a surrogate pair is stored as U+FFFD, so a retry would not find the name.
-const STORABLE_TEXT_PATTERN = /^[^\0\p{Surrogate}]*$/u;
 
 const fileSchema = z
   .strictObject({

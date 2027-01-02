@@ -5,6 +5,9 @@ const CHECKSUM_HEX_LENGTH = 64;
 
 const CHECKSUM_PATTERN = new RegExp(`^[0-9a-f]{${CHECKSUM_HEX_LENGTH}}$`);
 
+// PostgreSQL text holds no NUL, and half a surrogate pair is stored as U+FFFD, so a retry would not find the name.
+export const STORABLE_TEXT_PATTERN = /^[^\0\p{Surrogate}]*$/u;
+
 const issueParamSchema = z.union([z.string(), z.number()]);
 
 export const keySchema = z.string().min(MIN_KEY_LENGTH).max(MAX_KEY_LENGTH);

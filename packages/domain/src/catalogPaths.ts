@@ -14,16 +14,10 @@ export const pathSegmentKinds = {
 } as const;
 
 export const opDefinitions = {
-  grant: pathSegmentKinds.grant,
-  limit: pathSegmentKinds.limit,
-  namespace: pathSegmentKinds.namespace,
-  plan: pathSegmentKinds.plan
+  grant: pathSegmentKinds.grant
 } as const;
 
 // Each definition owns its op list; they grow independently.
 export const opNames = {
-  grant: { create: "create", rename: "rename" },
-  limit: { create: "create", rename: "rename" },
-  namespace: { create: "create", edit: "edit", rename: "rename" },
-  plan: { create: "create" }
+  grant: { create: "create", rename: "rename" }
 } as const;

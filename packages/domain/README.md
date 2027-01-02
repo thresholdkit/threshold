@@ -33,13 +33,16 @@ console.log(code, MAX_KEY_LENGTH);
 
 ## Exports
 
-| Export                                                                       | What it does                                                                                       |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `pathSegmentKinds`, `opDefinitions`, `opNames`                               | Catalog path segment kinds, the definitions that have ops, and their op names                      |
-| `applyMessageTypes`, `doneStatuses`                                          | Message types and done statuses of an apply stream                                                 |
-| `applyErrorCodes`, `ApplyErrorCode`                                          | Error codes that an apply can report                                                               |
-| `compareMigrationNames`                                                      | Sort comparator for migration names; compares by code unit, so the order does not depend on locale |
-| `MIN_KEY_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MIGRATION_NAME_LENGTH`, `MIN_OP_ID` | Limits for keys, migration names and op ids                                                        |
+| Export                                                                                                       | What it does                                                                                       |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `pathSegmentKinds`, `opDefinitions`, `opNames`                                                               | Catalog path segment kinds, the definitions that have ops, and their op names                      |
+| `applyMessageTypes`, `doneStatuses`                                                                          | Message types and done statuses of an apply stream                                                 |
+| `applyErrorCodes`, `ApplyErrorCode`                                                                          | Error codes that an apply can report                                                               |
+| `grantTypes`, `GrantType`, `numberValueTypes`, `NumberValueType`                                             | Kinds of a grant, and the value types of a number grant                                            |
+| `GRANT_KEY_*`, `GRANT_OPTION_*`, `GRANT_NAME_PATTERN`, `GRANT_DESCRIPTION_MAX_LENGTH`, `GRANT_DECIMAL_SCALE` | Limits of a grant: its key, options, description and decimal places                                |
+| `catalogIssueCodes`, `CatalogIssueCode`, `boundsProblems`, `BoundsProblem`                                   | Codes of the issues of a refused operation, and the reasons of refused bounds                      |
+| `compareMigrationNames`                                                                                      | Sort comparator for migration names; compares by code unit, so the order does not depend on locale |
+| `MIN_KEY_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MIGRATION_NAME_LENGTH`, `MIN_OP_ID`                                 | Limits for keys, migration names and op ids                                                        |
 
 ## Requirements
 

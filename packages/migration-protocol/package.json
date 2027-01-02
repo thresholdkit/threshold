@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "@thresholdkit/domain": "workspace:*",
+    "ts-pattern": "catalog:",
     "zod": "catalog:"
   }
 }

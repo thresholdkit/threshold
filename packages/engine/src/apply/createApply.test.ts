@@ -1,8 +1,9 @@
-import type { Nullable } from "@thresholdkit/utilities";
-
 import { type ApplyMessage, applyMessageSchema } from "@thresholdkit/migration-protocol";
+import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { ApplyOp } from "../catalog/applyOp";
+import type { CatalogModel } from "../catalog/readCatalogModel";
 import type { ApplyFile, ApplyStore, LedgerEntry } from "./applyStore";
 
 import { createIssuer } from "../dispatch/createIssuer";
@@ -18,17 +19,22 @@ const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
 const SECRET_DETAIL = "relation secret_table is broken";
 const QUERY_CANCELED = "57014";
+const FOREIGN_KEY_VIOLATION = "23503";
+const STRING_TOO_LONG = "22001";
+const UNDEFINED_TABLE = "42P01";
 const RECHECK_TAIL = 2;
 const authorized = async () => true;
 const RUNNING_BEFORE_RECHECK = 3;
 const NEVER = new Promise<never>(() => undefined);
+const EMPTY_CATALOG = { grants: {}, limits: {}, namespaces: {}, plans: {} } satisfies CatalogModel;
+const acceptOp: ApplyOp = ({ catalog }) => ok({ catalog, warnings: [] });
 
 const fileNamed = ({ migration, ops = 1 }: { migration: string; ops?: number }): ApplyFile => ({
   checksum: CHECKSUM,
   migration,
   ops: Array.from({ length: ops }, (_unused, index) => ({
     id: index + 1,
-    op: { definition: "namespace", op: "create" },
+    op: { definition: "grant", key: `sso-${migration}-${index}`, op: "create", spec: { type: "boolean" } },
     path: `items/n${index}`
   }))
 });
@@ -83,6 +89,7 @@ const collect = async (messages: AsyncIterable<ApplyMessage>) => {
 
 // `atStart` answers the check before an apply reads or sends anything, and `recheck` the one before its commit.
 const setUp = ({
+  applyOp = acceptOp,
   atStart = authorized,
   beforeCommitSettles,
   beforeRollbackSettles,
@@ -91,6 +98,7 @@ const setUp = ({
   overridesFor,
   recheck
 }: {
+  applyOp?: ApplyOp;
   atStart?: () => Promise<boolean>;
   beforeCommitSettles?: () => Promise<void>;
   beforeRollbackSettles?: () => Promise<void>;
@@ -127,10 +135,18 @@ const setUp = ({
         calls.push("openVersion");
         entries.push({ catalogVersion: version, checksum, name: migrationName });
       },
+      readCatalog: async () => {
+        calls.push("readCatalog");
+
+        return EMPTY_CATALOG;
+      },
       readLedger: async () => {
         calls.push("readLedger");
 
         return [...entries];
+      },
+      settleConstraints: async () => {
+        calls.push("settleConstraints");
       },
       tryCatalogLock: async () => {
         calls.push("tryCatalogLock");
@@ -142,11 +158,15 @@ const setUp = ({
 
         return true;
       },
+      writeOp: async () => {
+        calls.push("writeOp");
+      },
       ...overrides,
       ...overridesFor?.({ index })
     };
   };
   const applyWith = createApply<TestTenantRef>({
+    applyOp,
     isIssued: issuer.isIssued,
     openStore,
     storage: storage.storage
@@ -254,6 +274,10 @@ describe("createApply", () => {
       "recheck",
       "readLedger",
       "openVersion",
+      "readCatalog",
+      "writeOp",
+      "writeOp",
+      "settleConstraints",
       "recheck"
     ]);
   });
@@ -275,6 +299,8 @@ describe("createApply", () => {
     const reading = (async () => {
       for await (const message of apply({ call: realCall({ file: first }) })) {
         if (message.type === "ready") {
+          // Lets the work reach the recheck, so the reader leaves while it is pending.
+          await flush();
           break;
         }
       }
@@ -323,7 +349,7 @@ describe("createApply", () => {
     await collect(apply({ call: realCall({ file: first }) }));
 
     expect(guard.recheck).toHaveBeenCalledTimes(1);
-    expect(calls.slice(-RECHECK_TAIL)).toStrictEqual(["openVersion", "recheck"]);
+    expect(calls.slice(-RECHECK_TAIL)).toStrictEqual(["settleConstraints", "recheck"]);
   });
 
   it.each([
@@ -861,6 +887,8 @@ describe("createApply slot, timer and listener release", () => {
       run: async ({ applyFirst }) => {
         for await (const message of applyFirst()) {
           if (message.type === "ready") {
+            // The work reaches the recheck that never settles before the reader leaves.
+            await flush();
             break;
           }
         }
@@ -1029,5 +1057,192 @@ describe("createApply stopping", () => {
     await pending;
 
     await expect(returning).rejects.toBe(original);
+  });
+});
+
+const issueNamed = (code: string) => ({
+  code,
+  message: "Seats is still used",
+  params: { plan: "pro" },
+  path: [{ key: "seats", kind: "limit" as const }]
+});
+
+const brokenConstraint = () =>
+  Object.assign(errorWithCode({ code: FOREIGN_KEY_VIOLATION, message: SECRET_DETAIL }), {
+    constraint: "items_parent_fk"
+  });
+
+describe("createApply reports what an operation says", () => {
+  it("answers a refused operation with its id, path and issues, rolls back and runs no later one", async () => {
+    const applyOp = vi.fn<ApplyOp>(() =>
+      nook({
+        code: "invalid_configuration",
+        detail: "Seats cannot be removed",
+        issues: [issueNamed("still_used")],
+        path: [{ key: "seats", kind: "limit" }]
+      })
+    );
+    const { apply, calls, storage } = setUp({ applyOp });
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(failure).toBeNull();
+    expect(received).toStrictEqual([
+      { headVersion: null, type: "ready" },
+      {
+        code: "invalid_configuration",
+        detail: "Seats cannot be removed",
+        id: 1,
+        issues: [{ ...issueNamed("still_used"), opId: 1 }],
+        path: [{ key: "seats", kind: "limit" }],
+        type: "error"
+      }
+    ]);
+    expect(applyOp).toHaveBeenCalledTimes(1);
+    expect(calls).not.toContain("writeOp");
+    expect(storage.commitCount()).toBe(0);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("sends a warning with its result and again with done", async () => {
+    const applyOp: ApplyOp = ({ catalog }) => ok({ catalog, warnings: [issueNamed("unused")] });
+    const { apply } = setUp({ applyOp });
+
+    const call = realCall({ file: fileNamed({ migration: "001-first" }) });
+
+    const { received } = await collect(apply({ call }));
+
+    expect(received.slice(1)).toStrictEqual([
+      { id: 1, type: "result", warnings: [{ ...issueNamed("unused"), opId: 1 }] },
+      expect.objectContaining({ status: "warning", warnings: [{ ...issueNamed("unused"), opId: 1 }] })
+    ]);
+  });
+
+  it("collects the warnings of two operations in done", async () => {
+    const applyOp = vi
+      .fn<ApplyOp>()
+      .mockReturnValueOnce(ok({ catalog: EMPTY_CATALOG, warnings: [issueNamed("unused")] }))
+      .mockReturnValueOnce(ok({ catalog: EMPTY_CATALOG, warnings: [issueNamed("hidden")] }));
+    const { apply } = setUp({ applyOp });
+
+    const { received } = await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(received.at(-1)).toMatchObject({
+      status: "warning",
+      warnings: [
+        { ...issueNamed("unused"), opId: 1 },
+        { ...issueNamed("hidden"), opId: 2 }
+      ]
+    });
+  });
+
+  it("answers a constraint that a write breaks with its name and the id of the operation", async () => {
+    const { apply, storage } = setUp({
+      overrides: {
+        writeOp: async () => {
+          throw brokenConstraint();
+        }
+      }
+    });
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(failure).toBeNull();
+    expect(received.slice(1)).toStrictEqual([
+      {
+        code: "invalid_configuration",
+        detail: "The migration breaks the constraint items_parent_fk",
+        id: 1,
+        type: "error"
+      }
+    ]);
+    expect(storage.commitCount()).toBe(0);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("answers a value that the database refuses without the message of the database", async () => {
+    const { apply, storage } = setUp({
+      overrides: {
+        writeOp: async () => {
+          throw errorWithCode({ code: STRING_TOO_LONG, message: SECRET_DETAIL });
+        }
+      }
+    });
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(failure).toBeNull();
+    expect(received.at(-1)).toStrictEqual({
+      code: "invalid_configuration",
+      detail: "The database refuses a value of the migration",
+      id: 1,
+      type: "error"
+    });
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("answers a constraint found broken when constraints settle without an id", async () => {
+    const { apply, storage } = setUp({
+      overrides: {
+        settleConstraints: async () => {
+          throw brokenConstraint();
+        }
+      }
+    });
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(failure).toBeNull();
+    expect(received.at(-1)).toStrictEqual({
+      code: "invalid_configuration",
+      detail: "The migration breaks the constraint items_parent_fk",
+      type: "error"
+    });
+    expect(storage.commitCount()).toBe(0);
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("keeps any other database error internal and leaks no detail", async () => {
+    const original = errorWithCode({ code: UNDEFINED_TABLE, message: SECRET_DETAIL });
+    const { apply } = setUp({
+      overrides: {
+        writeOp: async () => {
+          throw original;
+        }
+      }
+    });
+
+    const { failure, received } = await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(failure).toBe(original);
+    expect(received.at(-1)).toStrictEqual({
+      code: "internal_error",
+      detail: "The migration failed unexpectedly",
+      type: "error"
+    });
+  });
+
+  it("gives each operation the catalog that the one before it returned", async () => {
+    const changed = { ...EMPTY_CATALOG, grants: { sso: { type: "boolean" } } } satisfies CatalogModel;
+    const applyOp = vi.fn<ApplyOp>(() => ok({ catalog: changed, warnings: [] }));
+    const { apply } = setUp({ applyOp });
+
+    await collect(apply({ call: realCall({ file: first }) }));
+
+    expect(applyOp.mock.calls.map(([{ catalog }]) => catalog)).toStrictEqual([EMPTY_CATALOG, changed]);
+  });
+
+  it("settles constraints for every file of a dry run", async () => {
+    const { apply, calls } = setUp();
+    const files = [fileNamed({ migration: "001-first" }), fileNamed({ migration: "002-second" })];
+
+    await collect(apply({ call: dryCall({ files }) }));
+
+    expect(calls.filter((call) => call === "writeOp" || call === "settleConstraints")).toStrictEqual([
+      "writeOp",
+      "settleConstraints",
+      "writeOp",
+      "settleConstraints"
+    ]);
   });
 });

@@ -163,6 +163,7 @@ apps/backend/
 │   ├── tenancy.test.ts                       # a call keeps the app's null tenant
 │   ├── door.integration.test.ts              # integration tests: keys, ownership and apply through the instance
 │   ├── documentedRights.integration.test.ts  # integration test: the rights that the gateway's README lists are enough
+│   ├── catalog.integration.test.ts           # integration tests: grant migrations over HTTP, and who reads or applies
 │   ├── http.integration.test.ts              # integration tests: the HTTP routes with a real key
 │   ├── routeAccess.test.ts                   # every route has its policy written down
 │   ├── routeAccess.integration.test.ts       # integration tests: who may use each route, with real keys

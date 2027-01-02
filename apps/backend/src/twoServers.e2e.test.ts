@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { applyRequest } from "./runtime.testUtils";
+import { applyRequest, createGrantOps } from "./runtime.testUtils";
 
 const environmentSchema = z
   .object({
@@ -148,7 +148,11 @@ const nextMigration = async (server: ReturnType<typeof serverAt>) => {
   return {
     entry: { catalogVersion: (head ?? 0) + 1, checksum: file.checksum, name: migration },
     head,
-    request: { ...applyRequest, expectedHeadVersion: head, files: [{ ...file, migration }] }
+    request: {
+      ...applyRequest,
+      expectedHeadVersion: head,
+      files: [{ ...file, migration, ops: createGrantOps(migration) }]
+    }
   };
 };
 

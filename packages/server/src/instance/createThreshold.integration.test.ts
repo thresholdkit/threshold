@@ -26,7 +26,9 @@ const migration = {
     {
       checksum: "a".repeat(CHECKSUM_LENGTH),
       migration: "001-first",
-      ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "boards/alpha" }]
+      ops: [
+        { id: 1, op: { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } }, path: "grant:sso" }
+      ]
     }
   ]
 };

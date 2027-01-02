@@ -28,7 +28,7 @@ Billing tells you who paid. Threshold is being built to tell your app what each 
 You define plans and limits in code, review them like any other change, and ship them from CI. Your app asks Threshold instead of hard-coding the rules. It runs next to your app, as one service on PostgreSQL.
 
 > [!IMPORTANT]
-> Threshold is pre-1.0 and cannot decide entitlements yet. What you can run today is the foundation: the server, its access control and the migration ledger. APIs will change.
+> Threshold is pre-1.0 and cannot decide entitlements yet. What you can run today is the foundation: the server, its access control, the migration ledger and migrations that create grants. APIs will change.
 
 ## Quick start
 
@@ -73,7 +73,7 @@ On Windows, run these in WSL, or use the [PowerShell commands](docs/docker.md) f
 
 Still to come, with no order or date promised:
 
-- **Plans, limits and grants.** Today a migration is recorded, but changes no catalog.
+- **Plans and limits.** Today a migration creates grants, and nothing else of a catalog.
 - **Entitlement and usage checks,** the question that your app will ask.
 - **A CLI and a TypeScript SDK,** where the compiler checks every migration before it reaches your data.
 

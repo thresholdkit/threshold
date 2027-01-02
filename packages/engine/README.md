@@ -64,6 +64,17 @@ console.log(
 );
 ```
 
+## Migrations
+
+An apply runs in one transaction. Today one operation exists, `grant.create`, which adds a boolean, number, enum or enum set grant to the new catalog version. Every version keeps the grants of the one before. Nothing creates plans, limits or namespaces yet.
+
+- A key has 2 to 100 letters, digits and `. _ : -`, and is created once. `__proto__` is refused.
+- An enum grant has at least one option, each of 1 to 100 of the same characters and listed once.
+- A description has up to 200 characters.
+- Integer bounds are safe integers. Decimal bounds have up to 2 decimal places and are smaller than 2^46 either way. A minimum is not above the maximum.
+
+A refused operation answers `already_exists`, or `invalid_configuration` with its issues: that of the key alone, or those of the description, bounds and options together.
+
 ## Exports
 
 | Export                                                                        | What it does                                                                                                                                                                                        |

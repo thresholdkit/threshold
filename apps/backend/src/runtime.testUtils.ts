@@ -10,6 +10,12 @@ import { assert } from "vite-plus/test";
 const CHECKSUM_LENGTH = 64;
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
+// One operation that creates a grant. A key can be created once, so each migration of an instance needs its own.
+export const createGrantOps = (key: string) =>
+  [
+    { id: 1, op: { definition: "grant", key, op: "create", spec: { type: "boolean" } }, path: `grant:${key}` }
+  ] as const satisfies ApplyCommand["request"]["files"][number]["ops"];
+
 export const applyRequest = {
   dryRun: false,
   expectedHeadVersion: null,
@@ -17,7 +23,7 @@ export const applyRequest = {
     {
       checksum: "a".repeat(CHECKSUM_LENGTH),
       migration: "001-first",
-      ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
+      ops: createGrantOps("sso")
     }
   ]
 } as const satisfies ApplyCommand["request"];

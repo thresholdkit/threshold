@@ -12,6 +12,10 @@ const OK = 200;
 const createdSchema = z.object({ id: z.string() });
 const createdKeySchema = z.object({ id: z.string(), key: z.string() });
 
+// The messages of an apply's whole answer.
+export const linesOf = (text: string) =>
+  text.split("\n").flatMap((line) => (line ? [JSON.parse(line) as unknown] : []));
+
 const startApiClient = ({ app, ownerKey }: { app: App; ownerKey: string }) => {
   const send = async ({
     body,

@@ -14,7 +14,7 @@
 
 ## Components
 
-<!-- Labels such as `component:engine` are added automatically from the changed paths by the label-by-component workflow. Do not add them by hand. -->
+<!-- Labels such as `engine` are added automatically from the changed paths by the label-by-component workflow. Do not add them by hand. -->
 
 ## Checks
 

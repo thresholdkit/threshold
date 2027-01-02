@@ -12,7 +12,7 @@ const CHECKSUM_LENGTH = 64;
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
 // Adds to each operation the hash that it is sent with.
-const withHashes = async <Entry extends { op: unknown }>(entries: ReadonlyArray<Entry>) =>
+const withHashes = async <Entry extends { op: object }>(entries: ReadonlyArray<Entry>) =>
   Promise.all(entries.map(async (entry) => ({ ...entry, hash: await hashValue(entry.op) })));
 
 // One operation that creates a grant. A key can be created once, so each migration of an instance needs its own.
@@ -49,7 +49,7 @@ export const applyRequestOf = async ({
 }: {
   expectedHeadVersion?: ApplyCommand["request"]["expectedHeadVersion"];
   migration?: string;
-  ops: ReadonlyArray<unknown>;
+  ops: ReadonlyArray<object>;
 }) => ({
   ...applyRequest,
   expectedHeadVersion,

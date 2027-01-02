@@ -13,7 +13,7 @@ const sortKeys = (_key: string, value: unknown) =>
 
 // SHA-256, as lowercase hex, of the value as JSON with the keys sorted at every depth. Web Crypto, and not
 // `node:crypto`, so that the package also loads outside Node.js.
-export const hashValue = async (value: unknown): Promise<string> => {
+export const hashValue = async (value: object): Promise<string> => {
   const text = JSON.stringify(value, sortKeys);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
 

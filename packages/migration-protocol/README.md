@@ -52,7 +52,7 @@ if (parsed.success) {
 | Export                                                                      | What it does                                                                                                            |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `applyRequestSchema`, `ApplyRequest`                                        | Schema and type for an apply request, either a dry run or a real apply                                                  |
-| `hashValue`                                                                 | SHA-256, as hex, of a value as JSON with the keys sorted at every depth. The hash of an operation                       |
+| `hashValue`                                                                 | SHA-256, as hex, of an object as JSON with the keys sorted at every depth. The hash of an operation                     |
 | `applyMessageSchema`, `ApplyMessage`                                        | Schema and type for the messages of an apply stream: ready, result, error and done                                      |
 | `opSchema`, `Op`                                                            | Schema and type for one migration op, discriminated by `definition`, then `op`. Today a grant can be created or renamed |
 | `grantSpecSchema`, `GrantSpec`                                              | Schema and type for what a grant is created with, discriminated by `type`                                               |

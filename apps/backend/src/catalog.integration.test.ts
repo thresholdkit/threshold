@@ -7,7 +7,7 @@ import { applyRequestOf, createHistoryDays } from "./runtime.testUtils";
 const statuses = { badRequest: 400, forbidden: 403, ok: 200 } as const;
 
 const startCatalogClient = ({ send }: ApiClient) => {
-  const apply = async ({ key, op }: { key?: string; op: unknown }) =>
+  const apply = async ({ key, op }: { key?: string; op: object }) =>
     send({ body: await applyRequestOf({ ops: [op] }), key, method: "POST", path: "/threshold/v1/catalog/apply" });
   const read = async (key?: string) => {
     const response = await send({ key, path: "/threshold/v1/catalog" });

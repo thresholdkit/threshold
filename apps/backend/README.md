@@ -174,7 +174,7 @@ apps/backend/
 │   ├── twoServers.e2e.test.ts                # end-to-end tests: two running servers act as one instance
 │   ├── port.testUtils.ts                     # a free port
 │   ├── database.testUtils.ts                 # a migrated database with its first owner and a server's login
-│   ├── setup.testUtils.ts                    # a migrated database with its first owner and a server's login
+│   ├── setup.testUtils.ts                    # a database that the setup command prepared, and a server's login
 │   ├── proxy.testUtils.ts                    # a way to the database that a test can cut or stall
 │   └── runtime.testUtils.ts                  # the apply request, the pool and the instance of the integration tests
 ├── package.json

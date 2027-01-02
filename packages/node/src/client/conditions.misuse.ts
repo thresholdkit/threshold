@@ -2,6 +2,8 @@
 import { createThreshold } from "./createThreshold";
 
 const th = createThreshold({
+  host: "https://threshold.example.com",
+  key: "key",
   structure: {
     grants: {
       "history-days": { max: 365, min: 1, type: "number", valueType: "integer" },

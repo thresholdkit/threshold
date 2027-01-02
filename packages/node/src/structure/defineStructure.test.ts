@@ -14,6 +14,9 @@ describe("defineStructure", () => {
     { key: "456", type: "enum" },
     { key: "sso", type: "boolean" }
   ] as const)("names the grant $key for a client", ({ key, type }) => {
-    expect(createThreshold({ structure }).grant(key)).toMatchObject({ key, type });
+    expect(createThreshold({ host: "http://localhost:3000", key: "key", structure }).grant(key)).toMatchObject({
+      key,
+      type
+    });
   });
 });

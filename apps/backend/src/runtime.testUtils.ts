@@ -28,6 +28,31 @@ export const applyRequest = {
   ]
 } as const satisfies ApplyCommand["request"];
 
+export const createHistoryDays = {
+  definition: "grant",
+  description: "How far back the history goes",
+  key: "history-days",
+  op: "create",
+  spec: { max: 90, type: "number", valueType: "integer" }
+} as const satisfies ApplyCommand["request"]["files"][number]["ops"][number]["op"];
+
+// One migration with these operations, numbered in order. A later migration of an instance names the version it expects.
+export const applyRequestOf = ({
+  expectedHeadVersion = applyRequest.expectedHeadVersion,
+  migration = applyRequest.files[0].migration,
+  ops
+}: {
+  expectedHeadVersion?: ApplyCommand["request"]["expectedHeadVersion"];
+  migration?: string;
+  ops: readonly unknown[];
+}) => ({
+  ...applyRequest,
+  expectedHeadVersion,
+  files: [
+    { ...applyRequest.files[0], migration, ops: ops.map((op, index) => ({ id: index + 1, op, path: "grant:x" })) }
+  ]
+});
+
 // The caller ends the pool.
 export const createTestPool = ({ database, host, password, port, user }: TestDatabase["connection"]) => {
   const pool = createPool({

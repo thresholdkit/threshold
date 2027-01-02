@@ -9,6 +9,8 @@ import { createThreshold } from "./createThreshold";
 import { ThresholdError } from "./thresholdError";
 
 const th = createThreshold({
+  host: "http://localhost:3000",
+  key: "key",
   structure: {
     grants: {
       balance: { max: null, min: null, type: "number", valueType: "integer" },
@@ -31,6 +33,8 @@ const ratio = th.grant("ratio");
 
 const defineDays = ({ max }: { max: number }) =>
   createThreshold({
+    host: "http://localhost:3000",
+    key: "key",
     structure: { grants: { "history-days": { max, min: 1, type: "number", valueType: "integer" } }, version: 1 }
   }).grant("history-days");
 

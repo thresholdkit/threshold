@@ -66,7 +66,7 @@ On Windows, run these in WSL, or use the [PowerShell commands](docs/docker.md) f
 - 🧾 **All or nothing.** A migration is checked and recorded in one transaction, or tried with a dry run.
 - 🧩 **A server of your own.** Declare modules, actions and routes in TypeScript. Most mistakes do not compile, and the rest stop the start.
 - 📖 **An API that describes itself.** OpenAPI 3.1, and a page to try it.
-- 🏷️ **Typed grant names.** The [TypeScript SDK](packages/node#readme) refuses a grant that its structure lacks. It does not talk to a server yet.
+- 🏷️ **Typed grant names.** The [TypeScript SDK](packages/node#readme) refuses a grant that its structure lacks, and reads grants from a server.
 
 [Status](docs/status.md) has the details, and what does not work yet.
 

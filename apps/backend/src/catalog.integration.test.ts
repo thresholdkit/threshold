@@ -1,32 +1,14 @@
 // A grant migration over HTTP against PostgreSQL: what the stream says of it, and who reads or changes the catalog.
-import type { ApplyCommand } from "@thresholdkit/engine";
-
 import { describe, expect } from "vite-plus/test";
-import { z } from "zod";
 
 import { type ApiClient, itWithApi, linesOf } from "./apiClient.testUtils";
-import { applyRequest } from "./runtime.testUtils";
+import { applyRequestOf, createHistoryDays } from "./runtime.testUtils";
 
 const statuses = { badRequest: 400, forbidden: 403, ok: 200 } as const;
 
-const [file] = applyRequest.files;
-
-const roleSchema = z.object({ id: z.string(), name: z.string() });
-const rolesSchema = z.object({ roles: roleSchema.array() });
-
-const requestOf = (op: unknown) => ({ ...applyRequest, files: [{ ...file, ops: [{ id: 1, op, path: "grant:x" }] }] });
-
-const createHistoryDays = {
-  definition: "grant",
-  description: "How far back the history goes",
-  key: "history-days",
-  op: "create",
-  spec: { max: 90, type: "number", valueType: "integer" }
-} as const satisfies ApplyCommand["request"]["files"][number]["ops"][number]["op"];
-
 const startCatalogClient = ({ send }: ApiClient) => {
   const apply = ({ key, op }: { key?: string; op: unknown }) =>
-    send({ body: requestOf(op), key, method: "POST", path: "/threshold/v1/catalog/apply" });
+    send({ body: applyRequestOf({ ops: [op] }), key, method: "POST", path: "/threshold/v1/catalog/apply" });
   const read = async (key?: string) => {
     const response = await send({ key, path: "/threshold/v1/catalog" });
 
@@ -89,9 +71,7 @@ describe("grant migrations over HTTP", () => {
     const client = startCatalogClient(api);
     const applied = await client.apply({ op: createHistoryDays });
     await applied.text();
-    const listed = await api.send({ path: "/threshold/v1/roles" });
-    const { roles } = rolesSchema.parse(await listed.json());
-    const viewer = await api.createKey(roles.find(({ name }) => name === "viewer")?.id ?? "");
+    const viewer = await api.createViewerKey();
 
     expect(await client.read(viewer.key)).toStrictEqual(storedCatalog);
 

@@ -4,6 +4,8 @@ import { conditionContent } from "./conditions";
 import { createThreshold } from "./createThreshold";
 
 const th = createThreshold({
+  host: "http://localhost:3000",
+  key: "key",
   structure: {
     grants: {
       models: { options: ["gpt", "claude", "llama"], type: "enumSet" },
@@ -18,6 +20,8 @@ const models = th.grant("models");
 const tier = th.grant("tier");
 
 const otherModels = createThreshold({
+  host: "http://localhost:3000",
+  key: "key",
   structure: { grants: { models: { options: ["gpt", "mistral"], type: "enumSet" } }, version: 1 }
 }).grant("models");
 
@@ -162,6 +166,8 @@ describe("conditions on a grant reference", () => {
 
   it("an enum refuses the all of a set that has its key and options in another client", () => {
     const other = createThreshold({
+      host: "http://localhost:3000",
+      key: "key",
       structure: { grants: { tier: { options: ["standard", "priority"], type: "enumSet" } }, version: 1 }
     });
 

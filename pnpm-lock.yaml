@@ -340,6 +340,9 @@ importers:
       '@thresholdkit/gateway':
         specifier: workspace:*
         version: link:../../packages/gateway
+      '@thresholdkit/node':
+        specifier: workspace:*
+        version: link:../../packages/node
       '@thresholdkit/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
@@ -522,6 +525,9 @@ importers:
       ts-pattern:
         specifier: 'catalog:'
         version: 5.9.2
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/postgres:
     dependencies:

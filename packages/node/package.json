@@ -39,6 +39,7 @@
     "@thresholdkit/domain": "workspace:*",
     "@thresholdkit/migration-protocol": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
-    "ts-pattern": "catalog:"
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
   }
 }

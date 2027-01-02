@@ -14,6 +14,7 @@ Libraries under `@thresholdkit/*`, which go to npm. Each package has its own `LI
 | [`@thresholdkit/gateway`](gateway/README.md)                       | Declares an app and its routes, checks and runs requests, manages keys, roles and ownership | AGPL-3.0-only |
 | [`@thresholdkit/lint`](lint/README.md)                             | Oxlint plugin and shared lint configuration                                                 | MIT           |
 | [`@thresholdkit/migration-protocol`](migration-protocol/README.md) | Zod schemas and types for the migration apply protocol                                      | MIT           |
+| [`@thresholdkit/node`](node/README.md)                             | The Node.js SDK: typed references to the grants of a catalog                                | MIT           |
 | [`@thresholdkit/postgres`](postgres/README.md)                     | PostgreSQL storage: pools, migration tracks, tenant transactions and row level security     | AGPL-3.0-only |
 | [`@thresholdkit/postgres-testkit`](postgres-testkit/README.md)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
 | [`@thresholdkit/routes`](routes/README.md)                         | Declares HTTP routes, each running one action, and checks them in the types                 | AGPL-3.0-only |

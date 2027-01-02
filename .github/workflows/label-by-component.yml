@@ -1,5 +1,5 @@
 # Labels a pull request with what its changed files belong to.
-# apps/<name> gives app, packages/<name> gives package:<name>, editions/<name> gives edition:<name>;
+# apps/<name> gives app, packages/<name> gives package:<name> (SDK for packages/node), editions/<name> gives edition:<name>;
 # .github and tools files give tool:ci; docs and dependency files give docs and deps.
 # Labels are created when first needed, and labels of these kinds that no longer apply (including the old component:* ones) are removed.
 # Release pull requests (head branch release/*) and Renovate pull requests (head branch renovate/*) get none of these.
@@ -41,6 +41,7 @@ jobs:
               gateway) echo 1d76db ;;
               routes) echo 0b7285 ;;
               lint) echo b60205 ;;
+              SDK) echo 2e7d32 ;;
               migration-protocol) echo 006b75 ;;
               postgres) echo f9a8d4 ;;
               postgres-testkit) echo 8d6e63 ;;
@@ -82,7 +83,13 @@ jobs:
             if [[ "$path" == */* && "$rest" == */* ]]; then
               case "$root" in
                 apps) add_label "app" ;;
-                packages) add_label "package:$name" ;;
+                packages)
+                  if [[ "$name" == node ]]; then
+                    add_label "SDK"
+                  else
+                    add_label "package:$name"
+                  fi
+                  ;;
                 editions) add_label "edition:$name" ;;
               esac
             fi
@@ -101,7 +108,7 @@ jobs:
 
           while IFS= read -r current; do
             case "$current" in
-              app | package:* | edition:* | tool:* | component:* | docs | deps)
+              app | SDK | package:* | edition:* | tool:* | component:* | docs | deps)
                 keep=false
                 for label in "${wanted[@]}"; do
                   if [[ "$label" == "$current" ]]; then

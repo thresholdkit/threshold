@@ -1,8 +1,6 @@
 // What the server's login may update after a start, when a track declares the columns: asked with the login's own
 // connection, so that PostgreSQL decides.
-import { createDb } from "@thresholdkit/boot";
-import { tenancy } from "@thresholdkit/community";
-import { defineComposition, defineModule, INSTANCE_KIND, instanceOnly } from "@thresholdkit/gateway";
+import { createDb, loginPolicies } from "@thresholdkit/boot";
 import {
   type ComponentDescriptor,
   componentTenancies,
@@ -16,67 +14,11 @@ import { countLockWaiters } from "@thresholdkit/postgres-testkit";
 import { type Kysely } from "kysely";
 import { assert, describe, expect, vi } from "vite-plus/test";
 
+import { grantUpdate } from "./expressions/loginRights.testUtils";
+import { type Book, LIBRARY_SCHEMA, libraryOf, libraryWith } from "./library.testUtils";
 import { itWithStart, resetExitCodeAfterEach, variablesOf } from "./startServer.testUtils";
 
-const LIBRARY_SCHEMA = "library";
 const INSUFFICIENT_PRIVILEGE = { code: "42501" };
-
-type Book = { id: number; note: string; title: string };
-type LibraryTables = { books: Book; shelves: { id: number; label: string } };
-
-const libraryOf = (db: Kysely<unknown>) => db.withTables<LibraryTables>().withSchema(LIBRARY_SCHEMA);
-
-const createTables = async (db: Kysely<unknown>) => {
-  await db.schema.createSchema(LIBRARY_SCHEMA).execute();
-  const schema = db.schema.withSchema(LIBRARY_SCHEMA);
-
-  await schema
-    .createTable("books")
-    .addColumn("id", "integer", (column) => column.primaryKey())
-    .addColumn("title", "text", (column) => column.notNull())
-    .addColumn("note", "text", (column) => column.notNull())
-    .execute();
-  await schema
-    .createTable("shelves")
-    .addColumn("id", "integer", (column) => column.primaryKey())
-    .addColumn("label", "text", (column) => column.notNull())
-    .execute();
-};
-
-const dropShelves = async (db: Kysely<unknown>) => {
-  await db.schema.withSchema(LIBRARY_SCHEMA).dropTable("shelves").execute();
-};
-
-// An app with one track of two tables. `newer` is a later version of it, whose second migration drops a table.
-const libraryWith = ({
-  newer = false,
-  updatableColumns
-}: {
-  newer?: boolean;
-  updatableColumns?: ComponentDescriptor["updatableColumns"];
-}) =>
-  defineComposition({
-    modules: [
-      defineModule({
-        name: "library",
-        scopeKinds: [INSTANCE_KIND],
-        track: {
-          name: "library",
-          provider: {
-            getMigrations: async () => ({
-              "1_library": { up: createTables },
-              ...(newer && { "2_without_shelves": { up: dropShelves } })
-            })
-          },
-          schema: LIBRARY_SCHEMA,
-          tenancy: componentTenancies.instance,
-          updatableColumns
-        }
-      })
-    ],
-    structure: instanceOnly,
-    tenancy
-  });
 
 // A start with two logins, on a library that has one book and one shelf.
 const itWithLibrary = itWithStart.extend<{
@@ -279,6 +221,41 @@ describe("a server that is older than the database", () => {
 });
 
 describe("a database that changes while a start waits to give the rights", () => {
+  itWithLibrary(
+    "does not refuse the older server for what the newer version allows",
+    async ({ database, serverLogin, start, startLibrary }) => {
+      await startLibrary({ updatableColumns: { books: ["title"] } });
+
+      const { output, server } = await whileAStartWaitsForTheRights({
+        db: database.db,
+        meanwhile: async () => {
+          const migrated = await prepareStorage({
+            components: libraryWith({ newer: true }).tracks,
+            db: database.db,
+            mode: reconcileModes.apply,
+            scoping: null
+          });
+          assert(migrated.ok);
+          // As the newer version allows it.
+          await grantUpdate({
+            columns: ["note"],
+            role: serverLogin.user,
+            schema: LIBRARY_SCHEMA,
+            table: "books"
+          }).execute(database.db);
+        },
+        start: async () =>
+          start({
+            app: libraryWith({ updatableColumns: { books: ["title"] } }),
+            loginPolicy: loginPolicies.refuse,
+            variables: variablesOf({ maintenance: database.connection, server: serverLogin })
+          })
+      });
+
+      expect(server, output()).toBeDefined();
+    }
+  );
+
   itWithLibrary(
     "is given no rights once a newer version has migrated it",
     async ({ database, serverDb, serverLogin, startLibrary }) => {

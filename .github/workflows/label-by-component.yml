@@ -1,10 +1,7 @@
-# Labels a pull request with what its changed files belong to.
-# apps/<name> gives app, packages/<name> gives <name> (SDK for packages/node), editions/<name> gives <name>;
-# .github and tools files give ci; documentation and dependency files give documentation and deps.
-# Labels are created when first needed. Labels this workflow set (matched by description) that no longer apply are removed, and so are the old prefixed ones (component:*, package:*, edition:*, tool:*).
-# Release pull requests (head branch release/*) and Renovate pull requests (head branch renovate/*) get none of these.
-# Release PRs carry only the release label, which prepare-release applies.
-name: Label by component
+# Labels a pull request by its changed paths, with the rules in .github/labeler.yml.
+# Labels that no longer match are removed. Labels that are not in that file, such as release, are left alone.
+# Release and Renovate pull requests get no content labels.
+name: Label pull requests
 
 on:
   pull_request:
@@ -18,111 +15,16 @@ concurrency:
 
 jobs:
   label:
+    name: Label pull request by changed paths
+    # Release and Renovate PRs change package.json in many packages, so no content label applies to them.
+    if: ${{ !startsWith(github.head_ref, 'release/') && !startsWith(github.head_ref, 'renovate/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
       pull-requests: write
     steps:
-      - name: Apply component labels
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-
-          label_color() {
-            case "$1" in
-              api) echo 0e8a16 ;;
-              backend) echo 5319e7 ;;
-              domain) echo d93f0b ;;
-              engine) echo fbca04 ;;
-              gateway) echo 1d76db ;;
-              routes) echo 0b7285 ;;
-              lint) echo b60205 ;;
-              SDK) echo 2e7d32 ;;
-              migration-protocol) echo 006b75 ;;
-              postgres) echo f9a8d4 ;;
-              postgres-testkit) echo 8d6e63 ;;
-              community) echo 00897b ;;
-              utilities) echo 808080 ;;
-              server) echo 6a1b9a ;;
-              settings) echo 795548 ;;
-              setup) echo 4527a0 ;;
-              setup-kit) echo 7e57c2 ;;
-              boot) echo 3f51b5 ;;
-              tsconfig) echo 2c3e50 ;;
-              documentation) echo 00b4d8 ;;
-              ci) echo ff8c00 ;;
-              deps) echo 9e9d24 ;;
-              *)
-                # Labels not listed above get a colour derived from their name.
-                local sum
-                sum=$(printf '%s' "$1" | cksum | cut -d' ' -f1)
-                printf '%06x\n' $(( sum % 16777216 ))
-                ;;
-            esac
-          }
-
-          wanted=()
-          add_label() {
-            local label="$1"
-            for existing in "${wanted[@]}"; do
-              if [[ "$existing" == "$label" ]]; then
-                return 0
-              fi
-            done
-            wanted+=("$label")
-          }
-
-          while IFS= read -r path; do
-            root="${path%%/*}"
-            rest="${path#*/}"
-            name="${rest%%/*}"
-            if [[ "$path" == */* && "$rest" == */* ]]; then
-              case "$root" in
-                apps) add_label "app" ;;
-                packages)
-                  if [[ "$name" == node ]]; then
-                    add_label "SDK"
-                  else
-                    add_label "$name"
-                  fi
-                  ;;
-                editions) add_label "$name" ;;
-              esac
-            fi
-            case "$path" in
-              docs/* | README.md | */README.md) add_label "documentation" ;;
-              .github/* | tools/*) add_label "ci" ;;
-              package.json | */package.json | pnpm-lock.yaml | pnpm-workspace.yaml | renovate.json) add_label "deps" ;;
-            esac
-          done < <(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
-
-          head_ref=$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')
-          if [[ "$head_ref" == release/* || "$head_ref" == renovate/* ]]; then
-            # Release and Renovate PRs change package.json in many packages, so no content label applies to them.
-            wanted=()
-          fi
-
-          # Removes labels this workflow set that no longer apply, and old prefixed labels.
-          while IFS= read -r current; do
-            keep=false
-            for label in "${wanted[@]}"; do
-              if [[ "$label" == "$current" ]]; then
-                keep=true
-              fi
-            done
-            if [[ "$keep" == false ]]; then
-              gh pr edit "$PR_NUMBER" --remove-label "$current"
-            fi
-          done < <(gh pr view "$PR_NUMBER" --json labels --jq '.labels[] | select(.description == "Set by the label-by-component workflow" or (.name | test("^(component|package|edition|tool):"))) | .name')
-
-          for label in "${wanted[@]}"; do
-            gh label create "$label" --color "$(label_color "$label")" --description "Set by the label-by-component workflow" --force
-          done
-
-          if (( ${#wanted[@]} > 0 )); then
-            gh pr edit "$PR_NUMBER" --add-label "$(IFS=,; printf '%s' "${wanted[*]}")"
-          fi
+      - name: Apply labels from .github/labeler.yml
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: true

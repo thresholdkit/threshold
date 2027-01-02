@@ -1,4 +1,4 @@
-import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { ConfigProblem, DatabaseConfig, Origin } from "./readConfig";
 
@@ -25,7 +25,7 @@ export type InvalidValue = ConfigProblem & { namesSslMode: boolean };
 
 export type SourceConnections = {
   // The settings whose value cannot be read.
-  invalid: readonly InvalidValue[];
+  invalid: ReadonlyList<InvalidValue>;
   maintenance: Said;
   server: Said;
 };
@@ -33,7 +33,7 @@ export type SourceConnections = {
 // `source` is the place of its source among the sources.
 type SourcedProblem = ConfigProblem & { source: number };
 
-type Connection = { config: DatabaseConfig; nameOrigin: Origin; origins: readonly Origin[]; passwordOrigin: Origin };
+type Connection = { config: DatabaseConfig; nameOrigin: Origin; origins: ReadonlyList<Origin>; passwordOrigin: Origin };
 
 const labels = {
   database: "the database",
@@ -64,7 +64,7 @@ const partsOfSettings = {
   readonly PartName[]
 >;
 
-const onePasswordOf = ({ others, url }: { others: readonly SettingName[]; url: SettingName }): ConfigProblem => ({
+const onePasswordOf = ({ others, url }: { others: ReadonlyList<SettingName>; url: SettingName }): ConfigProblem => ({
   message: `set the password in exactly one of ${[url, ...others].join(", ")}`,
   setting: url
 });
@@ -159,7 +159,7 @@ export const connectionProblems = (sources: readonly SourceConnections[]): reado
 
   return read.flatMap(({ invalid, maintenance, server }, source) => {
     const stronger = toKnown(read.slice(0, source));
-    const isReplaced = ({ known, parts }: { known: Known; parts: readonly PartName[] }) =>
+    const isReplaced = ({ known, parts }: { known: Known; parts: ReadonlyList<PartName> }) =>
       parts.every((part) => known[part] !== undefined);
     const knownFor = (setting: string) => (setting in serverSchema.shape ? stronger.server : stronger.own);
 
@@ -221,7 +221,7 @@ const missingOfMaintenance = ({ password, user }: Known): ConfigProblem[] => [
 export const mergeConnections = (
   sources: readonly SourceConnections[]
 ):
-  | FailureOutput<{ problems: readonly ConfigProblem[] }>
+  | FailureOutput<{ problems: ReadonlyList<ConfigProblem> }>
   | SuccessOutput<{ database: Connection; maintenance: Connection }> => {
   const { own, server } = toKnown(readSources(sources));
   const hasOwnLogin = Boolean(own.user ?? own.password);

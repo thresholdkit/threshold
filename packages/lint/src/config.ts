@@ -188,6 +188,7 @@ export const lintRules = {
   "threshold/prefer-match-return-type": "error",
   "threshold/prefer-nullable": "error",
   "threshold/prefer-p-select": "error",
+  "threshold/prefer-readonly-utility": "error",
   "threshold/prefer-record-over-match": "error",
   "threshold/prefer-satisfies-fixtures": "warn",
   // The console apps enable this with their own src path; the rule matches any `src/` path.

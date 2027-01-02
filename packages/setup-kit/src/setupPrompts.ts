@@ -1,4 +1,4 @@
-import type { UnionOf } from "@thresholdkit/utilities";
+import type { UnionOf, ReadonlyList } from "@thresholdkit/utilities";
 
 export const loginKinds = { owner: "owner", server: "server" } as const;
 
@@ -24,13 +24,13 @@ export type AddressTarget = SetupTarget & {
   // The login that is given the rights of a server, when it is another one.
   serverLogin: string | undefined;
   // The settings that could go unnoticed: of the environment, or of `.env` beside arguments.
-  settings: readonly string[];
+  settings: ReadonlyList<string>;
 };
 
 // What the recovery asks a person. It acts only after a yes.
 export type RecoverPrompts = {
   // Asked after it said what it will do. `settings` are those that could go unnoticed. No unless said.
-  confirmRecovery: (a: { settings: readonly string[] }) => Promise<boolean>;
+  confirmRecovery: (a: { settings: ReadonlyList<string> }) => Promise<boolean>;
 };
 
 // What the setup asks a person. It acts only after `confirm` or `confirmAddress`.

@@ -22,6 +22,7 @@ import { preferMatchOverSwitch } from "./rules/preferMatchOverSwitch";
 import { preferMatchReturnType } from "./rules/preferMatchReturnType";
 import { preferNullable } from "./rules/preferNullable";
 import { preferPSelect } from "./rules/preferPSelect";
+import { preferReadonlyUtility } from "./rules/preferReadonlyUtility";
 import { preferRecordOverMatch } from "./rules/preferRecordOverMatch";
 import { preferSatisfiesFixtures } from "./rules/preferSatisfiesFixtures";
 import { singleTableDataStatements } from "./rules/singleTableDataStatements";
@@ -56,6 +57,7 @@ export default definePlugin({
     "prefer-match-return-type": preferMatchReturnType,
     "prefer-nullable": preferNullable,
     "prefer-p-select": preferPSelect,
+    "prefer-readonly-utility": preferReadonlyUtility,
     "prefer-record-over-match": preferRecordOverMatch,
     "prefer-satisfies-fixtures": preferSatisfiesFixtures,
     "require-module-folder": requireModuleFolder,

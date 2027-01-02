@@ -1,4 +1,11 @@
-import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  type Nullable,
+  type SuccessOutput,
+  nook,
+  ok,
+  type ReadonlyList
+} from "@thresholdkit/utilities";
 
 import { INSTANCE_KIND, type ScopeRef } from "../structure/defineStructure";
 import { gateErrors } from "./gateErrors";
@@ -26,7 +33,7 @@ export const toTargetScope = <Kind extends string>({
   target
 }: {
   defaultScope?: ScopeRef<NoInfer<Kind>>;
-  scopeKinds: readonly Kind[];
+  scopeKinds: ReadonlyList<Kind>;
   target: Nullable<string>;
 }): TargetScopeOutput<Kind> => {
   if (target === null) {

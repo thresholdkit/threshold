@@ -1,9 +1,10 @@
 import type { ComponentTenancy, DeclaredComponent } from "../tracks/componentDescriptor";
 import type { TrackScoping } from "./storageHooks";
 
-type DeclaredScoping<Name extends string, Schema extends string, Tenancy extends ComponentTenancy> = TrackScoping & {
-  readonly track: DeclaredComponent<Name, Schema, Tenancy>;
-};
+type DeclaredScoping<Name extends string, Schema extends string, Tenancy extends ComponentTenancy> = Readonly<{
+  track: DeclaredComponent<Name, Schema, Tenancy>;
+}> &
+  TrackScoping;
 
 // Only the literals of the track are generic, for the reason that `defineComponentDescriptor` gives.
 export const defineTrackScoping = <

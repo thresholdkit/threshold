@@ -1,3 +1,4 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
 import { P, match } from "ts-pattern";
@@ -16,7 +17,7 @@ import { type ScopeAccess, isAllowed } from "./rules";
 
 export type Authorizer = {
   // What the caller holds through its bindings and by owning `ownedScopes`. It asks no owner store.
-  accessOwning: (a: { caller: Caller; chain: ScopeChain; ownedScopes: readonly ScopeRef[] }) => ScopeAccess;
+  accessOwning: (a: { caller: Caller; chain: ScopeChain; ownedScopes: ReadonlyList<ScopeRef> }) => ScopeAccess;
   // Everything the caller holds at the target, for rules that compare sets of permissions.
   accessAt: (a: { caller: Caller; chain: ScopeChain }) => Promise<ScopeAccess>;
   // Looks up owners only when the bindings alone do not answer yes. An open policy passes any caller at the instance,

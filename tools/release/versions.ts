@@ -1,4 +1,4 @@
-import type { Nullable } from "@thresholdkit/utilities";
+import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
 
 export type Manifest = { name: string; private: boolean; version: string };
 
@@ -29,7 +29,13 @@ const releaseTagFromVersion = (version: string): string => `${releaseTagPrefix}$
 
 // A missing flag means a manual run, so the tag comes from the root version. A flag without a value resolves to ""
 // and fails as invalid_tag instead of falling back.
-export const resolveReleaseTag = ({ args, rootVersion }: { args: readonly string[]; rootVersion: string }): string => {
+export const resolveReleaseTag = ({
+  args,
+  rootVersion
+}: {
+  args: ReadonlyList<string>;
+  rootVersion: string;
+}): string => {
   const index = args.indexOf(releaseTagFlag);
   if (index === -1) {
     return releaseTagFromVersion(rootVersion);
@@ -44,8 +50,8 @@ export const findBlockingViolations = ({
   args,
   violations
 }: {
-  args: readonly string[];
-  violations: readonly ReleaseViolation[];
+  args: ReadonlyList<string>;
+  violations: ReadonlyList<ReleaseViolation>;
 }): readonly ReleaseViolation[] =>
   args.includes(allowFirstPublishFlag)
     ? violations.filter(({ code }) => code !== releaseViolationCode.first_publish_required)
@@ -65,7 +71,7 @@ export const setVersions = ({
   manifests,
   version
 }: {
-  manifests: readonly Manifest[];
+  manifests: ReadonlyList<Manifest>;
   version: string;
 }): readonly Manifest[] => manifests.map((manifest) => (manifest.private ? manifest : { ...manifest, version }));
 
@@ -75,7 +81,7 @@ const versionMismatchViolations = ({
   manifests,
   version
 }: {
-  manifests: readonly Manifest[];
+  manifests: ReadonlyList<Manifest>;
   version: string;
 }): readonly ReleaseViolation[] =>
   manifests.flatMap((manifest) =>
@@ -86,7 +92,7 @@ const publishedViolations = ({
   manifests,
   publishedNames
 }: {
-  manifests: readonly Manifest[];
+  manifests: ReadonlyList<Manifest>;
   publishedNames: ReadonlySet<string>;
 }): readonly ReleaseViolation[] =>
   manifests.flatMap((manifest) =>
@@ -101,7 +107,7 @@ export const releaseManifests = ({
   packages,
   root
 }: {
-  packages: readonly Manifest[];
+  packages: ReadonlyList<Manifest>;
   root: Manifest;
 }): readonly Manifest[] => [root, ...packages.filter((manifest) => !manifest.private)];
 
@@ -112,7 +118,7 @@ export const findReleaseViolations = ({
   tag
 }: {
   tag: string;
-  manifests: readonly Manifest[];
+  manifests: ReadonlyList<Manifest>;
   onMain: boolean;
   publishedNames: ReadonlySet<string>;
 }): readonly ReleaseViolation[] => {

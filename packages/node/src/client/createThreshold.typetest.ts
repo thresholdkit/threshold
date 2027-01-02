@@ -62,26 +62,34 @@ expectTypeOf(
   })
 ).toEqualTypeOf<Condition>();
 
-expectTypeOf<Awaited<ReturnType<typeof sso.definition>>>().toEqualTypeOf<{
-  readonly key: "sso";
-  readonly type: "boolean";
-}>();
-expectTypeOf<Awaited<ReturnType<typeof days.definition>>>().toEqualTypeOf<{
-  readonly key: "history-days";
-  readonly max: Nullable<number>;
-  readonly min: Nullable<number>;
-  readonly type: "number";
-  readonly valueType: "integer";
-}>();
+expectTypeOf<Awaited<ReturnType<typeof sso.definition>>>().toEqualTypeOf<
+  Readonly<{
+    key: "sso";
+    type: "boolean";
+  }>
+>();
+expectTypeOf<Awaited<ReturnType<typeof days.definition>>>().toEqualTypeOf<
+  Readonly<{
+    key: "history-days";
+    max: Nullable<number>;
+    min: Nullable<number>;
+    type: "number";
+    valueType: "integer";
+  }>
+>();
 // The server may have more options than the structure.
-expectTypeOf<Awaited<ReturnType<typeof tier.definition>>>().toEqualTypeOf<{
-  readonly key: "tier";
-  readonly options: ReadonlyList<string>;
-  readonly type: "enum";
-}>();
-expectTypeOf<Awaited<ReturnType<typeof models.definition>>>().toEqualTypeOf<{
-  readonly key: "models";
-  readonly options: ReadonlyList<string>;
-  readonly type: "enumSet";
-}>();
+expectTypeOf<Awaited<ReturnType<typeof tier.definition>>>().toEqualTypeOf<
+  Readonly<{
+    key: "tier";
+    options: ReadonlyList<string>;
+    type: "enum";
+  }>
+>();
+expectTypeOf<Awaited<ReturnType<typeof models.definition>>>().toEqualTypeOf<
+  Readonly<{
+    key: "models";
+    options: ReadonlyList<string>;
+    type: "enumSet";
+  }>
+>();
 expectTypeOf(th.grants).returns.resolves.toEqualTypeOf<ReadonlyList<GrantDefinition>>();

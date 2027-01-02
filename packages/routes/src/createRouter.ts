@@ -52,14 +52,14 @@ export type CollectedRouter<
   Routed extends string = string,
   Targeted extends string = string,
   Listed extends string = string
-> = {
+> = Readonly<{
   // Type-only brand: only a router has it, so an object with a `getRoutes` of its own is not taken for one.
-  readonly [collected]: true;
-  readonly kinds?: () => Targeted;
-  readonly listed?: () => Listed;
-  readonly names?: () => Routed;
-  readonly getRoutes: () => readonly RouteDefinition<Bound>[];
-};
+  [collected]: true;
+  kinds?: () => Targeted;
+  listed?: () => Listed;
+  names?: () => Routed;
+  getRoutes: () => readonly RouteDefinition<Bound>[];
+}>;
 
 type Join<Base extends string, Path extends string> = Path extends typeof ROOT_PATH
   ? Base extends ""
@@ -434,84 +434,97 @@ export type Router<
   GroupParam extends string = never,
   // The kinds of the targets declared so far.
   Kinds extends string = never
-> = CollectedRouter<Bound, Names, Kinds, Routes> & {
+> = Readonly<{
   // In the types only, like `names`: a router of another path is not this one, so a group cannot return it.
-  readonly base?: () => Base;
-  /** Adds a `DELETE` route that runs `action`. Its path is written as for `get`. */
-  delete: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.delete>;
-  /**
-   * Adds a `GET` route that runs `action`, which only reads. `path` is under the module's path: `/`, or segments of
-   * lowercase letters, digits and hyphens, or `:name`.
-   */
-  get: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.get>;
-  group: {
-    /** Puts the routes that `build` chains under `path`, which is not `/`. `build` returns the chain. */
-    <const Path extends `/${string}`, Inner extends string, InnerNames extends string, InnerKinds extends string>(
-      path: GroupPath<Path>,
-      build: Chain<Bound, ReadClass, Join<Base, Path>, Routes, Inner, InnerNames, Shared, GroupParam, Kinds, InnerKinds>
-    ): Router<Bound, ReadClass, Base, Routes | Inner, Names | InnerNames, Shared, GroupParam, Kinds | InnerKinds>;
-    /** Puts the routes that `build` chains under `path`, which is not `/`, with options for all of them. */
-    <
-      const Path extends `/${string}`,
-      Inner extends string,
-      InnerNames extends string,
-      InnerKinds extends string,
-      Query extends z.ZodObject = never,
-      TargetParam extends ParamOf<Join<Base, Path>> = never,
-      const TargetKind extends string = never
-    >(
-      path: GroupPath<Path>,
-      options: {
-        /**
-         * What every route under the path takes in its query, beside its own: the two are joined into one object that
-         * keeps the checks of both. Both are object schemas with no param in common. A param that neither declares is
-         * refused when either is strict. An id in a query is not authorized.
-         */
-        query?: Query & QueryFits<Query, Shared>;
-        /**
-         * The target of every route under the path. A route or a nearer group with its own target replaces it as a whole.
-         * `param` is one of the full path.
-         */
-        target?: RouteTarget<TargetParam, TargetKind>;
-      },
-      build: Chain<
-        Bound,
-        ReadClass,
-        Join<Base, Path>,
-        Routes,
-        Inner,
-        InnerNames,
-        Shared & Parsed<Query, NoSharedQuery>,
-        NearestParam<TargetParam, GroupParam>,
-        Kinds | TargetKind,
-        InnerKinds
-      >
-    ): Router<Bound, ReadClass, Base, Routes | Inner, Names | InnerNames, Shared, GroupParam, Kinds | InnerKinds>;
+  base?: () => Base;
+}> &
+  CollectedRouter<Bound, Names, Kinds, Routes> & {
+    /** Adds a `DELETE` route that runs `action`. Its path is written as for `get`. */
+    delete: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.delete>;
+    /**
+     * Adds a `GET` route that runs `action`, which only reads. `path` is under the module's path: `/`, or segments of
+     * lowercase letters, digits and hyphens, or `:name`.
+     */
+    get: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.get>;
+    group: {
+      /** Puts the routes that `build` chains under `path`, which is not `/`. `build` returns the chain. */
+      <const Path extends `/${string}`, Inner extends string, InnerNames extends string, InnerKinds extends string>(
+        path: GroupPath<Path>,
+        build: Chain<
+          Bound,
+          ReadClass,
+          Join<Base, Path>,
+          Routes,
+          Inner,
+          InnerNames,
+          Shared,
+          GroupParam,
+          Kinds,
+          InnerKinds
+        >
+      ): Router<Bound, ReadClass, Base, Routes | Inner, Names | InnerNames, Shared, GroupParam, Kinds | InnerKinds>;
+      /** Puts the routes that `build` chains under `path`, which is not `/`, with options for all of them. */
+      <
+        const Path extends `/${string}`,
+        Inner extends string,
+        InnerNames extends string,
+        InnerKinds extends string,
+        Query extends z.ZodObject = never,
+        TargetParam extends ParamOf<Join<Base, Path>> = never,
+        const TargetKind extends string = never
+      >(
+        path: GroupPath<Path>,
+        options: {
+          /**
+           * What every route under the path takes in its query, beside its own: the two are joined into one object that
+           * keeps the checks of both. Both are object schemas with no param in common. A param that neither declares is
+           * refused when either is strict. An id in a query is not authorized.
+           */
+          query?: Query & QueryFits<Query, Shared>;
+          /**
+           * The target of every route under the path. A route or a nearer group with its own target replaces it as a whole.
+           * `param` is one of the full path.
+           */
+          target?: RouteTarget<TargetParam, TargetKind>;
+        },
+        build: Chain<
+          Bound,
+          ReadClass,
+          Join<Base, Path>,
+          Routes,
+          Inner,
+          InnerNames,
+          Shared & Parsed<Query, NoSharedQuery>,
+          NearestParam<TargetParam, GroupParam>,
+          Kinds | TargetKind,
+          InnerKinds
+        >
+      ): Router<Bound, ReadClass, Base, Routes | Inner, Names | InnerNames, Shared, GroupParam, Kinds | InnerKinds>;
+    };
+    /** Adds a `PATCH` route that runs `action`. Its path is written as for `get`. */
+    patch: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.patch>;
+    /** Adds a `POST` route that runs `action`. Its path is written as for `get`. */
+    post: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.post>;
+    /** Adds a `PUT` route that runs `action`. Its path is written as for `get`. */
+    put: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.put>;
+    /**
+     * Adds the routes of a finished router here, as they are. Use it in a group to put them under a path, which takes no
+     * query, target or param.
+     */
+    use: <Listed extends string = never, UsedNames extends string = never, UsedKinds extends string = never>(
+      router: CollectedRouter<Bound, UsedNames, UsedKinds, Listed> &
+        UseRefusal<Base, Routes, PlacedRoutes<Base, NoInfer<Listed>>, Shared, GroupParam>
+    ) => Router<
+      Bound,
+      ReadClass,
+      Base,
+      Routes | PlacedRoutes<Base, Listed>,
+      Names | UsedNames,
+      Shared,
+      GroupParam,
+      Kinds | UsedKinds
+    >;
   };
-  /** Adds a `PATCH` route that runs `action`. Its path is written as for `get`. */
-  patch: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.patch>;
-  /** Adds a `POST` route that runs `action`. Its path is written as for `get`. */
-  post: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.post>;
-  /** Adds a `PUT` route that runs `action`. Its path is written as for `get`. */
-  put: AddRoute<Bound, ReadClass, Base, Routes, Names, Shared, GroupParam, Kinds, typeof routeMethods.put>;
-  /**
-   * Adds the routes of a finished router here, as they are. Use it in a group to put them under a path, which takes no
-   * query, target or param.
-   */
-  use: <Listed extends string = never, UsedNames extends string = never, UsedKinds extends string = never>(
-    router: CollectedRouter<Bound, UsedNames, UsedKinds, Listed> &
-      UseRefusal<Base, Routes, PlacedRoutes<Base, NoInfer<Listed>>, Shared, GroupParam>
-  ) => Router<
-    Bound,
-    ReadClass,
-    Base,
-    Routes | PlacedRoutes<Base, Listed>,
-    Names | UsedNames,
-    Shared,
-    GroupParam,
-    Kinds | UsedKinds
-  >;
-};
 
 type Build = (router: unknown) => CollectedRouter;
 

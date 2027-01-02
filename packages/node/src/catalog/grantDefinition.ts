@@ -9,7 +9,7 @@ export type GrantDefinition = Keyed<StructureGrant, string>;
 
 // A lookup and not `Extract` with the definition's type: under a generic type, TypeScript keeps every member of that.
 type GrantByType = {
-  [Type in StructureGrant["type"]]: Extract<StructureGrant, { readonly type: Type }>;
+  [Type in StructureGrant["type"]]: Extract<StructureGrant, Readonly<{ type: Type }>>;
 };
 
 // The type of a grant, and the value type of a number, are what the structure fixes: a server that differs fails the
@@ -20,7 +20,7 @@ export type ReferenceDefinition<
 > = Definition extends StructureGrant
   ? Keyed<
       GrantByType[Definition["type"]] &
-        (Definition extends { readonly valueType: infer ValueType } ? Readonly<{ valueType: ValueType }> : unknown),
+        (Definition extends Readonly<{ valueType: infer ValueType }> ? Readonly<{ valueType: ValueType }> : unknown),
       Key
     >
   : never;

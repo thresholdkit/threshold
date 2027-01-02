@@ -1,4 +1,4 @@
-import type { UnionOf } from "@thresholdkit/utilities";
+import type { UnionOf, ReadonlyList } from "@thresholdkit/utilities";
 import type { Kysely, SelectQueryBuilder } from "kysely";
 
 import { assertNamedRowNames } from "./assertNamedRowNames";
@@ -40,15 +40,15 @@ type ConditionSpec<Names> =
 // A list that only reads never writes a row, so it takes no conditions for written rows.
 type PolicySpec<Names> = ConditionSpec<Names> &
   (
-    | { command?: typeof policyCommands.all; writesAlsoMatch?: readonly ConditionSpec<Names>[] }
+    | { command?: typeof policyCommands.all; writesAlsoMatch?: ReadonlyList<ConditionSpec<Names>> }
     | { command: typeof policyCommands.select; writesAlsoMatch?: never }
   );
 
 type ListValue = {
-  bytea: readonly Buffer[];
+  bytea: ReadonlyList<Buffer>;
   flag: true;
-  uuid: readonly string[];
-  varchar: readonly string[];
+  uuid: ReadonlyList<string>;
+  varchar: ReadonlyList<string>;
 };
 
 type Lists<Names extends ListTypes> = { readonly [List in keyof Names]: ListValue[Names[List]] };
@@ -76,7 +76,7 @@ export const defineNamedRows = <const Names extends ListTypes>({
   inTransaction: NamedMode;
   names: Names;
   schema: string;
-  tables: Readonly<Record<string, readonly PolicySpec<NoInfer<Names>>[]>>;
+  tables: Readonly<Record<string, ReadonlyList<PolicySpec<NoInfer<Names>>>>>;
 }) => {
   const conditionColumns = ({ column, whereNull }: ConditionSpec<Names>) =>
     [column, whereNull].filter((name) => name !== undefined);

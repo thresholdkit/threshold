@@ -1,7 +1,7 @@
 import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
 import { getErrorConstraint } from "@thresholdkit/engine";
-import { nook, ok } from "@thresholdkit/utilities";
+import { nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { GatewayDB } from "../database/gatewayDb";
 import type { Subject } from "../identity/subject";
@@ -37,7 +37,7 @@ export const readGrantableRole = async ({
   roleId,
   tx
 }: {
-  ownerScopes: readonly ScopeWithId[];
+  ownerScopes: ReadonlyList<ScopeWithId>;
   roleId: string;
   tx: Transaction<unknown>;
 }) => {

@@ -1,5 +1,5 @@
 import type { ComponentDescriptor } from "@thresholdkit/postgres";
-import type { Refused } from "@thresholdkit/utilities";
+import type { Refused, ReadonlyList } from "@thresholdkit/utilities";
 
 import type { OwnerStore } from "../ownership/defineOwnerStore";
 import type { InstanceKind, Structure } from "../structure/defineStructure";
@@ -23,7 +23,7 @@ type SameRef<StructureRef, TenancyRef> =
     ? unknown
     : Refused<"the structure and the tenancy use different tenant references">;
 
-type KindOf<Module> = Module extends { scopeKinds: readonly (infer Kind)[] } ? Kind : never;
+type KindOf<Module> = Module extends { scopeKinds: ReadonlyList<infer Kind> } ? Kind : never;
 type OwnedKindOf<Module> = Module extends { owners?: Record<infer Owned extends string, OwnerStore> } ? Owned : never;
 
 type ModulesFit<Modules extends readonly DefinedModule[], Kind extends string> = [
@@ -50,7 +50,7 @@ export type Composition<
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenantRef>;
   // The migration tracks of the engine, the gateway and the modules, in the order they run.
-  tracks: readonly ComponentDescriptor[];
+  tracks: ReadonlyList<ComponentDescriptor>;
 };
 
 export const defineComposition = <

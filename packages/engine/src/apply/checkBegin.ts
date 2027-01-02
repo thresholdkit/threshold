@@ -1,5 +1,12 @@
 import { applyErrorCodes, compareMigrationNames } from "@thresholdkit/domain";
-import { type Nullable, type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
+import {
+  type Nullable,
+  type FailureOutput,
+  type SuccessOutput,
+  nook,
+  ok,
+  type ReadonlyList
+} from "@thresholdkit/utilities";
 
 import type { ApplyFile, LedgerEntry } from "./applyStore";
 
@@ -28,7 +35,7 @@ export const checkBegin = ({
 }: {
   expectedHeadVersion: Nullable<number>;
   file: Pick<ApplyFile, "checksum" | "migration">;
-  ledger: readonly LedgerEntry[];
+  ledger: ReadonlyList<LedgerEntry>;
 }): CheckBeginOutput => {
   const applied = ledger.find(({ name }) => name === file.migration);
 

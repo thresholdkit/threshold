@@ -1,5 +1,6 @@
 // Only a server shows what the creation of a scope locks and reads again: who may still create it, who may own it,
 // and how it serializes with a transfer of a scope around it.
+import type { ReadonlyList } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
 import { describe, expect } from "vite-plus/test";
@@ -44,7 +45,7 @@ const check = ({
 }: {
   chain: ScopeChain;
   db: Kysely<unknown>;
-  memberOf: readonly ScopeRef[];
+  memberOf: ReadonlyList<ScopeRef>;
   principal: Subject;
 }) =>
   writeTransaction({

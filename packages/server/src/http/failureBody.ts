@@ -1,3 +1,5 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
+
 import { z } from "zod";
 
 import type { FieldPath } from "./inputRefusal";
@@ -22,4 +24,4 @@ export const failureBodySchema = z.strictObject({
   })
 });
 
-export type FailureBody = Omit<z.infer<typeof failureBodySchema>, "fields"> & { fields?: readonly FieldPath[] };
+export type FailureBody = Omit<z.infer<typeof failureBodySchema>, "fields"> & { fields?: ReadonlyList<FieldPath> };

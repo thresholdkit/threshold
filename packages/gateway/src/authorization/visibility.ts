@@ -1,3 +1,4 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
 import type { Caller } from "../identity/callerReader";
@@ -14,7 +15,7 @@ import { once } from "../shared/once";
 // `owned` asks the owner stores when it is first called, so a list that needs only `bound` costs no query.
 export type Visibility =
   | { everything: true }
-  | { bound: readonly ScopeRef[]; everything: false; owned: () => Promise<readonly ScopeRef[]> };
+  | { bound: ReadonlyList<ScopeRef>; everything: false; owned: () => Promise<readonly ScopeRef[]> };
 
 export const readVisibility = ({
   caller,

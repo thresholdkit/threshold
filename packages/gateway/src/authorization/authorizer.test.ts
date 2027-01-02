@@ -1,3 +1,5 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
+
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Caller } from "../identity/callerReader";
@@ -38,7 +40,7 @@ const createFixture = ({ ownedRegion = "", ownedWorkspace = "" } = {}) => {
 const callerWith = ({
   boundRoles = [],
   ownsInstance = false
-}: { boundRoles?: readonly BoundRole[]; ownsInstance?: boolean } = {}): Caller => ({
+}: { boundRoles?: ReadonlyList<BoundRole>; ownsInstance?: boolean } = {}): Caller => ({
   boundRoles,
   ownsInstance,
   subject: "user:1"

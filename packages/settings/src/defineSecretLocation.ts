@@ -4,11 +4,11 @@ import type { SettingName } from "./settingNames";
 // A place in a storage, and the `setting` it came from. The type is structural, so an object of this shape is accepted
 // without `defineSecretLocation`, which alone ties `read` to its storage. The place is kept only inside `read`: a
 // location that is printed shows no secret.
-export type SecretLocation = {
-  readonly read: () => Promise<SecretRead>;
-  readonly setting: SettingName;
-  readonly storage: Pick<SecretStorage<unknown>, "isStatic" | "name">;
-};
+export type SecretLocation = Readonly<{
+  read: () => Promise<SecretRead>;
+  setting: SettingName;
+  storage: Pick<SecretStorage<unknown>, "isStatic" | "name">;
+}>;
 
 // The type of the place is checked against its storage here, so a storage of any place type fits in one list.
 export const defineSecretLocation = <Place>({

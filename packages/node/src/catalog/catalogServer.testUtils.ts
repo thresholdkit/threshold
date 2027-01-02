@@ -13,10 +13,11 @@ type Answer = {
   status?: number;
 };
 
-export type CatalogServer = {
-  readonly host: string;
+export type CatalogServer = Readonly<{
+  host: string;
   // What the server has received.
-  readonly requests: { headers: IncomingHttpHeaders; url: string }[];
+  requests: { headers: IncomingHttpHeaders; url: string }[];
+}> & {
   answer: Answer;
 };
 

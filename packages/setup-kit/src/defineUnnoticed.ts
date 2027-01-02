@@ -1,4 +1,5 @@
 import type { Environment, Origin } from "@thresholdkit/settings";
+import type { ReadonlyList } from "@thresholdkit/utilities";
 
 // Whether a value could go unnoticed: a variable left over from another project, or `.env` beside arguments. A variable
 // that the file holds too is the file's.
@@ -14,7 +15,7 @@ export const defineUnnoticed =
     file: Environment;
     hasArguments: boolean;
     isFileNamed: boolean;
-    sources: readonly Environment[];
+    sources: ReadonlyList<Environment>;
   }) =>
   ({ setting, source }: Origin) => {
     const values = sources[source];

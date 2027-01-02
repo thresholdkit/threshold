@@ -14,6 +14,6 @@ export const defineActions = <const Names extends Commands, Actions extends Reco
   const byKey: Readonly<Record<string, ActionDef>> = actions;
 
   return Object.fromEntries(Object.entries(commands).map(([key, name]) => [key, { ...byKey[key], name }])) as {
-    readonly [Key in keyof Names]: Actions[Key] & { readonly name: Names[Key] };
+    readonly [Key in keyof Names]: Readonly<{ name: Names[Key] }> & Actions[Key];
   };
 };

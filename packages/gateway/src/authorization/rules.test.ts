@@ -1,3 +1,5 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { accessPermissions } from "./permissions";
@@ -55,7 +57,7 @@ describe("checkGrant", () => {
 
 describe("checkRevoke", () => {
   const access = accessWith(accessPermissions.bindingsManage, accessPermissions.catalogRead);
-  const revoke = ({ permissions, targetKind }: { permissions: readonly string[]; targetKind: string }) =>
+  const revoke = ({ permissions, targetKind }: { permissions: ReadonlyList<string>; targetKind: string }) =>
     checkRevoke({ access, catalog, role: { permissions }, targetKind });
 
   it.each([

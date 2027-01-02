@@ -1,4 +1,4 @@
-import type { Nullable, UnionOf } from "@thresholdkit/utilities";
+import type { Nullable, UnionOf, ReadonlyList } from "@thresholdkit/utilities";
 
 export const namedTypes = { bytea: "bytea", flag: "flag", uuid: "uuid", varchar: "varchar" } as const;
 export type NamedType = UnionOf<typeof namedTypes>;
@@ -16,12 +16,12 @@ export type NamedCondition = NamedColumn | NamedFlag;
 // `writesAlsoMatch` holds what a written row must match too. Postgres refuses such a check on a policy for reading.
 export type NamedRowPolicy = NamedCondition &
   (
-    | { command: typeof policyCommands.all; writesAlsoMatch: readonly NamedCondition[] }
+    | { command: typeof policyCommands.all; writesAlsoMatch: ReadonlyList<NamedCondition> }
     | { command: typeof policyCommands.select; writesAlsoMatch: readonly [] }
   );
 
 // The policies that every table of a schema must have. A start refuses a table that is not in the list.
-export type NamedRows = { schema: string; tables: Readonly<Record<string, readonly NamedRowPolicy[]>> };
+export type NamedRows = { schema: string; tables: Readonly<Record<string, ReadonlyList<NamedRowPolicy>>> };
 
 // Postgres compares a varchar column as text.
 export const arrayTypeNames: Readonly<Record<NamedType, string>> = {

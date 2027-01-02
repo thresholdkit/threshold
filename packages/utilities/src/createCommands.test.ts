@@ -8,10 +8,12 @@ describe("createCommands", () => {
 
     expect(catalog).toStrictEqual({ apply: "catalog.apply", ledger: "catalog.ledger", read: "catalog.read" });
     expectTypeOf(catalog.read).toEqualTypeOf<"catalog.read">();
-    expectTypeOf(catalog).toEqualTypeOf<{
-      readonly apply: "catalog.apply";
-      readonly ledger: "catalog.ledger";
-      readonly read: "catalog.read";
-    }>();
+    expectTypeOf(catalog).toEqualTypeOf<
+      Readonly<{
+        apply: "catalog.apply";
+        ledger: "catalog.ledger";
+        read: "catalog.read";
+      }>
+    >();
   });
 });

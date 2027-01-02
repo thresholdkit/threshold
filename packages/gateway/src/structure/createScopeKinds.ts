@@ -2,12 +2,12 @@ import type { Refused } from "@thresholdkit/utilities";
 
 import { INSTANCE_KIND, type InstanceKind } from "./defineStructure";
 
-export type ScopeKinds<Names extends readonly string[]> = {
-  readonly [Name in Names[number]]: Name;
-} & {
+export type ScopeKinds<Names extends readonly string[]> = Readonly<{
   // The instance first, then the names in the order written.
-  readonly all: () => readonly [InstanceKind, ...Names];
-  readonly instance: InstanceKind;
+  all: () => readonly [InstanceKind, ...Names];
+  instance: InstanceKind;
+}> & {
+  readonly [Name in Names[number]]: Name;
 };
 
 // The kinds of a set, the instance included: `ScopeKindOf<typeof scopeKinds>`.

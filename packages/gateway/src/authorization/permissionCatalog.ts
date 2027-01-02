@@ -1,4 +1,4 @@
-import { unique } from "@thresholdkit/utilities";
+import { unique, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { Module } from "../composition/defineModule";
 
@@ -12,8 +12,8 @@ export const toPermissionCatalog = ({
   modules,
   structure: { membershipKind, scopeKinds }
 }: {
-  modules: readonly Module[];
-  structure: { membershipKind: string; scopeKinds: readonly string[] };
+  modules: ReadonlyList<Module>;
+  structure: { membershipKind: string; scopeKinds: ReadonlyList<string> };
 }): PermissionCatalog =>
   new Map([
     ...Object.values(accessPermissions).map((name) => [name, scopeKinds] as const),

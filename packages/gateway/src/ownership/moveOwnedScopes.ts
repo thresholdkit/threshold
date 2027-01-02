@@ -1,6 +1,6 @@
 import type { Transaction } from "kysely";
 
-import { ok } from "@thresholdkit/utilities";
+import { ok, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { Subject } from "../identity/subject";
 import type { ScopeRef } from "../structure/defineStructure";
@@ -19,8 +19,8 @@ export const moveScopes = async ({
   tx,
   within
 }: {
-  previousOwners: readonly Subject[];
-  kinds: readonly string[];
+  previousOwners: ReadonlyList<Subject>;
+  kinds: ReadonlyList<string>;
   owners: OwnerStores;
   to: Subject;
   tx: Transaction<unknown>;
@@ -53,7 +53,7 @@ export const moveOwnedScopes = async ({
 }: {
   from: Subject;
   owners: OwnerStores;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyList<string>;
   target: ScopeRef;
   to: Subject;
   tx: Transaction<unknown>;

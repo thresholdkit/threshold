@@ -1,5 +1,5 @@
 import { failureStatuses } from "@thresholdkit/routes";
-import { nook, ok } from "@thresholdkit/utilities";
+import { nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 
 import type { Policy } from "../composition/defineAction";
@@ -10,7 +10,7 @@ import { accessPermissions } from "./permissions";
 
 export type ScopeAccess = { isOwner: boolean; permissions: ReadonlySet<string> };
 
-type Role = { permissions: readonly string[]; scopeKind: string };
+type Role = { permissions: ReadonlyList<string>; scopeKind: string };
 
 export const ruleErrors = defineErrors({
   escalation: {
@@ -36,7 +36,7 @@ export const ruleErrors = defineErrors({
   }
 });
 
-const holdsAll = ({ access, permissions }: { access: ScopeAccess; permissions: readonly string[] }) =>
+const holdsAll = ({ access, permissions }: { access: ScopeAccess; permissions: ReadonlyList<string> }) =>
   permissions.every((name) => access.permissions.has(name));
 
 // An open policy asks for a relation to the target, not for anything `access` holds, so the authorizer answers it.

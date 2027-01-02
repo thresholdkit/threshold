@@ -7,7 +7,15 @@ import {
   type SettingName,
   type ConfigProblem
 } from "@thresholdkit/settings";
-import { type FailureOutput, nook, ok, type SuccessOutput, type UnionOf, unique } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  nook,
+  ok,
+  type SuccessOutput,
+  type UnionOf,
+  unique,
+  type ReadonlyList
+} from "@thresholdkit/utilities";
 import { match } from "ts-pattern";
 
 import type { RecoverPrompts } from "./setupPrompts";
@@ -50,7 +58,7 @@ const askConsent = async ({
 }: {
   isTerminal: boolean;
   prompts: RecoverPrompts;
-  settings: readonly string[];
+  settings: ReadonlyList<string>;
   yes: boolean;
 }) =>
   match({ isTerminal, yes })
@@ -91,7 +99,7 @@ export const runRecover = async ({
   settingsFile: string;
   // Agreed to before it was asked.
   yes: boolean;
-}): Promise<SuccessOutput | FailureOutput<{ problems: readonly ConfigProblem[] }>> => {
+}): Promise<SuccessOutput | FailureOutput<{ problems: ReadonlyList<ConfigProblem> }>> => {
   const read = await readSettings({
     defaultFile: settingsFile,
     env,

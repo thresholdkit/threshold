@@ -1,6 +1,6 @@
 import { defineEngine } from "@thresholdkit/engine";
 import { arrayAgg, anyOf, jsonObjectAgg } from "@thresholdkit/postgres";
-import { type Nullable, nook, ok, createCommands } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok, createCommands, type ReadonlyList } from "@thresholdkit/utilities";
 import { type Kysely, type KyselyPlugin, type OperationNode, SelectQueryNode, type Transaction } from "kysely";
 import { z } from "zod";
 
@@ -374,7 +374,7 @@ export const addMembers = async ({
   scopeKind
 }: {
   db: Kysely<unknown>;
-  members: readonly Key[];
+  members: ReadonlyList<Key>;
   scopeId: Nullable<string>;
   scopeKind: "board" | "instance" | "workspace";
 }) => {

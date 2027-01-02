@@ -1,6 +1,6 @@
 import { describeCause, type OwnerPolicy } from "@thresholdkit/boot";
 import { type Environment, type Origin, errorCode } from "@thresholdkit/settings";
-import { type Nullable, nook, ok, unique } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok, unique, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { AddressTarget } from "./setupPrompts";
 
@@ -28,7 +28,7 @@ export const setupFromSettings = async ({
 }: {
   composition: SetupComposition;
   // Asked before anything is opened or changed.
-  confirm?: (plan: { origins: readonly Origin[]; target: Omit<AddressTarget, "settings"> }) => Promise<boolean>;
+  confirm?: (plan: { origins: ReadonlyList<Origin>; target: Omit<AddressTarget, "settings"> }) => Promise<boolean>;
   keyFile: string;
   ownerPolicy: OwnerPolicy;
   report: (line: string) => void;
@@ -37,9 +37,9 @@ export const setupFromSettings = async ({
   // The setting of the seed key and where it came from, when there is one.
   seedKeyName?: string;
   // What a problem of a value calls its source.
-  sourceNames?: readonly string[];
+  sourceNames?: ReadonlyList<string>;
   // The strongest first.
-  sources: readonly Environment[];
+  sources: ReadonlyList<Environment>;
 }) => {
   const connection = readConnection({ action: setupActions.setup, sourceNames, sources });
 

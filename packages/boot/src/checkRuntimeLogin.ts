@@ -1,3 +1,5 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
+
 import { anyOf, type ComponentDescriptor, LEDGER_SCHEMA, type MaintenanceDb } from "@thresholdkit/postgres";
 
 import { sessionUser } from "./expressions/sessionUser";
@@ -26,7 +28,7 @@ export const checkRuntimeLogin = async ({
   db: MaintenanceDb;
   // Whether the database is newer than the tracks.
   isDatabaseAhead: boolean;
-  tracks: readonly Pick<ComponentDescriptor, "schema" | "updatableColumns">[];
+  tracks: ReadonlyList<Pick<ComponentDescriptor, "schema" | "updatableColumns">>;
 }): Promise<readonly LoginFinding[]> => {
   const catalog = db.withTables<Catalog>();
   const login = await catalog

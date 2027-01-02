@@ -1,7 +1,7 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
 import type { z } from "zod";
 
-import { type FailureOutput, type SuccessOutput, nook, ok, unique } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok, unique, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { SecretLocation } from "./defineSecretLocation";
 
@@ -24,8 +24,8 @@ export type Origin = { setting: SettingName; source: number };
 
 // Where every value of a connection and its password came from.
 export type ConnectionOrigins = {
-  database: readonly Origin[];
-  maintenance: readonly Origin[];
+  database: ReadonlyList<Origin>;
+  maintenance: ReadonlyList<Origin>;
   // Those of the database names alone, and of the passwords.
   names: { database: Origin; maintenance: Origin };
   passwords: { database: Origin; maintenance: Origin };
@@ -40,10 +40,10 @@ export type Config = {
   autoMigrate: boolean;
   database: DatabaseConfig;
   // The settings that gave the server's connection, for a problem with it.
-  databaseSettings: readonly SettingName[];
+  databaseSettings: ReadonlyList<SettingName>;
   maintenance: DatabaseConfig;
   // The settings that gave the maintenance connection, for a problem with it.
-  maintenanceSettings: readonly SettingName[];
+  maintenanceSettings: ReadonlyList<SettingName>;
   poolSize: number;
   port: number;
   // Where a start writes the key that it makes for the first owner.
@@ -56,7 +56,7 @@ export type ConfigProblem = { message: string; setting: string };
 
 export type ConfigResult =
   | SuccessOutput<{ config: Config; origins: ConnectionOrigins }>
-  | FailureOutput<{ problems: readonly ConfigProblem[] }>;
+  | FailureOutput<{ problems: ReadonlyList<ConfigProblem> }>;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -112,7 +112,7 @@ export const readConfig = (
     sourceNames = []
   }: {
     // What the problem of a value calls its source, in the order of `sources`.
-    sourceNames?: readonly string[];
+    sourceNames?: ReadonlyList<string>;
   } = {}
 ): ConfigResult => {
   const read = sources.map(readSource);

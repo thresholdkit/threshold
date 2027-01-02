@@ -8,21 +8,22 @@ type ErrorStatus = FailureStatus | UnionOf<typeof systemStatuses>;
 export type ErrorDefinition<
   Code extends Lowercase<string> = Lowercase<string>,
   Status extends ErrorStatus = ErrorStatus
-> = {
+> = Readonly<{
   /** What a caller tells the error by, in snake_case. One code has one status and one summary. */
-  readonly code: Code;
-  readonly status: Status;
+  code: Code;
+  status: Status;
   /** One sentence for people, which holds no values. It is the `message` of the answer and cannot be blank. */
-  readonly summary: string;
-};
+  summary: string;
+}>;
 
 // What an action may declare.
 export type ActionError = ErrorDefinition<Lowercase<string>, FailureStatus>;
 
-type ErrorSet<Errors extends Readonly<Record<string, ErrorDefinition>>> = Errors & {
+type ErrorSet<Errors extends Readonly<Record<string, ErrorDefinition>>> = Readonly<{
   // The errors of the set in the order written.
-  readonly all: () => readonly Errors[keyof Errors][];
-};
+  all: () => readonly Errors[keyof Errors][];
+}> &
+  Errors;
 
 // "all" is a member of every set already.
 type NamesFit<Errors> = "all" extends keyof Errors ? Refused<'"all" lists the errors of a set'> : unknown;

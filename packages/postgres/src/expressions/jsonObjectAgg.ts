@@ -3,7 +3,7 @@ import { type Expression, expressionBuilder } from "kysely";
 
 // What JSON holds. A date would arrive as text and a bigint as a number, so neither is one.
 type JsonValue = Nullable<
-  boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue | undefined }
+  boolean | number | string | readonly JsonValue[] | Readonly<{ [key: string]: JsonValue | undefined }>
 >;
 
 const expression = expressionBuilder<never>();

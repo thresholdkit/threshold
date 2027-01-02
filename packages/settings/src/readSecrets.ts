@@ -1,4 +1,11 @@
-import { type FailureOutput, type SuccessOutput, nook, ok, toSafeListener } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  type SuccessOutput,
+  nook,
+  ok,
+  toSafeListener,
+  type ReadonlyList
+} from "@thresholdkit/utilities";
 
 import type { SecretLocation } from "./defineSecretLocation";
 import type { SettingName } from "./settingNames";
@@ -12,7 +19,7 @@ export type Secrets<Key extends string = string> = {
 
 export type SecretsResult<Key extends string> =
   | SuccessOutput<{ secrets: Secrets<Key> }>
-  | FailureOutput<{ missing: readonly SecretFailure<Key>[] }>;
+  | FailureOutput<{ missing: ReadonlyList<SecretFailure<Key>> }>;
 
 type Reader = () => Promise<string>;
 

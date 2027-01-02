@@ -1,4 +1,4 @@
-import { type Nullable, nook, ok, createCommands } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok, createCommands, type ReadonlyList } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
@@ -144,7 +144,7 @@ export const defineKeyActions = ({
 }: {
   catalog: PermissionCatalog;
   owners: OwnerStores;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyList<string>;
 }) => {
   const ownerStores = Object.values(withInstanceStore(owners));
 

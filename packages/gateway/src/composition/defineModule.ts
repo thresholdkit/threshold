@@ -7,7 +7,8 @@ import type {
   Refused,
   Alphanumeric,
   Named,
-  Widened
+  Widened,
+  ReadonlyList
 } from "@thresholdkit/utilities";
 
 import type { AccessPermission } from "../authorization/permissions";
@@ -31,12 +32,12 @@ export type AdmissionCheck = (a: {
   chain: ScopeChain;
   now: Date;
 }) => Promise<
-  SuccessOutput<{ notices: readonly Notice[] }> | FailureOutput<{ notices: readonly Notice[]; reason: string }>
+  SuccessOutput<{ notices: ReadonlyList<Notice> }> | FailureOutput<{ notices: ReadonlyList<Notice>; reason: string }>
 >;
 
 export type BootCheck = (a: {
   now: Date;
-}) => Promise<SuccessOutput<{ warnings: readonly string[] }> | FailureOutput<{ code: string }>>;
+}) => Promise<SuccessOutput<{ warnings: ReadonlyList<string> }> | FailureOutput<{ code: string }>>;
 
 export type Module<
   Name extends string = string,
@@ -53,10 +54,10 @@ export type Module<
   bootCheck?: BootCheck;
   name: Name;
   owners?: Record<OwnedKind, OwnerStore>;
-  permissions?: Record<Permission, readonly NoInfer<Kind>[]>;
+  permissions?: Record<Permission, ReadonlyList<NoInfer<Kind>>>;
   // Every action has a route here. The gateway mounts it at "/<name>", under the API version.
   router?: CollectedRouter<RoutedOperation, Routed, Targeted>;
-  scopeKinds: readonly Kind[];
+  scopeKinds: ReadonlyList<Kind>;
   track?: ComponentDescriptor;
 };
 

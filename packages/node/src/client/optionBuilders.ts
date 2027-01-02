@@ -36,7 +36,7 @@ export type EnumSetBuilder<Option extends string> = Readonly<{
 /** One option, or a callback that combines several with the builder it gets. */
 export type Choice<Option extends string, Builder> = Option | ((q: Builder) => Combination<Option>);
 
-type OptionGrant = Extract<StructureGrant, { readonly options: ReadonlyList<string> }>;
+type OptionGrant = Extract<StructureGrant, Readonly<{ options: ReadonlyList<string> }>>;
 
 type OptionParts = BuilderParts<OptionGrant, Combination<string>[typeof resultContent]>;
 

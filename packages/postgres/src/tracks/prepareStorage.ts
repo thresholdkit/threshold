@@ -1,4 +1,12 @@
-import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
+import {
+  type FailureOutput,
+  type Nullable,
+  type SuccessOutput,
+  type UnionOf,
+  nook,
+  ok,
+  type ReadonlyList
+} from "@thresholdkit/utilities";
 
 import type { MaintenanceDb } from "../connections/pools";
 
@@ -19,19 +27,19 @@ export type StorageRefusal = UnionOf<typeof storageRefusals>;
 
 export type TrackNameRefusal = FailureOutput<{
   code: typeof storageRefusals.policyTrackNameInvalid;
-  tracks: readonly string[];
+  tracks: ReadonlyList<string>;
 }>;
 
 export type PrepareStorageResult =
-  | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: readonly TrackReport[] }>
-  | FailureOutput<{ cause?: unknown; code: string; tracks: readonly string[] }>;
+  | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: ReadonlyList<TrackReport> }>
+  | FailureOutput<{ cause?: unknown; code: string; tracks: ReadonlyList<string> }>;
 
 // No I/O: the names can be checked before any connection exists. The prefix is reserved with or without scoping.
 export const checkTrackNames = ({
   components,
   scoping
 }: {
-  components: readonly ComponentDescriptor[];
+  components: ReadonlyList<ComponentDescriptor>;
   scoping: Nullable<TrackScoping>;
 }): SuccessOutput | TrackNameRefusal => {
   const misnamed = [
@@ -46,7 +54,7 @@ const wrapScopedTracks = ({
   tracks,
   wrapMigrations
 }: {
-  tracks: readonly ComponentDescriptor[];
+  tracks: ReadonlyList<ComponentDescriptor>;
   wrapMigrations: TrackScoping["wrapMigrations"];
 }) =>
   tracks.map((descriptor) =>
@@ -60,7 +68,7 @@ const tracksOf = ({
   components,
   scoping
 }: {
-  components: readonly ComponentDescriptor[];
+  components: ReadonlyList<ComponentDescriptor>;
   scoping: Nullable<TrackScoping>;
 }) =>
   scoping === null
@@ -73,7 +81,7 @@ export const preflightStorage = async ({
   db,
   scoping
 }: {
-  components: readonly ComponentDescriptor[];
+  components: ReadonlyList<ComponentDescriptor>;
   db: MaintenanceDb;
   scoping: Nullable<TrackScoping>;
 }) =>
@@ -102,7 +110,7 @@ const tracksWithOtherRowSecurity = async ({
   tracks
 }: {
   db: MaintenanceDb;
-  tracks: readonly ComponentDescriptor[];
+  tracks: ReadonlyList<ComponentDescriptor>;
 }) => {
   const mismatched: string[] = [];
 
@@ -122,7 +130,7 @@ export const prepareStorage = async ({
   mode,
   scoping
 }: {
-  components: readonly ComponentDescriptor[];
+  components: ReadonlyList<ComponentDescriptor>;
   db: MaintenanceDb;
   mode: ReconcileMode;
   scoping: Nullable<TrackScoping>;

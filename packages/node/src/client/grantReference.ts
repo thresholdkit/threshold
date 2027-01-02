@@ -16,9 +16,8 @@ import {
   enumSetConditions
 } from "./optionBuilders";
 
-type OptionOf<Definition> = Definition extends { readonly options: ReadonlyList<infer Option extends string> }
-  ? Option
-  : never;
+type OptionOf<Definition> =
+  Definition extends Readonly<{ options: ReadonlyList<infer Option extends string> }> ? Option : never;
 
 // Refuses a map that leaves out a type of grant. Its keys come from `grantTypes`, so that it cannot invent one.
 type ForEveryGrantType<ByType extends Record<GrantType, unknown>> = Readonly<ByType>;

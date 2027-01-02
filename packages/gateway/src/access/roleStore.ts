@@ -2,7 +2,7 @@ import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
 import { getErrorConstraint } from "@thresholdkit/engine";
 import { anyOf } from "@thresholdkit/postgres";
-import { type Nullable, nook, ok } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { GatewayDB } from "../database/gatewayDb";
 import type { ScopeWithId } from "../structure/scopeId";
@@ -45,7 +45,7 @@ export const insertRole = async ({
 }: {
   name: string;
   owner: Nullable<ScopeWithId>;
-  permissions: readonly string[];
+  permissions: ReadonlyList<string>;
   scopeKind: string;
   tx: Transaction<unknown>;
 }) => {
@@ -128,8 +128,8 @@ export const listRoles = async ({
   withInstanceRoles
 }: {
   db: Kysely<unknown>;
-  ownerScopes: readonly ScopeWithId[];
-  scopeKinds: readonly string[];
+  ownerScopes: ReadonlyList<ScopeWithId>;
+  scopeKinds: ReadonlyList<string>;
   withInstanceRoles: boolean;
 }) =>
   gatewayRows.readNamed({

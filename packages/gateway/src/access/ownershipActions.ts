@@ -1,4 +1,4 @@
-import { nook, ok, unique, createCommands } from "@thresholdkit/utilities";
+import { nook, ok, unique, createCommands, type ReadonlyList } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import { ruleErrors } from "../authorization/rules";
@@ -36,7 +36,7 @@ export const defineOwnershipActions = ({
 }: {
   membershipKind: string;
   owners: OwnerStores;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyList<string>;
 }) =>
   defineActions({
     actions: {

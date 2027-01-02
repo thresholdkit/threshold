@@ -1,4 +1,4 @@
-import type { FailureOutput, SuccessOutput, UnionOf } from "@thresholdkit/utilities";
+import type { FailureOutput, SuccessOutput, UnionOf, ReadonlyList } from "@thresholdkit/utilities";
 import type { Transaction } from "kysely";
 import type { MigrationProvider } from "kysely/migration";
 
@@ -40,6 +40,6 @@ export type TrackScoping = {
   reconcile?: (input: {
     db: MaintenanceDb;
     mode: ReconcileMode;
-    schemas: readonly string[];
+    schemas: ReadonlyList<string>;
   }) => Promise<ReconcileResult>;
 };

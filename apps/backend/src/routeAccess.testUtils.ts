@@ -1,7 +1,7 @@
 // Who may use each route of the app, one row for each, with a request that a caller who may use it gets done. A new route
 // or a changed policy needs its row written or changed here.
 import { accessPermissions, createKeySubject } from "@thresholdkit/gateway";
-import { type Nullable, type UnionOf } from "@thresholdkit/utilities";
+import { type Nullable, type UnionOf, type ReadonlyList } from "@thresholdkit/utilities";
 
 import { applyRequest } from "./runtime.testUtils";
 
@@ -19,14 +19,16 @@ type Route<Given> = {
 
 type RouteTable = {
   // Open to every caller with a valid key. `unboundAnswer` is what one without any binding gets.
-  list: readonly (Route<Named & { callerKeyId: string }> & { declares: { list: true }; unboundAnswer: unknown })[];
-  owner: readonly (Route<Named> & { declares: { owner: true } })[];
-  permission: readonly (Route<Named> & {
-    // The policy on the route itself. A catalog route carries none.
-    declares: Nullable<{ permission: Permission }>;
-    // What a caller must hold to get the request done.
-    needs: readonly [Permission, ...Permission[]];
-  })[];
+  list: ReadonlyList<Route<Named & { callerKeyId: string }> & { declares: { list: true }; unboundAnswer: unknown }>;
+  owner: ReadonlyList<Route<Named> & { declares: { owner: true } }>;
+  permission: ReadonlyList<
+    Route<Named> & {
+      // The policy on the route itself. A catalog route carries none.
+      declares: Nullable<{ permission: Permission }>;
+      // What a caller must hold to get the request done.
+      needs: readonly [Permission, ...Permission[]];
+    }
+  >;
 };
 
 export const routeTable = {

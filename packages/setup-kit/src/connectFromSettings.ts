@@ -12,7 +12,7 @@ import {
   settingNames,
   withSource
 } from "@thresholdkit/settings";
-import { nook, ok, unique } from "@thresholdkit/utilities";
+import { nook, ok, unique, type ReadonlyList } from "@thresholdkit/utilities";
 
 import { describeProblem } from "./describeProblem";
 import { type SetupAction, setupRefusals } from "./setupProblems";
@@ -25,9 +25,9 @@ export const readConnection = ({
 }: {
   action: SetupAction;
   // What a problem of a value calls its source.
-  sourceNames: readonly string[];
+  sourceNames: ReadonlyList<string>;
   // The strongest first.
-  sources: readonly Environment[];
+  sources: ReadonlyList<Environment>;
 }) => {
   const settings = readConfig(sources, { sourceNames });
 

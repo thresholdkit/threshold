@@ -1,3 +1,5 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
+
 import type { Module } from "./defineModule";
 
 import { accessErrors } from "../access/accessErrors";
@@ -65,7 +67,7 @@ const moduleProblems = (module: Module): readonly string[] => {
   ];
 };
 
-const duplicatesOf = ({ messageOf, names }: { messageOf: (name: string) => string; names: readonly string[] }) =>
+const duplicatesOf = ({ messageOf, names }: { messageOf: (name: string) => string; names: ReadonlyList<string> }) =>
   repeated(names).map(messageOf);
 
 // What the types cannot settle. Modules are compared with each other here. A name typed as `string` passes every type
@@ -75,8 +77,8 @@ export const checkComposition = ({
   modules,
   scopeKinds
 }: {
-  modules: readonly Module[];
-  scopeKinds: readonly string[];
+  modules: ReadonlyList<Module>;
+  scopeKinds: ReadonlyList<string>;
 }): readonly string[] => {
   const ownedKinds = modules.flatMap(({ owners = {} }) => Object.keys(owners));
   const moduleOwnedKinds = ownedKinds.filter((kind) => kind !== INSTANCE_KIND);

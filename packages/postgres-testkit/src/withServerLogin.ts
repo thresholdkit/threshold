@@ -1,3 +1,5 @@
+import type { ReadonlyList } from "@thresholdkit/utilities";
+
 import { randomUUID } from "node:crypto";
 
 import { type TestDatabase, withDatabaseHandle } from "./databaseHandle";
@@ -32,7 +34,7 @@ export const withServerLogin = async <Result>({
   work
 }: {
   database: TestDatabase;
-  schemas: readonly string[];
+  schemas: ReadonlyList<string>;
   work: (server: TestDatabase) => Promise<Result>;
 }): Promise<Result> => {
   const role = `${ROLE_PREFIX}${randomUUID().replaceAll("-", "")}`;

@@ -8,7 +8,8 @@ import {
   type SuccessOutput,
   type Widened,
   nook,
-  ok
+  ok,
+  type ReadonlyList
 } from "@thresholdkit/utilities";
 import { z } from "zod";
 
@@ -36,7 +37,7 @@ export type ActionContext = {
   // `memberOf`, which name existing scopes only, and a live key without an expiry. A user cannot own a scope yet.
   // It also asks the action's policy again, and answers `forbidden` to a caller that the policy no longer allows.
   checkNewOwner: (a: {
-    memberOf: readonly ScopeRef[];
+    memberOf: ReadonlyList<ScopeRef>;
     owner: Subject;
     tx: Transaction<unknown>;
   }) => Promise<SuccessOutput | FailureOutput<{ code: NewOwnerErrorCode }>>;
@@ -78,7 +79,7 @@ export type ActionDef<
    */
   class: Class;
   /** The errors of its own that `run` may return. */
-  errors: readonly ActionError[];
+  errors: ReadonlyList<ActionError>;
   input: Input;
   output: Output;
   /** Who may run the action: a caller with a permission, an owner, or any caller that an open `list` admits. */

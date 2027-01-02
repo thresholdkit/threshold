@@ -1,6 +1,6 @@
 import type { Transaction } from "kysely";
 
-import { type FailureOutput, type SuccessOutput, nook } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, type ReadonlyList } from "@thresholdkit/utilities";
 
 import type { ActionContext } from "../composition/defineAction";
 import type { Subject } from "../identity/subject";
@@ -24,7 +24,7 @@ export const writeGrant = async <Output extends SuccessOutput | FailureOutput>({
   write
 }: {
   context: ActionContext;
-  receivers: readonly Subject[];
+  receivers: ReadonlyList<Subject>;
   roleId: string;
   write: (a: { live: ReadonlySet<Subject>; tx: Transaction<unknown> }) => Promise<Output>;
 }) => {

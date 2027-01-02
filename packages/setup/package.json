@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/setup",
-  "version": "0.1.0-alpha.15",
+  "version": "0.1.0-alpha.16",
   "description": "Threshold setup: the command that prepares a PostgreSQL database for the Community Edition.",
   "keywords": [
     "entitlements",

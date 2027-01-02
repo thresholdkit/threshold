@@ -29,9 +29,42 @@ ruleTester.run("no-useless-array-copy", noUselessArrayCopy, {
       code: `const parts = bin.pieces.slice().filter(Boolean);`,
       errors: [{ data: { method: "filter" }, messageId: "dropCopy" }],
       output: `const parts = bin.pieces.filter(Boolean);`
+    },
+    {
+      code: `const sortNames = (names: readonly string[]) => [...names].toSorted();`,
+      errors: [{ data: { method: "toSorted" }, messageId: "dropCopy" }],
+      output: `const sortNames = (names: readonly string[]) => names.toSorted();`
+    },
+    {
+      code: `const sortNames = (names: ReadonlyArray<string>) => [...names].toSorted();`,
+      errors: [{ data: { method: "toSorted" }, messageId: "dropCopy" }],
+      output: `const sortNames = (names: ReadonlyArray<string>) => names.toSorted();`
+    },
+    {
+      code: `const sortNames = ({ names }: { names: ReadonlyList<string> }) => [...names].toSorted();`,
+      errors: [{ data: { method: "toSorted" }, messageId: "dropCopy" }],
+      output: `const sortNames = ({ names }: { names: ReadonlyList<string> }) => names.toSorted();`
+    },
+    {
+      code: `const turn = ({ pair: both }: { pair: [string, string] }) => [...both].toReversed();`,
+      errors: [{ data: { method: "toReversed" }, messageId: "dropCopy" }],
+      output: `const turn = ({ pair: both }: { pair: [string, string] }) => both.toReversed();`
+    },
+    {
+      code: `const tiers = ["b", "a"] as const; const sorted = [...tiers].toSorted();`,
+      errors: [{ data: { method: "toSorted" }, messageId: "dropCopy" }],
+      output: `const tiers = ["b", "a"] as const; const sorted = tiers.toSorted();`
     }
   ],
   valid: [
+    `const sortNames = (names: readonly string[]) => names.toSorted();`,
+    `const sortNames = (names: ReadonlySet<string>) => [...names].toSorted();`,
+    `const sortNames = (names: Iterable<string>) => [...names].toSorted();`,
+    `const sortNames = (names) => [...names].toSorted();`,
+    `const sortNames = (names: string[]) => [...names].sort();`,
+    `const sortNames = ({ names }: { names: Set<string>; list: string[] }) => [...names].toSorted();`,
+    `const sortNames = ({ names }: Options) => [...names].toSorted();`,
+    `const letters: string = "ba"; const sorted = [...letters].toSorted();`,
     `const stock = [{ qty: 4 }]; const counts = stock.map((item) => item.qty);`,
     `const lookup = new Map(); const keys = [...lookup].map(([key]) => key);`,
     `const unique = new Set(); const labels = [...unique].map(String);`,

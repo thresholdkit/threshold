@@ -7,7 +7,7 @@ describe("createPermissions", () => {
     const pages = createPermissions("pages", ["create", "archive"]);
 
     expect(pages).toStrictEqual({ archive: "pages:archive", create: "pages:create" });
-    expectTypeOf(pages).toEqualTypeOf<{ readonly archive: "pages:archive"; readonly create: "pages:create" }>();
+    expectTypeOf(pages).toEqualTypeOf<Readonly<{ archive: "pages:archive"; create: "pages:create" }>>();
   });
 
   it("does not compile for a verb outside the list", () => {

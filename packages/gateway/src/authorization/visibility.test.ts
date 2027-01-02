@@ -14,7 +14,7 @@ const caller = {
   subject: "user:1"
 } as const;
 
-const storeOwning = (ids: readonly string[]) => ({
+const storeOwning = (ids: ReadonlyArray<string>) => ({
   ownedBy: vi.fn<OwnerStore["ownedBy"]>(async () => ids),
   ownerOf: async () => null,
   transfer: async () => ok(),

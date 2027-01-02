@@ -34,7 +34,7 @@ export const lockKeys = async ({
   subjects,
   tx
 }: {
-  subjects: readonly Subject[];
+  subjects: ReadonlyArray<Subject>;
   tx: Transaction<unknown>;
 }): Promise<ReadonlySet<Subject>> => {
   const { keyIds, users } = splitSubjects(subjects);

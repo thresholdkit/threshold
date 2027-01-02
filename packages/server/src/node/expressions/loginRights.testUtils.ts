@@ -40,7 +40,7 @@ export const grantUpdate = ({
   schema,
   table
 }: {
-  columns?: readonly string[];
+  columns?: ReadonlyArray<string>;
   role: string;
   schema: string;
   table: string;

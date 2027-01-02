@@ -44,7 +44,7 @@ export const ownershipErrors = defineErrors({
 // how long it is. So a store sends it as one array parameter.
 export type OwnerReader = {
   // The ids of the scopes that any of `subjects` owns.
-  ownedBy: (a: { db: Kysely<unknown>; subjects: readonly Subject[] }) => Promise<readonly string[]>;
+  ownedBy: (a: { db: Kysely<unknown>; subjects: ReadonlyArray<Subject> }) => Promise<ReadonlyArray<string>>;
   ownerOf: (a: { db: Kysely<unknown>; scopeId: string }) => Promise<Nullable<Subject>>;
 };
 
@@ -59,12 +59,12 @@ export type OwnerStore = OwnerReader & {
   // scopes inside that scope move, so a kind whose scopes are never inside it moves nothing. An empty `previousOwners`
   // moves nothing. `to` has been checked by the caller and is never in `previousOwners`.
   transferAll: (a: {
-    previousOwners: readonly Subject[];
+    previousOwners: ReadonlyArray<Subject>;
     to: Subject;
     tx: Transaction<unknown>;
     // Never the instance, which has no id: `null` is the only way to say everywhere.
     within: Nullable<Extract<ScopeRef, { id: string }>>;
-  }) => Promise<readonly string[]>;
+  }) => Promise<ReadonlyArray<string>>;
 };
 
 type TransferAllArgs = Parameters<OwnerStore["transferAll"]>[0];

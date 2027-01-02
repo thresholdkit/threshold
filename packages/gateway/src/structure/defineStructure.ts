@@ -42,7 +42,7 @@ export type ResolveOutput<TenantRef, Kind extends string> =
   | FailureOutput<{ code: CodeOf<typeof structureErrors> }>;
 
 export type Structure<TenantRef, Kind extends string> = {
-  scopeKinds: readonly Kind[];
+  scopeKinds: ReadonlyArray<Kind>;
   membershipKind: NoInfer<Kind>;
   defaultScope?: ScopeRef<NoInfer<Kind>>;
   // Checks the id, which may be any text a request sent, and puts the id as stored into the chain.

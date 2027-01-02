@@ -29,7 +29,7 @@ const policiesByTable = {
     { command: "all", named: "shared_roles", type: "flag", whereNull: "owner_scope_id", writesAlsoMatch: [] }
   ],
   scope_kinds: []
-} satisfies Record<string, readonly NamedRowPolicy[]>;
+} satisfies Record<string, ReadonlyArray<NamedRowPolicy>>;
 
 export const up = async (db: Kysely<unknown>) => {
   for (const [table, policies] of Object.entries(policiesByTable)) {

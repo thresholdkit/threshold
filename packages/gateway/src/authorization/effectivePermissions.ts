@@ -6,9 +6,9 @@ import { INSTANCE_KIND, type ScopeChain, type ScopeRef } from "../structure/defi
 import { type ScopeWithId, isSameScope } from "../structure/scopeId";
 
 // `ownerScope` owns the role; it is null for a role that any scope can use.
-export type BoundRole = { ownerScope: Nullable<ScopeWithId>; permissions: readonly string[]; scope: ScopeRef };
+export type BoundRole = { ownerScope: Nullable<ScopeWithId>; permissions: ReadonlyArray<string>; scope: ScopeRef };
 
-const includesScope = ({ scope, scopes }: { scope: ScopeRef; scopes: readonly ScopeRef[] }) =>
+const includesScope = ({ scope, scopes }: { scope: ScopeRef; scopes: ReadonlyArray<ScopeRef> }) =>
   scopes.some((candidate) => isSameScope(candidate, scope));
 
 // The database accepts a binding to another scope's role, so this is what keeps such a role from granting anything.
@@ -22,10 +22,10 @@ export const effectivePermissions = ({
   chain,
   ownedScopes
 }: {
-  boundRoles: readonly BoundRole[];
+  boundRoles: ReadonlyArray<BoundRole>;
   catalog: PermissionCatalog;
   chain: ScopeChain;
-  ownedScopes: readonly ScopeRef[];
+  ownedScopes: ReadonlyArray<ScopeRef>;
 }): ReadonlySet<string> => {
   const granted = boundRoles
     .filter((boundRole) => countsInChain({ boundRole, chain }))

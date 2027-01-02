@@ -36,7 +36,7 @@ export type ActionContext = {
   // `memberOf`, which name existing scopes only, and a live key without an expiry. A user cannot own a scope yet.
   // It also asks the action's policy again, and answers `forbidden` to a caller that the policy no longer allows.
   checkNewOwner: (a: {
-    memberOf: readonly ScopeRef[];
+    memberOf: ReadonlyArray<ScopeRef>;
     owner: Subject;
     tx: Transaction<unknown>;
   }) => Promise<SuccessOutput | FailureOutput<{ code: NewOwnerErrorCode }>>;
@@ -78,7 +78,7 @@ export type ActionDef<
    */
   class: Class;
   /** The errors of its own that `run` may return. */
-  errors: readonly ActionError[];
+  errors: ReadonlyArray<ActionError>;
   input: Input;
   output: Output;
   /** Who may run the action: a caller with a permission, an owner, or any caller that an open `list` admits. */
@@ -94,7 +94,7 @@ export type NamedAction<Name extends string = string, Permission extends string 
 };
 
 // What an action may list: nothing that is left out on one branch and not on another.
-type ErrorList = readonly ActionError[] | undefined;
+type ErrorList = ReadonlyArray<ActionError> | undefined;
 
 // `Widened` of a union asks for a key when one member is written out, so each member is asked on its own.
 type AnyText<Code extends string> = Code extends unknown ? Widened<Code> : never;

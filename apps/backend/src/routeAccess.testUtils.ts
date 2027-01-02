@@ -19,14 +19,16 @@ type Route<Given> = {
 
 type RouteTable = {
   // Open to every caller with a valid key. `unboundAnswer` is what one without any binding gets.
-  list: readonly (Route<Named & { callerKeyId: string }> & { declares: { list: true }; unboundAnswer: unknown })[];
-  owner: readonly (Route<Named> & { declares: { owner: true } })[];
-  permission: readonly (Route<Named> & {
-    // The policy on the route itself. A catalog route carries none.
-    declares: Nullable<{ permission: Permission }>;
-    // What a caller must hold to get the request done.
-    needs: readonly [Permission, ...Permission[]];
-  })[];
+  list: ReadonlyArray<Route<Named & { callerKeyId: string }> & { declares: { list: true }; unboundAnswer: unknown }>;
+  owner: ReadonlyArray<Route<Named> & { declares: { owner: true } }>;
+  permission: ReadonlyArray<
+    Route<Named> & {
+      // The policy on the route itself. A catalog route carries none.
+      declares: Nullable<{ permission: Permission }>;
+      // What a caller must hold to get the request done.
+      needs: readonly [Permission, ...Permission[]];
+    }
+  >;
 };
 
 export const routeTable = {

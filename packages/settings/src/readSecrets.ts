@@ -12,7 +12,7 @@ export type Secrets<Key extends string = string> = {
 
 export type SecretsResult<Key extends string> =
   | SuccessOutput<{ secrets: Secrets<Key> }>
-  | FailureOutput<{ missing: readonly SecretFailure<Key>[] }>;
+  | FailureOutput<{ missing: ReadonlyArray<SecretFailure<Key>> }>;
 
 type Reader = () => Promise<string>;
 

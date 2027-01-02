@@ -42,7 +42,7 @@ const hang = "hang";
 type Step = ApplyMessage | Error | typeof hang;
 
 // An apply's messages that a test controls: it hands out each step in turn, and `hang` never arrives.
-const toMessages = ({ onReturn, steps }: { onReturn?: Error; steps: readonly Step[] }) => {
+const toMessages = ({ onReturn, steps }: { onReturn?: Error; steps: ReadonlyArray<Step> }) => {
   const left = [...steps];
   const next = vi.fn(async (): Promise<IteratorResult<ApplyMessage, void>> => {
     const step = left.shift();
@@ -80,11 +80,11 @@ const startApp = ({
   steps = [ready],
   onReturn
 }: {
-  notices?: readonly Notice[];
+  notices?: ReadonlyArray<Notice>;
   onReturn?: Error;
   refusal?: GateRefusal;
   result?: unknown;
-  steps?: readonly Step[];
+  steps?: ReadonlyArray<Step>;
 } = {}) => {
   const calls: FakeCall[] = [];
   const inputs: unknown[] = [];

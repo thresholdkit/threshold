@@ -62,7 +62,7 @@ export const createDatabaseCheck = (ping: () => Promise<PingResult>) => {
 };
 
 // Only `down` fails: a server without an optional system still does its work.
-const codeOf = (states: readonly SystemState[]) =>
+const codeOf = (states: ReadonlyArray<SystemState>) =>
   states.includes(systemStates.down) ? systemStatuses.serviceUnavailable : successStatuses.ok;
 
 // `/status` says the state of every system, and `/status/<system>` that of one. No answer says why.

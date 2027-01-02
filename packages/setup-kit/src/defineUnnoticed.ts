@@ -14,7 +14,7 @@ export const defineUnnoticed =
     file: Environment;
     hasArguments: boolean;
     isFileNamed: boolean;
-    sources: readonly Environment[];
+    sources: ReadonlyArray<Environment>;
   }) =>
   ({ setting, source }: Origin) => {
     const values = sources[source];

@@ -86,7 +86,7 @@ const printedParts = ({ columns, condition, schema }: InSchema & { columns: Prin
 };
 
 // Postgres prints one list of ANDs, however the conditions were nested when written.
-const printedAll = (parts: readonly string[]) => (parts.length === 1 ? parts.join("") : `(${parts.join(" AND ")})`);
+const printedAll = (parts: ReadonlyArray<string>) => (parts.length === 1 ? parts.join("") : `(${parts.join(" AND ")})`);
 
 // How Postgres prints the conditions above when it lists policies.
 export const printedNamedRowPolicy = ({

@@ -5,8 +5,8 @@ import type { Notice, Module } from "../composition/defineModule";
 import type { ScopeChain } from "../structure/defineStructure";
 
 type AdmissionOutput =
-  | SuccessOutput<{ notices: readonly Notice[] }>
-  | FailureOutput<{ notices: readonly Notice[]; reason: string }>;
+  | SuccessOutput<{ notices: ReadonlyArray<Notice> }>
+  | FailureOutput<{ notices: ReadonlyArray<Notice>; reason: string }>;
 
 // One check at a time, in module order, so that no check runs after a refusal.
 export const checkAdmission = async ({
@@ -19,7 +19,7 @@ export const checkAdmission = async ({
   action: string;
   actionClass: ActionClass;
   chain: ScopeChain;
-  modules: readonly Module[];
+  modules: ReadonlyArray<Module>;
   now: Date;
 }): Promise<AdmissionOutput> => {
   const notices: Notice[] = [];

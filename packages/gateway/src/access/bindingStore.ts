@@ -37,7 +37,7 @@ export const readGrantableRole = async ({
   roleId,
   tx
 }: {
-  ownerScopes: readonly ScopeWithId[];
+  ownerScopes: ReadonlyArray<ScopeWithId>;
   roleId: string;
   tx: Transaction<unknown>;
 }) => {

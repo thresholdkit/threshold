@@ -31,7 +31,7 @@ const cleanInput = {
   tag: "v0.1.0"
 } as const;
 
-const codesOf = (violations: ReturnType<typeof findReleaseViolations>): readonly string[] =>
+const codesOf = (violations: ReturnType<typeof findReleaseViolations>): ReadonlyArray<string> =>
   violations.map((violation) => violation.code);
 
 describe("isSemver", () => {
@@ -95,7 +95,7 @@ describe("findBlockingViolations", () => {
     { code: "not_on_main", packageName: null },
     { code: "version_mismatch", packageName: "@thresholdkit/lint" },
     { code: "first_publish_required", packageName: "@thresholdkit/lint" }
-  ] as const satisfies readonly ReleaseViolation[];
+  ] as const satisfies ReadonlyArray<ReleaseViolation>;
   const allow = ["--allow-first-publish"];
 
   it.each([

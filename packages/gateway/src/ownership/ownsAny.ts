@@ -11,7 +11,7 @@ export const ownsAny = async ({
   tx
 }: {
   owners: OwnerStores;
-  subjects: readonly Subject[];
+  subjects: ReadonlyArray<Subject>;
   tx: Transaction<unknown>;
 }) => {
   // One at a time: a transaction has one connection.

@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import type { GrantDefinition } from "../catalog/grantDefinition";
 import type { Structure } from "../structure/structure";
 
@@ -22,7 +20,7 @@ type GrantOf<Given extends Structure, Key extends string> = Given["grants"][Extr
 export type Threshold<Given extends Structure> = Readonly<{
   grant: <Key extends GrantKey<Given>>(key: Key) => GrantReference<Key, GrantOf<Given, Key>>;
   /** The grants that the server has now, sorted by key, without those that this client cannot read. */
-  grants: () => Promise<ReadonlyList<GrantDefinition>>;
+  grants: () => Promise<ReadonlyArray<GrantDefinition>>;
 }>;
 
 // The overload carries the type of the grant: TypeScript cannot follow a name from its text back to a number.

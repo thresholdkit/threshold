@@ -51,7 +51,7 @@ const toSteps = ({
   parts: { database, owner, server },
   settingsFile
 }: {
-  ownerSteps: readonly string[];
+  ownerSteps: ReadonlyArray<string>;
   parts: MissingParts;
   settingsFile: string;
 }) => [

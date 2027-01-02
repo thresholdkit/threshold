@@ -36,7 +36,7 @@ export const defineOwnershipActions = ({
 }: {
   membershipKind: string;
   owners: OwnerStores;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyArray<string>;
 }) =>
   defineActions({
     actions: {

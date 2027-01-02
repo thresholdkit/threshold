@@ -1,4 +1,4 @@
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { match, P } from "ts-pattern";
 
@@ -24,8 +24,8 @@ export type NumberAsked = Readonly<
   | { lt: number }
   | { lte: number }
   | { between: Readonly<{ min: number; max: number }> }
-  | { any: ReadonlyList<NumberAsked> }
-  | { all: ReadonlyList<NumberAsked> }
+  | { any: ReadonlyArray<NumberAsked> }
+  | { all: ReadonlyArray<NumberAsked> }
 >;
 
 /** What the builder of a number returns: a comparison, or several and the word that combines them. */
@@ -35,7 +35,7 @@ export type Comparison = BuilderResult<
     key: string;
     asked: NumberAsked;
     // The values of the grant that meet it, by which an `all` that nothing can meet is found.
-    intervals: ReadonlyList<Interval>;
+    intervals: ReadonlyArray<Interval>;
   }>
 >;
 
@@ -77,7 +77,7 @@ export const numberConditions = defineConditions({
   }: BuilderParts<NumberGrant, Comparison[typeof resultContent]>): NumberBuilder => {
     const values = defineNumberValues(grant);
 
-    const combine = ({ asked, intervals }: { asked: NumberAsked; intervals: ReadonlyList<Interval> }) => {
+    const combine = ({ asked, intervals }: { asked: NumberAsked; intervals: ReadonlyArray<Interval> }) => {
       if (intervals.length === 0) {
         throw new ThresholdError({
           code: thresholdErrorCodes.impossibleCondition,

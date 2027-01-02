@@ -27,9 +27,9 @@ const permissionsWith = ({
   chain = [workspace, region, instance],
   ownedScopes = []
 }: {
-  boundRoles?: readonly BoundRole[];
+  boundRoles?: ReadonlyArray<BoundRole>;
   chain?: ScopeChain;
-  ownedScopes?: readonly ScopeRef[];
+  ownedScopes?: ReadonlyArray<ScopeRef>;
 }) => [...effectivePermissions({ boundRoles, catalog, chain, ownedScopes })].toSorted();
 
 describe("effectivePermissions", () => {

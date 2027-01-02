@@ -29,7 +29,13 @@ const releaseTagFromVersion = (version: string): string => `${releaseTagPrefix}$
 
 // A missing flag means a manual run, so the tag comes from the root version. A flag without a value resolves to ""
 // and fails as invalid_tag instead of falling back.
-export const resolveReleaseTag = ({ args, rootVersion }: { args: readonly string[]; rootVersion: string }): string => {
+export const resolveReleaseTag = ({
+  args,
+  rootVersion
+}: {
+  args: ReadonlyArray<string>;
+  rootVersion: string;
+}): string => {
   const index = args.indexOf(releaseTagFlag);
   if (index === -1) {
     return releaseTagFromVersion(rootVersion);
@@ -44,9 +50,9 @@ export const findBlockingViolations = ({
   args,
   violations
 }: {
-  args: readonly string[];
-  violations: readonly ReleaseViolation[];
-}): readonly ReleaseViolation[] =>
+  args: ReadonlyArray<string>;
+  violations: ReadonlyArray<ReleaseViolation>;
+}): ReadonlyArray<ReleaseViolation> =>
   args.includes(allowFirstPublishFlag)
     ? violations.filter(({ code }) => code !== releaseViolationCode.first_publish_required)
     : violations;
@@ -65,19 +71,21 @@ export const setVersions = ({
   manifests,
   version
 }: {
-  manifests: readonly Manifest[];
+  manifests: ReadonlyArray<Manifest>;
   version: string;
-}): readonly Manifest[] => manifests.map((manifest) => (manifest.private ? manifest : { ...manifest, version }));
+}): ReadonlyArray<Manifest> => manifests.map((manifest) => (manifest.private ? manifest : { ...manifest, version }));
 
-const tagViolation = (): readonly ReleaseViolation[] => [{ code: releaseViolationCode.invalid_tag, packageName: null }];
+const tagViolation = (): ReadonlyArray<ReleaseViolation> => [
+  { code: releaseViolationCode.invalid_tag, packageName: null }
+];
 
 const versionMismatchViolations = ({
   manifests,
   version
 }: {
-  manifests: readonly Manifest[];
+  manifests: ReadonlyArray<Manifest>;
   version: string;
-}): readonly ReleaseViolation[] =>
+}): ReadonlyArray<ReleaseViolation> =>
   manifests.flatMap((manifest) =>
     manifest.version === version ? [] : [{ code: releaseViolationCode.version_mismatch, packageName: manifest.name }]
   );
@@ -86,9 +94,9 @@ const publishedViolations = ({
   manifests,
   publishedNames
 }: {
-  manifests: readonly Manifest[];
+  manifests: ReadonlyArray<Manifest>;
   publishedNames: ReadonlySet<string>;
-}): readonly ReleaseViolation[] =>
+}): ReadonlyArray<ReleaseViolation> =>
   manifests.flatMap((manifest) =>
     !manifest.private && !publishedNames.has(manifest.name)
       ? [{ code: releaseViolationCode.first_publish_required, packageName: manifest.name }]
@@ -101,9 +109,9 @@ export const releaseManifests = ({
   packages,
   root
 }: {
-  packages: readonly Manifest[];
+  packages: ReadonlyArray<Manifest>;
   root: Manifest;
-}): readonly Manifest[] => [root, ...packages.filter((manifest) => !manifest.private)];
+}): ReadonlyArray<Manifest> => [root, ...packages.filter((manifest) => !manifest.private)];
 
 export const findReleaseViolations = ({
   manifests,
@@ -112,10 +120,10 @@ export const findReleaseViolations = ({
   tag
 }: {
   tag: string;
-  manifests: readonly Manifest[];
+  manifests: ReadonlyArray<Manifest>;
   onMain: boolean;
   publishedNames: ReadonlySet<string>;
-}): readonly ReleaseViolation[] => {
+}): ReadonlyArray<ReleaseViolation> => {
   const version = tag.startsWith(releaseTagPrefix) ? tag.slice(releaseTagPrefix.length) : "";
 
   if (!isSemver(version)) {

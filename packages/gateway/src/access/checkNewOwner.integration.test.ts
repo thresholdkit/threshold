@@ -44,7 +44,7 @@ const check = ({
 }: {
   chain: ScopeChain;
   db: Kysely<unknown>;
-  memberOf: readonly ScopeRef[];
+  memberOf: ReadonlyArray<ScopeRef>;
   principal: Subject;
 }) =>
   writeTransaction({

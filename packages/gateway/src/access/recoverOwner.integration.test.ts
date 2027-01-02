@@ -772,7 +772,7 @@ describe("recoverOwner against Postgres", () => {
     const owning = Object.values(await owners());
 
     // Every key that is still bound at the instance is revoked, and nothing revoked owns anything.
-    const revokedSubjects: readonly string[] = revoked;
+    const revokedSubjects: ReadonlyArray<string> = revoked;
     expect(bound).not.toStrictEqual([]);
     expect(bound.filter((subject) => !revokedSubjects.includes(subject))).toStrictEqual([]);
     expect([owner, ...owning].filter((subject) => revokedSubjects.includes(subject))).toStrictEqual([]);

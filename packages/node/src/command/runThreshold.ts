@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { type CommandDef, defineCommand, renderUsage, runCommand } from "citty";
 import { stripVTControlCharacters } from "node:util";
 
@@ -23,7 +21,7 @@ const describeFailure = ({ code, message, requestId }: CommandFailure) =>
   `Failed (${code}): ${message}${requestId === null ? "" : ` Request id: ${requestId}.`}`;
 
 // What is wrong with the arguments, or null. None of them is repeated, as any of them can be a key.
-const checkArguments = ({ args, commands }: { args: ReadonlyList<string>; commands: object }) => {
+const checkArguments = ({ args, commands }: { args: ReadonlyArray<string>; commands: object }) => {
   if (args.some((argument) => argument.startsWith("-"))) {
     return failed({
       code: commandErrorCodes.unknownOption,
@@ -52,7 +50,7 @@ export const runThreshold = async ({
   env,
   write
 }: {
-  args: ReadonlyList<string>;
+  args: ReadonlyArray<string>;
   /** Where `threshold.config.ts` is, and what paths start from. */
   directory: string;
   env: Environment;

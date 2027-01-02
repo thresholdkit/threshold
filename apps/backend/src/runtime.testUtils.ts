@@ -44,7 +44,7 @@ export const applyRequestOf = ({
 }: {
   expectedHeadVersion?: ApplyCommand["request"]["expectedHeadVersion"];
   migration?: string;
-  ops: readonly unknown[];
+  ops: ReadonlyArray<unknown>;
 }) => ({
   ...applyRequest,
   expectedHeadVersion,

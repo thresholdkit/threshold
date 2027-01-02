@@ -24,7 +24,7 @@ export const readInput = async ({
   route
 }: {
   params: Readonly<Record<string, string>>;
-  queries: Readonly<Record<string, readonly string[] | undefined>>;
+  queries: Readonly<Record<string, ReadonlyArray<string> | undefined>>;
   request: Request;
   route: RouteDefinition;
 }) => {

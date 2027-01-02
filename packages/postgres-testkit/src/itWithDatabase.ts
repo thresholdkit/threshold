@@ -22,7 +22,7 @@ export const createItWithServerLogin = <Prepared>({
   schemas
 }: {
   prepare: (database: TestDatabase) => Promise<Prepared>;
-  schemas: readonly string[];
+  schemas: ReadonlyArray<string>;
 }) =>
   createItWithDatabase(prepare).extend<{ server: TestDatabase }>({
     server: async ({ database }, use) => withServerLogin({ database, schemas, work: use })

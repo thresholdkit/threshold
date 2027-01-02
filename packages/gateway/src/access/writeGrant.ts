@@ -24,7 +24,7 @@ export const writeGrant = async <Output extends SuccessOutput | FailureOutput>({
   write
 }: {
   context: ActionContext;
-  receivers: readonly Subject[];
+  receivers: ReadonlyArray<Subject>;
   roleId: string;
   write: (a: { live: ReadonlySet<Subject>; tx: Transaction<unknown> }) => Promise<Output>;
 }) => {

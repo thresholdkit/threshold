@@ -16,7 +16,7 @@ export type MissingParts = {
 };
 
 // `leftBehind` names what was created and could not be dropped again.
-export type Creation = SuccessOutput | FailureOutput<{ cause: unknown; leftBehind: readonly string[] }>;
+export type Creation = SuccessOutput | FailureOutput<{ cause: unknown; leftBehind: ReadonlyArray<string> }>;
 
 // Creates the logins and the database that are missing, then writes the settings, which hold the passwords that were
 // generated. When a step fails, it drops what it created, so no password is lost and the setup can run again.

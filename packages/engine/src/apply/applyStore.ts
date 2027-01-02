@@ -11,7 +11,7 @@ export type ApplyStore = {
   tryInstanceGate: () => Promise<boolean>;
   tryCatalogLock: () => Promise<boolean>;
   // Ordered by catalogVersion; its last entry is the head.
-  readLedger: () => Promise<readonly LedgerEntry[]>;
+  readLedger: () => Promise<ReadonlyArray<LedgerEntry>>;
   // The one ledger insert. The new version starts with what carryFrom holds.
   openVersion: (a: {
     carryFrom: Nullable<number>;

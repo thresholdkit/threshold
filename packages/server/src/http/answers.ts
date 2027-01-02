@@ -49,7 +49,7 @@ export const callOf = (c: AppContext) => ({
   target: c.req.header(headerNames.target) ?? null
 });
 
-const addNotices = ({ c, notices }: { c: AppContext; notices: readonly Notice[] }) => {
+const addNotices = ({ c, notices }: { c: AppContext; notices: ReadonlyArray<Notice> }) => {
   for (const notice of notices) {
     c.header(headerNames.notice, noticeHeader(notice), { append: true });
   }
@@ -80,7 +80,7 @@ export const answerDoor = async <Result>({
   succeed
 }: {
   c: AppContext;
-  answer: GateRefusal | { notices: readonly Notice[]; ok: true; result: Result };
+  answer: GateRefusal | { notices: ReadonlyArray<Notice>; ok: true; result: Result };
   refused: () => Nullable<InputRefusal>;
   succeed: (result: Result) => Promise<Response> | Response;
 }) => {

@@ -29,7 +29,7 @@ const errorCodes = {
 const RECOVERY_KEY_NAME = "recovery";
 
 type RecoverOutput<Failure> =
-  | SuccessOutput<{ revoked: readonly string[]; transferred: readonly ScopeRef[] }>
+  | SuccessOutput<{ revoked: ReadonlyArray<string>; transferred: ReadonlyArray<ScopeRef> }>
   | FailureOutput<{ code: Exclude<UnionOf<typeof errorCodes>, typeof errorCodes.rootKeyNotDelivered> }>
   // The failure of `deliver` is kept apart, so that none of its codes can be taken for one of the gateway.
   | FailureOutput<{ code: typeof errorCodes.rootKeyNotDelivered; failure: Failure }>;
@@ -47,7 +47,7 @@ export const recoverOwner = async <Failure extends FailureOutput = never>({
 }: {
   composition: {
     modules: Composition<unknown, string>["modules"];
-    structure: { scopeKinds: readonly string[] };
+    structure: { scopeKinds: ReadonlyArray<string> };
   };
   db: MaintenanceDb;
   deliver: DeliverRootKey<Failure>;

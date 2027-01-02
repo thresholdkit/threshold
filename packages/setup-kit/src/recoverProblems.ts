@@ -28,8 +28,8 @@ export type RecoverProblem =
   | { code: typeof recoverRefusals.keyFileInTheWay; keyFile: string }
   | { code: typeof recoverRefusals.keyNotWritten; cause: unknown; keyFile: string }
   | { code: typeof recoverRefusals.loginNotOwner }
-  | { code: typeof recoverRefusals.migrationsPending; tracks: readonly string[] }
+  | { code: typeof recoverRefusals.migrationsPending; tracks: ReadonlyArray<string> }
   | { code: typeof recoverRefusals.notBootstrapped }
   | { code: typeof recoverRefusals.ownershipBusy }
   | { code: typeof recoverRefusals.recoveryFailed; cause: unknown }
-  | { code: typeof recoverRefusals.storageRefused; cause: unknown; refusal: string; tracks: readonly string[] };
+  | { code: typeof recoverRefusals.storageRefused; cause: unknown; refusal: string; tracks: ReadonlyArray<string> };

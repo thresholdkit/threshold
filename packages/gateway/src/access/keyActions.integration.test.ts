@@ -87,7 +87,7 @@ describe("key actions against Postgres", () => {
       .insertInto("role_permissions")
       .values({ permission: accessPermissions.catalogRead, role_id: roleId })
       .execute();
-    const createBy = async (permissions: readonly string[]) => {
+    const createBy = async (permissions: ReadonlyArray<string>) => {
       const manager = await insertKey({ db });
       const held = await insertRole({ db, name: permissions.join(","), permissions, scopeKind: "workspace" });
       await bindRole({ db, roleId: held, scope: TARGET, subject: manager.subject });

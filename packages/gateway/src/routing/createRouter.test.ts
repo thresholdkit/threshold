@@ -12,7 +12,8 @@ import { pageActions } from "./createRouter.testUtils";
 const query = z.object({ page: z.coerce.number() });
 const { apply, read } = catalogOperations;
 
-const methodsAndPaths = (routes: readonly RouteDefinition[]) => routes.map(({ method, path }) => `${method} ${path}`);
+const methodsAndPaths = (routes: ReadonlyArray<RouteDefinition>) =>
+  routes.map(({ method, path }) => `${method} ${path}`);
 
 it("adds nothing to a router when the result of a call is dropped", () => {
   const routes = createRouter((router) => {

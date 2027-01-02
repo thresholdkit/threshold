@@ -61,7 +61,7 @@ export const defineRoleActions = ({
 }: {
   catalog: PermissionCatalog;
   membershipKind: string;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyArray<string>;
 }) =>
   defineActions({
     actions: {

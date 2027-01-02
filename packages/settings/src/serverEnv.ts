@@ -96,7 +96,7 @@ export const serverEnv = {
   createFinalSchema: (shape: typeof server) => z.object(shape).transform(toServerConfig),
   emptyStringAsUndefined: true,
   onValidationError: (
-    issues: readonly { message: string; path?: readonly (PropertyKey | { key: PropertyKey })[] }[]
+    issues: ReadonlyArray<{ message: string; path?: ReadonlyArray<PropertyKey | { key: PropertyKey }> }>
   ): never => {
     printProblems({
       output: console,

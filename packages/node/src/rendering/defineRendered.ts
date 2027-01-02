@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { P, match } from "ts-pattern";
 
 import { type Layout, layoutTypes } from "./printLayout";
@@ -26,7 +24,7 @@ type Shape = Readonly<
 >;
 
 export function defineRendered<Value>(shape: Readonly<{ text: (value: Value) => string }>): Rendered<Value>;
-export function defineRendered<Item>(shape: Readonly<{ items: Rendered<Item> }>): Rendered<ReadonlyList<Item>>;
+export function defineRendered<Item>(shape: Readonly<{ items: Rendered<Item> }>): Rendered<ReadonlyArray<Item>>;
 export function defineRendered<Fields extends Definitions>(
   shape: Readonly<{
     fields: Fields;
@@ -48,7 +46,7 @@ export function defineRendered(shape: Shape) {
   return match(shape)
     .returnType<Rendered<never>>()
     .with({ text: P.select() }, (text) => (value: unknown) => ({ text: text(value), type: layoutTypes.text }))
-    .with({ items: P.select() }, (items) => (value: ReadonlyList<unknown>) => ({
+    .with({ items: P.select() }, (items) => (value: ReadonlyArray<unknown>) => ({
       items: value.map(items),
       type: layoutTypes.list
     }))

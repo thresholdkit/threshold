@@ -9,7 +9,13 @@ import { LEDGER_SCHEMA, ledgerTableNames } from "./ledgers";
 export const trackErrorCodes = { trackMigrationFailed: "track_migration_failed" } as const;
 
 // Tracks run in the given order and the first failure stops the rest, so a later track never sees a half-migrated earlier one.
-export const migrateTracks = async ({ db, tracks }: { db: MaintenanceDb; tracks: readonly ComponentDescriptor[] }) => {
+export const migrateTracks = async ({
+  db,
+  tracks
+}: {
+  db: MaintenanceDb;
+  tracks: ReadonlyArray<ComponentDescriptor>;
+}) => {
   for (const { name, provider } of tracks) {
     const { lockTable, table } = ledgerTableNames(name);
     const { error } = await new Migrator({

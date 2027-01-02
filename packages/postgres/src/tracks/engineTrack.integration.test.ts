@@ -47,7 +47,7 @@ const LOCK_TIMEOUT_MS = 1000;
 const NAME_TOO_LONG = "42622";
 const RELATION_KIND_TABLE = "r";
 
-const descriptors = [engineTrack] satisfies readonly ComponentDescriptor[];
+const descriptors = [engineTrack] satisfies ReadonlyArray<ComponentDescriptor>;
 
 const prepare = ({ db }: { db: Kysely<unknown> }) =>
   prepareStorage({ components: descriptors, db, mode: reconcileModes.apply, scoping: null });

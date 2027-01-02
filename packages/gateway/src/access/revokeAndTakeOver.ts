@@ -29,7 +29,7 @@ export const revokeAndTakeOver = async ({
   keyId: string;
   owners: OwnerStores;
   principal: Subject;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyArray<string>;
 }) =>
   writeTransaction({
     db,

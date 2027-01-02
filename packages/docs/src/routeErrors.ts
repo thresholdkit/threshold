@@ -13,7 +13,7 @@ const gateErrorsOf = ({
   hasAdmission: boolean;
   hasDefaultScope: boolean;
   route: DocumentedRoute;
-}): readonly ErrorDefinition[] => [
+}): ReadonlyArray<ErrorDefinition> => [
   gateErrors.unauthenticated,
   gateErrors.forbidden,
   gateErrors.scopeUnavailable,
@@ -34,7 +34,7 @@ export const routeErrors = ({
   hasAdmission: boolean;
   hasDefaultScope: boolean;
   route: DocumentedRoute;
-}): readonly ErrorDefinition[] => {
+}): ReadonlyArray<ErrorDefinition> => {
   const all = [
     ...gateErrorsOf({ hasAdmission, hasDefaultScope, route }),
     // Also without a declared body or query: what a route passes to its action is checked, and an unknown parameter

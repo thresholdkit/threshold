@@ -6,7 +6,7 @@ export const printProblems = ({
   problems
 }: {
   output: Pick<Console, "error">;
-  problems: readonly ConfigProblem[];
+  problems: ReadonlyArray<ConfigProblem>;
 }) => {
   for (const { message, setting } of problems) {
     output.error(`${setting}: ${message}`);

@@ -66,7 +66,7 @@ export type Pauses = {
   transferAll?: Pause;
 };
 
-const transferred = (rows: readonly unknown[]) =>
+const transferred = (rows: ReadonlyArray<unknown>) =>
   rows.length === 0 ? nook({ code: ownershipErrors.ownerChanged.code }) : ok();
 
 const toSubject = (row: { owner: string } | undefined) => (row === undefined ? null : subjectSchema.parse(row.owner));
@@ -374,7 +374,7 @@ export const addMembers = async ({
   scopeKind
 }: {
   db: Kysely<unknown>;
-  members: readonly Key[];
+  members: ReadonlyArray<Key>;
   scopeId: Nullable<string>;
   scopeKind: "board" | "instance" | "workspace";
 }) => {

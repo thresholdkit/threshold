@@ -25,19 +25,25 @@ export type PreflightRefusal = UnionOf<typeof preflightRefusals>;
 
 export type TrackReport = { known: boolean; state: TrackState; track: string };
 
-export type KnownTrack = { migrations: readonly string[]; name: string; tenancy: ComponentTenancy };
+export type KnownTrack = { migrations: ReadonlyArray<string>; name: string; tenancy: ComponentTenancy };
 
 export type PreflightResult =
-  | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: readonly TrackReport[] }>
-  | FailureOutput<{ code: PreflightRefusal; tracks: readonly string[] }>;
+  | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: ReadonlyArray<TrackReport> }>
+  | FailureOutput<{ code: PreflightRefusal; tracks: ReadonlyArray<string> }>;
 
-const isPrefix = ({ longer, prefix }: { longer: readonly string[]; prefix: readonly string[] }) =>
+const isPrefix = ({ longer, prefix }: { longer: ReadonlyArray<string>; prefix: ReadonlyArray<string> }) =>
   prefix.length <= longer.length && prefix.every((name, index) => name === longer[index]);
 
 // Default sort compares UTF-16 code units, as the Migrator sorts provider keys.
-const sortNames = (names: readonly string[]) => names.toSorted();
+const sortNames = (names: ReadonlyArray<string>) => names.toSorted();
 
-const classifyTrack = ({ code, ledger }: { code: readonly string[]; ledger: readonly string[] }): TrackState => {
+const classifyTrack = ({
+  code,
+  ledger
+}: {
+  code: ReadonlyArray<string>;
+  ledger: ReadonlyArray<string>;
+}): TrackState => {
   if (isPrefix({ longer: code, prefix: ledger })) {
     return ledger.length === code.length ? trackStates.current : trackStates.codeAhead;
   }
@@ -54,10 +60,10 @@ const findPolicyMismatch = ({
   ledgers,
   policyTrack
 }: {
-  known: readonly KnownTrack[];
+  known: ReadonlyArray<KnownTrack>;
   ledgers: TrackLedgers;
   policyTrack: Nullable<string>;
-}): readonly string[] => {
+}): ReadonlyArray<string> => {
   const policyLedgers = [...ledgers.keys()].filter((name) => isPolicyTrack({ name }));
 
   if (policyTrack === null) {
@@ -79,7 +85,7 @@ const findPolicyMismatch = ({
   );
 };
 
-const reportsOf = ({ known, ledgers }: { known: readonly KnownTrack[]; ledgers: TrackLedgers }) => {
+const reportsOf = ({ known, ledgers }: { known: ReadonlyArray<KnownTrack>; ledgers: TrackLedgers }) => {
   const knownNames = new Set(known.map(({ name }) => name));
   const knownReports = known.map(({ migrations, name }): TrackReport => {
     const ledger = ledgers.get(name) ?? [];
@@ -102,7 +108,7 @@ export const classifyLedgers = ({
   ledgers,
   policyTrack
 }: {
-  known: readonly KnownTrack[];
+  known: ReadonlyArray<KnownTrack>;
   ledgers: TrackLedgers;
   policyTrack: Nullable<string>;
 }): PreflightResult => {
@@ -153,7 +159,7 @@ export const preflight = async ({
   db,
   policyTrack
 }: {
-  components: readonly ComponentDescriptor[];
+  components: ReadonlyArray<ComponentDescriptor>;
   db: MaintenanceDb;
   policyTrack: Nullable<string>;
 }): Promise<PreflightResult> => {

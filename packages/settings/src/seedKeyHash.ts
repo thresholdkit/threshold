@@ -35,11 +35,11 @@ export const oneSeedKey: ConfigProblem = {
 // Where the strongest source that says something about the hash has it, whichever of the two settings it uses, and the
 // place of that source among the sources. A value of a weaker source is replaced, so it is no problem.
 export const readSeedKeyLocation = (
-  sources: readonly Environment[],
-  { sourceNames = [] }: { sourceNames?: readonly string[] } = {}
+  sources: ReadonlyArray<Environment>,
+  { sourceNames = [] }: { sourceNames?: ReadonlyArray<string> } = {}
 ):
   | SuccessOutput<{ location: SecretLocation | undefined; source: number }>
-  | FailureOutput<{ problems: readonly ConfigProblem[] }> => {
+  | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }> => {
   const given = sources.map((source) =>
     Object.fromEntries(seedKeySettings.flatMap((name) => (source[name] ? [[name, source[name]]] : [])))
   );

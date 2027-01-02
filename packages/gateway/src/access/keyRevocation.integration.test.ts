@@ -291,7 +291,7 @@ describe("key revocations against Postgres", () => {
       const { act } = prepared;
       const tables = gatewayTables(db);
       await tables.insertInto("scope_kinds").values({ name: "board" }).execute();
-      const roleWith = async (permissions: readonly string[]) =>
+      const roleWith = async (permissions: ReadonlyArray<string>) =>
         insertRole({ db, name: permissions.join(","), permissions, scopeKind: "workspace" });
       const manage = await roleWith([accessPermissions.bindingsManage, accessPermissions.keysManage]);
       const onlyBindings = await roleWith([accessPermissions.bindingsManage]);

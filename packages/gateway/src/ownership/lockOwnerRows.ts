@@ -18,7 +18,13 @@ const compareIds = ({ first, second }: { first: string; second: string }) =>
 // The order in which the owner rows of several scopes are locked: outermost kind first, then by id, so that two writes
 // naming the same scopes cannot wait for each other. A scope named twice is kept once, and the instance, whose row has
 // its own place in the lock order, not at all.
-export const inLockOrder = ({ scopeKinds, scopes }: { scopeKinds: readonly string[]; scopes: readonly ScopeRef[] }) => {
+export const inLockOrder = ({
+  scopeKinds,
+  scopes
+}: {
+  scopeKinds: ReadonlyArray<string>;
+  scopes: ReadonlyArray<ScopeRef>;
+}) => {
   const distinct = new Map(scopes.map((scope) => [scopeKeyOf(scope), scope]));
 
   return [...distinct.values()]
@@ -67,7 +73,7 @@ export const readOwnerRows = async ({
 }: {
   db: Kysely<unknown>;
   owners: OwnerStores;
-  scopes: readonly ScopeRef[];
+  scopes: ReadonlyArray<ScopeRef>;
 }) => {
   const rows: OwnerRow[] = [];
 
@@ -93,7 +99,7 @@ export const lockOwnerRows = async ({
 }: {
   instance: boolean;
   owners: OwnerStores;
-  rows: readonly OwnerRow[];
+  rows: ReadonlyArray<OwnerRow>;
   tx: Transaction<unknown>;
 }) => {
   if (instance) {

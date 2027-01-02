@@ -20,7 +20,7 @@ import { toTargetScope } from "./targetScope";
 
 export type GateRefusal =
   | FailureOutput<{ code: Exclude<GateErrorCode, typeof gateErrors.admissionDenied.code> }>
-  | FailureOutput<{ code: typeof gateErrors.admissionDenied.code; notices: readonly Notice[]; reason: string }>;
+  | FailureOutput<{ code: typeof gateErrors.admissionDenied.code; notices: ReadonlyArray<Notice>; reason: string }>;
 
 export type GateOperation<TenantRef, Bound> = {
   actionClass: ActionClass;
@@ -44,7 +44,7 @@ export type GateOutput<TenantRef, Kind extends string, Bound> =
       access: () => Promise<ScopeAccess>;
       bound: Bound;
       caller: Caller;
-      notices: readonly Notice[];
+      notices: ReadonlyArray<Notice>;
       principal: Subject;
       // Asks again, from the credential on, whether the caller may still do this, on what was bound at first.
       recheck: () => Promise<boolean>;

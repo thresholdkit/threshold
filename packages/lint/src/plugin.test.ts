@@ -15,7 +15,7 @@ import {
 import plugin from "./plugin";
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
-const RULE_SOURCE_FILE_COUNT = 28;
+const RULE_SOURCE_FILE_COUNT = 29;
 
 const registeredRuleNames = [
   "camel-case-selects",
@@ -42,6 +42,7 @@ const registeredRuleNames = [
   "prefer-match-return-type",
   "prefer-nullable",
   "prefer-p-select",
+  "prefer-readonly-utility",
   "prefer-record-over-match",
   "prefer-satisfies-fixtures",
   "require-module-folder",

@@ -45,7 +45,7 @@ export const startApiClient = ({ app, ownerKey }: { app: App; ownerKey: string }
       signal
     });
 
-  const createRole = async ({ name, permissions }: { name: string; permissions: readonly string[] }) => {
+  const createRole = async ({ name, permissions }: { name: string; permissions: ReadonlyArray<string> }) => {
     const response = await send({
       body: { name, permissions, scopeKind: "instance" },
       method: "POST",

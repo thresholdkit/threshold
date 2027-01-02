@@ -47,7 +47,7 @@ const createFixture = ({
   owner = null
 }: {
   admits?: boolean;
-  boundRoles?: readonly BoundRole[];
+  boundRoles?: ReadonlyArray<BoundRole>;
   known?: boolean;
   owner?: Nullable<"user:1">;
 } = {}) => {

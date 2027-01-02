@@ -9,7 +9,7 @@ import { createRouter, type RoutedOperation } from "../composition/createRouter"
 export const apiVersions = ["v1"] as const;
 
 /** Makes the one router of a server: the root API, then the routes of each module under `/<version>/<name>`. */
-export const composeRouter = ({ modules, rootApi }: { modules: readonly Module[]; rootApi: RootApi }) => {
+export const composeRouter = ({ modules, rootApi }: { modules: ReadonlyArray<Module>; rootApi: RootApi }) => {
   const mounted = modules.flatMap(({ name, router }) =>
     router ? apiVersions.map((version) => ({ path: `/${version}/${name}` as const, router })) : []
   );

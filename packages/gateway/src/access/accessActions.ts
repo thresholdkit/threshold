@@ -17,7 +17,7 @@ export const defineAccessActions = ({
   catalog: PermissionCatalog;
   membershipKind: string;
   owners: OwnerStores;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyArray<string>;
 }) => ({
   bindings: defineBindingActions({ catalog }),
   keys: defineKeyActions({ catalog, owners, scopeKinds }),

@@ -144,7 +144,7 @@ export const defineKeyActions = ({
 }: {
   catalog: PermissionCatalog;
   owners: OwnerStores;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyArray<string>;
 }) => {
   const ownerStores = Object.values(withInstanceStore(owners));
 

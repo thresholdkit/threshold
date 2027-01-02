@@ -137,12 +137,12 @@ const reads = {
       .executeTakeFirstOrThrow()
 };
 
-const cases: readonly {
-  expected: (fixtures: Fixtures) => readonly string[];
+const cases: ReadonlyArray<{
+  expected: (fixtures: Fixtures) => ReadonlyArray<string>;
   named: (fixtures: Fixtures) => Named;
   table: keyof typeof reads;
   what: string;
-}[] = [
+}> = [
   { expected: () => ["first"], named: ({ first }) => ({ key_ids: [first.id] }), table: "keys", what: "an id" },
   {
     expected: () => ["second"],
@@ -229,7 +229,7 @@ const insertRole =
       .execute();
 
 // Writes that would give a caller more than the rows it named.
-const refusedWrites: readonly { named: (fixtures: Fixtures) => Named; what: string; write: Write }[] = [
+const refusedWrites: ReadonlyArray<{ named: (fixtures: Fixtures) => Named; what: string; write: Write }> = [
   {
     named: () => ({ binding_scopes: [WORKSPACE_ID] }),
     what: "a binding in another workspace",
@@ -434,7 +434,7 @@ describe("a start against the gateway's row security", () => {
     expect(await check(server.db)).toMatchObject({ ok: true, state: "current" });
   });
 
-  const changes: readonly { change: (db: Kysely<unknown>) => Promise<unknown>; what: string }[] = [
+  const changes: ReadonlyArray<{ change: (db: Kysely<unknown>) => Promise<unknown>; what: string }> = [
     {
       change: (db) => sql`alter table ${sql.id(GATEWAY_SCHEMA, "permissions")} disable row level security`.execute(db),
       what: "security off"

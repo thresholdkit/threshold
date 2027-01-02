@@ -34,7 +34,7 @@ import { match, P } from "ts-pattern";
 
 import type { ServedComposition } from "./servedComposition";
 
-type PrepareInstanceResult = SuccessOutput | FailureOutput<{ problems: readonly ConfigProblem[] }>;
+type PrepareInstanceResult = SuccessOutput | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }>;
 
 // The messages of an error can hold values of the settings, so only its code is said.
 const describeFailure = (error: unknown) =>
@@ -44,7 +44,7 @@ const describeRefusal = ({
   refusal: { cause, code, tracks },
   setting
 }: {
-  refusal: { cause?: unknown; code: string; tracks: readonly string[] };
+  refusal: { cause?: unknown; code: string; tracks: ReadonlyArray<string> };
   setting: string;
 }): ConfigProblem => {
   const refused = tracks.length === 0 ? code : `${code} (${tracks.join(", ")})`;
@@ -112,7 +112,7 @@ const checkServerLogin = async ({
 }: Parameters<typeof createDb>[0] & {
   setting: string;
 } & Pick<Parameters<typeof checkRuntimeLogin>[0], "isDatabaseAhead" | "tracks">): Promise<
-  SuccessOutput<{ findings: readonly LoginFinding[] }> | FailureOutput<{ problem: ConfigProblem }>
+  SuccessOutput<{ findings: ReadonlyArray<LoginFinding> }> | FailureOutput<{ problem: ConfigProblem }>
 > => {
   const db = createDb({ connection, password });
 

@@ -19,7 +19,7 @@ const parseJsonb = (value: string) => {
   }
 };
 
-type ArrayText = readonly Nullable<ArrayText | string>[];
+type ArrayText = ReadonlyArray<Nullable<ArrayText | string>>;
 
 // pg names no array type. Its parser of text[] splits any array into the text of its elements, with NULL as null.
 const arrayOids = { int8: 1016, jsonb: 3807, numeric: 1231, text: 1009, timestamp: 1115 };

@@ -58,16 +58,16 @@ const readValue = ({
 };
 
 type SettingsResult =
-  | FailureOutput<{ problems: readonly ConfigProblem[] }>
+  | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }>
   | SuccessOutput<{
       // Whether an argument names the file.
       isFileNamed: boolean;
       // The one of them that is the file's, empty without a file.
       file: Environment;
       // The strongest first, for `readConfig`.
-      sources: readonly Environment[];
+      sources: ReadonlyArray<Environment>;
       // What a problem of a value calls its source, in the same order.
-      sourceNames: readonly string[];
+      sourceNames: ReadonlyArray<string>;
     }>;
 
 // The sources of the settings of a command: the values given as arguments, a file and the environment. A file that
@@ -88,7 +88,7 @@ export const readSettings = async ({
   // The values given as arguments.
   given?: Readonly<Partial<Record<SettingName, string>>>;
   // The settings that this command takes as arguments.
-  names: readonly SettingName[];
+  names: ReadonlyArray<SettingName>;
 }): Promise<SettingsResult> => {
   const file = await readSettingsFile(resolve(envFile ?? defaultFile));
 

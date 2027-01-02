@@ -13,7 +13,7 @@ export const protectNamedRows = async ({
   table
 }: {
   db: Kysely<unknown>;
-  policies: readonly NamedRowPolicy[];
+  policies: ReadonlyArray<NamedRowPolicy>;
   schema: string;
   table: string;
 }) => {

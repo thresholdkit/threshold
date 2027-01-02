@@ -174,7 +174,7 @@ const startApp = ({
   refusal,
   result
 }: {
-  notices?: readonly Notice[];
+  notices?: ReadonlyArray<Notice>;
   refusal?: GateRefusal;
   result?: Extract<Answer, { ok: true }>["result"];
 } = {}) => {

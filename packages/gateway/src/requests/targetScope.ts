@@ -26,7 +26,7 @@ export const toTargetScope = <Kind extends string>({
   target
 }: {
   defaultScope?: ScopeRef<NoInfer<Kind>>;
-  scopeKinds: readonly Kind[];
+  scopeKinds: ReadonlyArray<Kind>;
   target: Nullable<string>;
 }): TargetScopeOutput<Kind> => {
   if (target === null) {

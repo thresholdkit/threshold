@@ -550,7 +550,7 @@ describe("a recovery", () => {
   itWithInstance(
     "agreed to on a terminal, goes on, after naming the settings that could go unnoticed",
     async ({ directory, env }) => {
-      const asked: (readonly string[])[] = [];
+      const asked: ReadonlyArray<string>[] = [];
 
       const { ok: isDone } = await recover({
         directory,

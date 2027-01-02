@@ -188,10 +188,12 @@ export const lintRules = {
   "threshold/prefer-match-return-type": "error",
   "threshold/prefer-nullable": "error",
   "threshold/prefer-p-select": "error",
+  "threshold/prefer-readonly-utility": "error",
   "threshold/prefer-record-over-match": "error",
   "threshold/prefer-satisfies-fixtures": "warn",
   // The console apps enable this with their own src path; the rule matches any `src/` path.
   "threshold/require-module-folder": "off",
+  "typescript/array-type": ["error", { default: "array", readonly: "generic" }],
   "typescript/consistent-type-definitions": ["error", "type"],
   "unicorn/filename-case": ["error", { cases: { camelCase: true } }],
   "unicorn/no-null": "off"

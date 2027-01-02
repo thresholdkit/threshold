@@ -14,7 +14,7 @@ import { once } from "../shared/once";
 // `owned` asks the owner stores when it is first called, so a list that needs only `bound` costs no query.
 export type Visibility =
   | { everything: true }
-  | { bound: readonly ScopeRef[]; everything: false; owned: () => Promise<readonly ScopeRef[]> };
+  | { bound: ReadonlyArray<ScopeRef>; everything: false; owned: () => Promise<ReadonlyArray<ScopeRef>> };
 
 export const readVisibility = ({
   caller,

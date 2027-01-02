@@ -50,7 +50,7 @@ const askConsent = async ({
 }: {
   isTerminal: boolean;
   prompts: RecoverPrompts;
-  settings: readonly string[];
+  settings: ReadonlyArray<string>;
   yes: boolean;
 }) =>
   match({ isTerminal, yes })
@@ -91,7 +91,7 @@ export const runRecover = async ({
   settingsFile: string;
   // Agreed to before it was asked.
   yes: boolean;
-}): Promise<SuccessOutput | FailureOutput<{ problems: readonly ConfigProblem[] }>> => {
+}): Promise<SuccessOutput | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }>> => {
   const read = await readSettings({
     defaultFile: settingsFile,
     env,

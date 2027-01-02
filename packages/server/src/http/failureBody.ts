@@ -22,4 +22,4 @@ export const failureBodySchema = z.strictObject({
   })
 });
 
-export type FailureBody = Omit<z.infer<typeof failureBodySchema>, "fields"> & { fields?: readonly FieldPath[] };
+export type FailureBody = Omit<z.infer<typeof failureBodySchema>, "fields"> & { fields?: ReadonlyArray<FieldPath> };

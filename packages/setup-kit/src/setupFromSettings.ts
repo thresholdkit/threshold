@@ -11,7 +11,7 @@ import { type SetupComposition, setupInstance } from "./setupInstance";
 import { setupActions } from "./setupProblems";
 
 // The settings that gave the values, each once.
-export const settingsOf = (origins: readonly Origin[]) => unique(origins.map(({ setting }) => setting));
+export const settingsOf = (origins: ReadonlyArray<Origin>) => unique(origins.map(({ setting }) => setting));
 
 // The setup with everything said by settings, which asks nothing: migrates with the maintenance login, gives the
 // server's login its rights and creates the first owner as `ownerPolicy` says.
@@ -28,7 +28,7 @@ export const setupFromSettings = async ({
 }: {
   composition: SetupComposition;
   // Asked before anything is opened or changed.
-  confirm?: (plan: { origins: readonly Origin[]; target: Omit<AddressTarget, "settings"> }) => Promise<boolean>;
+  confirm?: (plan: { origins: ReadonlyArray<Origin>; target: Omit<AddressTarget, "settings"> }) => Promise<boolean>;
   keyFile: string;
   ownerPolicy: OwnerPolicy;
   report: (line: string) => void;
@@ -37,9 +37,9 @@ export const setupFromSettings = async ({
   // The setting of the seed key and where it came from, when there is one.
   seedKeyName?: string;
   // What a problem of a value calls its source.
-  sourceNames?: readonly string[];
+  sourceNames?: ReadonlyArray<string>;
   // The strongest first.
-  sources: readonly Environment[];
+  sources: ReadonlyArray<Environment>;
 }) => {
   const connection = readConnection({ action: setupActions.setup, sourceNames, sources });
 

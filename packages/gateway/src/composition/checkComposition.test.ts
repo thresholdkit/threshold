@@ -212,10 +212,10 @@ describe("checkComposition", () => {
   const gone = { code: "page_gone", status: failureStatuses.gone, summary: "The page was removed." } as const;
 
   // `run` is held to the codes of the list, so each code of the tests is written out.
-  type TestError = ActionError & { readonly code: "forbidden" | "page-gone" | "page_gone" };
+  type TestError = Readonly<{ code: "forbidden" | "page-gone" | "page_gone" }> & ActionError;
 
   // A module of its own name, with one action that declares `errors`.
-  const failingModule = ({ errors, name }: { errors: readonly TestError[]; name: string }) => {
+  const failingModule = ({ errors, name }: { errors: ReadonlyArray<TestError>; name: string }) => {
     const failing = defineAction({
       class: actionClasses.read,
       errors,

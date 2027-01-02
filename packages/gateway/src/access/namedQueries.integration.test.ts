@@ -43,11 +43,11 @@ const itWithKey = createItWithServer(({ database }) => seed(database.db));
 
 type Fixtures = Awaited<ReturnType<typeof seed>>;
 
-const cases: readonly {
+const cases: ReadonlyArray<{
   expected: (fixtures: Fixtures) => unknown;
   query: (args: Fixtures & { tx: Transaction<unknown> }) => Promise<unknown>;
   what: string;
-}[] = [
+}> = [
   {
     expected: ({ keyId }) => keyId,
     query: ({ keyHash, tx }) => findKeyId({ db: tx, keyHash }),

@@ -31,12 +31,12 @@ export type AdmissionCheck = (a: {
   chain: ScopeChain;
   now: Date;
 }) => Promise<
-  SuccessOutput<{ notices: readonly Notice[] }> | FailureOutput<{ notices: readonly Notice[]; reason: string }>
+  SuccessOutput<{ notices: ReadonlyArray<Notice> }> | FailureOutput<{ notices: ReadonlyArray<Notice>; reason: string }>
 >;
 
 export type BootCheck = (a: {
   now: Date;
-}) => Promise<SuccessOutput<{ warnings: readonly string[] }> | FailureOutput<{ code: string }>>;
+}) => Promise<SuccessOutput<{ warnings: ReadonlyArray<string> }> | FailureOutput<{ code: string }>>;
 
 export type Module<
   Name extends string = string,
@@ -53,10 +53,10 @@ export type Module<
   bootCheck?: BootCheck;
   name: Name;
   owners?: Record<OwnedKind, OwnerStore>;
-  permissions?: Record<Permission, readonly NoInfer<Kind>[]>;
+  permissions?: Record<Permission, ReadonlyArray<NoInfer<Kind>>>;
   // Every action has a route here. The gateway mounts it at "/<name>", under the API version.
   router?: CollectedRouter<RoutedOperation, Routed, Targeted>;
-  scopeKinds: readonly Kind[];
+  scopeKinds: ReadonlyArray<Kind>;
   track?: ComponentDescriptor;
 };
 

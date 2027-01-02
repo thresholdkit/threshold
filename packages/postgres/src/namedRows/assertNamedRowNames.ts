@@ -15,7 +15,9 @@ const longestNames = {
   tables: LONGEST_NAME
 };
 
-export const assertNamedRowNames = (namesByKind: Readonly<Record<keyof typeof longestNames, readonly string[]>>) => {
+export const assertNamedRowNames = (
+  namesByKind: Readonly<Record<keyof typeof longestNames, ReadonlyArray<string>>>
+) => {
   for (const kind of ["schemas", "columns", "lists", "tables"] as const) {
     const names = namesByKind[kind];
     const refused = names.find((name) => !PLAIN_NAME.test(name));

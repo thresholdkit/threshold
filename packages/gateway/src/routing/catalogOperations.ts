@@ -19,7 +19,7 @@ type CatalogCommand = UnionOf<typeof catalogCommands>;
 
 // An operation is what a router reads of an action, with the errors that it can answer. The engine runs it as a command.
 type Operation<Name extends CatalogCommand = CatalogCommand> = RoutedAction & {
-  errors: readonly ErrorDefinition[];
+  errors: ReadonlyArray<ErrorDefinition>;
   name: Name;
   summary: string;
 };

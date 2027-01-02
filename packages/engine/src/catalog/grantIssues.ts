@@ -154,7 +154,7 @@ const boundsIssues = ({
   ];
 };
 
-const optionIssues = ({ options, path }: { options: readonly string[]; path: IssuePath }): ProtocolIssue[] => {
+const optionIssues = ({ options, path }: { options: ReadonlyArray<string>; path: IssuePath }): ProtocolIssue[] => {
   if (options.length === 0) {
     return [
       toIssue({

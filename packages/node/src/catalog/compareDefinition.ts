@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { type GrantType, grantTypes } from "@thresholdkit/domain";
 import { match, P } from "ts-pattern";
 
@@ -15,7 +13,7 @@ const ofAnotherType = <const Type extends GrantType>(type: Type) => ({
   found: { type: P.not(type) }
 });
 
-const lostOptions = ({ expected, found }: { expected: ReadonlyList<string>; found: ReadonlyList<string> }) =>
+const lostOptions = ({ expected, found }: { expected: ReadonlyArray<string>; found: ReadonlyArray<string> }) =>
   expected.flatMap((option) => (!found.includes(option) ? [JSON.stringify(option)] : []));
 
 // What the server has for one grant of the structure, or a `ThresholdError` when the structure no longer holds for it.

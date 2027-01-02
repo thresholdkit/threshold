@@ -16,7 +16,7 @@ import { type ScopeAccess, isAllowed } from "./rules";
 
 export type Authorizer = {
   // What the caller holds through its bindings and by owning `ownedScopes`. It asks no owner store.
-  accessOwning: (a: { caller: Caller; chain: ScopeChain; ownedScopes: readonly ScopeRef[] }) => ScopeAccess;
+  accessOwning: (a: { caller: Caller; chain: ScopeChain; ownedScopes: ReadonlyArray<ScopeRef> }) => ScopeAccess;
   // Everything the caller holds at the target, for rules that compare sets of permissions.
   accessAt: (a: { caller: Caller; chain: ScopeChain }) => Promise<ScopeAccess>;
   // Looks up owners only when the bindings alone do not answer yes. An open policy passes any caller at the instance,
@@ -100,7 +100,7 @@ export const defineAuthorizer = ({
   };
 };
 
-export const toOwnerStores = (modules: readonly Module[]) =>
+export const toOwnerStores = (modules: ReadonlyArray<Module>) =>
   Object.fromEntries(modules.flatMap(({ owners = {} }) => Object.entries(owners)));
 
 export const defineComposedAuthorizer = <TenantRef, Kind extends string>({

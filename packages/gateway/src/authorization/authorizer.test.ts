@@ -38,7 +38,7 @@ const createFixture = ({ ownedRegion = "", ownedWorkspace = "" } = {}) => {
 const callerWith = ({
   boundRoles = [],
   ownsInstance = false
-}: { boundRoles?: readonly BoundRole[]; ownsInstance?: boolean } = {}): Caller => ({
+}: { boundRoles?: ReadonlyArray<BoundRole>; ownsInstance?: boolean } = {}): Caller => ({
   boundRoles,
   ownsInstance,
   subject: "user:1"

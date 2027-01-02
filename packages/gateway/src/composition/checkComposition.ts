@@ -27,7 +27,7 @@ const errorProblems = ({ action, error: { code, summary } }: { action: string; e
   ...(summary.trim() === "" ? [`action "${action}" has error "${code}" with a blank summary`] : [])
 ];
 
-const builtInErrors: readonly ErrorDefinition[] = [
+const builtInErrors: ReadonlyArray<ErrorDefinition> = [
   accessErrors,
   actionErrors,
   commandErrors,
@@ -35,10 +35,10 @@ const builtInErrors: readonly ErrorDefinition[] = [
   httpErrors,
   ownershipErrors,
   ruleErrors
-].flatMap((errors): readonly ErrorDefinition[] => errors.all());
+].flatMap((errors): ReadonlyArray<ErrorDefinition> => errors.all());
 
 // A code means one thing: two declarations of it must agree. The gateway's own count too.
-const conflictingCodes = (errors: readonly ErrorDefinition[]) => {
+const conflictingCodes = (errors: ReadonlyArray<ErrorDefinition>) => {
   const meanings = new Map(errors.map(({ code, status, summary }) => [JSON.stringify([code, status, summary]), code]));
 
   return repeated([...meanings.values()]);
@@ -47,10 +47,10 @@ const conflictingCodes = (errors: readonly ErrorDefinition[]) => {
 // A module's routes are under its name, so the name is one plain path segment.
 const MODULE_NAME = /^[A-Za-z][\w-]*$/u;
 
-const nameProblems = (name: string): readonly string[] =>
+const nameProblems = (name: string): ReadonlyArray<string> =>
   MODULE_NAME.test(name) ? [] : [`module name "${name}" is not one plain path segment`];
 
-const moduleProblems = (module: Module): readonly string[] => {
+const moduleProblems = (module: Module): ReadonlyArray<string> => {
   const actions = actionsOf(module);
 
   return [
@@ -65,7 +65,7 @@ const moduleProblems = (module: Module): readonly string[] => {
   ];
 };
 
-const duplicatesOf = ({ messageOf, names }: { messageOf: (name: string) => string; names: readonly string[] }) =>
+const duplicatesOf = ({ messageOf, names }: { messageOf: (name: string) => string; names: ReadonlyArray<string> }) =>
   repeated(names).map(messageOf);
 
 // What the types cannot settle. Modules are compared with each other here. A name typed as `string` passes every type
@@ -75,9 +75,9 @@ export const checkComposition = ({
   modules,
   scopeKinds
 }: {
-  modules: readonly Module[];
-  scopeKinds: readonly string[];
-}): readonly string[] => {
+  modules: ReadonlyArray<Module>;
+  scopeKinds: ReadonlyArray<string>;
+}): ReadonlyArray<string> => {
   const ownedKinds = modules.flatMap(({ owners = {} }) => Object.keys(owners));
   const moduleOwnedKinds = ownedKinds.filter((kind) => kind !== INSTANCE_KIND);
   const instanceClash = ownedKinds.includes(INSTANCE_KIND)

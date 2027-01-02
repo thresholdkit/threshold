@@ -39,7 +39,7 @@ export const insertRole = async ({
   db: Kysely<unknown>;
   name: string;
   owner?: Nullable<Extract<ScopeRef, { id: string }>>;
-  permissions?: readonly string[];
+  permissions?: ReadonlyArray<string>;
   scopeKind: string;
 }) => {
   const tables = gatewayTables(db);

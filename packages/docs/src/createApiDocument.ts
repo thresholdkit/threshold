@@ -107,7 +107,7 @@ const targetHeader = ({ structure }: DocumentedComposition) => {
 const createErrorResponses = () => {
   const made = new Map<string, ZodOpenApiResponseObject>();
 
-  return (errors: readonly ErrorDefinition[]) => {
+  return (errors: ReadonlyArray<ErrorDefinition>) => {
     const statuses = unique(errors.map(({ status }) => status)).toSorted((a, b) => a - b);
 
     return Object.fromEntries(
@@ -194,7 +194,7 @@ export const createApiDocument = ({
   const errorResponses = createErrorResponses();
   const header = targetHeader(composition);
   const hasAdmission = composition.modules.some(({ admission }) => admission !== undefined);
-  const routes: readonly DocumentedRoute[] = composition.router
+  const routes: ReadonlyArray<DocumentedRoute> = composition.router
     .getRoutes()
     .filter(({ path }) => path.startsWith(`${prefix}/`));
   const used = new Map<string, number>();

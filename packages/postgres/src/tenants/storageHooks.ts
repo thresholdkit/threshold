@@ -40,6 +40,6 @@ export type TrackScoping = {
   reconcile?: (input: {
     db: MaintenanceDb;
     mode: ReconcileMode;
-    schemas: readonly string[];
+    schemas: ReadonlyArray<string>;
   }) => Promise<ReconcileResult>;
 };

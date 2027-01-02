@@ -24,20 +24,20 @@ export type AddressTarget = SetupTarget & {
   // The login that is given the rights of a server, when it is another one.
   serverLogin: string | undefined;
   // The settings that could go unnoticed: of the environment, or of `.env` beside arguments.
-  settings: readonly string[];
+  settings: ReadonlyArray<string>;
 };
 
 // What the recovery asks a person. It acts only after a yes.
 export type RecoverPrompts = {
   // Asked after it said what it will do. `settings` are those that could go unnoticed. No unless said.
-  confirmRecovery: (a: { settings: readonly string[] }) => Promise<boolean>;
+  confirmRecovery: (a: { settings: ReadonlyArray<string> }) => Promise<boolean>;
 };
 
 // What the setup asks a person. It acts only after `confirm` or `confirmAddress`.
 export type SetupPrompts = {
   administrator: () => Promise<Administrator>;
   // Told what is about to change.
-  confirm: (steps: readonly string[]) => Promise<boolean>;
+  confirm: (steps: ReadonlyArray<string>) => Promise<boolean>;
   // For values that the environment or `.env` gives, which may belong to another project. No unless said.
   confirmAddress: (target: AddressTarget) => Promise<boolean>;
   databaseName: () => Promise<string>;

@@ -25,9 +25,9 @@ export const readConnection = ({
 }: {
   action: SetupAction;
   // What a problem of a value calls its source.
-  sourceNames: readonly string[];
+  sourceNames: ReadonlyArray<string>;
   // The strongest first.
-  sources: readonly Environment[];
+  sources: ReadonlyArray<Environment>;
 }) => {
   const settings = readConfig(sources, { sourceNames });
 
@@ -40,7 +40,7 @@ export const readConnection = ({
     origins
   } = settings;
   const named = ({ setting, source }: Origin) => withSource({ sourceName: sourceNames[source], text: setting });
-  const namedSettings = (given: readonly Origin[]) => unique(given.map(named)).join(", ");
+  const namedSettings = (given: ReadonlyArray<Origin>) => unique(given.map(named)).join(", ");
   const passwordSetting = named(origins.passwords.maintenance);
   const { isElsewhere, isTwoDatabases } = compareDatabases({
     database: database.connection,

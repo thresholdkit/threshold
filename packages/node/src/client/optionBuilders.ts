@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import type { StructureGrant } from "../structure/structure";
 
 import { type AtLeastOne, type BuilderResult, isResult, resultContent } from "./builderResults";
@@ -8,7 +6,7 @@ import { type BuilderParts, defineConditions } from "./defineConditions";
 import { ThresholdError, thresholdErrorCodes } from "./thresholdError";
 
 /** What a condition asks for: one option, or any or all of several, nested as written. */
-type Asked = string | Readonly<{ any: ReadonlyList<Asked> } | { all: ReadonlyList<Asked> }>;
+type Asked = string | Readonly<{ any: ReadonlyArray<Asked> } | { all: ReadonlyArray<Asked> }>;
 
 /** What `any` and `all` of a builder return: several options and the word that combines them. */
 export type Combination<Option extends string> = BuilderResult<
@@ -36,7 +34,7 @@ export type EnumSetBuilder<Option extends string> = Readonly<{
 /** One option, or a callback that combines several with the builder it gets. */
 export type Choice<Option extends string, Builder> = Option | ((q: Builder) => Combination<Option>);
 
-type OptionGrant = Extract<StructureGrant, { readonly options: ReadonlyList<string> }>;
+type OptionGrant = Extract<StructureGrant, Readonly<{ options: ReadonlyArray<string> }>>;
 
 type OptionParts = BuilderParts<OptionGrant, Combination<string>[typeof resultContent]>;
 

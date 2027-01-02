@@ -32,7 +32,7 @@ export const withServerLogin = async <Result>({
   work
 }: {
   database: TestDatabase;
-  schemas: readonly string[];
+  schemas: ReadonlyArray<string>;
   work: (server: TestDatabase) => Promise<Result>;
 }): Promise<Result> => {
   const role = `${ROLE_PREFIX}${randomUUID().replaceAll("-", "")}`;

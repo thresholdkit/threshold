@@ -78,10 +78,10 @@ const workspacesTrack = createModuleTrack({
   permission: workspacePermissions.create
 });
 
-const prepare = ({ components, db }: Database & { components: readonly ComponentDescriptor[] }) =>
+const prepare = ({ components, db }: Database & { components: ReadonlyArray<ComponentDescriptor> }) =>
   prepareStorage({ components, db, mode: "apply", scoping: null });
 
-const createItPrepared = (components: readonly ComponentDescriptor[]) =>
+const createItPrepared = (components: ReadonlyArray<ComponentDescriptor>) =>
   createItWithDatabase(async ({ db }) => {
     expect(await prepare({ components, db })).toMatchObject({ ok: true });
   });

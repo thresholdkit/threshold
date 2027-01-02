@@ -19,8 +19,8 @@ export const moveScopes = async ({
   tx,
   within
 }: {
-  previousOwners: readonly Subject[];
-  kinds: readonly string[];
+  previousOwners: ReadonlyArray<Subject>;
+  kinds: ReadonlyArray<string>;
   owners: OwnerStores;
   to: Subject;
   tx: Transaction<unknown>;
@@ -53,7 +53,7 @@ export const moveOwnedScopes = async ({
 }: {
   from: Subject;
   owners: OwnerStores;
-  scopeKinds: readonly string[];
+  scopeKinds: ReadonlyArray<string>;
   target: ScopeRef;
   to: Subject;
   tx: Transaction<unknown>;

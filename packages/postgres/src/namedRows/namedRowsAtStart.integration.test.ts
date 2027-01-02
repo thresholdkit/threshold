@@ -117,7 +117,7 @@ const startPeople = ({ db, mode }: { db: Kysely<unknown>; mode: "apply" | "check
 
 // `session` opens a login's new session with these statements run first, as a setting of its database or role would.
 const itWithDatabaseSettings = itWithBoards.extend<{
-  session: (settings: readonly RawBuilder<unknown>[]) => Promise<Kysely<unknown>>;
+  session: (settings: ReadonlyArray<RawBuilder<unknown>>) => Promise<Kysely<unknown>>;
 }>({
   session: async ({ database }, use) => {
     const pool = new Pool({ ...database.connection, max: 1 });

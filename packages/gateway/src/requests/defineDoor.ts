@@ -29,7 +29,7 @@ import { toTargetScope } from "./targetScope";
 
 export type DoorCall = { credential: Nullable<string>; requestId: string; target: Nullable<string> };
 
-export type DoorOutput<Result> = SuccessOutput<{ notices: readonly Notice[]; result: Result }> | GateRefusal;
+export type DoorOutput<Result> = SuccessOutput<{ notices: ReadonlyArray<Notice>; result: Result }> | GateRefusal;
 
 // What a method of the Door gets from the function that reads a request's input: the input, or that it has none.
 export type DoorInput<Input = unknown> =
@@ -175,7 +175,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
         tx
       }: {
         countsInstance: boolean;
-        ownedScopes: readonly ScopeRef[];
+        ownedScopes: ReadonlyArray<ScopeRef>;
         tx: Transaction<unknown>;
       }) => {
         const again = await findCaller({ db: tx, key: credential });

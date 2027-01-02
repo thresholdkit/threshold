@@ -23,10 +23,10 @@ type SameRef<StructureRef, TenancyRef> =
     ? unknown
     : Refused<"the structure and the tenancy use different tenant references">;
 
-type KindOf<Module> = Module extends { scopeKinds: readonly (infer Kind)[] } ? Kind : never;
+type KindOf<Module> = Module extends { scopeKinds: ReadonlyArray<infer Kind> } ? Kind : never;
 type OwnedKindOf<Module> = Module extends { owners?: Record<infer Owned extends string, OwnerStore> } ? Owned : never;
 
-type ModulesFit<Modules extends readonly DefinedModule[], Kind extends string> = [
+type ModulesFit<Modules extends ReadonlyArray<DefinedModule>, Kind extends string> = [
   Exclude<KindOf<Modules[number]>, Kind>
 ] extends [never]
   ? [Exclude<Kind, InstanceKind | OwnedKindOf<Modules[number]>>] extends [never]
@@ -37,7 +37,7 @@ type ModulesFit<Modules extends readonly DefinedModule[], Kind extends string> =
 export type Composition<
   TenantRef,
   Kind extends string,
-  Modules extends readonly DefinedModule[] = readonly DefinedModule[],
+  Modules extends ReadonlyArray<DefinedModule> = ReadonlyArray<DefinedModule>,
   StructureRef = TenantRef
 > = {
   // The gateway's own actions on keys, roles, role bindings and ownership.
@@ -50,14 +50,14 @@ export type Composition<
   structure: Structure<StructureRef, Kind>;
   tenancy: Tenancy<TenantRef>;
   // The migration tracks of the engine, the gateway and the modules, in the order they run.
-  tracks: readonly ComponentDescriptor[];
+  tracks: ReadonlyArray<ComponentDescriptor>;
 };
 
 export const defineComposition = <
   StructureRef,
   TenancyRef,
   const Kind extends string,
-  const Modules extends readonly DefinedModule[]
+  const Modules extends ReadonlyArray<DefinedModule>
 >(composition: {
   modules: Modules & ModulesFit<Modules, Kind>;
   structure: Structure<StructureRef, Kind>;

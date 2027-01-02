@@ -26,8 +26,8 @@ export const checkRuntimeLogin = async ({
   db: MaintenanceDb;
   // Whether the database is newer than the tracks.
   isDatabaseAhead: boolean;
-  tracks: readonly Pick<ComponentDescriptor, "schema" | "updatableColumns">[];
-}): Promise<readonly LoginFinding[]> => {
+  tracks: ReadonlyArray<Pick<ComponentDescriptor, "schema" | "updatableColumns">>;
+}): Promise<ReadonlyArray<LoginFinding>> => {
   const catalog = db.withTables<Catalog>();
   const login = await catalog
     .selectFrom("pg_roles")

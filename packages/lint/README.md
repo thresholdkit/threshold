@@ -1,6 +1,6 @@
 # @thresholdkit/lint
 
-Oxlint plugin and shared configuration for Threshold projects: rules for Kysely queries (among them camelCase names for selected columns and no written-out schema names), migrations, tests, `ts-pattern` matches, `switch` statements (`prefer-match-over-switch`), `Nullable<T>` instead of `T | null` (`prefer-nullable`), chains of early returns or throws that tell the members of a constant object or of a union apart (`prefer-match-over-compound-ifs`), imports and ids. Install it as a dev dependency of the repository you lint.
+Oxlint plugin and shared configuration for Threshold projects: rules for Kysely queries (among them camelCase names for selected columns and no written-out schema names), migrations, tests, `ts-pattern` matches, `switch` statements (`prefer-match-over-switch`), `Nullable<T>` instead of `T | null` (`prefer-nullable`), `Readonly<{ ... }>` instead of `readonly` on each field (`prefer-readonly-utility`), chains of early returns or throws that tell the members of a constant object or of a union apart (`prefer-match-over-compound-ifs`), imports and ids. Install it as a dev dependency of the repository you lint.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/lint.svg)](https://www.npmjs.com/package/@thresholdkit/lint) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/lint/LICENSE)
 

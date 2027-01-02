@@ -41,7 +41,7 @@ export const grantServerRights = async ({
   lockTimeoutMs?: number;
   login: string;
   scoping: Nullable<TrackScoping>;
-  tracks: readonly ComponentDescriptor[];
+  tracks: ReadonlyArray<ComponentDescriptor>;
 }) => {
   const rights = [
     ...tracks.map(({ schema }) => ({ access: tableAccess.write, schema })),

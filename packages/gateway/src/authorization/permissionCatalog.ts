@@ -6,14 +6,14 @@ import { INSTANCE_KIND } from "../structure/defineStructure";
 import { accessPermissions } from "./permissions";
 
 // Permission name to the scope kinds it applies at.
-export type PermissionCatalog = ReadonlyMap<string, readonly string[]>;
+export type PermissionCatalog = ReadonlyMap<string, ReadonlyArray<string>>;
 
 export const toPermissionCatalog = ({
   modules,
   structure: { membershipKind, scopeKinds }
 }: {
-  modules: readonly Module[];
-  structure: { membershipKind: string; scopeKinds: readonly string[] };
+  modules: ReadonlyArray<Module>;
+  structure: { membershipKind: string; scopeKinds: ReadonlyArray<string> };
 }): PermissionCatalog =>
   new Map([
     ...Object.values(accessPermissions).map((name) => [name, scopeKinds] as const),

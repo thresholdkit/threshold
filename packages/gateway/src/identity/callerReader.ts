@@ -19,7 +19,7 @@ import { hashKey, isKey } from "./keyFormat";
 
 export type Caller = {
   // Every binding of the subject, whatever its scope.
-  boundRoles: readonly BoundRole[];
+  boundRoles: ReadonlyArray<BoundRole>;
   ownsInstance: boolean;
   subject: Subject;
 };

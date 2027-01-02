@@ -7,23 +7,23 @@ const INIT = "1796855800165_init";
 const NEXT = "1796855801758_next";
 const LATER = "1796855802000_later";
 
-const engine = (migrations: readonly string[] = [INIT]): KnownTrack => ({
+const engine = (migrations: ReadonlyArray<string> = [INIT]): KnownTrack => ({
   migrations,
   name: "engine",
   tenancy: componentTenancies.scoped
 });
-const gateway = (migrations: readonly string[] = [INIT]): KnownTrack => ({
+const gateway = (migrations: ReadonlyArray<string> = [INIT]): KnownTrack => ({
   migrations,
   name: "gateway",
   tenancy: componentTenancies.instance
 });
-const tenancyAlpha = (migrations: readonly string[] = [INIT]): KnownTrack => ({
+const tenancyAlpha = (migrations: ReadonlyArray<string> = [INIT]): KnownTrack => ({
   migrations,
   name: "tenancy_alpha",
   tenancy: componentTenancies.instance
 });
 
-const ledgersOf = (entries: Record<string, readonly string[]>) => new Map(Object.entries(entries));
+const ledgersOf = (entries: Record<string, ReadonlyArray<string>>) => new Map(Object.entries(entries));
 
 describe("classifyLedgers", () => {
   it("an empty database is code ahead", () => {
@@ -111,7 +111,7 @@ describe("classifyLedgers", () => {
     expect(result).toStrictEqual({ code: "ledger_mixed", ok: false, tracks: ["engine", "gateway"] });
   });
 
-  it.each<[string, readonly string[]]>([
+  it.each<[string, ReadonlyArray<string>]>([
     ["filled", [INIT]],
     ["empty", []]
   ])("a null policy track refuses a policy ledger that is %s", (_case, ledger) => {

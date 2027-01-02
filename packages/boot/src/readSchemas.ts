@@ -5,7 +5,7 @@ type Catalog = {
 };
 
 // Those of `schemas` that the database has.
-export const readSchemas = async ({ db, schemas }: { db: MaintenanceDb; schemas: readonly string[] }) => {
+export const readSchemas = async ({ db, schemas }: { db: MaintenanceDb; schemas: ReadonlyArray<string> }) => {
   const found = await db
     .withTables<Catalog>()
     .selectFrom("pg_namespace")

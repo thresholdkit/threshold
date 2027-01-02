@@ -14,11 +14,12 @@ type CheckBeginOutput = SuccessOutput | FailureOutput<{ code: BeginRefusalCode; 
 const laterEntry = (latest: Nullable<LedgerEntry>, entry: LedgerEntry): LedgerEntry =>
   latest === null || entry.catalogVersion > latest.catalogVersion ? entry : latest;
 
-const lastApplied = (ledger: readonly LedgerEntry[]): Nullable<LedgerEntry> =>
+const lastApplied = (ledger: ReadonlyArray<LedgerEntry>): Nullable<LedgerEntry> =>
   ledger.reduce<Nullable<LedgerEntry>>(laterEntry, null);
 
 // The ledger and the version are one table, so the head is derived, not read.
-export const headOf = (ledger: readonly LedgerEntry[]): Nullable<number> => lastApplied(ledger)?.catalogVersion ?? null;
+export const headOf = (ledger: ReadonlyArray<LedgerEntry>): Nullable<number> =>
+  lastApplied(ledger)?.catalogVersion ?? null;
 
 // The ledger is checked first: a retry after a lost `done` still carries the old expected head.
 export const checkBegin = ({
@@ -28,7 +29,7 @@ export const checkBegin = ({
 }: {
   expectedHeadVersion: Nullable<number>;
   file: Pick<ApplyFile, "checksum" | "migration">;
-  ledger: readonly LedgerEntry[];
+  ledger: ReadonlyArray<LedgerEntry>;
 }): CheckBeginOutput => {
   const applied = ledger.find(({ name }) => name === file.migration);
 

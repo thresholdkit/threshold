@@ -54,4 +54,4 @@ export const maintenanceSchema = z
 export const connectionSettings = [
   ...serverSchema.keyof().options,
   ...maintenanceSchema.keyof().options
-] satisfies readonly SettingName[];
+] satisfies ReadonlyArray<SettingName>;

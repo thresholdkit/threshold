@@ -91,6 +91,9 @@ const itWithProject = itWithServer.extend<{ project: Project; migrator: Migrator
   }
 });
 
+// The line of an apply that says a file is committed.
+const DONE_MARKER = '"type":"done"';
+
 // A way to the server that drops the connection in place of passing on the end of an apply, which is sent only after
 // the commit.
 const startCuttingProxy = async (host: string) => {
@@ -107,8 +110,13 @@ const startCuttingProxy = async (host: string) => {
     client.on("data", (data) => upstream.write(data));
     client.on("close", () => upstream.destroy());
     upstream.on("close", () => client.destroy());
-    upstream.on("data", (data) => {
-      if (data.includes('"type":"done"')) {
+    // The end of what came before, one byte short of the marker, as a read can split it.
+    let tail = Buffer.alloc(0);
+    upstream.on("data", (data: Buffer) => {
+      const seen = Buffer.concat([tail, data]);
+      tail = seen.subarray(1 - DONE_MARKER.length);
+
+      if (seen.includes(DONE_MARKER)) {
         client.destroy();
       } else {
         client.write(data);
@@ -132,6 +140,7 @@ const startCuttingProxy = async (host: string) => {
 };
 
 const appliedAs = (name: string, catalogVersion: number) => ({ catalogVersion, name });
+const emptyCatalog = { grants: {}, limits: {}, namespaces: {}, plans: {}, version: null };
 
 describe("threshold migrate latest against a server", () => {
   itWithProject("applies the files in order, and then has nothing to do", async ({ migrator, project }) => {
@@ -171,7 +180,7 @@ describe("threshold migrate latest against a server", () => {
       ]
     });
     expect(await migrator.ledger()).toStrictEqual([]);
-    expect(await migrator.catalog()).toMatchObject({ grants: {}, version: null });
+    expect(await migrator.catalog()).toStrictEqual(emptyCatalog);
   });
 
   itWithProject("refuses a viewer key, and applies nothing", async ({ migrator, project, served }) => {
@@ -183,6 +192,7 @@ describe("threshold migrate latest against a server", () => {
       out: []
     });
     expect(await migrator.ledger()).toStrictEqual([]);
+    expect(await migrator.catalog()).toStrictEqual(emptyCatalog);
   });
 
   itWithProject(

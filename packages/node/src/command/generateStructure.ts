@@ -11,12 +11,13 @@ import { renderStructure } from "../structure/renderStructure";
 import { askServer } from "./askServer";
 import { commandErrorCodes, failed } from "./commandFailure";
 import { countOf } from "./countOf";
-import { generateCatalog } from "./generateCatalog";
+import { generateCatalog, hasTypingFiles } from "./generateCatalog";
 import { readMigrationFiles } from "./readMigrationFiles";
 import { replaceFile } from "./replaceFile";
 
 // Writes the structure of the grants that the server has, then, where there are migration files, what types the
-// pending ones. The last line or the failure is returned, and a line before it goes to `report`.
+// pending ones. Typing that it wrote before is written anew without them too, as it still lists the removed files.
+// The last line or the failure is returned, and a line before it goes to `report`.
 export const generateStructure = async ({
   directory,
   env,
@@ -87,7 +88,7 @@ export const generateStructure = async ({
   const line = written.isWritten ? `Wrote ${path}: ${summary}.` : `${path} is up to date: ${summary}.`;
   const read = await readMigrationFiles(migrationsFolder);
 
-  if (read.ok && read.migrations.length === 0) {
+  if (read.ok && read.migrations.length === 0 && !(await hasTypingFiles(structureFile))) {
     return ok({ line });
   }
 

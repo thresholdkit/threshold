@@ -1,8 +1,10 @@
 // `threshold migrate latest` beside the stand-in server, for what a real server cannot be made to show.
 // `apps/backend` proves the rest against one.
+import type { ApplyMessage } from "@thresholdkit/migration-protocol";
+
 import { describe, expect } from "vite-plus/test";
 
-import { type Project, itWithProject } from "./project.testUtils";
+import { configOf, type Project, itWithProject } from "./project.testUtils";
 
 const key = "thr_secret-key";
 const LEDGER = "/threshold/v1/catalog/ledger";
@@ -24,13 +26,17 @@ const linesOf = (...lines: ReadonlyArray<object>) => ({
   headers: STREAM
 });
 
-const doneOf = (after: number, warnings: ReadonlyArray<object> = []) => ({
-  after,
-  before: null,
-  status: "success",
-  type: "done",
-  warnings
-});
+type DoneMessage = Extract<ApplyMessage, { type: "done" }>;
+
+const doneOf = (after: number, warnings: DoneMessage["warnings"] = []) =>
+  ({
+    after,
+    before: null,
+    report: { durationMs: 1, ops: 1 },
+    status: "success",
+    type: "done",
+    warnings
+  }) satisfies DoneMessage;
 
 const write = async ({ files, project }: { files: Record<string, string>; project: Project }) => {
   for (const [name, content] of Object.entries(files)) {
@@ -49,7 +55,7 @@ describe("threshold migrate latest", () => {
     await write({ files: twoFiles, project });
     server.routes[LEDGER] = ledgerOf();
     server.routes[APPLY] = [
-      linesOf(doneOf(1, [{ code: "unused_grant", message: "Nothing\nreads it.", opId: 2 }])),
+      linesOf(doneOf(1, [{ code: "unused_grant", message: "Nothing\nreads it.", opId: 2, params: {}, path: [] }])),
       linesOf(doneOf(2))
     ];
 
@@ -201,6 +207,35 @@ describe("threshold migrate latest", () => {
 
     expect(result.err).toStrictEqual(["Failed (invalid_migration): The migration 1_a could not be loaded: no [key]"]);
   });
+
+  // The file appends to itself while it loads, as an editor can between the hash and the import.
+  itWithProject("sends no file that changed while it was read", async ({ project, server }) => {
+    const edit =
+      'import { appendFileSync } from "node:fs";\nappendFileSync(new URL(import.meta.url), "// edited\\n");\n';
+    await write({ files: { "1_a": `${edit}${migrationOf("sso")}` }, project });
+    server.routes[LEDGER] = ledgerOf();
+
+    const result = await runLatest({ host: server.host, project });
+
+    expect(result.err).toStrictEqual([
+      "Failed (invalid_migration): The migration 1_a could not be loaded: it changed while the command read it: run the command again."
+    ]);
+    expect(server.requests.map(({ url }) => url)).toStrictEqual([LEDGER]);
+  });
+
+  itWithProject.for([{ args: ["generate"] }, { args: ["migrate", "latest"] }])(
+    "says that an empty key of the config is not a key, for $args",
+    async ({ args }, { project, server }) => {
+      await project.write({ content: configOf({ key: "" }), file: "threshold.config.ts" });
+
+      const result = await project.run({ args, env: { THRESHOLD_HOST: server.host } });
+
+      expect(result.err).toStrictEqual([
+        "Failed (invalid_setting): The setting `key` is not an API key: it is empty, or has a space, a comma or another sign."
+      ]);
+      expect(server.requests).toStrictEqual([]);
+    }
+  );
 
   itWithProject("has nothing to do without files", async ({ project, server }) => {
     server.routes[LEDGER] = ledgerOf();

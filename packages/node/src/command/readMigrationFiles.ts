@@ -12,7 +12,8 @@ import { isTypeScript, migrationOfFile } from "./migrationName";
 export type MigrationFile = Readonly<{ checksum: string; file: string; name: string }>;
 
 // Git can check a file out with other line endings on another machine, where it is still the same migration.
-const checksumOf = (content: string) => createHash("sha256").update(content.replaceAll("\r\n", "\n")).digest("hex");
+export const checksumOf = (content: string) =>
+  createHash("sha256").update(content.replaceAll("\r\n", "\n")).digest("hex");
 
 const readOne = async ({ base, folder }: { base: string; folder: string }) => {
   const file = join(folder, base);

@@ -13,7 +13,7 @@ const commandsOf = (run: () => void) =>
   });
 
 describe("the strict arguments of a command", () => {
-  it.for([
+  it.each([
     { code: commandErrorCodes.unknownOption, rawArgs: ["latest", "--dryrun"] },
     { code: commandErrorCodes.unknownOption, rawArgs: ["--dry-run", "latest"] },
     { code: commandErrorCodes.unknownArgument, rawArgs: ["latest", "now"] }
@@ -24,11 +24,14 @@ describe("the strict arguments of a command", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it.for([["latest"], ["latest", "--dry-run"], ["latest", "--no-dry-run"]])("runs %j", async (rawArgs) => {
-    const run = vi.fn<() => void>();
+  it.each([{ rawArgs: ["latest"] }, { rawArgs: ["latest", "--dry-run"] }, { rawArgs: ["latest", "--no-dry-run"] }])(
+    "runs $rawArgs",
+    async ({ rawArgs }) => {
+      const run = vi.fn<() => void>();
 
-    await runCommand(commandsOf(run), { rawArgs });
+      await runCommand(commandsOf(run), { rawArgs });
 
-    expect(run).toHaveBeenCalledOnce();
-  });
+      expect(run).toHaveBeenCalledOnce();
+    }
+  );
 });

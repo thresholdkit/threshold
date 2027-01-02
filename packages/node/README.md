@@ -116,7 +116,7 @@ const th = createThreshold({ structure, host: "https://threshold.example.com", k
 
 **Commit the file.** The app then type-checks without a server, and a change of the grants shows in review. Do not edit it: run the command again.
 
-Where there are migration files, `generate` also writes what [types the pending ones](#types-of-pending-migrations).
+Where there are migration files, `generate` also writes what [types the pending ones](#types-of-pending-migrations). When the last one is removed, it writes those two files anew, with nothing pending, if it wrote the `catalog.ts` there.
 
 The file is written only when its content changes, and a failure leaves the old one as it was. The command exits with `1` and prints one line with a code and, when a server answered, its request id. A key with the `viewer` role is enough for `generate`.
 
@@ -135,30 +135,30 @@ export default defineConfig({
 });
 ```
 
-| Setting         | What it is                                                       | When the config leaves it out |
-| --------------- | ---------------------------------------------------------------- | ----------------------------- |
-| `host`          | as in [`createThreshold`](#settings)                             | `THRESHOLD_HOST`, required    |
-| `key`           | as in [`createThreshold`](#settings)                             | `THRESHOLD_KEY`, required     |
-| `target`        | as in [`createThreshold`](#settings)                             | `THRESHOLD_TARGET`, optional  |
-| `structureFile` | where the structure is written, from the directory of the config | `src/threshold/structure.ts`  |
+| Setting         | What it is                                                                                                               | When the config leaves it out |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| `host`          | as in [`createThreshold`](#settings)                                                                                     | `THRESHOLD_HOST`, required    |
+| `key`           | as in [`createThreshold`](#settings)                                                                                     | `THRESHOLD_KEY`, required     |
+| `target`        | as in [`createThreshold`](#settings)                                                                                     | `THRESHOLD_TARGET`, optional  |
+| `structureFile` | where the structure is written, from the directory of the config; not named `catalog.ts`, which `generate` writes itself | `src/threshold/structure.ts`  |
 
 Node.js loads the file and strips its types, so it takes only syntax that can be erased: no `enum`, `namespace` or parameter properties. The command reads no `.env` file, and has no flag for the host or the key, which would stay in the shell history.
 
 Besides the codes of [the client](#errors) and the server, the command fails with:
 
-| Code                 | When                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| `missing_setting`    | neither the config nor the environment gives `host` or `key`                                |
-| `invalid_config`     | the config cannot be loaded, or has an unknown setting or one of a wrong type               |
-| `invalid_name`       | a name for `migrate new` breaks [the name rule](#migration-files), or a file is misnamed    |
-| `missing_argument`   | a command did not get the argument that it takes                                            |
-| `unreadable_grant`   | the server has a grant that this version cannot read, such as of a newer kind               |
-| `file_not_generated` | `catalog.ts` or `tsconfig.json` beside the structure is there, and is not one of `generate` |
-| `read_failed`        | a migration file, or a file to write over, cannot be read                                   |
-| `write_failed`       | a file cannot be written                                                                    |
-| `unknown_command`    | there is no such command                                                                    |
-| `unknown_option`     | there is no such option                                                                     |
-| `unknown_argument`   | a command got an argument that it does not take                                             |
+| Code                 | When                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `missing_setting`    | neither the config nor the environment gives `host` or `key`                                                           |
+| `invalid_config`     | the config cannot be loaded, or has an unknown setting or one of a wrong type, or a `structureFile` named `catalog.ts` |
+| `invalid_name`       | a name for `migrate new` breaks [the name rule](#migration-files), or a file is misnamed                               |
+| `missing_argument`   | a command did not get the argument that it takes                                                                       |
+| `unreadable_grant`   | the server has a grant that this version cannot read, such as of a newer kind                                          |
+| `file_not_generated` | `catalog.ts` or `tsconfig.json` beside the structure is there, and is not one of `generate`                            |
+| `read_failed`        | a migration file, or a file to write over, cannot be read                                                              |
+| `write_failed`       | a file cannot be written                                                                                               |
+| `unknown_command`    | there is no such command                                                                                               |
+| `unknown_option`     | there is no such option                                                                                                |
+| `unknown_argument`   | a command got an argument that it does not take                                                                        |
 
 [`migrate latest`](#apply-migrations) has more codes.
 
@@ -256,7 +256,7 @@ npx tsc -p src/threshold
 
 The first pending file starts from the applied catalog, and each later one from what the pending file before it leads to. An applied file has no `Before` and no longer type-checks. Run `generate` again after `migrate new` and `migrate latest`, and when files change under you, as after a pull: no other command writes these two.
 
-A file is pending when the server has no applied migration of its name. Whether the files can be applied is for [`migrate latest`](#apply-migrations) to say, so a changed or a missing file does not stop `generate`. The structure is written first, and stays written when the typing fails.
+A file is pending when the server has no applied migration of its name. Whether the files can be applied is for [`migrate latest`](#apply-migrations) to say, so a changed or a missing file does not stop `generate`. The structure is written first, and stays written when the typing fails. Where a migration was applied while `generate` ran, the typing fails with `head_mismatch`: run it again.
 
 Add both to `.gitignore`, as they say what one server has applied:
 

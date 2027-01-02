@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   shards:
-    name: integration (${{ matrix.shard }} of 4)
+    name: Integration tests (${{ matrix.shard }} of 4)
     strategy:
       fail-fast: false
       matrix:
@@ -19,30 +19,53 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
           node-version-file: .node-version
           cache: true
           run-install: false
-      - run: vp install --frozen-lockfile
-      - run: vp run test:integration --shard=${{ matrix.shard }}/4
-      - if: matrix.shard == 4
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Run the integration tests of this shard
+        run: vp run test:integration --shard=${{ matrix.shard }}/4
+
+  generated-db-types:
+    name: Generated database types are current
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Generate the database types
         run: vp run gen:db
-      - if: matrix.shard == 4
+      - name: Fail if the generated database types differ from the committed ones
         run: git diff --exit-code -- packages/engine/src/database/engineDb.ts packages/gateway/src/database/gatewayDb.ts
 
   # The one check to require: it passes only when every job above has passed.
   integration:
+    name: All integration tests passed
     # Without this, a failure above would skip the job, and GitHub counts a skipped check as passed.
     if: always()
-    needs: [shards]
+    needs: [shards, generated-db-types]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Look at the results
+      - name: Fail unless every job passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

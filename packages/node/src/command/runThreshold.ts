@@ -1,10 +1,12 @@
-import { type CommandDef, defineCommand, renderUsage, runCommand } from "citty";
+import { renderUsage } from "citty";
 import { stripVTControlCharacters } from "node:util";
 
 import type { Environment } from "../config/readCommandSettings";
+import type { CommandFailure } from "./commandFailure";
 
-import { commandErrorCodes, type CommandFailure, failed } from "./commandFailure";
+import { findCommand, type CommandGroup, toUsage } from "./commandTree";
 import { generateStructure } from "./generateStructure";
+import { newMigration } from "./newMigration";
 
 const NAME = "threshold";
 const exitCodes = { done: 0, failed: 1 } as const;
@@ -19,29 +21,6 @@ type Write = (output: { line: string; isError: boolean }) => void;
 
 const describeFailure = ({ code, message, requestId }: CommandFailure) =>
   `Failed (${code}): ${message}${requestId === null ? "" : ` Request id: ${requestId}.`}`;
-
-// What is wrong with the arguments, or null. None of them is repeated, as any of them can be a key.
-const checkArguments = ({ args, commands }: { args: ReadonlyArray<string>; commands: object }) => {
-  if (args.some((argument) => argument.startsWith("-"))) {
-    return failed({
-      code: commandErrorCodes.unknownOption,
-      message: `Unknown option. \`${NAME} --help\` shows what there is.`
-    });
-  }
-
-  const [command, ...rest] = args;
-
-  if (command !== undefined && !Object.hasOwn(commands, command)) {
-    return failed({
-      code: commandErrorCodes.unknownCommand,
-      message: `Unknown command. \`${NAME} --help\` lists the commands.`
-    });
-  }
-
-  return rest.length > 0
-    ? failed({ code: commandErrorCodes.unknownArgument, message: `\`${NAME} ${command}\` takes no arguments.` })
-    : null;
-};
 
 /** The `threshold` command as a function, which returns the exit code and leaves the process as it is. */
 export const runThreshold = async ({
@@ -65,40 +44,54 @@ export const runThreshold = async ({
     exitCode = exitCodes.failed;
   };
 
-  const commands: Record<string, CommandDef> = {
-    generate: defineCommand({
-      meta: { description: "Writes the structure of the server's grants", name: "generate" },
-      run: async () => {
-        const result = await generateStructure({ directory, env });
-
-        if (result.ok) {
-          print({ isError: false, line: result.line });
-        } else {
-          fail(result.failure);
-        }
+  const main: CommandGroup = {
+    commands: {
+      generate: {
+        description: "Writes the structure of the server's grants",
+        run: async () => generateStructure({ directory, env })
+      },
+      migrate: {
+        commands: {
+          new: {
+            argument: "name",
+            description: "Writes an empty migration file",
+            run: async ({ argument }) => newMigration({ directory, given: argument })
+          }
+        },
+        description: "Writes the migrations of the grants"
       }
-    })
+    },
+    description
   };
-  const main = defineCommand({ meta: { description, name: NAME }, subCommands: commands });
 
   // `npx <package> -- <command>` hands the "--" on.
-  const rawArgs = args[0] === "--" ? args.slice(1) : [...args];
+  const rawArgs = args[0] === "--" ? args.slice(1) : args;
   const isHelp = rawArgs.some((argument) => HELP_FLAGS.includes(argument));
+  const found = findCommand({
+    args: rawArgs.filter((argument) => !HELP_FLAGS.includes(argument)),
+    isHelp,
+    main,
+    name: NAME
+  });
 
-  if (isHelp || rawArgs.length === 0) {
-    const [first = ""] = rawArgs;
-    const command = Object.hasOwn(commands, first) ? commands[first] : undefined;
-    print({ isError: false, line: await (command ? renderUsage(command, main) : renderUsage(main)) });
+  if (!found.ok) {
+    fail(found.failure);
 
     return exitCode;
   }
 
-  const wrong = checkArguments({ args: rawArgs, commands });
+  if (found.run === null) {
+    print({ isError: false, line: await renderUsage(...toUsage(found.path)) });
 
-  if (wrong) {
-    fail(wrong.failure);
+    return exitCode;
+  }
+
+  const result = await found.run();
+
+  if (result.ok) {
+    print({ isError: false, line: result.line });
   } else {
-    await runCommand(main, { rawArgs });
+    fail(result.failure);
   }
 
   return exitCode;

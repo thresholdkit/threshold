@@ -289,11 +289,12 @@ describe("threshold help", () => {
           "out": [
             "The command of the Threshold SDK. The server and the API key come from threshold.config.ts, else from THRESHOLD_HOST and THRESHOLD_KEY. (threshold)
 
-        USAGE threshold generate
+        USAGE threshold generate|migrate
 
         COMMANDS
 
           generate    Writes the structure of the server's grants
+           migrate    Writes the migrations of the grants        
 
         Use threshold <command> --help for more information about a command.",
           ],

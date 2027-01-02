@@ -9,7 +9,7 @@ import { ThresholdError, thresholdErrorCodes } from "../client/thresholdError";
 import { type Environment, readCommandSettings } from "../config/readCommandSettings";
 import { renderStructure } from "../structure/renderStructure";
 import { commandErrorCodes, failed } from "./commandFailure";
-import { writeStructureFile } from "./writeStructureFile";
+import { replaceFile } from "./replaceFile";
 
 // The one place where an error of the client becomes a failure of the command.
 const readCatalog = async (given: Parameters<typeof readSettings>[0]) => {
@@ -72,7 +72,7 @@ export const generateStructure = async ({ directory, env }: { directory: string;
     });
   }
 
-  const written = await writeStructureFile({ content, file: structureFile });
+  const written = await replaceFile({ content, file: structureFile });
 
   if (!written.ok) {
     return failed({

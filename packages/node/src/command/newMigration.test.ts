@@ -1,0 +1,134 @@
+import { chmod, mkdir } from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, vi } from "vite-plus/test";
+
+import { configOf, itWithProject } from "./project.testUtils";
+
+const NOW = 1_795_600_000_000;
+const FILE = `src/threshold/migrations/${NOW}_add-sso.ts`;
+// With the time before it, longer than the 255 characters that a name can have.
+const TOO_LONG = 250;
+const READ_ONLY = 0o500;
+const WRITABLE = 0o700;
+
+describe("threshold migrate new", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  itWithProject("writes an empty migration, typed from where it starts, without a server", async ({ project }) => {
+    const result = await project.run({ args: ["migrate", "new", "add-sso"] });
+
+    expect(result).toStrictEqual({ err: [], exitCode: 0, out: [`Wrote ${FILE}.`] });
+    expect(await project.read(FILE)).toMatchInlineSnapshot(`
+      "import { defineMigration, type MigrationRunner } from "@thresholdkit/node/migration";
+
+      import type { Before } from "../catalog";
+
+      export default defineMigration((t: MigrationRunner<Before<"1795600000000_add-sso">>) => t);
+      "
+    `);
+  });
+
+  itWithProject("writes beside the structure file of the config", async ({ project }) => {
+    await project.write({ content: configOf({ structureFile: "app/grants.ts" }), file: "threshold.config.ts" });
+
+    const result = await project.run({ args: ["migrate", "new", "add_sso"] });
+
+    expect(result.out).toStrictEqual([`Wrote app/migrations/${NOW}_add_sso.ts.`]);
+  });
+
+  itWithProject.for(["add sso", "../add", "add.sso", "_add", "add__sso", "", "é", "a".repeat(TOO_LONG)])(
+    "refuses the name %j and writes nothing",
+    async (name, { project }) => {
+      const result = await project.run({ args: ["migrate", "new", name] });
+
+      expect(result).toStrictEqual({
+        err: [
+          "Failed (invalid_name): The name of a migration takes letters and digits, with single _ or - between them, such as `add_sso`."
+        ],
+        exitCode: 1,
+        out: []
+      });
+      expect(await project.list()).toStrictEqual([]);
+    }
+  );
+
+  itWithProject.for([
+    {
+      args: ["migrate", "new"],
+      line: "Failed (missing_argument): `threshold migrate new` takes one argument, <name>."
+    },
+    {
+      args: ["migrate", "new", "add", "sso"],
+      line: "Failed (unknown_argument): `threshold migrate new` takes one argument, <name>."
+    },
+    {
+      args: ["migrate", "old"],
+      line: "Failed (unknown_command): Unknown command. `threshold migrate --help` lists the commands."
+    },
+    {
+      args: ["migrate", "toString"],
+      line: "Failed (unknown_command): Unknown command. `threshold migrate --help` lists the commands."
+    },
+    {
+      args: ["migrate", "new", "add", "--force"],
+      line: "Failed (unknown_option): Unknown option. `threshold --help` shows what there is."
+    }
+  ])("refuses $args", async ({ args, line }, { project }) => {
+    expect(await project.run({ args })).toStrictEqual({ err: [line], exitCode: 1, out: [] });
+    expect(await project.list()).toStrictEqual([]);
+  });
+
+  itWithProject("says when the file cannot be written", async ({ project }) => {
+    await mkdir(project.path("src/threshold/migrations"), { recursive: true });
+    await chmod(project.path("src/threshold/migrations"), READ_ONLY);
+
+    const result = await project.run({ args: ["migrate", "new", "add-sso"] });
+    await chmod(project.path("src/threshold/migrations"), WRITABLE);
+
+    expect(result.err).toStrictEqual([`Failed (write_failed): ${FILE} could not be written (EACCES).`]);
+  });
+});
+
+describe("the help of threshold migrate", () => {
+  itWithProject.for([["migrate"], ["migrate", "--help"]])("lists its commands for %j", async (args, { project }) => {
+    const { exitCode, out } = await project.run({ args });
+
+    expect(exitCode).toBe(0);
+    expect(out).toMatchInlineSnapshot(`
+      [
+        "Writes the migrations of the grants (threshold migrate)
+
+      USAGE threshold migrate new
+
+      COMMANDS
+
+        new    Writes an empty migration file
+
+      Use threshold migrate <command> --help for more information about a command.",
+      ]
+    `);
+  });
+
+  itWithProject("names the argument of new", async ({ project }) => {
+    const { exitCode, out } = await project.run({ args: ["migrate", "new", "--help"] });
+
+    expect(exitCode).toBe(0);
+    expect(out).toMatchInlineSnapshot(`
+      [
+        "Writes an empty migration file (threshold migrate new)
+
+      USAGE threshold migrate new [OPTIONS] <NAME>
+
+      ARGUMENTS
+
+        NAME    (Required)
+      ",
+      ]
+    `);
+  });
+});

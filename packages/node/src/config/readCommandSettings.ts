@@ -1,10 +1,8 @@
 import { ok } from "@thresholdkit/utilities";
-import { resolve } from "node:path";
 
 import { commandErrorCodes, failed } from "../command/commandFailure";
-import { loadConfig } from "./loadConfig";
+import { readProject } from "./readProject";
 
-const DEFAULT_STRUCTURE_FILE = "src/threshold/structure.ts";
 const variables = { host: "THRESHOLD_HOST", key: "THRESHOLD_KEY", target: "THRESHOLD_TARGET" } as const;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -14,13 +12,13 @@ const describeMissing = (setting: "host" | "key") =>
 
 // Each setting from the config of the directory, and where that leaves it out, from the environment.
 export const readCommandSettings = async ({ directory, env }: { directory: string; env: Environment }) => {
-  const loaded = await loadConfig(directory);
+  const project = await readProject(directory);
 
-  if (!loaded.ok) {
-    return loaded;
+  if (!project.ok) {
+    return project;
   }
 
-  const { config } = loaded;
+  const { config, migrationsFolder, structureFile } = project;
   // An empty variable gives nothing, as a variable that is not set.
   const host = config.host ?? (env[variables.host] || undefined);
   const key = config.key ?? (env[variables.key] || undefined);
@@ -36,6 +34,7 @@ export const readCommandSettings = async ({ directory, env }: { directory: strin
 
   return ok({
     given: { host, key, target: config.target ?? (env[variables.target] || undefined) },
-    structureFile: resolve(directory, config.structureFile ?? DEFAULT_STRUCTURE_FILE)
+    migrationsFolder,
+    structureFile
   });
 };

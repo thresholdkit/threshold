@@ -5,7 +5,11 @@ import type { ThresholdErrorCode } from "../client/thresholdError";
 // The codes of the command, beside those of the client and the server.
 export const commandErrorCodes = {
   invalidConfig: "invalid_config",
+  invalidMigration: "invalid_migration",
+  invalidName: "invalid_name",
+  missingArgument: "missing_argument",
   missingSetting: "missing_setting",
+  readFailed: "read_failed",
   unknownArgument: "unknown_argument",
   unknownCommand: "unknown_command",
   unknownOption: "unknown_option",

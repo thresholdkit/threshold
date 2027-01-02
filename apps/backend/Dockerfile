@@ -28,8 +28,6 @@ for project in $projects; do
   if [ -e "$path/node_modules" ]; then cp -a "$path/node_modules" "/tmp/runtime/$path/"; fi
   if [ -e "/build/$path/LICENSE" ]; then cp "/build/$path/LICENSE" "/tmp/runtime/$path/"; fi
 done
-# The source maps and TypeScript sources of the dependencies, which the server never reads.
-find /tmp/runtime/node_modules -type f \( -name '*.map' -o -name '*.ts' -o -name '*.mts' -o -name '*.cts' \) -delete
 test -f /tmp/runtime/apps/backend/dist/main.mjs
 EOF
 

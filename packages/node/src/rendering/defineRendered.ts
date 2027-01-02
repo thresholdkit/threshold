@@ -19,7 +19,7 @@ type Shape = Readonly<
   | { text: (value: unknown) => string }
   | { items: Rendered<unknown> }
   | { fields: Readonly<Record<string, Rendered<unknown>>>; isExpanded?: true }
-  | { entries: Rendered<unknown>; isExpanded?: true }
+  | { entries: Rendered<unknown>; isExpanded?: true; isTypeLiteral?: true }
   | { variants: Readonly<Record<string, Rendered<unknown>>> }
 >;
 
@@ -35,6 +35,8 @@ export function defineRendered<Value>(
   shape: Readonly<{
     entries: Rendered<Value>;
     isExpanded?: true;
+    /** The members of a type, which are always expanded. */
+    isTypeLiteral?: true;
   }>
 ): Rendered<Readonly<Record<string, Value>>>;
 export function defineRendered<Variants extends Definitions>(
@@ -52,15 +54,17 @@ export function defineRendered(shape: Shape) {
     }))
     .with({ fields: P._ }, ({ fields, isExpanded = false }) => (value: Readonly<Record<string, unknown>>) => ({
       isExpanded,
+      isTypeLiteral: false,
       members: Object.entries(fields).map(([name, field]) => [name, field(value[name])] as const),
       type: layoutTypes.object
     }))
-    .with({ entries: P._ }, ({ entries, isExpanded = false }) => (value: Readonly<Record<string, unknown>>) => ({
-      isExpanded,
+    .with({ entries: P._ }, (shape) => (value: Readonly<Record<string, unknown>>) => ({
+      isExpanded: shape.isExpanded === true || shape.isTypeLiteral === true,
+      isTypeLiteral: shape.isTypeLiteral === true,
       // Compared by code unit, so that the order does not depend on the locale of the machine.
       members: Object.entries(value)
         .toSorted(([first], [second]) => (first < second ? -1 : 1))
-        .map(([key, entry]) => [key, entries(entry)] as const),
+        .map(([key, entry]) => [key, shape.entries(entry)] as const),
       type: layoutTypes.object
     }))
     .with({ variants: P.select() }, (variants) => (value: Readonly<{ type: string }>) => {

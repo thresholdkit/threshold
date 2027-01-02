@@ -2,16 +2,15 @@
 // migrations stored and generates a structure of them, and an unknown key is refused.
 import { createThreshold, type Structure } from "@thresholdkit/node";
 import { runThreshold } from "@thresholdkit/node/testing";
-import { createApp, serveApp } from "@thresholdkit/server";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, vi } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
-import { type ApiClient, linesOf, startApiClient } from "./apiClient.testUtils";
-import { itWithOwnedInstance } from "./database.testUtils";
-import { applyRequestOf, createHistoryDays, startTestThreshold } from "./runtime.testUtils";
+import { type ApiClient, linesOf } from "./apiClient.testUtils";
+import { applyRequestOf, createHistoryDays } from "./runtime.testUtils";
+import { itWithServer, type Served } from "./served.testUtils";
 
 // What the app is written against. No migration creates `audit`.
 const structure = {
@@ -39,28 +38,6 @@ const storedGrants = {
   sso: { key: "sso", type: "boolean" },
   tier: { key: "tier", options: ["priority", "standard"], type: "enum" }
 } as const;
-
-type Served = { api: ApiClient; host: string; viewerKey: string };
-
-const itWithServer = itWithOwnedInstance.extend<{ served: Served }>({
-  served: async ({ instance: { connection, ownerKey } }, use) => {
-    const threshold = await startTestThreshold(connection);
-    const onError = vi.fn();
-    const draining = new AbortController();
-    const app = createApp({ isDraining: () => draining.signal.aborted, onError, threshold });
-    const server = await serveApp({ app, draining, gracePeriodMs: 0, onError, port: 0, threshold });
-    const api = { ...startApiClient({ app, ownerKey }), onError };
-
-    try {
-      const { key } = await api.createViewerKey();
-      await use({ api, host: `http://127.0.0.1:${server.port}`, viewerKey: key });
-
-      expect(onError).not.toHaveBeenCalled();
-    } finally {
-      await server.stop();
-    }
-  }
-});
 
 // Applies one migration with the owner's key.
 const apply = async ({ api, ...migration }: { api: ApiClient } & Parameters<typeof applyRequestOf>[0]) => {

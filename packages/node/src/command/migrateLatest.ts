@@ -1,0 +1,246 @@
+import type { ApplyRequest } from "@thresholdkit/migration-protocol";
+
+import { applyErrorCodes } from "@thresholdkit/domain";
+import { ok } from "@thresholdkit/utilities";
+import { relative } from "node:path";
+import { match } from "ts-pattern";
+
+import { applyFailures, type Done, requestApply } from "../catalog/requestApply";
+import { requestLedger } from "../catalog/requestLedger";
+import { readSettings, type Settings } from "../client/readSettings";
+import { type Environment, readCommandSettings } from "../config/readCommandSettings";
+import { askServer } from "./askServer";
+import { commandErrorCodes, type CommandFailure, failed } from "./commandFailure";
+import { countOf } from "./countOf";
+import { findPending } from "./findPending";
+import { loadMigration } from "./loadMigration";
+import { type MigrationFile, readMigrationFiles } from "./readMigrationFiles";
+
+// With one of these codes the server refused because the catalog is not what was read at the start.
+const raceCodes = new Set<string>([
+  applyErrorCodes.alreadyApplied,
+  applyErrorCodes.checksumMismatch,
+  applyErrorCodes.headMismatch,
+  applyErrorCodes.outOfOrder
+]);
+
+type Report = (line: string) => void;
+
+type LoadedMigration = Readonly<{ file: ApplyRequest["files"][number] }>;
+
+type Applying = Readonly<{
+  head: ApplyRequest["expectedHeadVersion"];
+  migrations: ReadonlyArray<LoadedMigration>;
+  report: Report;
+  settings: Settings;
+}>;
+
+const toSentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
+
+// Loads every file before the first is sent, so that a broken one stops the run before it changes anything.
+const loadEach = async (files: ReadonlyArray<MigrationFile>) => {
+  const migrations: LoadedMigration[] = [];
+
+  for (const file of files) {
+    // One at a time: the failure is that of the first broken file.
+    const loaded = await loadMigration(file);
+
+    if (!loaded.ok) {
+      return loaded;
+    }
+
+    const ops = loaded.ops.map((op, index) => ({ id: index + 1, op, path: `steps[${index}]` }));
+    migrations.push({ file: { checksum: file.checksum, migration: file.name, ops } });
+  }
+
+  return ok({ migrations });
+};
+
+const reportWarnings = ({ done, migration, report }: { done: Done; migration: string; report: Report }) => {
+  for (const { code, message, opId } of done.warnings) {
+    const step = opId === undefined ? "" : `, step ${opId}`;
+    report(`Warning (${code}) in ${migration}${step}: ${message}`);
+  }
+};
+
+const describeApplyFailure = ({
+  migration,
+  refusal
+}: {
+  migration: string;
+  refusal: Extract<Awaited<ReturnType<typeof requestApply>>, { ok: false }>;
+}) => {
+  const { code, kind, message, requestId, step } = refusal;
+  const at = step === null ? migration : `${migration}, step ${step}`;
+
+  return match(kind)
+    .with(applyFailures.refused, () => {
+      const race = raceCodes.has(code) ? " The catalog changed during this run: run the command again." : "";
+
+      return failed({ code, message: `${at}: ${toSentence(message)} Not applied.${race}`, requestId });
+    })
+    .with(applyFailures.unknown, () =>
+      failed({
+        code: commandErrorCodes.outcomeUnknown,
+        message: `whether ${migration} is applied is not known. ${toSentence(message)} Run \`threshold migrate latest\` again: it reads from the server what is applied.`,
+        requestId
+      })
+    )
+    .exhaustive();
+};
+
+// One request for each file, each in a transaction of its own.
+const applyEach = async ({ head, migrations, report, settings }: Applying) => {
+  let expectedHeadVersion = head;
+
+  for (const { file } of migrations) {
+    const applied = await requestApply({
+      request: { dryRun: false, expectedHeadVersion, files: [file] },
+      settings
+    });
+
+    if (!applied.ok) {
+      return describeApplyFailure({ migration: file.migration, refusal: applied });
+    }
+
+    for (const done of applied.done) {
+      const steps = countOf({ count: file.ops.length, noun: "step" });
+      report(`Applied ${file.migration}: ${steps}, catalog version ${done.after ?? "none"}.`);
+      reportWarnings({ done, migration: file.migration, report });
+      expectedHeadVersion = done.after;
+    }
+  }
+
+  const count = countOf({ count: migrations.length, noun: "migration" });
+
+  return ok({ line: `Applied ${count}. Run \`threshold generate\` to update the structure.` });
+};
+
+// All files in one request, as each one starts from what the one before would leave.
+const checkAll = async ({ head, migrations, report, settings }: Applying) => {
+  const files = migrations.map(({ file }) => file);
+  const checked = await requestApply({ request: { dryRun: true, expectedHeadVersion: head, files }, settings });
+
+  for (const [index, done] of checked.done.entries()) {
+    const file = files[index];
+
+    if (file !== undefined) {
+      report(`Would apply ${file.migration}: ${countOf({ count: file.ops.length, noun: "step" })}.`);
+      reportWarnings({ done, migration: file.migration, report });
+    }
+  }
+
+  if (!checked.ok) {
+    // The server checks the files in order, so the failing one is the first without a `done`.
+    return describeApplyFailure({ migration: files[checked.done.length]?.migration ?? "", refusal: checked });
+  }
+
+  const count = countOf({ count: files.length, noun: "migration" });
+
+  return ok({ line: `Dry run: ${count} would apply. Nothing was changed.` });
+};
+
+const applyPending = async ({
+  directory,
+  given,
+  isDryRun,
+  migrationsFolder,
+  report
+}: {
+  directory: string;
+  given: Parameters<typeof readSettings>[0];
+  isDryRun: boolean;
+  migrationsFolder: string;
+  report: Report;
+}) => {
+  const settings = await askServer(async () => readSettings(given));
+
+  if (!settings.ok) {
+    return settings;
+  }
+
+  const read = await readMigrationFiles(migrationsFolder);
+
+  if (!read.ok) {
+    return read;
+  }
+
+  const ledger = await askServer(async () => requestLedger(settings.answer));
+
+  if (!ledger.ok) {
+    return ledger;
+  }
+
+  const found = findPending({ files: read.migrations, ledger: ledger.answer });
+
+  if (!found.ok) {
+    return found;
+  }
+
+  const { head, pending } = found;
+
+  if (pending.length === 0) {
+    const count = read.migrations.length;
+    const applied = `${countOf({ count, noun: "migration" })} ${count === 1 ? "is" : "are"} applied`;
+
+    return ok({
+      line:
+        count === 0
+          ? `Nothing to apply: ${relative(directory, migrationsFolder)} has no migrations.`
+          : `Nothing to apply: ${applied}.`
+    });
+  }
+
+  const loaded = await loadEach(pending);
+
+  if (!loaded.ok) {
+    return loaded;
+  }
+
+  const applying = { head, migrations: loaded.migrations, report, settings: settings.answer };
+
+  return isDryRun ? checkAll(applying) : applyEach(applying);
+};
+
+// Applies the pending migration files, or with `isDryRun` only checks them on the server. Each line of the progress
+// goes to `report`, and the last line or the failure is returned.
+export const migrateLatest = async ({
+  directory,
+  env,
+  isDryRun,
+  report
+}: {
+  directory: string;
+  env: Environment;
+  isDryRun: boolean;
+  report: Report;
+}) => {
+  const settings = await readCommandSettings({ directory, env });
+
+  if (!settings.ok) {
+    return settings;
+  }
+
+  const { given, migrationsFolder } = settings;
+  // Every line of this command, as a file, its error and the server can each quote the key.
+  const redact = (text: string) => text.replaceAll(given.key, "[key]").replaceAll(/\s+/g, " ");
+  const result = await applyPending({
+    directory,
+    given,
+    isDryRun,
+    migrationsFolder,
+    report: (line) => report(redact(line))
+  });
+
+  if (result.ok) {
+    return ok({ line: redact(result.line) });
+  }
+
+  const { code, message, requestId }: CommandFailure = result.failure;
+
+  return failed({
+    code: redact(code),
+    message: redact(message),
+    requestId: requestId === null ? null : redact(requestId)
+  });
+};

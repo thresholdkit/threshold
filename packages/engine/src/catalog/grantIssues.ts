@@ -46,6 +46,9 @@ export const keyIssues = ({ key, path }: { key: string; path: IssuePath }): Prot
         })
       ];
 
+// The `u` flag counts characters, as PostgreSQL does. `length` counts an emoji as two.
+const FITTING_DESCRIPTION = new RegExp(`^.{0,${GRANT_DESCRIPTION_MAX_LENGTH}}$`, "su");
+
 export const descriptionIssues = ({
   description,
   path
@@ -53,7 +56,7 @@ export const descriptionIssues = ({
   description: string | undefined;
   path: IssuePath;
 }): ProtocolIssue[] =>
-  description !== undefined && description.length > GRANT_DESCRIPTION_MAX_LENGTH
+  description !== undefined && !FITTING_DESCRIPTION.test(description)
     ? [
         toIssue({
           code: catalogIssueCodes.descriptionTooLong,

@@ -113,12 +113,18 @@ describe("creating a grant", () => {
     });
   });
 
-  it("accepts a description of 200 characters", () => {
-    expect(create({ description: "d".repeat(LONGEST_DESCRIPTION) }).ok).toBe(true);
+  it.each([
+    { character: "d", what: "characters" },
+    { character: "🔑", what: "emoji" }
+  ])("accepts a description of 200 $what", ({ character }) => {
+    expect(create({ description: character.repeat(LONGEST_DESCRIPTION) }).ok).toBe(true);
   });
 
-  it("refuses a description of 201 characters", () => {
-    const output = create({ description: "d".repeat(LONGEST_DESCRIPTION + 1) });
+  it.each([
+    { character: "d", what: "characters" },
+    { character: "🔑", what: "emoji" }
+  ])("refuses a description of 201 $what", ({ character }) => {
+    const output = create({ description: character.repeat(LONGEST_DESCRIPTION + 1) });
 
     expect(reasonsOf(output)).toStrictEqual([{ code: "description_too_long", max: 200 }]);
   });

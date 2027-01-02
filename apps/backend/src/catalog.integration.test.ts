@@ -1,4 +1,6 @@
 // A grant migration over HTTP against PostgreSQL: what the stream says of it, and who reads or changes the catalog.
+import type { ApplyCommand } from "@thresholdkit/engine";
+
 import { describe, expect } from "vite-plus/test";
 import { z } from "zod";
 
@@ -20,7 +22,7 @@ const createHistoryDays = {
   key: "history-days",
   op: "create",
   spec: { max: 90, type: "number", valueType: "integer" }
-} as const;
+} as const satisfies ApplyCommand["request"]["files"][number]["ops"][number]["op"];
 
 const startCatalogClient = ({ send }: ApiClient) => {
   const apply = ({ key, op }: { key?: string; op: unknown }) =>

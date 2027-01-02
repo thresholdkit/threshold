@@ -163,6 +163,8 @@ const itWithRuntime = itWithEngine.extend<{ runtime: ReturnType<typeof createRun
   runtime: async ({ pool }, use) => use(createRuntime(pool))
 });
 
+const LONGEST_DESCRIPTION = 200;
+
 const sso = { key: "sso", spec: { type: "boolean" } } satisfies CreateGrant;
 const historyDays = { key: "history-days", spec: { type: "number", valueType: "integer" } } satisfies CreateGrant;
 const emptyCatalog = { grants: {}, limits: {}, namespaces: {}, plans: {} };
@@ -256,6 +258,14 @@ describe("creating grants in Postgres", () => {
       { description: "", key: "history-days" },
       { description: "Single sign-on", key: "sso" }
     ]);
+  });
+
+  itWithRuntime("stores a description of 200 emoji", async ({ database, runtime }) => {
+    const description = "🔑".repeat(LONGEST_DESCRIPTION);
+
+    await runtime.apply({ head: null, migrations: [[{ ...sso, description }]] });
+
+    expect(await readDescriptions(database)).toStrictEqual([{ description, key: "sso" }]);
   });
 
   itWithRuntime("a dry run stores nothing", async ({ database, runtime }) => {

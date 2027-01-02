@@ -22,6 +22,8 @@ export type ProtocolIssue = z.infer<typeof issueSchema>;
 
 const opEntrySchema = z
   .strictObject({
+    // `hashValue` of `op`.
+    hash: checksumSchema,
     id: opIdSchema,
     op: opSchema,
     path: z.string()

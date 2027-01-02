@@ -290,15 +290,18 @@ Every pending file is loaded before anything is sent. `migrate latest` first has
 
 `--dry-run` stops after the check, and changes nothing.
 
-Nothing is sent unless the applied migrations are exactly the start of the files:
+Nothing is sent unless the applied migrations are exactly the start of the files. Each step is sent with a hash, and the server refuses one that does not match it:
 
 | Code                | When                                                |
 | ------------------- | --------------------------------------------------- |
 | `migration_missing` | an applied migration has no file, as after a rename |
 | `checksum_mismatch` | a file was changed after it was applied             |
 | `out_of_order`      | a pending file is named before the last applied one |
+| `step_mismatch`     | a step reached the server changed                   |
 
 A refusal of the server names the file and the step, and keeps the server's code, such as `forbidden`, `already_exists` or `in_progress`, which says that another run is applying. `invalid_migration` means that a file cannot be loaded.
+
+After `step_mismatch`, nothing of the named file was applied: run the command again. If it stays, upgrade the server and this package together.
 
 ### When the outcome is unknown
 

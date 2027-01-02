@@ -66,7 +66,7 @@ console.log(
 
 ## Migrations
 
-An apply runs in one transaction. Today two operations exist. `grant.create` adds a boolean, number, enum or enum set grant to the new catalog version. `grant.rename` changes the key of a grant that the new version holds, and keeps its definition, so older versions show the new key too. Every version keeps the grants of the one before. Nothing creates plans, limits or namespaces yet.
+An apply runs in one transaction. Each operation of a file comes with its hash, the [`hashValue`](https://github.com/thresholdkit/threshold/tree/main/packages/migration-protocol#readme) of what it says. The engine hashes what it received and refuses the file with `step_mismatch`, naming the first step that differs, before it writes anything. Today two operations exist. `grant.create` adds a boolean, number, enum or enum set grant to the new catalog version. `grant.rename` changes the key of a grant that the new version holds, and keeps its definition, so older versions show the new key too. Every version keeps the grants of the one before. Nothing creates plans, limits or namespaces yet.
 
 - A key has 2 to 100 letters, digits and `. _ : -`, and is held by one grant of a version. `__proto__` is refused.
 - An enum grant has at least one option, each of 1 to 100 of the same characters and listed once.

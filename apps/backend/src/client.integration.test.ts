@@ -42,7 +42,7 @@ const storedGrants = {
 // Applies one migration with the owner's key.
 const apply = async ({ api, ...migration }: { api: ApiClient } & Parameters<typeof applyRequestOf>[0]) => {
   const response = await api.send({
-    body: applyRequestOf(migration),
+    body: await applyRequestOf(migration),
     method: "POST",
     path: "/threshold/v1/catalog/apply"
   });

@@ -2,6 +2,7 @@ import type { ApplyCommand } from "@thresholdkit/engine";
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 
 import { composition } from "@thresholdkit/community";
+import { hashValue } from "@thresholdkit/migration-protocol";
 import { createPool } from "@thresholdkit/postgres";
 import { createThreshold } from "@thresholdkit/server";
 import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
@@ -10,11 +11,15 @@ import { assert } from "vite-plus/test";
 const CHECKSUM_LENGTH = 64;
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
+// Adds to each operation the hash that it is sent with.
+const withHashes = async <Entry extends { op: unknown }>(entries: ReadonlyArray<Entry>) =>
+  Promise.all(entries.map(async (entry) => ({ ...entry, hash: await hashValue(entry.op) })));
+
 // One operation that creates a grant. A key can be created once, so each migration of an instance needs its own.
-export const createGrantOps = (key: string) =>
-  [
-    { id: 1, op: { definition: "grant", key, op: "create", spec: { type: "boolean" } }, path: `grant:${key}` }
-  ] as const satisfies ApplyCommand["request"]["files"][number]["ops"];
+export const createGrantOps = async (key: string) =>
+  (await withHashes([
+    { id: 1, op: { definition: "grant", key, op: "create", spec: { type: "boolean" } }, path: `grant:${key}` } as const
+  ])) satisfies ApplyCommand["request"]["files"][number]["ops"];
 
 export const applyRequest = {
   dryRun: false,
@@ -23,7 +28,7 @@ export const applyRequest = {
     {
       checksum: "a".repeat(CHECKSUM_LENGTH),
       migration: "001-first",
-      ops: createGrantOps("sso")
+      ops: await createGrantOps("sso")
     }
   ]
 } as const satisfies ApplyCommand["request"];
@@ -37,7 +42,7 @@ export const createHistoryDays = {
 } as const satisfies ApplyCommand["request"]["files"][number]["ops"][number]["op"];
 
 // One migration with these operations, numbered in order. A later migration of an instance names the version it expects.
-export const applyRequestOf = ({
+export const applyRequestOf = async ({
   expectedHeadVersion = applyRequest.expectedHeadVersion,
   migration = applyRequest.files[0].migration,
   ops
@@ -49,7 +54,11 @@ export const applyRequestOf = ({
   ...applyRequest,
   expectedHeadVersion,
   files: [
-    { ...applyRequest.files[0], migration, ops: ops.map((op, index) => ({ id: index + 1, op, path: "grant:x" })) }
+    {
+      ...applyRequest.files[0],
+      migration,
+      ops: await withHashes(ops.map((op, index) => ({ id: index + 1, op, path: "grant:x" })))
+    }
   ]
 });
 

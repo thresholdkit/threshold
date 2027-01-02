@@ -19,6 +19,7 @@ export const applyErrorCodes = {
   invalidConfiguration: "invalid_configuration",
   outOfOrder: "out_of_order",
   sessionTimeout: "session_timeout",
+  stepMismatch: "step_mismatch",
   unauthorized: "unauthorized",
   unknownReference: "unknown_reference"
 } as const satisfies Record<string, Lowercase<string>>;

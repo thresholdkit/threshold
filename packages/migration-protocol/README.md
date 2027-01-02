@@ -14,10 +14,17 @@ npm install @thresholdkit/migration-protocol
 
 ## Usage
 
-Validate an apply request before it is sent or processed:
+Validate an apply request before it is sent or processed. Each operation carries `hash`, the `hashValue` of its `op`:
 
 ```ts
-import { applyRequestSchema, type ApplyRequest } from "@thresholdkit/migration-protocol";
+import { applyRequestSchema, hashValue, type ApplyRequest, type Op } from "@thresholdkit/migration-protocol";
+
+const op: Op = {
+  definition: "grant",
+  key: "history-days",
+  op: "create",
+  spec: { max: 90, type: "number", valueType: "integer" }
+};
 
 const request: ApplyRequest = {
   dryRun: true,
@@ -26,18 +33,7 @@ const request: ApplyRequest = {
     {
       checksum: "a".repeat(64),
       migration: "2026_add_history_days",
-      ops: [
-        {
-          id: 1,
-          op: {
-            definition: "grant",
-            key: "history-days",
-            op: "create",
-            spec: { max: 90, type: "number", valueType: "integer" }
-          },
-          path: "grant:history-days"
-        }
-      ]
+      ops: [{ hash: await hashValue(op), id: 1, op, path: "grant:history-days" }]
     }
   ]
 };
@@ -56,6 +52,7 @@ if (parsed.success) {
 | Export                                                                      | What it does                                                                                                            |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `applyRequestSchema`, `ApplyRequest`                                        | Schema and type for an apply request, either a dry run or a real apply                                                  |
+| `hashValue`                                                                 | SHA-256, as hex, of a value as JSON with the keys sorted at every depth. The hash of an operation                       |
 | `applyMessageSchema`, `ApplyMessage`                                        | Schema and type for the messages of an apply stream: ready, result, error and done                                      |
 | `opSchema`, `Op`                                                            | Schema and type for one migration op, discriminated by `definition`, then `op`. Today a grant can be created or renamed |
 | `grantSpecSchema`, `GrantSpec`                                              | Schema and type for what a grant is created with, discriminated by `type`                                               |
@@ -64,6 +61,8 @@ if (parsed.success) {
 | `catalogResponseSchema`, `CatalogResponse`                                  | Schema and type for a catalog read response                                                                             |
 | `ledgerResponseSchema`, `LedgerResponse`                                    | Schema and type for a ledger response                                                                                   |
 | `keySchema`, `checksumSchema`, `opIdSchema`, `issueSchema`, `ProtocolIssue` | Shared field schemas and the issue shape                                                                                |
+
+The hash of an operation covers what is sent: an absent field and an `undefined` one are the same, an empty text is not, and the order of a list counts. `hashValue` uses Web Crypto, so it needs no Node.js module.
 
 The schemas check the shape of a request. The engine checks the contents of an operation, such as the characters of a key, and refuses it in the apply stream with issue codes.
 

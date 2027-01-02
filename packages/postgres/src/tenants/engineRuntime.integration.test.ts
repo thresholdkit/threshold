@@ -12,6 +12,7 @@ import { instanceGate } from "../locks/instanceGate";
 import { createEnginePool, itWithEngine } from "../testing/engineDatabase.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
 import { passthroughBinding } from "./storageHooks.testUtils";
+import { withHashes } from "./withHashes.testUtils";
 
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
@@ -31,30 +32,34 @@ const emptyModel = { grants: {}, limits: {}, namespaces: {}, plans: {} };
 const notFound = { code: "version_not_found", message: "The catalog version was not found", ok: false };
 const busy = { code: "in_progress", detail: "Another migration is running", type: "error" };
 
-const fileOf = (migration: string): ApplyCommand["request"]["files"][number] => ({
+const fileOf = async (migration: string): Promise<ApplyCommand["request"]["files"][number]> => ({
   checksum: CHECKSUM,
   migration,
   // A key can be created once, so each migration creates its own.
-  ops: [
+  ops: await withHashes([
     {
       id: 1,
-      op: { definition: "grant", key: migration, op: "create", spec: { type: "boolean" } },
+      op: { definition: "grant", key: migration, op: "create", spec: { type: "boolean" } } as const,
       path: `grant:${migration}`
     }
-  ]
+  ])
 });
 
-const requestOf = ({
+const requestOf = async ({
   expectedHeadVersion = null,
   migration = MIGRATION
-}: { expectedHeadVersion?: Nullable<number>; migration?: string } = {}): ApplyCommand["request"] => ({
+}: { expectedHeadVersion?: Nullable<number>; migration?: string } = {}): Promise<ApplyCommand["request"]> => ({
   dryRun: false,
   expectedHeadVersion,
-  files: [fileOf(migration)]
+  files: [await fileOf(migration)]
 });
 
-const dryRunOf = ({ expectedHeadVersion, migrations }: { expectedHeadVersion: number; migrations: string[] }) =>
-  ({ dryRun: true, expectedHeadVersion, files: migrations.map(fileOf) }) satisfies ApplyCommand["request"];
+const dryRunOf = async ({ expectedHeadVersion, migrations }: { expectedHeadVersion: number; migrations: string[] }) =>
+  ({
+    dryRun: true,
+    expectedHeadVersion,
+    files: await Promise.all(migrations.map(fileOf))
+  }) satisfies ApplyCommand["request"];
 
 const allow = async () => true;
 
@@ -88,20 +93,23 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
   const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: ENGINE_SCHEMA });
   const { engine, issue } = defineEngine({ instanceGate, storage });
   const caller = { actor: "actor", requestId: "request", tenant: null };
-  const apply = ({
+  const apply = async function* apply({
     recheck = allow,
-    request = requestOf(),
+    request,
     signal = new AbortController().signal
   }: {
     recheck?: () => Promise<boolean>;
     request?: ApplyCommand["request"];
     signal?: AbortSignal;
-  } = {}) =>
-    engine.apply({
-      call: issue({ ...caller, command: { request, type: catalogCommands.apply } satisfies ApplyCommand }),
+  } = {}) {
+    const sent = request ?? (await requestOf());
+
+    yield* engine.apply({
+      call: issue({ ...caller, command: { request: sent, type: catalogCommands.apply } satisfies ApplyCommand }),
       guard: guardOf(recheck),
       signal
     });
+  };
   const read = (version: Nullable<number>) =>
     engine.run(issue({ ...caller, command: { type: catalogCommands.read, version } }));
   const readLedger = async () => {
@@ -213,13 +221,13 @@ describe("an apply against Postgres", () => {
   ])("a dry run records nothing when $files", async ({ migrations, outcome }, { runtime }) => {
     await collect(runtime.apply());
 
-    const messages = await collect(runtime.apply({ request: dryRunOf({ expectedHeadVersion: 1, migrations }) }));
+    const messages = await collect(runtime.apply({ request: await dryRunOf({ expectedHeadVersion: 1, migrations }) }));
 
     expect(messages).toMatchObject(outcome);
     expect(await runtime.readLedger()).toStrictEqual([{ catalogVersion: 1, checksum: CHECKSUM, name: MIGRATION }]);
 
     const applied = await collect(
-      runtime.apply({ request: requestOf({ expectedHeadVersion: 1, migration: SECOND_MIGRATION }) })
+      runtime.apply({ request: await requestOf({ expectedHeadVersion: 1, migration: SECOND_MIGRATION }) })
     );
 
     expect(applied.at(-1)).toMatchObject({ after: 2, type: "done" });
@@ -317,7 +325,7 @@ describe("reading the catalog from Postgres", () => {
 
   itWithRuntime("reads the newest and an older version", async ({ runtime }) => {
     await collect(runtime.apply());
-    await collect(runtime.apply({ request: requestOf({ expectedHeadVersion: 1, migration: SECOND_MIGRATION }) }));
+    await collect(runtime.apply({ request: await requestOf({ expectedHeadVersion: 1, migration: SECOND_MIGRATION }) }));
 
     const first = { [MIGRATION]: { type: "boolean" } };
     const second = { ...first, [SECOND_MIGRATION]: { type: "boolean" } };
@@ -332,7 +340,7 @@ describe("reading the catalog from Postgres", () => {
 
   itWithRuntime("lists the ledger in version order", async ({ database, runtime }) => {
     await collect(runtime.apply());
-    await collect(runtime.apply({ request: requestOf({ expectedHeadVersion: 1, migration: SECOND_MIGRATION }) }));
+    await collect(runtime.apply({ request: await requestOf({ expectedHeadVersion: 1, migration: SECOND_MIGRATION }) }));
     // Writes the first row anew, so the table no longer holds the rows in version order.
     await database.db
       .withSchema(ENGINE_SCHEMA)

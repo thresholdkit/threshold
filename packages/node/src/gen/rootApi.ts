@@ -61,6 +61,7 @@ export type Op =
     };
 
 export type MigrationOp = {
+  hash: Checksum;
   /**
    * @minimum 1
    * @maximum 9007199254740991
@@ -181,6 +182,7 @@ export const ApplyErrorCode = {
   invalid_configuration: "invalid_configuration",
   out_of_order: "out_of_order",
   session_timeout: "session_timeout",
+  step_mismatch: "step_mismatch",
   unauthorized: "unauthorized",
   unknown_reference: "unknown_reference"
 } as const;

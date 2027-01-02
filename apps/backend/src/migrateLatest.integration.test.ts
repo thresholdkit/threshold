@@ -98,14 +98,23 @@ const itWithProject = itWithServer.extend<{ project: Project; migrator: Migrator
 const DONE_MARKER = '"type":"done"';
 // In the request of an execution, and not in that of the dry run before it, whose answer ends files with the same line.
 const EXECUTION_MARKER = '"dryRun":false';
+const DRY_RUN_MARKER = '"dryRun":true';
 
-// A way to the server that drops the connection in place of passing on the end of an execution, which is sent only
-// after the commit. It reads what the client has sent on a connection to know whether an execution is being answered.
-const startCuttingProxy = async (host: string) => {
+// What one connection of a proxy does to what passes. `sent` is what the client has sent on it up to now.
+type Relay = Readonly<{
+  // False drops the connection in place of passing on this part of the answer.
+  passes: (answer: Readonly<{ data: Buffer; sent: string }>) => boolean;
+  // What the server gets of this part of what the client sends.
+  toServer: (request: Readonly<{ data: Buffer; sent: string }>) => Buffer | string;
+}>;
+
+// A way to the server that can meddle with each connection.
+const startProxy = async ({ host, relayOf }: { host: string; relayOf: () => Relay }) => {
   const { hostname, port } = new URL(host);
   const sockets = new Set<Socket>();
   const server = createServer((client) => {
     const upstream = connect(Number(port), hostname);
+    const relay = relayOf();
 
     for (const socket of [client, upstream]) {
       sockets.add(socket);
@@ -113,22 +122,17 @@ const startCuttingProxy = async (host: string) => {
     }
 
     let sent = "";
-    client.on("data", (data) => {
+    client.on("data", (data: Buffer) => {
       sent += data.toString();
-      upstream.write(data);
+      upstream.write(relay.toServer({ data, sent }));
     });
     client.on("close", () => upstream.destroy());
     upstream.on("close", () => client.destroy());
-    // The end of what came before, one byte short of the marker, as a read can split it.
-    let tail = Buffer.alloc(0);
     upstream.on("data", (data: Buffer) => {
-      const seen = Buffer.concat([tail, data]);
-      tail = seen.subarray(1 - DONE_MARKER.length);
-
-      if (sent.includes(EXECUTION_MARKER) && seen.includes(DONE_MARKER)) {
-        client.destroy();
-      } else {
+      if (relay.passes({ data, sent })) {
         client.write(data);
+      } else {
+        client.destroy();
       }
     });
   });
@@ -147,6 +151,29 @@ const startCuttingProxy = async (host: string) => {
     }
   };
 };
+
+// Drops the connection in place of passing on the end of an execution, which is sent only after the commit.
+const cuttingRelay = (): Relay => {
+  // The end of what came before, one byte short of the marker, as a read can split it.
+  let tail = Buffer.alloc(0);
+
+  return {
+    passes: ({ data, sent }) => {
+      const seen = Buffer.concat([tail, data]);
+      tail = seen.subarray(1 - DONE_MARKER.length);
+
+      return !(sent.includes(EXECUTION_MARKER) && seen.includes(DONE_MARKER));
+    },
+    toServer: ({ data }) => data
+  };
+};
+
+// Changes the key of the grant `sso` in the requests that carry the marker, and leaves its hash. The new key is as
+// long as the old one, so the announced length of the body stays right.
+const changingRelay = (marker: string) => (): Relay => ({
+  passes: () => true,
+  toServer: ({ data, sent }) => (sent.includes(marker) ? data.toString().replace('"key":"sso"', '"key":"ssx"') : data)
+});
 
 const appliedAs = (name: string, catalogVersion: number) => ({ catalogVersion, name });
 const emptyCatalog = { grants: {}, limits: {}, namespaces: {}, plans: {}, version: null };
@@ -281,11 +308,34 @@ describe("threshold migrate latest against a server", () => {
     }
   );
 
+  itWithProject.for([
+    { args: [], ending: "Nothing was applied.", marker: DRY_RUN_MARKER, what: "the check before an apply" },
+    { args: [], ending: "Not applied.", marker: EXECUTION_MARKER, what: "an execution" },
+    { args: ["--dry-run"], ending: "Not applied.", marker: DRY_RUN_MARKER, what: "a dry run" }
+  ])(
+    "refuses a step that changed on the way of $what, and writes nothing",
+    async ({ args, ending, marker }, { migrator, onTestFinished, project, served }) => {
+      await project.write({ [FIRST]: migrationOf(create("audit"), create("sso")) });
+      const proxy = await startProxy({ host: served.host, relayOf: changingRelay(marker) });
+      onTestFinished(proxy.stop);
+
+      expect(await migrator.latest({ args, through: proxy.host })).toStrictEqual({
+        err: [
+          expect.stringContaining(`Failed (step_mismatch): 1_first, step 2: Step 2 does not match its hash. ${ending}`)
+        ],
+        exitCode: 1,
+        out: []
+      });
+      expect(await migrator.ledger()).toStrictEqual([]);
+      expect(await migrator.catalog()).toStrictEqual(emptyCatalog);
+    }
+  );
+
   itWithProject(
     "says that the outcome is unknown when the answer is cut off after the commit",
     async ({ migrator, onTestFinished, project, served }) => {
       await project.write({ [FIRST]: twoFiles[FIRST] });
-      const proxy = await startCuttingProxy(served.host);
+      const proxy = await startProxy({ host: served.host, relayOf: cuttingRelay });
       onTestFinished(proxy.stop);
 
       expect(await migrator.latest({ through: proxy.host })).toStrictEqual({

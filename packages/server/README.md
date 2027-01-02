@@ -153,6 +153,8 @@ These routes are part of the root API.
 | `GET /threshold/v1/catalog/ledger`      | The applied migrations                                              | `catalog:read`    |
 | `POST /threshold/v1/catalog/apply`      | A stream of the apply's messages, one JSON value per line           | `catalog:migrate` |
 
+Each operation of an apply request carries `hash`, the [`hashValue`](https://github.com/thresholdkit/threshold/tree/main/packages/migration-protocol#readme) of its `op`. A request without it is `400`, and a hash that does not match the operation is the `error` line `step_mismatch` with the id of the step.
+
 An apply answers `200` with `Content-Type: application/x-ndjson` once the request has passed the Door and its shape is right. What the apply itself refuses, such as a changed checksum, is an `error` line, not a status. Notices and the request id are headers, so they arrive before the first line.
 
 The apply starts when the client reads, and then runs on its own: a slow client does not hold its transaction. A key that was revoked while the request arrived gets one `error` line, `unauthorized`, and nothing is applied, also in a dry run. A client that goes away rolls the apply back, but only until the apply has passed its last authorization check: the commit follows, and nothing stops it.

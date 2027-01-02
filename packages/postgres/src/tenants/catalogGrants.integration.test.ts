@@ -19,6 +19,7 @@ import { instanceGate } from "../locks/instanceGate";
 import { itWithEngine } from "../testing/engineDatabase.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
 import { passthroughBinding } from "./storageHooks.testUtils";
+import { withHashes } from "./withHashes.testUtils";
 
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
@@ -137,15 +138,19 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
     head: Nullable<number>;
     migrations?: GrantOp[][];
   }) => {
-    const files = migrations.map((grants, index) => ({
-      checksum: CHECKSUM,
-      migration: `after-${(head ?? 0) + index}`,
-      ops: grants.map((grant, position) => ({
-        id: position + 1,
-        op: toOp(grant),
-        path: `grant:${keyOf(grant)}`
+    const files = await Promise.all(
+      migrations.map(async (grants, index) => ({
+        checksum: CHECKSUM,
+        migration: `after-${(head ?? 0) + index}`,
+        ops: await withHashes(
+          grants.map((grant, position) => ({
+            id: position + 1,
+            op: toOp(grant),
+            path: `grant:${keyOf(grant)}`
+          }))
+        )
       }))
-    }));
+    );
     const request = { dryRun, expectedHeadVersion: head, files } as ApplyCommand["request"];
     const messages = [];
 

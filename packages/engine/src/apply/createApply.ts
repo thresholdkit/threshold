@@ -48,15 +48,17 @@ type StopReason = UnionOf<typeof stopReasons>;
 
 type Committed = {
   after: number;
+  agreement: string;
   before: Nullable<number>;
   ops: number;
   startedAt: number;
   warnings: ProtocolIssue[];
 };
 
-const toDone = ({ after, before, ops, startedAt, warnings }: Committed) =>
+const toDone = ({ after, agreement, before, ops, startedAt, warnings }: Committed) =>
   ({
     after,
+    agreement,
     before,
     report: { durationMs: performance.now() - startedAt, ops },
     status: warnings.length === 0 ? doneStatuses.success : doneStatuses.warning,
@@ -196,10 +198,12 @@ export const createApply = <TenantRef>({
     const { request } = call.command;
 
     const applyFile = async ({
+      agreed,
       expectedHead,
       file,
       store
     }: {
+      agreed: Nullable<string>;
       expectedHead: Nullable<number>;
       file: ApplyFile;
       store: ApplyStore;
@@ -214,10 +218,12 @@ export const createApply = <TenantRef>({
       }
 
       // All steps of the file, before the first write.
-      const steps = await checkSteps({ file });
+      const steps = await checkSteps({ agreed, file, ledger });
 
       if (!steps.ok) {
-        return refused({ code: steps.code, detail: steps.detail, id: steps.id });
+        const { ok: _refused, ...refusal } = steps;
+
+        return refused(refusal);
       }
 
       const after = (before ?? 0) + VERSION_INCREMENT;
@@ -275,7 +281,17 @@ export const createApply = <TenantRef>({
         return settled;
       }
 
-      return ok({ after, before, kind: applyOutcomeKinds.applied, ops: file.ops.length, startedAt, warnings });
+      const { agreement } = steps;
+
+      return ok({
+        after,
+        agreement,
+        before,
+        kind: applyOutcomeKinds.applied,
+        ops: file.ops.length,
+        startedAt,
+        warnings
+      });
     };
 
     const applyDryRun = async ({
@@ -288,7 +304,7 @@ export const createApply = <TenantRef>({
       let expectedHead = request.expectedHeadVersion;
 
       for (const file of files) {
-        const applied = await applyFile({ expectedHead, file, store });
+        const applied = await applyFile({ agreed: null, expectedHead, file, store });
 
         if (!applied.ok) {
           return applied;
@@ -330,7 +346,12 @@ export const createApply = <TenantRef>({
 
       // A real request carries exactly one file: the request schema makes it a one-element tuple.
       const [file] = request.files;
-      const applied = await applyFile({ expectedHead: request.expectedHeadVersion, file, store });
+      const applied = await applyFile({
+        agreed: file.agreement,
+        expectedHead: request.expectedHeadVersion,
+        file,
+        store
+      });
 
       if (!applied.ok) {
         return applied;

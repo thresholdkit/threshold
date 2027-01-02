@@ -286,22 +286,24 @@ npx threshold migrate latest
 
 `migrate latest` sends the server the files that it has not applied, in the order of their names. The key needs `catalog:read` and `catalog:migrate`. It reads the same [config](#config) as `generate`, and writes no file.
 
-Every pending file is loaded before anything is sent. `migrate latest` first has the server check all of them in one request, which may hold 4 MiB. If the check fails, nothing is applied, and the line ends with `Nothing was applied.` If the files are together too large for that, the line does not name a file: move the later files out of the folder, apply the rest, then put them back and run the command again. Each file is then applied in a transaction of its own. A file can still fail at that point, as when another run applies in between: those before it stay applied, and their `Applied` lines are printed. Afterwards, run [`generate`](#generate-the-structure) to update the structure.
+Every pending file is loaded before anything is sent. `migrate latest` first has the server check all pending files in one request. The server confirms a hash of every step. Each file is then applied in a transaction of its own, and only if its steps are the ones confirmed. If the check fails, nothing is applied, and the line ends with `Nothing was applied.` A file can still fail afterwards, as when another run applies in between: those before it stay applied, and their `Applied` lines are printed. Afterwards, run [`generate`](#generate-the-structure) to update the structure.
+
+The request of the check may hold 4 MiB. If the files are together too large for that, the line does not name a file: move the later files out of the folder, apply the rest, then put them back and run the command again.
 
 `--dry-run` stops after the check, and changes nothing.
 
-Nothing is sent unless the applied migrations are exactly the start of the files. Each step is sent with a hash, and the server refuses one that does not match it:
+Nothing is sent unless the applied migrations are exactly the start of the files.
 
 | Code                | When                                                |
 | ------------------- | --------------------------------------------------- |
 | `migration_missing` | an applied migration has no file, as after a rename |
 | `checksum_mismatch` | a file was changed after it was applied             |
 | `out_of_order`      | a pending file is named before the last applied one |
-| `step_mismatch`     | a step reached the server changed                   |
+| `step_mismatch`     | what reached the server is not what it agreed to    |
 
 A refusal of the server names the file and the step, and keeps the server's code, such as `forbidden`, `already_exists` or `in_progress`, which says that another run is applying. `invalid_migration` means that a file cannot be loaded.
 
-After `step_mismatch`, nothing of the named file was applied: run the command again. If it stays, upgrade the server and this package together.
+After `step_mismatch`, nothing of the named file was applied: run the command again. It names a step that reached the server changed, and no step where the file or the catalog before it is not what the check saw. If it stays, upgrade the server and this package together: neither works with an older version of the other.
 
 ### When the outcome is unknown
 

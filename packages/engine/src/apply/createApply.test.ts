@@ -46,11 +46,20 @@ const fileNamed = async ({ migration, ops = 1 }: { migration: string; ops?: numb
   ops: await Promise.all(Array.from({ length: ops }, (_unused, index) => entryOf({ index, migration })))
 });
 
-const realCall = ({ expectedHeadVersion = null, file }: { expectedHeadVersion?: Nullable<number>; file: ApplyFile }) =>
+// For the refusals that come before the agreement is compared.
+const NO_AGREEMENT = "0".repeat(CHECKSUM_LENGTH);
+
+const realCall = ({
+  expectedHeadVersion = null,
+  file
+}: {
+  expectedHeadVersion?: Nullable<number>;
+  file: ApplyFile & { agreement?: string };
+}) =>
   ({
     actor: "actor",
     command: {
-      request: { dryRun: false, expectedHeadVersion, files: [file] },
+      request: { dryRun: false, expectedHeadVersion, files: [{ agreement: NO_AGREEMENT, ...file }] },
       type: catalogCommands.apply
     },
     requestId: "request",
@@ -207,7 +216,19 @@ const setUp = ({
   return { apply, applyWith, calls, controller, guard, issuer, storage };
 };
 
-const first = await fileNamed({ migration: "001-first", ops: 2 });
+// The dry run that every execution needs, beside a store of its own, and the file with what it answered.
+const agreedOn = async (file: ApplyFile) => {
+  const { apply } = setUp();
+  const { received } = await collect(apply({ call: dryCall({ files: [file] }) }));
+  const done = received.find((message) => message.type === "done");
+
+  assert(done);
+
+  return { ...file, agreement: done.agreement };
+};
+
+const unagreed = await fileNamed({ migration: "001-first", ops: 2 });
+const first = await agreedOn(unagreed);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -226,6 +247,7 @@ describe("createApply", () => {
       { id: 2, type: "result", warnings: [] },
       {
         after: 1,
+        agreement: first.agreement,
         before: null,
         report: { durationMs: expect.any(Number), ops: 2 },
         status: "success",
@@ -361,7 +383,7 @@ describe("createApply", () => {
 
   it.each([
     { call: realCall({ file: first }), what: "an apply" },
-    { call: dryCall({ files: [first] }), what: "a dry run" }
+    { call: dryCall({ files: [unagreed] }), what: "a dry run" }
   ])("answers only unauthorized to $what of a caller that may no longer run it", async ({ call }) => {
     const { apply, calls, storage } = setUp({ atStart: async () => false });
 
@@ -375,7 +397,7 @@ describe("createApply", () => {
   it("a dry run does not recheck before it ends", async () => {
     const { apply, guard } = setUp();
 
-    await collect(apply({ call: dryCall({ files: [first] }) }));
+    await collect(apply({ call: dryCall({ files: [unagreed] }) }));
 
     expect(guard.recheck).not.toHaveBeenCalled();
   });
@@ -624,11 +646,11 @@ const applied = ({ name, checksum = CHECKSUM }: { name: string; checksum?: strin
 describe("createApply settles its transaction", () => {
   it("writes nothing of a file with a step that does not match its hash", async () => {
     const { apply, calls, storage } = setUp();
-    const [intact, changed] = first.ops;
+    const [intact, changed] = unagreed.ops;
 
     assert(intact && changed);
 
-    const file = { ...first, ops: [intact, { ...changed, hash: intact.hash }] };
+    const file = { ...unagreed, ops: [intact, { ...changed, hash: intact.hash }] };
     const { received } = await collect(apply({ call: realCall({ file }) }));
 
     expect(received).toStrictEqual([
@@ -636,6 +658,37 @@ describe("createApply settles its transaction", () => {
     ]);
     expect(calls).not.toContain("openVersion");
     expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("writes nothing of a file under an agreement on something else", async () => {
+    const { apply, calls, storage } = setUp();
+
+    const { received } = await collect(apply({ call: realCall({ file: unagreed }) }));
+
+    expect(received).toStrictEqual([
+      {
+        code: "step_mismatch",
+        detail: "The migration 001-first, or the catalog before it, is not what was agreed on",
+        type: "error"
+      }
+    ]);
+    expect(calls).not.toContain("openVersion");
+    expect(storage.rollbackCount()).toBe(1);
+  });
+
+  it("agrees in a dry run on a later file as the execution after the earlier one sees it", async () => {
+    const later = await fileNamed({ migration: "002-second" });
+    const checking = setUp();
+    const checked = await collect(checking.apply({ call: dryCall({ files: [unagreed, later] }) }));
+    const [, agreement] = checked.received.flatMap((message) => (message.type === "done" ? [message.agreement] : []));
+
+    assert(agreement);
+
+    const { apply } = setUp({ ledger: [applied({ name: "001-first" })] });
+    const call = realCall({ expectedHeadVersion: 1, file: { ...later, agreement } });
+    const { received } = await collect(apply({ call }));
+
+    expect(received.at(-1)).toMatchObject({ agreement, type: "done" });
   });
 
   it("commits a success once", async () => {
@@ -691,7 +744,7 @@ describe("createApply settles its transaction", () => {
     },
     {
       arrange: () => ({}),
-      call: dryCall({ files: [first, first] }),
+      call: dryCall({ files: [unagreed, unagreed] }),
       code: "already_applied",
       refusal: "a dry run's second file"
     }
@@ -763,7 +816,7 @@ describe("createApply settles its transaction", () => {
           }
         }
       }),
-      call: dryCall({ files: [first] }),
+      call: dryCall({ files: [unagreed] }),
       moment: "with the catalog lock of a dry run",
       sent: []
     },
@@ -775,7 +828,7 @@ describe("createApply settles its transaction", () => {
           }
         }
       }),
-      call: dryCall({ files: [first] }),
+      call: dryCall({ files: [unagreed] }),
       moment: "after a dry run wrote the version",
       sent: []
     }
@@ -827,7 +880,7 @@ describe("createApply settles its transaction", () => {
       }),
       outcome: "a stop"
     },
-    { arrange: () => ({}), call: dryCall({ files: [first] }), outcome: "a dry run" }
+    { arrange: () => ({}), call: dryCall({ files: [unagreed] }), outcome: "a dry run" }
   ])(
     "answers internal_error when the rollback of $outcome fails",
     async ({ arrange, call = realCall({ file: first }) }) => {
@@ -1132,7 +1185,7 @@ describe("createApply reports what an operation says", () => {
     const applyOp: ApplyOp = ({ catalog }) => ok({ catalog, warnings: [issueNamed("unused")] });
     const { apply } = setUp({ applyOp });
 
-    const call = realCall({ file: await fileNamed({ migration: "001-first" }) });
+    const call = realCall({ file: await agreedOn(await fileNamed({ migration: "001-first" })) });
 
     const { received } = await collect(apply({ call }));
 

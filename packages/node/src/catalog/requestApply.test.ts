@@ -24,7 +24,12 @@ const fileOf = (migration: string) => ({
   ] satisfies ApplyRequest["files"][number]["ops"]
 });
 
-const realRun = { dryRun: false, expectedHeadVersion: null, files: [fileOf("1_a")] } as const satisfies ApplyRequest;
+const realRun = {
+  dryRun: false,
+  expectedHeadVersion: null,
+  // Not read by the stand-in server either.
+  files: [{ ...fileOf("1_a"), agreement: "c".repeat(CHECKSUM_LENGTH) }]
+} as const satisfies ApplyRequest;
 const dryRun = {
   dryRun: true,
   expectedHeadVersion: null,

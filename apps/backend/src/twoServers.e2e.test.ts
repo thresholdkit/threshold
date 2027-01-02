@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { applyRequest, createGrantOps } from "./runtime.testUtils";
+import { agreeOn, applyRequest, createGrantOps } from "./runtime.testUtils";
 
 const environmentSchema = z
   .object({
@@ -140,19 +140,27 @@ const directions = [
 
 const [file] = applyRequest.files;
 
-// Names sort by when they were made, so each one comes after those of earlier tests and runs.
+// The next migration, agreed to by a dry run on this server. Names sort by when they were made, so each one comes after
+// those of earlier tests and runs.
 const nextMigration = async (server: ReturnType<typeof serverAt>) => {
   const migration = `e2e-${Date.now()}-${randomUUID()}`;
   const head = await server.head();
 
-  return {
-    entry: { catalogVersion: (head ?? 0) + 1, checksum: file.checksum, name: migration },
-    head,
+  const { agreed } = await agreeOn({
     request: {
       ...applyRequest,
       expectedHeadVersion: head,
       files: [{ ...file, migration, ops: await createGrantOps(migration) }]
-    }
+    },
+    send: (body) => server.send({ body, method: "POST", path: "/threshold/v1/catalog/apply" })
+  });
+
+  assert(agreed);
+
+  return {
+    entry: { catalogVersion: (head ?? 0) + 1, checksum: file.checksum, name: migration },
+    head,
+    request: agreed
   };
 };
 
@@ -161,6 +169,7 @@ const appliedMessages = ({ after, before }: { after: number; before: Nullable<nu
   { id: 1, type: "result", warnings: [] },
   {
     after,
+    agreement: expect.any(String),
     before,
     report: { durationMs: expect.any(Number), ops: 1 },
     status: "success",
@@ -213,8 +222,8 @@ describe("two servers of one instance", () => {
     expect(await after.json()).toMatchObject({ code: "forbidden" });
   });
 
-  it.each(directions)("has in the other's ledger a migration applied on $what", async ({ from, other }) => {
-    const { entry, head, request } = await nextMigration(from);
+  it.each(directions)("applies on $what what the other server agreed to", async ({ from, other }) => {
+    const { entry, head, request } = await nextMigration(other);
 
     const messages = await from.apply(request);
 

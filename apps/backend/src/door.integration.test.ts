@@ -10,7 +10,7 @@ import { type Nullable, ok } from "@thresholdkit/utilities";
 import { assert, describe, expect } from "vite-plus/test";
 import { z } from "zod";
 
-import { applyRequest, startTestThreshold } from "./runtime.testUtils";
+import { agreedBy, applyRequest, dryRunOf, startTestThreshold } from "./runtime.testUtils";
 
 const { tenancy, tracks } = composition;
 const createdKeySchema = z.object({ output: z.object({ id: z.string(), key: z.string() }) });
@@ -73,14 +73,30 @@ const startApp = async ({
       target: null
     });
 
-  const apply = (credential: string) =>
+  const sendApply = ({ credential, input }: { credential: string; input: unknown }) =>
     door.apply({
       credential,
-      input: async () => ({ input: applyRequest, ok: true }),
+      input: async () => ({ input, ok: true }),
       requestId: "request",
       signal: new AbortController().signal,
       target: null
     });
+
+  // The dry run and then the execution. Where the Door refuses the dry run, its answer.
+  const apply = async (credential: string) => {
+    const checked = await sendApply({ credential, input: dryRunOf(applyRequest) });
+
+    if (!checked.ok || !checked.result.ok) {
+      return checked;
+    }
+
+    const answers = await Array.fromAsync(checked.result.messages);
+    const agreed = agreedBy({ answers, request: applyRequest });
+
+    assert(agreed);
+
+    return sendApply({ credential, input: agreed });
+  };
 
   const readCatalog = ({ credential, version }: { credential: string; version: Nullable<number> }) =>
     door.run({

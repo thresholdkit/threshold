@@ -7,6 +7,7 @@ import { match } from "ts-pattern";
 import { applyFailures, type Done, requestApply } from "../catalog/requestApply";
 import { requestLedger } from "../catalog/requestLedger";
 import { readSettings, type Settings } from "../client/readSettings";
+import { thresholdErrorCodes } from "../client/thresholdError";
 import { type Environment, readCommandSettings } from "../config/readCommandSettings";
 import { N413BodyTooLargeResponseCode } from "../gen/rootApi";
 import { askServer } from "./askServer";
@@ -16,12 +17,13 @@ import { findPending } from "./findPending";
 import { loadMigration } from "./loadMigration";
 import { type MigrationFile, readMigrationFiles } from "./readMigrationFiles";
 
-// With one of these codes the server refused because the catalog is not what was read at the start.
+// With one of these codes, and no step named, the server refused because the catalog is not what was read at the start.
 const raceCodes = new Set<string>([
   applyErrorCodes.alreadyApplied,
   applyErrorCodes.checksumMismatch,
   applyErrorCodes.headMismatch,
-  applyErrorCodes.outOfOrder
+  applyErrorCodes.outOfOrder,
+  applyErrorCodes.stepMismatch
 ]);
 
 // How the line of a refusal ends: after one file, or after the check of all of them.
@@ -29,7 +31,10 @@ const untouched = { file: "Not applied.", run: "Nothing was applied." } as const
 
 type Report = (line: string) => void;
 
-type LoadedMigration = Readonly<{ file: ApplyRequest["files"][number] }>;
+type CheckedFile = Extract<ApplyRequest, { dryRun: true }>["files"][number];
+type AgreedFile = Extract<ApplyRequest, { dryRun: false }>["files"][number];
+
+type LoadedMigration = Readonly<{ file: CheckedFile }>;
 
 type Applying = Readonly<{
   head: ApplyRequest["expectedHeadVersion"];
@@ -82,7 +87,9 @@ const describeApplyFailure = ({
 
   return match(kind)
     .with(applyFailures.refused, () => {
-      const race = raceCodes.has(code) ? " The catalog changed during this run: run the command again." : "";
+      // A step that is named reached the server changed, which is not the doing of another run.
+      const race =
+        step === null && raceCodes.has(code) ? " The catalog changed during this run: run the command again." : "";
 
       return failed({ code, message: `${at}: ${toSentence(message)} ${ending}${race}`, requestId });
     })
@@ -97,10 +104,15 @@ const describeApplyFailure = ({
 };
 
 // One request for each file, each in a transaction of its own.
-const applyEach = async ({ head, migrations, report, settings }: Applying) => {
+const applyEach = async ({
+  files,
+  head,
+  report,
+  settings
+}: Omit<Applying, "migrations"> & Readonly<{ files: ReadonlyArray<AgreedFile> }>) => {
   let expectedHeadVersion = head;
 
-  for (const { file } of migrations) {
+  for (const file of files) {
     const applied = await requestApply({
       request: { dryRun: false, expectedHeadVersion, files: [file] },
       settings
@@ -118,7 +130,7 @@ const applyEach = async ({ head, migrations, report, settings }: Applying) => {
     }
   }
 
-  const count = countOf({ count: migrations.length, noun: "migration" });
+  const count = countOf({ count: files.length, noun: "migration" });
 
   return ok({ line: `Applied ${count}. Run \`threshold generate\` to update the structure.` });
 };
@@ -177,13 +189,27 @@ const checkOnly = async (applying: Applying) => {
 };
 
 // Each file commits on its own, so all are checked first: a later one that cannot apply then stops the run before the
-// first is applied.
+// first is applied. Each is then sent with what the server answered for it, and is applied only as agreed.
 const checkAndApply = async (applying: Applying) => {
+  const { migrations } = applying;
   const checked = await requestDryRun(applying);
 
-  return checked.ok
-    ? applyEach(applying)
-    : describeDryRunFailure({ ending: untouched.run, migrations: applying.migrations, refusal: checked });
+  if (!checked.ok) {
+    return describeDryRunFailure({ ending: untouched.run, migrations, refusal: checked });
+  }
+
+  const files = migrations.flatMap(({ file }, index) => {
+    const agreement = checked.done[index]?.agreement;
+
+    return agreement === undefined ? [] : [{ ...file, agreement }];
+  });
+
+  return files.length < migrations.length
+    ? failed({
+        code: thresholdErrorCodes.invalidResponse,
+        message: `The server did not agree to every file. Upgrade it and this package together. ${untouched.run}`
+      })
+    : applyEach({ ...applying, files });
 };
 
 const applyPending = async ({

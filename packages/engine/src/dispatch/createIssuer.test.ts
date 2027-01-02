@@ -21,6 +21,7 @@ const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
       expectedHeadVersion: null,
       files: [
         {
+          agreement: CHECKSUM,
           checksum: CHECKSUM,
           migration: "init",
           ops: [

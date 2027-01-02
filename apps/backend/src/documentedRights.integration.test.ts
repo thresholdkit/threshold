@@ -7,7 +7,7 @@ import { prepareStorage, reconcileModes } from "@thresholdkit/postgres";
 import { Kysely, PostgresDialect } from "kysely";
 import { assert, describe, expect } from "vite-plus/test";
 
-import { applyRequest, createTestPool, startTestThreshold } from "./runtime.testUtils";
+import { agreedBy, applyRequest, createTestPool, dryRunOf, startTestThreshold } from "./runtime.testUtils";
 import { itWithPreparedInstance } from "./setup.testUtils";
 
 type ServerLogin = { db: Kysely<unknown>; door: Awaited<ReturnType<typeof startTestThreshold>> };
@@ -47,15 +47,22 @@ describe("a server with the rights that the README lists", () => {
       })
     ).toMatchObject({ ok: true, result: { ok: true } });
 
-    const answer = await door.apply({
-      ...call,
-      input: async () => ({ input: applyRequest, ok: true }),
-      signal: new AbortController().signal
-    });
+    const apply = async (input: unknown) => {
+      const answer = await door.apply({
+        ...call,
+        input: async () => ({ input, ok: true }),
+        signal: new AbortController().signal
+      });
 
-    assert(answer.ok && answer.result.ok);
+      assert(answer.ok && answer.result.ok);
 
-    const messages = await Array.fromAsync(answer.result.messages);
+      return Array.fromAsync(answer.result.messages);
+    };
+    const agreed = agreedBy({ answers: await apply(dryRunOf(applyRequest)), request: applyRequest });
+
+    assert(agreed);
+
+    const messages = await apply(agreed);
 
     expect(messages.at(-1)).toMatchObject({ type: "done" });
     expect(

@@ -28,9 +28,14 @@ const linesOf = (...lines: ReadonlyArray<object>) => ({
 
 type DoneMessage = Extract<ApplyMessage, { type: "done" }>;
 
+// A different one for each version, to tell which file it was sent back with.
+const CHECKSUM_LENGTH = 64;
+const agreementOf = (after: number) => String(after).repeat(CHECKSUM_LENGTH);
+
 const doneOf = (after: number, warnings: DoneMessage["warnings"] = []) =>
   ({
     after,
+    agreement: agreementOf(after),
     before: null,
     report: { durationMs: 1, ops: 1 },
     status: "success",
@@ -80,8 +85,16 @@ describe("threshold migrate latest", () => {
       });
       expect(server.requests.slice(1).map(({ body }) => JSON.parse(body))).toMatchObject([
         { dryRun: true, expectedHeadVersion: null, files: [{ migration: "1_a" }, { migration: "2_b" }] },
-        { dryRun: false, expectedHeadVersion: null, files: [{ migration: "1_a", ops: [{ id: 1 }, { id: 2 }] }] },
-        { dryRun: false, expectedHeadVersion: 1, files: [{ migration: "2_b", ops: [{ path: "steps[0]" }] }] }
+        {
+          dryRun: false,
+          expectedHeadVersion: null,
+          files: [{ agreement: agreementOf(1), migration: "1_a", ops: [{ id: 1 }, { id: 2 }] }]
+        },
+        {
+          dryRun: false,
+          expectedHeadVersion: 1,
+          files: [{ agreement: agreementOf(2), migration: "2_b", ops: [{ path: "steps[0]" }] }]
+        }
       ]);
     }
   );
@@ -161,6 +174,49 @@ describe("threshold migrate latest", () => {
     expect(result.err).toStrictEqual([
       "Failed (already_applied): 1_a: Migration 1_a is already applied. Not applied. The catalog changed during this run: run the command again."
     ]);
+  });
+
+  itWithProject.for([
+    {
+      answer: {
+        code: "step_mismatch",
+        detail: "The migration 1_a, or the catalog before it, is not what was agreed on",
+        type: "error"
+      },
+      line: "Failed (step_mismatch): 1_a: The migration 1_a, or the catalog before it, is not what was agreed on. Not applied. The catalog changed during this run: run the command again.",
+      name: "no step"
+    },
+    {
+      answer: { code: "step_mismatch", detail: "Step 1 does not match its hash", id: 1, type: "error" },
+      line: "Failed (step_mismatch): 1_a, step 1: Step 1 does not match its hash. Not applied.",
+      name: "a step"
+    }
+  ])("says to run again after step_mismatch only with $name", async ({ answer, line }, { project, server }) => {
+    await write({ files: twoFiles, project });
+    server.routes[LEDGER] = ledgerOf();
+    server.routes[APPLY] = [checked, linesOf(answer)];
+
+    const result = await runLatest({ host: server.host, project });
+
+    expect(result.err).toStrictEqual([line]);
+  });
+
+  itWithProject("executes nothing when the check agrees to too few files", async ({ project, server }) => {
+    await write({ files: twoFiles, project });
+    server.routes[LEDGER] = ledgerOf();
+    const { agreement: _agreement, ...unagreed } = doneOf(2);
+    server.routes[APPLY] = [linesOf(doneOf(1), unagreed)];
+
+    const result = await runLatest({ host: server.host, project });
+
+    expect(result).toStrictEqual({
+      err: [
+        "Failed (invalid_response): The server did not agree to every file. Upgrade it and this package together. Nothing was applied."
+      ],
+      exitCode: 1,
+      out: []
+    });
+    expect(server.requests.map(({ url }) => url)).toStrictEqual([LEDGER, APPLY]);
   });
 
   itWithProject("shows what was applied above a file refused after the check", async ({ project, server }) => {

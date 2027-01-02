@@ -104,10 +104,10 @@ const startInstance = async ({
     threshold.act({ ...call, action, input: async () => ({ input, ok: true }) });
   const readLedger = () =>
     threshold.run({ ...call, action: catalogCommands.ledger, input: async () => ({ input: {}, ok: true }) });
-  const apply = async () => {
+  const send = async (input: unknown) => {
     const answer = await threshold.apply({
       ...call,
-      input: async () => ({ input: migration, ok: true }),
+      input: async () => ({ input, ok: true }),
       signal: new AbortController().signal
     });
 
@@ -115,6 +115,17 @@ const startInstance = async ({
 
     return Array.fromAsync(answer.result.messages);
   };
+  // The migration as a dry run has agreed to it.
+  const agree = async () => {
+    const checked = await send({ ...migration, dryRun: true });
+    const done = checked.find((message) => message.type === "done");
+
+    assert(done);
+
+    return { ...migration, files: [{ ...migration.files[0], agreement: done.agreement }] };
+  };
+  // The dry run, unless the request of one is given, and then the execution.
+  const apply = async (agreed?: Awaited<ReturnType<typeof agree>>) => send(agreed ?? (await agree()));
 
   // The login gets a new password, and every open connection is cut, so that the next call has to log in.
   const changePassword = async (next: string) => {
@@ -129,6 +140,7 @@ const startInstance = async ({
 
   return {
     act,
+    agree,
     apply,
     changePassword,
     close: threshold.close,
@@ -206,13 +218,14 @@ describe("a Threshold instance", () => {
 
   // One tenant runs one apply at a time, so one of the three holds its connections and the others are refused.
   it("answers another request while three applies are under way", async ({ database, instance }) => {
+    const agreed = await instance.agree();
     // Takes the version that the apply will write, so that the apply waits in its transaction until the rollback.
     const holder = await database.db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>().startTransaction().execute();
     await holder
       .insertInto("catalog_versions")
       .values({ checksum: "b".repeat(CHECKSUM_LENGTH), migration_name: "held", version: 1 })
       .execute();
-    const applies = Array.from({ length: APPLIES_AT_ONCE }, () => instance.apply());
+    const applies = Array.from({ length: APPLIES_AT_ONCE }, async () => instance.apply(agreed));
 
     await vi.waitFor(async () =>
       expect(await connectionsOf(instance.login)).toContainEqual(expect.objectContaining({ waitEventType: "Lock" }))

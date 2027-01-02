@@ -1,5 +1,6 @@
 import type { ApplyCommand } from "@thresholdkit/engine";
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { composition } from "@thresholdkit/community";
 import { hashValue } from "@thresholdkit/migration-protocol";
@@ -7,8 +8,11 @@ import { createPool } from "@thresholdkit/postgres";
 import { createThreshold } from "@thresholdkit/server";
 import { readConfig, readSecrets, settingNames } from "@thresholdkit/settings";
 import { assert } from "vite-plus/test";
+import { z } from "zod";
 
 const CHECKSUM_LENGTH = 64;
+// For the requests that no agreement is compared for: those refused before it, and those only answered by status.
+const NO_AGREEMENT = "0".repeat(CHECKSUM_LENGTH);
 const limits = { connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, max: 5, maxLifetimeSeconds: 60 } as const;
 
 // Adds to each operation the hash that it is sent with.
@@ -26,6 +30,7 @@ export const applyRequest = {
   expectedHeadVersion: null,
   files: [
     {
+      agreement: NO_AGREEMENT,
       checksum: "a".repeat(CHECKSUM_LENGTH),
       migration: "001-first",
       ops: await createGrantOps("sso")
@@ -61,6 +66,53 @@ export const applyRequestOf = async ({
     }
   ]
 });
+
+// The request as a dry run: its files carry no agreement.
+export const dryRunOf = <File extends { agreement?: string }>({
+  files,
+  ...request
+}: {
+  dryRun: boolean;
+  expectedHeadVersion: Nullable<number>;
+  files: ReadonlyArray<File>;
+}) => ({ ...request, dryRun: true, files: files.map(({ agreement: _agreement, ...file }) => file) });
+
+const agreedSchema = z.object({ agreement: z.string(), type: z.literal("done") });
+
+// The request to execute after a dry run answered these messages, and null where it did not agree to it.
+export const agreedBy = <File extends { agreement?: string }>({
+  answers,
+  request
+}: {
+  answers: ReadonlyArray<unknown>;
+  request: Parameters<typeof dryRunOf<File>>[0];
+}) => {
+  const [agreement] = answers.flatMap((answer) => agreedSchema.safeParse(answer).data?.agreement ?? []);
+
+  return agreement === undefined ? null : { ...request, files: request.files.map((file) => ({ ...file, agreement })) };
+};
+
+// Does the dry run that an execution starts with, over HTTP. Where `agreed` is null, `checked` says why.
+export const agreeOn = async <File extends { agreement?: string }>({
+  request,
+  send
+}: {
+  request: Parameters<typeof dryRunOf<File>>[0];
+  send: (body: unknown) => Promise<Response>;
+}) => {
+  const checked = await send(dryRunOf(request));
+  const text = checked.ok ? await checked.clone().text() : "";
+  const answers = text.split("\n").flatMap((line) => (line ? [JSON.parse(line) as unknown] : []));
+
+  return { agreed: agreedBy({ answers, request }), checked };
+};
+
+// The dry run and then the execution. Where the dry run does not agree, its answer.
+export const applyAgreed = async <File extends { agreement?: string }>(given: Parameters<typeof agreeOn<File>>[0]) => {
+  const { agreed, checked } = await agreeOn(given);
+
+  return agreed === null ? checked : given.send(agreed);
+};
 
 // The caller ends the pool.
 export const createTestPool = ({ database, host, password, port, user }: TestDatabase["connection"]) => {

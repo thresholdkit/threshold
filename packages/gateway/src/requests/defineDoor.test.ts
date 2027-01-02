@@ -49,7 +49,9 @@ const call = { credential: key, requestId: "request-1", target: `workspace:${wor
 const request = {
   dryRun: false,
   expectedHeadVersion: null,
-  files: [{ checksum: "a".repeat(CHECKSUM_LENGTH), migration: "001-first", ops: [] }]
+  files: [
+    { agreement: "a".repeat(CHECKSUM_LENGTH), checksum: "a".repeat(CHECKSUM_LENGTH), migration: "001-first", ops: [] }
+  ]
 } satisfies ApplyRequest;
 
 type Ask = {

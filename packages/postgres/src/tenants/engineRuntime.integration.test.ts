@@ -10,6 +10,7 @@ import { tryTransactionLock } from "../locks/advisoryLocks";
 import { catalogLockKey, instanceGateLockKey } from "../locks/constantLockKeys";
 import { instanceGate } from "../locks/instanceGate";
 import { createEnginePool, itWithEngine } from "../testing/engineDatabase.testUtils";
+import { NO_AGREEMENT, agreeOn } from "./agreeOn.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
 import { passthroughBinding } from "./storageHooks.testUtils";
 import { withHashes } from "./withHashes.testUtils";
@@ -45,13 +46,16 @@ const fileOf = async (migration: string): Promise<ApplyCommand["request"]["files
   ])
 });
 
+// Without an agreement of its own: the apply of the runtime gets one.
 const requestOf = async ({
   expectedHeadVersion = null,
   migration = MIGRATION
-}: { expectedHeadVersion?: Nullable<number>; migration?: string } = {}): Promise<ApplyCommand["request"]> => ({
+}: { expectedHeadVersion?: Nullable<number>; migration?: string } = {}): Promise<
+  Extract<ApplyCommand["request"], { dryRun: false }>
+> => ({
   dryRun: false,
   expectedHeadVersion,
-  files: [await fileOf(migration)]
+  files: [{ ...(await fileOf(migration)), agreement: NO_AGREEMENT }]
 });
 
 const dryRunOf = async ({ expectedHeadVersion, migrations }: { expectedHeadVersion: number; migrations: string[] }) =>
@@ -93,6 +97,21 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
   const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: ENGINE_SCHEMA });
   const { engine, issue } = defineEngine({ instanceGate, storage });
   const caller = { actor: "actor", requestId: "request", tenant: null };
+  const execute = ({
+    recheck = allow,
+    request,
+    signal = new AbortController().signal
+  }: {
+    recheck?: () => Promise<boolean>;
+    request: ApplyCommand["request"];
+    signal?: AbortSignal;
+  }) =>
+    engine.apply({
+      call: issue({ ...caller, command: { request, type: catalogCommands.apply } satisfies ApplyCommand }),
+      guard: guardOf(recheck),
+      signal
+    });
+  // A real request is executed as a dry run agrees to it, or as it stands where the dry run refuses it.
   const apply = async function* apply({
     recheck = allow,
     request,
@@ -102,13 +121,17 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
     request?: ApplyCommand["request"];
     signal?: AbortSignal;
   } = {}) {
-    const sent = request ?? (await requestOf());
+    const given = request ?? (await requestOf());
 
-    yield* engine.apply({
-      call: issue({ ...caller, command: { request: sent, type: catalogCommands.apply } satisfies ApplyCommand }),
-      guard: guardOf(recheck),
-      signal
-    });
+    if (given.dryRun) {
+      yield* execute({ recheck, request: given, signal });
+
+      return;
+    }
+
+    const { agreed } = await agreeOn({ request: given, run: (dryRun) => execute({ request: dryRun }) });
+
+    yield* execute({ recheck, request: agreed ?? given, signal });
   };
   const read = (version: Nullable<number>) =>
     engine.run(issue({ ...caller, command: { type: catalogCommands.read, version } }));
@@ -118,7 +141,7 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
     return result.ok ? result.ledger : null;
   };
 
-  return { apply, read, readLedger };
+  return { apply, execute, read, readLedger };
 };
 
 const itWithRuntime = itWithEngine.extend<{ runtime: ReturnType<typeof createRuntime> }>({
@@ -285,7 +308,10 @@ describe("an apply against Postgres", () => {
       const received: unknown[] = [];
 
       try {
-        await expect(collect(runtime.apply(), received)).rejects.toThrow("timeout exceeded when trying to connect");
+        // The dry run would wait for the connection too, so the file goes as it stands.
+        const unagreed = runtime.execute({ request: await requestOf() });
+
+        await expect(collect(unagreed, received)).rejects.toThrow("timeout exceeded when trying to connect");
         expect(received).toMatchObject([{ code: "internal_error" }]);
       } finally {
         held.release();

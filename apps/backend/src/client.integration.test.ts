@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { describe, expect } from "vite-plus/test";
 
 import { type ApiClient, linesOf } from "./apiClient.testUtils";
-import { applyRequestOf, createHistoryDays } from "./runtime.testUtils";
+import { applyAgreed, applyRequestOf, createHistoryDays } from "./runtime.testUtils";
 import { itWithServer, type Served } from "./served.testUtils";
 
 // What the app is written against. No migration creates `audit`.
@@ -41,10 +41,9 @@ const storedGrants = {
 
 // Applies one migration with the owner's key.
 const apply = async ({ api, ...migration }: { api: ApiClient } & Parameters<typeof applyRequestOf>[0]) => {
-  const response = await api.send({
-    body: await applyRequestOf(migration),
-    method: "POST",
-    path: "/threshold/v1/catalog/apply"
+  const response = await applyAgreed({
+    request: await applyRequestOf(migration),
+    send: (body) => api.send({ body, method: "POST", path: "/threshold/v1/catalog/apply" })
   });
 
   expect(linesOf(await response.text()).at(-1)).toMatchObject({ status: "success", type: "done" });

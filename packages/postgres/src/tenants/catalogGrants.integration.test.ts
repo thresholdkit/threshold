@@ -11,12 +11,13 @@ import {
   catalogCommands,
   defineEngine
 } from "@thresholdkit/engine";
-import { describe, expect } from "vite-plus/test";
+import { assert, describe, expect } from "vite-plus/test";
 
 import type { createPool } from "../connections/pools";
 
 import { instanceGate } from "../locks/instanceGate";
 import { itWithEngine } from "../testing/engineDatabase.testUtils";
+import { NO_AGREEMENT, agreeOn } from "./agreeOn.testUtils";
 import { createTenantStorage } from "./createTenantStorage";
 import { passthroughBinding } from "./storageHooks.testUtils";
 import { withHashes } from "./withHashes.testUtils";
@@ -151,18 +152,38 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
         )
       }))
     );
-    const request = { dryRun, expectedHeadVersion: head, files } as ApplyCommand["request"];
-    const messages = [];
+    const run = (request: ApplyCommand["request"]) =>
+      engine.apply({
+        call: issue({ ...caller, command: { request, type: catalogCommands.apply } satisfies ApplyCommand }),
+        guard: { recheck: async () => true },
+        signal: new AbortController().signal
+      });
+    const collect = async (request: ApplyCommand["request"]) => {
+      const messages = [];
 
-    for await (const message of engine.apply({
-      call: issue({ ...caller, command: { request, type: catalogCommands.apply } satisfies ApplyCommand }),
-      guard: { recheck: async () => true },
-      signal: new AbortController().signal
-    })) {
-      messages.push(message);
+      for await (const message of run(request)) {
+        messages.push(message);
+      }
+
+      return messages;
+    };
+
+    if (dryRun) {
+      return collect({ dryRun, expectedHeadVersion: head, files });
     }
 
-    return messages;
+    const [file] = files;
+
+    assert(file);
+
+    const request = { dryRun, expectedHeadVersion: head, files: [{ ...file, agreement: NO_AGREEMENT }] } as const;
+    const { agreed, checked } = await agreeOn({
+      request: { ...request, files: [...request.files] },
+      run
+    });
+
+    // A file that the dry run refuses is not executed.
+    return agreed === null ? checked : collect(agreed);
   };
   const read = (version: Nullable<number>) =>
     engine.run(issue({ ...caller, command: { type: catalogCommands.read, version } }));

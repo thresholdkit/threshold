@@ -7,7 +7,7 @@ Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under
 - An app declares its tenants, scopes, modules, actions and routes, and Threshold checks that they fit together.
 - Every action is authenticated by an API key and authorized by permissions or ownership before it runs. The status and the description of the API need no key. Keys, roles, role bindings and ownership are managed the same way.
 - The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
-- A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
+- A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing, and a real run executes a migration only if its steps are the ones the server agreed to in the dry run.
 - A migration creates [grants](../packages/engine#migrations): boolean, number, enum and enum set, and renames them. A catalog read returns the grants of a version.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
 - The Community Edition [sets up its database](../apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner. Its `recover` gives the instance a [new owner key](../packages/setup#recover-the-owner) when the old one is lost or has leaked.

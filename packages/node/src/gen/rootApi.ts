@@ -71,7 +71,7 @@ export type MigrationOp = {
   path: string;
 };
 
-export type MigrationFile = {
+export type AgreedMigrationFile = {
   checksum: Checksum;
   /**
    * @minLength 1
@@ -80,6 +80,7 @@ export type MigrationFile = {
    */
   migration: string;
   ops: MigrationOp[];
+  agreement: Checksum;
 };
 
 export type RealApplyRequest = {
@@ -89,7 +90,18 @@ export type RealApplyRequest = {
    * @minItems 1
    * @maxItems 1
    */
-  files: [MigrationFile];
+  files: [AgreedMigrationFile];
+};
+
+export type MigrationFile = {
+  checksum: Checksum;
+  /**
+   * @minLength 1
+   * @maxLength 255
+   * @pattern ^[^\0\p{Surrogate}]*$
+   */
+  migration: string;
+  ops: MigrationOp[];
 };
 
 export type DryRunApplyRequest = {
@@ -231,6 +243,7 @@ export type ApplyDoneReport = {
 
 export type ApplyDone = {
   after: number | null;
+  agreement: Checksum;
   before: number | null;
   report: ApplyDoneReport;
   status: ApplyDoneStatus;

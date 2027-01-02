@@ -22,8 +22,8 @@ const applyCall = {
     request: {
       dryRun: false as const,
       expectedHeadVersion: null,
-      files: [{ checksum: CHECKSUM, migration: "001-first", ops: [] }] as [
-        { checksum: string; migration: string; ops: [] }
+      files: [{ agreement: CHECKSUM, checksum: CHECKSUM, migration: "001-first", ops: [] }] as [
+        { agreement: string; checksum: string; migration: string; ops: [] }
       ]
     },
     type: catalogCommands.apply

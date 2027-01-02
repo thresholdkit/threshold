@@ -155,6 +155,8 @@ These routes are part of the root API.
 
 Each operation of an apply request carries `hash`, the [`hashValue`](https://github.com/thresholdkit/threshold/tree/main/packages/migration-protocol#readme) of its `op`. A request without it is `400`, and a hash that does not match the operation is the `error` line `step_mismatch` with the id of the step.
 
+Send a dry run first. Each `done` line of it has `agreement`, and a real apply sends that of its file as `agreement` beside `checksum`. A real apply without it, and a dry run with it, is `400`. When the file or the last applied migration is not what the dry run saw, the answer is `step_mismatch` without an id. Any instance on the same database and of the same version accepts the agreement of another.
+
 An apply answers `200` with `Content-Type: application/x-ndjson` once the request has passed the Door and its shape is right. What the apply itself refuses, such as a changed checksum, is an `error` line, not a status. Notices and the request id are headers, so they arrive before the first line.
 
 The apply starts when the client reads, and then runs on its own: a slow client does not hold its transaction. A key that was revoked while the request arrived gets one `error` line, `unauthorized`, and nothing is applied, also in a dry run. A client that goes away rolls the apply back, but only until the apply has passed its last authorization check: the commit follows, and nothing stops it.

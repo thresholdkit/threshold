@@ -34,6 +34,8 @@ const warningSchema = z.object({ code: z.string(), message: z.string(), opId: z.
 
 const doneSchema = z.object({
   after: z.int().nullable(),
+  // Absent from a server that does not agree on steps, which the command says in place of losing the line.
+  agreement: z.string().optional(),
   type: z.literal(applyMessageTypes.done),
   warnings: z.array(warningSchema)
 });

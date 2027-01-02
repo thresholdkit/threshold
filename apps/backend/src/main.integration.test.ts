@@ -5,11 +5,11 @@ import { type EngineDB, ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { loginPolicies, ownerPolicies, startServer } from "@thresholdkit/server";
 import { serverEnv, settingNames } from "@thresholdkit/settings";
 import { EventEmitter } from "node:events";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi, assert } from "vite-plus/test";
 
 import { transactionsOf } from "./database.testUtils";
 import { takePort } from "./port.testUtils";
-import { applyRequest } from "./runtime.testUtils";
+import { agreeOn, applyRequest } from "./runtime.testUtils";
 import { itWithPreparedInstance } from "./setup.testUtils";
 
 const statuses = { ok: 200 } as const;
@@ -108,13 +108,21 @@ describe("the started server", () => {
         expect(roles.status).toBe(statuses.ok);
 
         const [file] = applyRequest.files;
+        const { agreed } = await agreeOn({
+          request: applyRequest,
+          send: (body) =>
+            fetch(`${url}/threshold/v1/catalog/apply`, { body: JSON.stringify(body), headers, method: "POST" })
+        });
+
+        assert(agreed);
+
         const holder = await database.db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>().startTransaction().execute();
         await holder
           .insertInto("catalog_versions")
           .values({ checksum: file.checksum, migration_name: "held", version: 1 })
           .execute();
         const response = await fetch(`${url}/threshold/v1/catalog/apply`, {
-          body: JSON.stringify(applyRequest),
+          body: JSON.stringify(agreed),
           headers,
           method: "POST"
         });

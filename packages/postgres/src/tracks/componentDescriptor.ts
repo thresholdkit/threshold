@@ -19,6 +19,9 @@ export type ComponentDescriptor = {
   provider: MigrationProvider;
   // The row level security that a start expects in a schema. A schema that differs stops the start.
   namedRows?: NamedRows;
+  // By table, the columns that the server's login may update. A table not named here may be updated whole, and an empty
+  // list allows no update, nor a locking read such as `for update`.
+  updatableColumns?: Readonly<Record<string, readonly string[]>>;
 };
 
 /** A descriptor whose name, schema and tenancy are known to the types. */

@@ -69,6 +69,7 @@ await db.destroy();
 | `createPool({ connection, limits, password })`              | Creates a `pg` pool. The `password` function runs for each new connection                                             |
 | `prepared(query)`                                           | Marks a select for the pool to [prepare](#prepared-statements)                                                        |
 | `prepareStorage({ components, db, mode, scoping })`         | Checks or applies pending migrations for the tracks. `mode` is `reconcileModes.check` or `reconcileModes.apply`       |
+| `preflightStorage({ components, db, scoping })`             | Reads the state of the ledgers against the tracks, with the policy track of a scoping. It changes nothing             |
 | `migrateTracks`, `preflight`                                | Applies the migrations of each track; checks the state of each track's ledger                                         |
 | `createTenantStorage({ binding, pool, schema })`            | Builds the engine's `EngineStorage` port on a pool                                                                    |
 | `commitWhenOk({ builder, work })`                           | Runs a Kysely transaction that commits only a success, and returns a failure after its rollback                       |
@@ -86,6 +87,24 @@ await db.destroy();
 | `anyOf(values)`                                             | `any($1)`: matches a column against a list sent as one parameter                                                      |
 | `arrayAgg(expression)`                                      | A Kysely aggregate: the values in one array, `[]` for no rows                                                         |
 | `jsonObjectAgg({ key, value })`                             | A Kysely aggregate: one object from two columns, `{}` for no rows                                                     |
+
+### Updatable columns
+
+A track can limit what the server's login may update, table by table. [`boot`](https://github.com/thresholdkit/threshold/blob/main/packages/boot/README.md#prepare-a-database) gives the rights that it declares:
+
+```ts
+export const boardsTrack = defineComponentDescriptor({
+  name: "boards",
+  provider,
+  schema: BOARDS_SCHEMA,
+  tenancy: componentTenancies.instance,
+  updatableColumns: { boards: ["title"], events: [] }
+});
+```
+
+The server may update only `title` of `boards` and nothing of `events`. A table that is not named may be updated whole. Inserting, reading and deleting are as before. A locking read such as `for update` needs the right to update at least one column, so it is refused on a table with an empty list.
+
+A start of an older version gives its own rights back, unless the newer version also added a migration, which marks the database as newer. Where servers of both versions start, start the new one last.
 
 ### Prepared statements
 

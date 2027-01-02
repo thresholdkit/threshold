@@ -180,6 +180,17 @@ describe("a tenancy with storage of its own", () => {
     }
   );
 
+  itWithStart("gets the server's login its rights", async ({ database, serverLogin, start }) => {
+    const app = withReconcile(async () => ok());
+
+    const { output } = await start({
+      app,
+      variables: variablesOf({ maintenance: database.connection, server: serverLogin })
+    });
+
+    expect(output()).toContain(`Gave ${serverLogin.user} the rights of a server.`);
+  });
+
   itWithStart("stops the start when it refuses", async ({ database, start }) => {
     const app = withReconcile(async () => nook({ code: "rows_without_tenant" }));
 

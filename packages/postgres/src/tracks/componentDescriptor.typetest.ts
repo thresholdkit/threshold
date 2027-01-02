@@ -18,3 +18,11 @@ export const exactTypes = () => {
   expectTypeOf(boards.schema).toEqualTypeOf<"boards">();
   expectTypeOf(boards.tenancy).toEqualTypeOf<"scoped">();
 };
+
+export const limitedUpdates = defineComponentDescriptor({
+  name: "boards",
+  provider,
+  schema: "boards",
+  tenancy: componentTenancies.instance,
+  updatableColumns: { cards: ["title"], events: [] }
+});

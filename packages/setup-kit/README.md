@@ -80,7 +80,7 @@ Run it again after an upgrade: it finds the settings in `.env`, asks nothing, mi
 
 For a host that is not this machine, the setup also asks whether to encrypt the connections, and then writes `sslmode=require` into the URLs of `.env`, which checks the certificate and the host name. It takes a host name or an IP address, not a socket path.
 
-The server's login gets the right to read and write the tables of every [track](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#concepts) of the composition, the ones of your modules included, and to read the migration ledger. A track whose migrations only write rows creates no schema and needs no right of its own.
+The server's login gets the right to read and write the tables of every [track](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#concepts) of the composition, the ones of your modules included, and to read the migration ledger. A track whose migrations only write rows creates no schema and needs no right of its own. Where a track lists [`updatableColumns`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md#updatable-columns), the login may update only those columns of each table named there. On a database that is newer than the setup, no rights are given.
 
 ## Without a terminal, or with your own settings
 

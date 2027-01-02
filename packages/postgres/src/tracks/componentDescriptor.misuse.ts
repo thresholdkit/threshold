@@ -56,3 +56,21 @@ export const unknownProviderMember = defineComponentDescriptor({
   schema: "boards",
   tenancy: componentTenancies.instance
 });
+
+export const updatableColumnsTypo = defineComponentDescriptor({
+  name: "boards",
+  provider,
+  schema: "boards",
+  tenancy: componentTenancies.instance,
+  // @ts-expect-error the track member is updatableColumns, not updateableColumns
+  updateableColumns: { cards: ["title"] }
+});
+
+export const columnsNotInAList = defineComponentDescriptor({
+  name: "boards",
+  provider,
+  schema: "boards",
+  tenancy: componentTenancies.instance,
+  // @ts-expect-error the columns of a table are a list
+  updatableColumns: { cards: "title" }
+});

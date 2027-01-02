@@ -20,12 +20,17 @@
     "url": "git+https://github.com/thresholdkit/threshold.git",
     "directory": "packages/node"
   },
+  "bin": {
+    "threshold": "./dist/bin.mjs"
+  },
   "files": [
     "dist"
   ],
   "type": "module",
   "exports": {
     ".": "./dist/index.mjs",
+    "./migration": "./dist/migration.mjs",
+    "./testing": "./dist/testing.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -39,6 +44,7 @@
     "@thresholdkit/domain": "workspace:*",
     "@thresholdkit/migration-protocol": "workspace:*",
     "@thresholdkit/utilities": "workspace:*",
+    "citty": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   }

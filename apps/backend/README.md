@@ -168,7 +168,7 @@ apps/backend/
 │   ├── routeAccess.test.ts                   # every route has its policy written down
 │   ├── routeAccess.integration.test.ts       # integration tests: who may use each route, with real keys
 │   ├── routeAccess.testUtils.ts              # who may use each route, one row for each
-│   ├── client.integration.test.ts            # integration tests: the SDK reads stored grants over a socket
+│   ├── client.integration.test.ts            # integration tests: the SDK reads and generates stored grants
 │   ├── apiClient.testUtils.ts                # the app over a prepared instance, and a client of it
 │   ├── engineRuntime.integration.test.ts     # integration tests: the tracks and the engine against PostgreSQL
 │   ├── serve.integration.test.ts             # integration tests: applies and `/status` over a socket

@@ -15,7 +15,7 @@ Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under
 
 ## What does not work yet
 
-- **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
+- **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns the version number and the grants stored for that version, which a new version keeps, but no migration creates one yet. It returns no plans, limits or namespaces.
 - **No entitlement checks.** You cannot ask what a customer may use.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.

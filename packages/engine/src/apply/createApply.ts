@@ -183,7 +183,12 @@ export const createApply = <TenantRef>({
 
       const after = (before ?? 0) + VERSION_INCREMENT;
 
-      await store.openVersion({ checksum: file.checksum, migrationName: file.migration, version: after });
+      await store.openVersion({
+        carryFrom: before,
+        checksum: file.checksum,
+        migrationName: file.migration,
+        version: after
+      });
 
       if (stop.isStopped()) {
         return stopped();

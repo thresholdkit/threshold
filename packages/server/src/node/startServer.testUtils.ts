@@ -113,8 +113,8 @@ export const itWithStart = itWithDatabase.extend<{
       const signals = new EventEmitter();
       const starting =
         app === undefined
-          ? startServer({ composition, env, loginPolicy, output, ownerPolicy, signals })
-          : startServer({ composition: app, env, loginPolicy, output, ownerPolicy, signals });
+          ? startServer({ composition, env, gracePeriodMs: 0, loginPolicy, output, ownerPolicy, signals })
+          : startServer({ composition: app, env, gracePeriodMs: 0, loginPolicy, output, ownerPolicy, signals });
       // Kept before it is awaited, so that a test that fails while it is pending still has its server stopped.
       starts.push(starting);
       const server = await starting;
@@ -122,7 +122,7 @@ export const itWithStart = itWithDatabase.extend<{
       return { output: () => lines.join("\n"), server };
     });
 
-    // At once, because each stop waits out its grace period.
+    // At once, and with no grace period, so that each stop is quick.
     const settled = await Promise.allSettled(starts);
     const servers = settled.flatMap((started) => (started.status === "fulfilled" ? [started.value] : []));
     await Promise.all(servers.map(async (server) => server?.stop()));

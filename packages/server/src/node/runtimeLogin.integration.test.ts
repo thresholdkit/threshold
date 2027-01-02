@@ -51,8 +51,6 @@ const SILENT_PORT = 1;
 const MISSING_LOGIN = "nobody_here";
 const CONNECTION_VARIABLES = ["HOST", "PORT", "USER", "PASSWORD"];
 const NEWEST_TIMEOUT_MS = 60_000;
-// Every server waits out its grace period when the test stops it.
-const TWO_STOPS_MS = 60_000;
 const nothing = { files: [], keys: 0, owners: 0 };
 
 // A second login that owns nothing yet, for the server's login to be a member of.
@@ -246,22 +244,18 @@ const describeLoginCheck = () => {
       expect(loginLines(output)).toStrictEqual([BYPASSES_LINE, OWNS_LINE]);
     });
 
-    itWithStart(
-      "is found by a start that does not migrate",
-      async ({ database, serverLogin, start }) => {
-        const variables = variablesOf({ server: database.connection });
-        await start({ variables });
-        await makeSuperuser({ role: serverLogin.user }).execute(database.db);
+    itWithStart("is found by a start that does not migrate", async ({ database, serverLogin, start }) => {
+      const variables = variablesOf({ server: database.connection });
+      await start({ variables });
+      await makeSuperuser({ role: serverLogin.user }).execute(database.db);
 
-        const { output, server } = await start({
-          variables: { ...variablesOf({ server: serverLogin }), [settingNames.autoMigrate]: "false" }
-        });
+      const { output, server } = await start({
+        variables: { ...variablesOf({ server: serverLogin }), [settingNames.autoMigrate]: "false" }
+      });
 
-        expect(server, output()).toBeDefined();
-        expect(loginLines(output)).toStrictEqual([SUPERUSER_LINE]);
-      },
-      TWO_STOPS_MS
-    );
+      expect(server, output()).toBeDefined();
+      expect(loginLines(output)).toStrictEqual([SUPERUSER_LINE]);
+    });
   });
 
   describe("a login of the server that row level security does not hold, where the start refuses", () => {
@@ -377,8 +371,7 @@ const describeLoginCheck = () => {
         expect(process.exitCode).toBe(1);
         expect(output()).toContain("DATABASE_URL, DATABASE_PASSWORD: cannot connect: the password was refused (28P01)");
         expect(await madeBy({ db: database.db, directory })).toStrictEqual(nothing);
-      },
-      TWO_STOPS_MS
+      }
     );
   });
 

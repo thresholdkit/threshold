@@ -36,8 +36,6 @@ import { itWithStart, resetExitCodeAfterEach, variablesOf, withBootCheck } from 
 const SECRET = "not-to-be-printed";
 const LIBRARY_SCHEMA = "library";
 const statuses = { ok: 200 } as const;
-// Every server waits out its grace period when the test stops it.
-const TWO_STOPS_MS = 60_000;
 
 // As a later version of the app has: one more track to migrate.
 const upgraded = defineComposition({
@@ -150,18 +148,14 @@ describe("a start with AUTO_MIGRATE off", () => {
     expect(await isMigrated(database.db)).toBe(false);
   });
 
-  itWithStart(
-    "starts on a current database",
-    async ({ database, start }) => {
-      const variables = variablesOf({ server: database.connection });
-      await start({ variables });
+  itWithStart("starts on a current database", async ({ database, start }) => {
+    const variables = variablesOf({ server: database.connection });
+    await start({ variables });
 
-      const { output, server } = await start({ variables: { ...variables, [settingNames.autoMigrate]: "false" } });
+    const { output, server } = await start({ variables: { ...variables, [settingNames.autoMigrate]: "false" } });
 
-      expect(server, output()).toBeDefined();
-    },
-    TWO_STOPS_MS
-  );
+    expect(server, output()).toBeDefined();
+  });
 });
 
 const recording = (modes: ReconcileMode[]) =>
@@ -183,8 +177,7 @@ describe("a tenancy with storage of its own", () => {
       await start({ app, variables: { ...variables, [settingNames.autoMigrate]: "false" } });
 
       expect(modes).toStrictEqual(["apply", "check"]);
-    },
-    TWO_STOPS_MS
+    }
   );
 
   itWithStart("stops the start when it refuses", async ({ database, start }) => {
@@ -232,38 +225,30 @@ const mayReadOwners = async ({ db, role }: { db: TestDatabase["db"]; role: strin
 };
 
 describe("the rights of the server's login", () => {
-  itWithStart(
-    "are given by a start that finds the database up to date",
-    async ({ database, serverLogin, start }) => {
-      await start({ variables: variablesOf({ server: database.connection }) });
+  itWithStart("are given by a start that finds the database up to date", async ({ database, serverLogin, start }) => {
+    await start({ variables: variablesOf({ server: database.connection }) });
 
-      const { output } = await start({
-        variables: variablesOf({ maintenance: database.connection, server: serverLogin })
-      });
+    const { output } = await start({
+      variables: variablesOf({ maintenance: database.connection, server: serverLogin })
+    });
 
-      expect(output()).toContain("The database is up to date.");
-      expect(await mayReadOwners({ db: database.db, role: serverLogin.user })).toBe(true);
-    },
-    TWO_STOPS_MS
-  );
+    expect(output()).toContain("The database is up to date.");
+    expect(await mayReadOwners({ db: database.db, role: serverLogin.user })).toBe(true);
+  });
 
-  itWithStart(
-    "are not given by a start with AUTO_MIGRATE off",
-    async ({ database, serverLogin, start }) => {
-      await start({ variables: variablesOf({ server: database.connection }) });
+  itWithStart("are not given by a start with AUTO_MIGRATE off", async ({ database, serverLogin, start }) => {
+    await start({ variables: variablesOf({ server: database.connection }) });
 
-      const { output, server } = await start({
-        variables: {
-          ...variablesOf({ maintenance: database.connection, server: serverLogin }),
-          [settingNames.autoMigrate]: "false"
-        }
-      });
+    const { output, server } = await start({
+      variables: {
+        ...variablesOf({ maintenance: database.connection, server: serverLogin }),
+        [settingNames.autoMigrate]: "false"
+      }
+    });
 
-      expect(server, output()).toBeDefined();
-      expect(await mayReadOwners({ db: database.db, role: serverLogin.user })).toBe(false);
-    },
-    TWO_STOPS_MS
-  );
+    expect(server, output()).toBeDefined();
+    expect(await mayReadOwners({ db: database.db, role: serverLogin.user })).toBe(false);
+  });
 
   itWithStart("are waited for while another start is giving them", async ({ database, serverLogin, start }) => {
     // Stands for the other start, which holds the lock while it gives the rights.
@@ -292,19 +277,15 @@ describe("the rights of the server's login", () => {
 });
 
 describe("a database that is newer than the server", () => {
-  itWithStart(
-    "does not stop the start",
-    async ({ database, start }) => {
-      const variables = variablesOf({ server: database.connection });
-      await start({ app: upgraded, variables });
+  itWithStart("does not stop the start", async ({ database, start }) => {
+    const variables = variablesOf({ server: database.connection });
+    await start({ app: upgraded, variables });
 
-      const { output, server } = await start({ variables });
+    const { output, server } = await start({ variables });
 
-      expect(server, output()).toBeDefined();
-      expect(output()).toContain("The database is newer than this version");
-    },
-    TWO_STOPS_MS
-  );
+    expect(server, output()).toBeDefined();
+    expect(output()).toContain("The database is newer than this version");
+  });
 });
 
 describe("a maintenance connection that cannot be used", () => {
@@ -367,18 +348,14 @@ describe("a refusal after a warning", () => {
 });
 
 describe("a server with only a login that does not own the tables", () => {
-  itWithStart(
-    "starts on a current database",
-    async ({ database, serverLogin, start }) => {
-      await start({ variables: variablesOf({ maintenance: database.connection, server: serverLogin }) });
+  itWithStart("starts on a current database", async ({ database, serverLogin, start }) => {
+    await start({ variables: variablesOf({ maintenance: database.connection, server: serverLogin }) });
 
-      const { output, server } = await start({ variables: variablesOf({ server: serverLogin }) });
+    const { output, server } = await start({ variables: variablesOf({ server: serverLogin }) });
 
-      expect(server, output()).toBeDefined();
-      expect(output()).toContain("The database is up to date.");
-    },
-    TWO_STOPS_MS
-  );
+    expect(server, output()).toBeDefined();
+    expect(output()).toContain("The database is up to date.");
+  });
 
   itWithStart("is refused on an empty database", async ({ database, serverLogin, start }) => {
     const { output, server } = await start({ variables: variablesOf({ server: serverLogin }) });
@@ -390,19 +367,15 @@ describe("a server with only a login that does not own the tables", () => {
     expect(await isMigrated(database.db)).toBe(false);
   });
 
-  itWithStart(
-    "is refused after an upgrade that has migrations to run",
-    async ({ database, serverLogin, start }) => {
-      await start({ variables: variablesOf({ maintenance: database.connection, server: serverLogin }) });
+  itWithStart("is refused after an upgrade that has migrations to run", async ({ database, serverLogin, start }) => {
+    await start({ variables: variablesOf({ maintenance: database.connection, server: serverLogin }) });
 
-      const { output, server } = await start({ app: upgraded, variables: variablesOf({ server: serverLogin }) });
+    const { output, server } = await start({ app: upgraded, variables: variablesOf({ server: serverLogin }) });
 
-      expect(server).toBeUndefined();
-      expect(output()).toContain("DATABASE_MAINTENANCE_URL: the login may not migrate the database");
-      expect(await isMigrated(database.db, LIBRARY_SCHEMA)).toBe(false);
-    },
-    TWO_STOPS_MS
-  );
+    expect(server).toBeUndefined();
+    expect(output()).toContain("DATABASE_MAINTENANCE_URL: the login may not migrate the database");
+    expect(await isMigrated(database.db, LIBRARY_SCHEMA)).toBe(false);
+  });
 });
 
 describe("a lock that another session keeps", () => {

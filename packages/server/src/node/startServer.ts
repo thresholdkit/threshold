@@ -20,6 +20,7 @@ const exitCodes = { failed: 1 } as const;
 export const startServer = async <TenantRef, Kind extends string>({
   composition,
   env,
+  gracePeriodMs,
   loginPolicy,
   output = console,
   ownerPolicy,
@@ -28,6 +29,8 @@ export const startServer = async <TenantRef, Kind extends string>({
   composition: ServedComposition<TenantRef, Kind>;
   // What `createEnv` made of the variables of the environment with `serverEnv`.
   env: ServerConfig;
+  // How long a stop still takes new requests. The default is 5 seconds.
+  gracePeriodMs?: number;
   // What a start does about a login of the server that row level security does not hold. It has no default.
   loginPolicy: LoginPolicy;
   output?: Output;
@@ -101,6 +104,7 @@ export const startServer = async <TenantRef, Kind extends string>({
     const server = await serveApp({
       app,
       draining,
+      gracePeriodMs,
       onError: ({ error }) => output.error(error),
       port: env.port,
       threshold

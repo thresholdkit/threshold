@@ -52,8 +52,6 @@ const SESSION_END_MS = 5000;
 const DONE_LINES = 2;
 const DONE_LINES_AFTER_REVOKING = 3;
 const statuses = { ok: 200, unauthorized: 401 } as const;
-// The server waits out its grace period when the test stops it.
-const SERVER_MS = 60_000;
 
 type Connection = TestDatabase["connection"];
 type Shelves = { shelves: { id: string; owner: string } };
@@ -293,6 +291,7 @@ const itWithServer = itWithInstance.extend<{ ask: (key: string) => Promise<numbe
     const server = await startServer({
       composition,
       env: { ...settings.config, port: 0 },
+      gracePeriodMs: 0,
       loginPolicy: loginPolicies.warn,
       output: { error: () => undefined, log: () => undefined },
       ownerPolicy: ownerPolicies.onStart,
@@ -379,8 +378,7 @@ describe("a recovery with a server running", () => {
       expect(await ask(ownerKey)).toBe(statuses.ok);
       const { owners } = await stateOf(database.db);
       expect(owners).toStrictEqual([await subjectOf({ db: database.db, key })]);
-    },
-    SERVER_MS
+    }
   );
 
   itWithServer(
@@ -398,25 +396,20 @@ describe("a recovery with a server running", () => {
       expect(await ask(ownerKey)).toBe(statuses.unauthorized);
       expect(await ask(other)).toBe(statuses.unauthorized);
       expect(await ask(await readFile(keyFile, "utf8"))).toBe(statuses.ok);
-    },
-    SERVER_MS
+    }
   );
 
-  itWithServer(
-    "without revoking, leaves the other keys working",
-    async ({ ask, database, directory, env }) => {
-      const other = await addAdminKey(database.db);
+  itWithServer("without revoking, leaves the other keys working", async ({ ask, database, directory, env }) => {
+    const other = await addAdminKey(database.db);
 
-      const { output } = await recover({ directory, env });
+    const { output } = await recover({ directory, env });
 
-      expect(output.split("\n").slice(-DONE_LINES)).toStrictEqual([
-        "Scopes moved to it: 1. Keys revoked: 0.",
-        "Running servers keep running, and need no restart."
-      ]);
-      expect(await ask(other)).toBe(statuses.ok);
-    },
-    SERVER_MS
-  );
+    expect(output.split("\n").slice(-DONE_LINES)).toStrictEqual([
+      "Scopes moved to it: 1. Keys revoked: 0.",
+      "Running servers keep running, and need no restart."
+    ]);
+    expect(await ask(other)).toBe(statuses.ok);
+  });
 
   itWithServer.skipIf(process.getuid?.() === ROOT_USER)(
     "changes nothing when the key file cannot be written, and the old key still owns",
@@ -436,8 +429,7 @@ describe("a recovery with a server running", () => {
       const shelves = await shelvesOf(database.db).selectFrom("shelves").select(["id", "owner"]).execute();
       expect(shelves).toStrictEqual([shelf]);
       expect(await ask(ownerKey)).toBe(statuses.ok);
-    },
-    SERVER_MS
+    }
   );
 
   itWithServer(
@@ -455,8 +447,7 @@ describe("a recovery with a server running", () => {
       expect(await exists(keyFile)).toBe(true);
       expect(output).not.toContain(await readFile(keyFile, "utf8"));
       expect(await ask(ownerKey)).toBe(statuses.ok);
-    },
-    SERVER_MS
+    }
   );
 });
 

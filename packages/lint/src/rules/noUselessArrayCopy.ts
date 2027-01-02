@@ -1,9 +1,11 @@
 import type { Nullable } from "@thresholdkit/utilities";
 
+import { match, P } from "ts-pattern";
 import { defineRule, type ESTree, type Scope, type SourceCode } from "vite-plus/lint/plugins";
 
 import { copiedSource } from "../utils/arrayCopy";
 import { calleeName } from "../utils/ast";
+import { unwrapExpression } from "../utils/matchUtils";
 
 type Node = ESTree.Node;
 
@@ -68,8 +70,54 @@ const isArrayValue = (node: Node): boolean => {
     : ARRAY_RETURNING.has(property.name);
 };
 
-// Without types, `[...xs]` is only a useless copy when `xs` is provably an array. A Map or Set
-// spread is what makes it one, so unknown sources (params, imports, members) are left alone.
+const ARRAY_TYPES = new Set(["Array", "ReadonlyArray", "ReadonlyList"]);
+
+type IsArrayType = (type: Node) => boolean;
+
+const isArrayType: IsArrayType = (type) =>
+  match(type)
+    .returnType<boolean>()
+    .with({ type: P.union("TSArrayType", "TSTupleType") }, () => true)
+    .with({ operator: "readonly", type: "TSTypeOperator", typeAnnotation: P.select() }, (inner) => isArrayType(inner))
+    .with({ type: "TSTypeReference", typeName: { name: P.select(P.string), type: "Identifier" } }, (name) =>
+      ARRAY_TYPES.has(name)
+    )
+    .otherwise(() => false);
+
+// The type written for a name: its own, `(list: X[])`, or that of its field, `({ list }: { list: X[] })`.
+const writtenType = (name: Node): Nullable<Node> => {
+  if (name.type !== "Identifier") {
+    return null;
+  }
+
+  if (name.typeAnnotation) {
+    return name.typeAnnotation.typeAnnotation;
+  }
+  const property = name.parent;
+  const pattern = property.parent;
+
+  if (property.type !== "Property" || property.value !== name || pattern?.type !== "ObjectPattern") {
+    return null;
+  }
+  const { key } = property;
+  const written = pattern.typeAnnotation?.typeAnnotation;
+
+  if (key.type !== "Identifier" || written?.type !== "TSTypeLiteral") {
+    return null;
+  }
+
+  for (const member of written.members) {
+    if (member.type === "TSPropertySignature" && member.key.type === "Identifier" && member.key.name === key.name) {
+      return member.typeAnnotation?.typeAnnotation ?? null;
+    }
+  }
+
+  return null;
+};
+
+// Without types, `[...xs]` is only a useless copy when `xs` is provably an array: made as one, or
+// written as one in its type. A Map or Set spread is what makes it one, so unknown sources (params
+// without an array type, imports, members) are left alone.
 const isKnownArray = ({ node, sourceCode }: { node: Node; sourceCode: SourceCode }): boolean => {
   if (node.type !== "Identifier") {
     return false;
@@ -83,13 +131,17 @@ const isKnownArray = ({ node, sourceCode }: { node: Node; sourceCode: SourceCode
     }
     const [def] = variable.defs;
 
-    return (
-      variable.defs.length === 1 &&
-      def?.node.type === "VariableDeclarator" &&
-      def.node.id.type === "Identifier" &&
-      def.node.init !== null &&
-      isArrayValue(def.node.init)
-    );
+    if (!def || variable.defs.length > 1) {
+      return false;
+    }
+    const written = writtenType(def.name);
+
+    return written
+      ? isArrayType(written)
+      : def.node.type === "VariableDeclarator" &&
+          def.node.id.type === "Identifier" &&
+          def.node.init !== null &&
+          isArrayValue(unwrapExpression(def.node.init));
   }
 
   return false;

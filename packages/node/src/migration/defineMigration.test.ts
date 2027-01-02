@@ -1,7 +1,7 @@
 import { applyRequestSchema } from "@thresholdkit/migration-protocol";
 import { describe, expect, it } from "vite-plus/test";
 
-import { type EmptyCatalog, migration, type MigrationRunner } from "../migration";
+import { defineMigration, type EmptyCatalog, type MigrationRunner } from "../migration";
 
 const CHECKSUM_LENGTH = 64;
 
@@ -24,9 +24,9 @@ const sentOps = (ops: ReadonlyArray<unknown>) => {
   return applyRequestSchema.parse(JSON.parse(body)).files[0].ops.map(({ op }) => op);
 };
 
-describe("migration", () => {
+describe("defineMigration", () => {
   it("records each step as one operation that the server takes, in order", () => {
-    const initial = migration((t: MigrationRunner<EmptyCatalog>) =>
+    const initial = defineMigration((t: MigrationRunner<EmptyCatalog>) =>
       t
         .step((t) => t.grants.create("sso", { description: "Single sign-on", type: "boolean" }))
         .step((t) => t.grants.create("history-days", { max: 365, min: 1, type: "number", valueType: "integer" }))
@@ -102,11 +102,11 @@ describe("migration", () => {
   });
 
   it("has no operations without steps", () => {
-    expect(migration((t: MigrationRunner<EmptyCatalog>) => t).build()).toStrictEqual([]);
+    expect(defineMigration((t: MigrationRunner<EmptyCatalog>) => t).build()).toStrictEqual([]);
   });
 
   it("leaves the steps before a branch of the chain as they are", () => {
-    const branched = migration((t: MigrationRunner<EmptyCatalog>) => {
+    const branched = defineMigration((t: MigrationRunner<EmptyCatalog>) => {
       const start = t.step((t) => t.grants.create("sso", { type: "boolean" }));
       start.step((t) => t.grants.create("dropped", { type: "boolean" }));
 
@@ -117,10 +117,13 @@ describe("migration", () => {
   });
 
   it("gives the same operations each time it is built", () => {
-    const initial = migration((t: MigrationRunner<EmptyCatalog>) =>
+    const initial = defineMigration((t: MigrationRunner<EmptyCatalog>) =>
       t.step((t) => t.grants.create("sso", { type: "boolean" }))
     );
 
-    expect(initial.build()).toStrictEqual(initial.build());
+    const first = initial.build();
+    const firstCopy = structuredClone(first);
+
+    expect(initial.build()).toStrictEqual(firstCopy);
   });
 });

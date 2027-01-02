@@ -1,9 +1,9 @@
 // A long file. A catalog type that holds the one of the step before is refused by TypeScript after about 50 steps.
 import { expectTypeOf } from "vite-plus/test";
 
-import { type CatalogAfter, type EmptyCatalog, migration, type MigrationRunner } from "../migration";
+import { type CatalogAfter, defineMigration, type EmptyCatalog, type MigrationRunner } from "../migration";
 
-const long = migration((t: MigrationRunner<EmptyCatalog>) =>
+const long = defineMigration((t: MigrationRunner<EmptyCatalog>) =>
   t
     .step((t) => t.grants.create("grant-1", { type: "boolean" }))
     .step((t) => t.grants.create("grant-2", { type: "boolean" }))

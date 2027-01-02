@@ -10,7 +10,7 @@ The Node.js SDK for Threshold. A structure describes the grants of a catalog, an
 
 `createThreshold` takes a structure, the host of a server and an API key. `grant` returns a reference to one grant of the structure, which builds the [conditions](#conditions) that its kind allows. `grants` and `definition` [read the server](#read-grants). `threshold generate` [writes the structure](#generate-the-structure).
 
-`migration` [writes a typed migration](#write-a-migration) of the grants.
+`defineMigration` [writes a typed migration](#write-a-migration) of the grants.
 
 Not built yet: **nothing evaluates a condition**, and **nothing applies a migration**.
 
@@ -178,9 +178,9 @@ const exitCode = await runThreshold({
 The grants of a catalog change only through migrations: files that are applied in order and never edited afterwards. Each file exports one:
 
 ```ts
-import { type EmptyCatalog, migration, type MigrationRunner } from "@thresholdkit/node/migration";
+import { defineMigration, type EmptyCatalog, type MigrationRunner } from "@thresholdkit/node/migration";
 
-export default migration((t: MigrationRunner<EmptyCatalog>) =>
+export default defineMigration((t: MigrationRunner<EmptyCatalog>) =>
   t
     .step((t) => t.grants.create("sso", { type: "boolean", description: "Single sign-on" }))
     .step((t) => t.grants.create("history-days", { type: "number", valueType: "integer", min: 1, max: 365 }))
@@ -197,7 +197,7 @@ What does not compile:
 - a key that the catalog already has, or one to rename that it does not have at that step
 - a key or an option that is not written out, is one of several, or has other characters than letters, digits and `. _ : -`
 - a setting that the type of the grant does not have, a number without `valueType`, and options that are empty or repeat
-- a step that branches into two different changes, or makes none
+- a step that branches into changes that lead to different catalogs, returns a change of an earlier step, or makes none
 
 The server checks the rest when it applies the file, such as the length of a key and whether `min` is above `max`.
 

@@ -38,7 +38,9 @@ type WrongOption<Options extends ReadonlyArray<string>, Seen extends string = ne
         ? Refused<`The option "${First}" is listed twice`>
         : WrongOption<Rest, Seen | First>
       : Refused<`The option "${First}" takes only letters, digits and . _ : -`>
-  : never;
+  : Options extends readonly []
+    ? never
+    : Refused<"The options are not all known when the code compiles: write them out">;
 
 type CheckedField<Input extends GrantDefinitionInput, Field extends keyof Input> =
   // A misspelled setting, or one of another type of grant, would be dropped in silence.
@@ -57,6 +59,11 @@ export type CheckedDefinition<Input extends GrantDefinitionInput> = {
   readonly [Field in keyof Input]: CheckedField<Input, Field>;
 };
 
+// A bound that is given is its number. An optional one is its number or null, and an absent one is null.
+type BoundOf<Input, Name extends string> = Name extends keyof Input
+  ? Extract<Input[Name], number> | (undefined extends Input[Name] ? null : never)
+  : null;
+
 /** The grant as a catalog has it: without its description, and with null for a bound that is not set. */
 export type DefinedGrant<Input extends GrantDefinitionInput> = Input extends { type: typeof grantTypes.boolean }
   ? Readonly<{ type: Input["type"] }>
@@ -64,8 +71,8 @@ export type DefinedGrant<Input extends GrantDefinitionInput> = Input extends { t
     ? Readonly<{ options: Input["options"]; type: Input["type"] }>
     : Input extends { valueType: NumberValueType }
       ? Readonly<{
-          max: Input extends { max: infer Max extends number } ? Max : null;
-          min: Input extends { min: infer Min extends number } ? Min : null;
+          max: BoundOf<Input, "max">;
+          min: BoundOf<Input, "min">;
           type: Input["type"];
           valueType: Input["valueType"];
         }>

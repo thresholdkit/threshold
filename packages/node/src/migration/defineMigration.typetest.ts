@@ -1,12 +1,14 @@
+import type { Nullable } from "@thresholdkit/utilities";
+
 import { expectTypeOf } from "vite-plus/test";
 
-import { type CatalogAfter, type EmptyCatalog, migration, type MigrationRunner } from "../migration";
+import { type CatalogAfter, defineMigration, type EmptyCatalog, type MigrationRunner } from "../migration";
 
 const MAX_DAYS = 365;
 const MIN_STORAGE = 0.5;
 const NUMBER = 123;
 
-const first = migration((t: MigrationRunner<EmptyCatalog>) =>
+const first = defineMigration((t: MigrationRunner<EmptyCatalog>) =>
   t
     .step((t) => t.grants.create("sso", { description: "Single sign-on", type: "boolean" }))
     .step((t) => t.grants.create("history-days", { max: MAX_DAYS, min: 1, type: "number", valueType: "integer" }))
@@ -29,7 +31,7 @@ expectTypeOf<AfterFirst["grants"]>().toEqualTypeOf<
 >();
 
 // The next file starts where the one before it ends, and a renamed grant leaves its old key free.
-const second = migration((t: MigrationRunner<AfterFirst>) =>
+const second = defineMigration((t: MigrationRunner<AfterFirst>) =>
   t
     .step((t) => t.grants.rename("sso", "single-sign-on"))
     .step((t) => t.grants.create("sso", { options: ["saml", "oidc"], type: "enumSet" }))
@@ -44,13 +46,23 @@ expectTypeOf<keyof AfterSecond>().toEqualTypeOf<
 expectTypeOf<AfterSecond["sso.enabled"]>().toEqualTypeOf<Readonly<{ type: "boolean" }>>();
 
 // A file without steps leads to where it starts.
-const empty = migration((t: MigrationRunner<AfterFirst>) => t);
+const empty = defineMigration((t: MigrationRunner<AfterFirst>) => t);
 
 expectTypeOf<CatalogAfter<typeof empty>>().toEqualTypeOf<AfterFirst>();
+
+// An optional bound is its number or null, since the caller may not have given it.
+declare const optionalBounds: Readonly<{ max?: number; valueType: "integer" }>;
+
+const optional = defineMigration((t: MigrationRunner<EmptyCatalog>) =>
+  t.step((t) => t.grants.create("limit", { ...optionalBounds, type: "number" }))
+);
+
+expectTypeOf<CatalogAfter<typeof optional>["grants"]["limit"]["max"]>().toEqualTypeOf<Nullable<number>>();
+expectTypeOf<CatalogAfter<typeof optional>["grants"]["limit"]["min"]>().toEqualTypeOf<null>();
 
 // A number and the same text are one key.
 type Numbered = Readonly<{ grants: Readonly<{ [NUMBER]: Readonly<{ type: "boolean" }> }> }>;
 
-const renamedNumber = migration((t: MigrationRunner<Numbered>) => t.step((t) => t.grants.rename("123", "456")));
+const renamedNumber = defineMigration((t: MigrationRunner<Numbered>) => t.step((t) => t.grants.rename("123", "456")));
 
 expectTypeOf<keyof CatalogAfter<typeof renamedNumber>["grants"]>().toEqualTypeOf<"456">();

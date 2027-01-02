@@ -10,8 +10,7 @@ export type EmptyCatalog = Readonly<{ grants: Record<never, never> }>;
 
 /**
  * One grant of the catalog. Between the steps the catalog is the union of its entries: as an object, the type of each
- * step would hold that of the step before, and TypeScript gives up after about 50. An interface is checked faster than
- * a type alias, which shows in a file with hundreds of steps.
+ * step would hold that of the step before, and TypeScript gives up after about 50.
  */
 export type GrantEntry<Key extends string = string, Grant extends StructureGrant = StructureGrant> = Readonly<{
   grant: Grant;

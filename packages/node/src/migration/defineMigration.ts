@@ -11,7 +11,9 @@ type StepBuilder<Entries extends GrantEntry> = Readonly<{ grants: GrantSteps<Ent
 export type MigrationSteps<Entries extends GrantEntry> = Readonly<{
   [runnerContent]: Readonly<{ entries?: (entries: Entries) => Entries; ops: ReadonlyArray<RecordedOp> }>;
   /** Adds one change. The next step sees the catalog with it. */
-  step: <After extends GrantEntry>(change: (t: StepBuilder<Entries>) => Change<After>) => MigrationSteps<After>;
+  step: <After extends GrantEntry>(
+    change: (t: StepBuilder<Entries>) => Change<Entries, After>
+  ) => MigrationSteps<After>;
 }>;
 
 /** What a migration gets: no steps yet, on the catalog that it starts from. */
@@ -36,6 +38,6 @@ const startSteps = <Entries extends GrantEntry>(ops: ReadonlyArray<RecordedOp>):
 });
 
 /** Writes a migration as steps, each with one change. Annotate `t` with the catalog that the file starts from. */
-export const migration = <Before extends GrantEntry, After extends GrantEntry>(
+export const defineMigration = <Before extends GrantEntry, After extends GrantEntry>(
   run: (t: MigrationSteps<Before>) => MigrationSteps<After>
 ): Migration<CatalogOf<Before>, CatalogOf<After>> => ({ build: () => run(startSteps([]))[runnerContent].ops });

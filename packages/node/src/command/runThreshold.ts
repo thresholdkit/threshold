@@ -1,47 +1,27 @@
-import { type CommandDef, defineCommand, renderUsage, runCommand } from "citty";
+import { type FailureOutput, type SuccessOutput } from "@thresholdkit/utilities";
+import { defineCommand, renderUsage, runCommand } from "citty";
 import { stripVTControlCharacters } from "node:util";
 
 import type { Environment } from "../config/readCommandSettings";
+import type { CommandFailure } from "./commandFailure";
 
-import { commandErrorCodes, type CommandFailure, failed } from "./commandFailure";
 import { generateStructure } from "./generateStructure";
+import { newMigration } from "./newMigration";
+import { CommandStopError, NAME, strictArguments } from "./strictArguments";
 
-const NAME = "threshold";
 const exitCodes = { done: 0, failed: 1 } as const;
-const HELP_FLAGS = ["--help", "-h"];
 
 const description = [
   "The command of the Threshold SDK.",
   "The server and the API key come from threshold.config.ts, else from THRESHOLD_HOST and THRESHOLD_KEY."
 ].join(" ");
 
+type Result = SuccessOutput<{ line: string }> | FailureOutput<{ failure: CommandFailure }>;
+
 type Write = (output: { line: string; isError: boolean }) => void;
 
 const describeFailure = ({ code, message, requestId }: CommandFailure) =>
   `Failed (${code}): ${message}${requestId === null ? "" : ` Request id: ${requestId}.`}`;
-
-// What is wrong with the arguments, or null. None of them is repeated, as any of them can be a key.
-const checkArguments = ({ args, commands }: { args: ReadonlyArray<string>; commands: object }) => {
-  if (args.some((argument) => argument.startsWith("-"))) {
-    return failed({
-      code: commandErrorCodes.unknownOption,
-      message: `Unknown option. \`${NAME} --help\` shows what there is.`
-    });
-  }
-
-  const [command, ...rest] = args;
-
-  if (command !== undefined && !Object.hasOwn(commands, command)) {
-    return failed({
-      code: commandErrorCodes.unknownCommand,
-      message: `Unknown command. \`${NAME} --help\` lists the commands.`
-    });
-  }
-
-  return rest.length > 0
-    ? failed({ code: commandErrorCodes.unknownArgument, message: `\`${NAME} ${command}\` takes no arguments.` })
-    : null;
-};
 
 /** The `threshold` command as a function, which returns the exit code and leaves the process as it is. */
 export const runThreshold = async ({
@@ -65,40 +45,53 @@ export const runThreshold = async ({
     exitCode = exitCodes.failed;
   };
 
-  const commands: Record<string, CommandDef> = {
-    generate: defineCommand({
-      meta: { description: "Writes the structure of the server's grants", name: "generate" },
-      run: async () => {
-        const result = await generateStructure({ directory, env });
+  const report = (result: Result) => (result.ok ? print({ isError: false, line: result.line }) : fail(result.failure));
 
-        if (result.ok) {
-          print({ isError: false, line: result.line });
-        } else {
-          fail(result.failure);
-        }
+  // Each `meta.name` is the whole command, which is what its help and its failures call it.
+  const generate = defineCommand({
+    meta: { description: "Writes the structure of the server's grants", name: `${NAME} generate` },
+    plugins: [strictArguments],
+    run: async () => report(await generateStructure({ directory, env }))
+  });
+  const migrateNew = defineCommand({
+    args: {
+      name: {
+        description: "Required. The name of the migration, such as add_sso",
+        // The plugin requires it: citty would do so before any plugin, with its own message.
+        required: false,
+        type: "positional"
       }
-    })
-  };
-  const main = defineCommand({ meta: { description, name: NAME }, subCommands: commands });
+    },
+    meta: { description: "Writes an empty migration file", name: `${NAME} migrate new` },
+    plugins: [strictArguments],
+    run: async ({ args: { name } }) => report(await newMigration({ directory, given: name ?? "" }))
+  });
+  const migrate = defineCommand({
+    meta: { description: "Writes the migrations of the grants", name: `${NAME} migrate` },
+    plugins: [strictArguments],
+    subCommands: { new: migrateNew }
+  });
+  const main = defineCommand({
+    meta: { description, name: NAME },
+    plugins: [strictArguments],
+    subCommands: { generate, migrate }
+  });
 
   // `npx <package> -- <command>` hands the "--" on.
   const rawArgs = args[0] === "--" ? args.slice(1) : [...args];
-  const isHelp = rawArgs.some((argument) => HELP_FLAGS.includes(argument));
 
-  if (isHelp || rawArgs.length === 0) {
-    const [first = ""] = rawArgs;
-    const command = Object.hasOwn(commands, first) ? commands[first] : undefined;
-    print({ isError: false, line: await (command ? renderUsage(command, main) : renderUsage(main)) });
-
-    return exitCode;
-  }
-
-  const wrong = checkArguments({ args: rawArgs, commands });
-
-  if (wrong) {
-    fail(wrong.failure);
-  } else {
+  try {
     await runCommand(main, { rawArgs });
+  } catch (error) {
+    if (!(error instanceof CommandStopError)) {
+      throw error;
+    }
+
+    if (error.failure === null) {
+      print({ isError: false, line: await renderUsage(error.command) });
+    } else {
+      fail(error.failure);
+    }
   }
 
   return exitCode;

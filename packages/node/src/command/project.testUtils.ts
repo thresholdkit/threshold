@@ -42,9 +42,11 @@ const startProject = (directory: string) => {
   };
 };
 
+export type Project = ReturnType<typeof startProject>;
+
 export const configOf = (config: object) => `export default ${JSON.stringify(config)};\n`;
 
-export const itWithProject = itWithCatalogServer.extend<{ project: ReturnType<typeof startProject> }>({
+export const itWithProject = itWithCatalogServer.extend<{ project: Project }>({
   project: async ({ onTestFinished }, use) => {
     const directory = await mkdtemp(join(tmpdir(), "threshold-"));
     onTestFinished(async () => rm(directory, { force: true, recursive: true }));

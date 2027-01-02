@@ -10,7 +10,7 @@ The Node.js SDK for Threshold. A structure describes the grants of a catalog, an
 
 `createThreshold` takes a structure, the host of a server and an API key. `grant` returns a reference to one grant of the structure, which builds the [conditions](#conditions) that its kind allows. `grants` and `definition` [read the server](#read-grants). `threshold generate` [writes the structure](#generate-the-structure).
 
-`defineMigration` [writes a typed migration](#write-a-migration) of the grants.
+`threshold migrate new` and `defineMigration` [write a typed migration](#write-a-migration) of the grants.
 
 Not built yet: **nothing evaluates a condition**, and **nothing applies a migration**.
 
@@ -144,15 +144,17 @@ Node.js loads the file and strips its types, so it takes only syntax that can be
 
 Besides the codes of [the client](#errors) and the server, the command fails with:
 
-| Code               | When                                                                          |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `missing_setting`  | neither the config nor the environment gives `host` or `key`                  |
-| `invalid_config`   | the config cannot be loaded, or has an unknown setting or one of a wrong type |
-| `unreadable_grant` | the server has a grant that this version cannot read, such as of a newer kind |
-| `write_failed`     | the structure file cannot be written                                          |
-| `unknown_command`  | there is no such command                                                      |
-| `unknown_option`   | there is no such option                                                       |
-| `unknown_argument` | a command got an argument that it does not take                               |
+| Code               | When                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `missing_setting`  | neither the config nor the environment gives `host` or `key`                             |
+| `invalid_config`   | the config cannot be loaded, or has an unknown setting or one of a wrong type            |
+| `invalid_name`     | a name for `migrate new` breaks [the name rule](#migration-files), or a file is misnamed |
+| `missing_argument` | a command did not get the argument that it takes                                         |
+| `unreadable_grant` | the server has a grant that this version cannot read, such as of a newer kind            |
+| `write_failed`     | a file cannot be written                                                                 |
+| `unknown_command`  | there is no such command                                                                 |
+| `unknown_option`   | there is no such option                                                                  |
+| `unknown_argument` | a command got an argument that it does not take                                          |
 
 An error of the config is not printed, as it can quote the key: `node threshold.config.ts` shows it.
 
@@ -201,6 +203,22 @@ What does not compile:
 - a step that branches into changes that lead to different catalogs, returns a change of an earlier step, or makes none
 
 The server checks the rest when it applies the file, such as the length of a key and whether `min` is above `max`.
+
+### Migration files
+
+```sh
+npx threshold migrate new add_sso
+```
+
+It writes `src/threshold/migrations/{timestamp}_add_sso.ts`, a migration without steps that is typed from the catalog where it starts. It asks no server and needs no key. The folder `migrations` is beside the [structure file](#config).
+
+- The name is groups of ASCII letters and digits, with a single `_` or `-` between groups: `add_sso`, `add-sso` and `v2` are names, `add__sso`, `_add` and `add.sso` are not. With the timestamp, the file name is 255 characters at most.
+- Files are applied in the order of their names, and the timestamp is the time in milliseconds. Every `.ts` file in the folder has to be named so: `invalid_name` names the others.
+- A file is never written over: a second `migrate new` with the same name in the same millisecond fails with `write_failed`.
+- Commit the files, and do not edit, rename or remove one that is applied. Its name and its checksum tell which files a catalog has. Line endings do not count.
+- Node.js loads the files and strips their types, as with the [config](#config).
+
+### What a migration can do
 
 Renaming keeps the grant and changes only its key. The type of a grant cannot change. A file of 100 steps type-checks in well under a second, and one of 250 in a few seconds: split a longer one.
 

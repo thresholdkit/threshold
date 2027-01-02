@@ -1,20 +1,21 @@
-# Starts a Renovate run right away: when a person ticks a box on the Renovate dashboard, or when a Renovate PR merges.
+# Starts a Renovate run right away: when a person ticks a box on the dashboard or on a Renovate PR (e.g. rebase), or a Renovate PR merges. Renovate's own edits must not start a run.
 name: Renovate trigger
 
 on:
   issues:
     types: [edited]
-  pull_request:
-    types: [closed]
+  # pull_request_target, not pull_request: GitHub runs no pull_request workflow on a PR with merge conflicts, which is when a rebase is wanted. No PR code is checked out here.
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [closed, edited]
 
 permissions: {}
 
 jobs:
   trigger:
-    # Only edits by a person to the bot's own issue, or a merged Renovate PR. Renovate's own issue updates must not start a run.
+    # A person ticks a box on the dashboard or on a Renovate PR (e.g. rebase), or a Renovate PR merges. Renovate's own edits must not start a run.
     if: >-
       (github.event_name == 'issues' && github.event.issue.user.login == 'thresholdkit-renovate[bot]' && github.event.sender.type != 'Bot') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.merged && github.event.pull_request.user.login == 'thresholdkit-renovate[bot]')
+      (github.event_name == 'pull_request_target' && github.event.pull_request.user.login == 'thresholdkit-renovate[bot]' && ((github.event.action == 'closed' && github.event.pull_request.merged) || (github.event.action == 'edited' && github.event.sender.type != 'Bot')))
     runs-on: ubuntu-latest
     steps:
       - name: Get the app token

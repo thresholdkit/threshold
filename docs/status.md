@@ -13,14 +13,14 @@ Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under
 - The Community Edition [sets up its database](../apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner. Its `recover` gives the instance a [new owner key](../packages/setup#recover-the-owner) when the old one is lost or has leaked.
 - The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, and describes itself in an [OpenAPI document](../packages/docs#readme), and shows it on a [page](../packages/docs#the-page) at `/docs`.
 - The Community Edition [starts as a server](../apps/backend#develop) over HTTP, creates its first owner on an empty database, answers [`/status`](../packages/server#status), and on `SIGTERM` finishes the requests under way, for up to 10 minutes. Each release publishes it as a [Docker image](docker.md), `ghcr.io/thresholdkit/threshold`.
-- The TypeScript SDK, [`@thresholdkit/node`](../packages/node#readme), takes a structure of grants, written by hand. A grant name that is not in it does not compile, and throws in plain JavaScript. A reference builds the conditions that its kind allows. It reads the grants of a server with an API key, and fails when a grant of the structure is no longer what the server has.
+- The TypeScript SDK, [`@thresholdkit/node`](../packages/node#readme), takes a structure of grants, which its `threshold generate` command writes from a server. A grant name that is not in it does not compile, and throws in plain JavaScript. A reference builds the conditions that its kind allows. It reads the grants of a server with an API key, and fails when a grant of the structure is no longer what the server has.
 
 ## What does not work yet
 
 - **No plans, limits or namespaces.** No migration creates them, and a catalog read returns none. A grant can be renamed, but its definition cannot be changed, and it cannot be removed.
 - **No entitlement checks.** You cannot ask what a customer may use.
-- **No CLI.**
-- **The SDK only reads grants.** Nothing evaluates a condition, and nothing generates its structure.
+- **No migrations from the SDK.** Its CLI only generates the structure.
+- **The SDK only reads grants.** Nothing evaluates a condition.
 - **No user sign-in.** Callers authenticate with API keys.
 
 ## Goals

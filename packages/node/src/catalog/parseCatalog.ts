@@ -29,18 +29,24 @@ const grantSchema = z.discriminatedUnion("type", [
   z.object({ options: optionsSchema, type: z.literal(grantTypes.enumSet) })
 ]) satisfies z.ZodType<StructureGrant>;
 
-/**
- * The grants by their key, null for one that this client cannot read, so that the others are still read. Null as a
- * whole when the body is no catalog.
- */
-export const parseCatalog = (body: unknown): Nullable<ReadonlyMap<string, Nullable<StructureGrant>>> => {
+type ParsedCatalog = {
+  /** The grants by their key, null for one that this client cannot read, so that the others are still read. */
+  grants: ReadonlyMap<string, Nullable<StructureGrant>>;
+  version: Nullable<number>;
+};
+
+/** Null when the body is no catalog. */
+export const parseCatalog = (body: unknown): Nullable<ParsedCatalog> => {
   const catalog = catalogSchema.safeParse(body);
 
   if (!catalog.success) {
     return null;
   }
 
-  return new Map(
-    Object.entries(catalog.data.grants).map(([key, value]) => [key, grantSchema.safeParse(value).data ?? null])
-  );
+  const { grants, version } = catalog.data;
+
+  return {
+    grants: new Map(Object.entries(grants).map(([key, value]) => [key, grantSchema.safeParse(value).data ?? null])),
+    version
+  };
 };

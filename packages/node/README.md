@@ -1,6 +1,6 @@
 # @thresholdkit/node
 
-The Node.js SDK for Threshold. A structure describes the grants of a catalog, and the client takes only the names in it: a wrong name does not compile. The client reads the grants from a Threshold server.
+The Node.js SDK for Threshold. A structure describes the grants of a catalog, and the client takes only the names in it: a wrong name does not compile. The client reads the grants from a Threshold server, and the `threshold` command [writes the structure](#generate-the-structure) from it.
 
 [![npm version](https://img.shields.io/npm/v/@thresholdkit/node.svg)](https://www.npmjs.com/package/@thresholdkit/node) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/thresholdkit/threshold/blob/main/packages/node/LICENSE)
 
@@ -8,9 +8,9 @@ The Node.js SDK for Threshold. A structure describes the grants of a catalog, an
 
 ## What works, and what does not
 
-`createThreshold` takes a structure, the host of a server and an API key. `grant` returns a reference to one grant of the structure, which builds the [conditions](#conditions) that its kind allows. `grants` and `definition` [read the server](#read-grants).
+`createThreshold` takes a structure, the host of a server and an API key. `grant` returns a reference to one grant of the structure, which builds the [conditions](#conditions) that its kind allows. `grants` and `definition` [read the server](#read-grants). `threshold generate` [writes the structure](#generate-the-structure).
 
-Not built yet: **nothing evaluates a condition**, and no command generates the structure, so you write it by hand.
+Not built yet: **nothing evaluates a condition**, and there are **no migrations**: nothing here creates or changes a grant.
 
 ## Install
 
@@ -43,7 +43,7 @@ const sso = th.grant("sso"); // sends nothing
 
 `th.grant("ssso")` does not compile. In plain JavaScript it throws a `ThresholdError` with the code `unknown_grant`.
 
-`defineStructure` checks a structure where it is written, also in a module of its own, and keeps its names and types literal.
+`defineStructure` checks a structure where it is written, also in a module of its own, and keeps its names and types literal. The [command](#generate-the-structure) writes the module for you.
 
 ### Settings
 
@@ -95,6 +95,81 @@ The codes of the client:
 | `invalid_bound`        | a bound is not a finite number, or a range has its `min` above its `max`                                                   |
 | `invalid_condition`    | a callback does not return what its builder built, in plain JavaScript, or returns what the builder of another grant built |
 | `impossible_condition` | no value of the grant can meet a number condition                                                                          |
+
+## Generate the structure
+
+```sh
+npx threshold generate
+```
+
+It reads the grants of the server and writes them to `src/threshold/structure.ts`, which the app imports:
+
+```ts
+import { createThreshold } from "@thresholdkit/node";
+
+import { structure } from "./threshold/structure";
+
+const th = createThreshold({ structure, host: "https://threshold.example.com", key: process.env.THRESHOLD_KEY ?? "" });
+```
+
+**Commit the file.** The app then type-checks without a server, and a change of the grants shows in review. Do not edit it: run the command again.
+
+The file is written only when its content changes, and a failure leaves the old one as it was. The command exits with `1` and prints one line with a code and, when a server answered, its request id. A key with the `viewer` role is enough.
+
+A grant that this version cannot read, such as one of a newer kind, fails the command with `unreadable_grant`, so that a structure never lacks a grant in silence: update the package.
+
+### Config
+
+`threshold.config.ts`, in the directory that the command runs in, is optional:
+
+```ts
+import { defineConfig } from "@thresholdkit/node/migration";
+
+export default defineConfig({
+  host: "https://threshold.example.com",
+  key: process.env.THRESHOLD_KEY
+});
+```
+
+| Setting         | What it is                                                       | When the config leaves it out |
+| --------------- | ---------------------------------------------------------------- | ----------------------------- |
+| `host`          | as in [`createThreshold`](#settings)                             | `THRESHOLD_HOST`, required    |
+| `key`           | as in [`createThreshold`](#settings)                             | `THRESHOLD_KEY`, required     |
+| `target`        | as in [`createThreshold`](#settings)                             | `THRESHOLD_TARGET`, optional  |
+| `structureFile` | where the structure is written, from the directory of the config | `src/threshold/structure.ts`  |
+
+Node.js loads the file and strips its types, so it takes only syntax that can be erased: no `enum`, `namespace` or parameter properties. The command reads no `.env` file, and has no flag for the host or the key, which would stay in the shell history.
+
+Besides the codes of [the client](#errors) and the server, the command fails with:
+
+| Code               | When                                                                          |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `missing_setting`  | neither the config nor the environment gives `host` or `key`                  |
+| `invalid_config`   | the config cannot be loaded, or has an unknown setting or one of a wrong type |
+| `unreadable_grant` | the server has a grant that this version cannot read, such as of a newer kind |
+| `write_failed`     | the structure file cannot be written                                          |
+| `unknown_command`  | there is no such command                                                      |
+| `unknown_option`   | there is no such option                                                       |
+| `unknown_argument` | a command got an argument that it does not take                               |
+
+An error of the config is not printed, as it can quote the key: `node threshold.config.ts` shows it.
+
+### From a test
+
+`runThreshold` is the whole command as a function. It returns the exit code and leaves the arguments, the environment and the directory of the process alone. With an instance running:
+
+```ts
+import { runThreshold } from "@thresholdkit/node/testing";
+
+const exitCode = await runThreshold({
+  args: ["generate"],
+  directory: process.cwd(),
+  env: { THRESHOLD_HOST: "http://localhost:3000", THRESHOLD_KEY: process.env.THRESHOLD_KEY },
+  write: ({ isError, line }) => (isError ? console.error : console.log)(line)
+});
+```
+
+`env` fills what the config leaves out. A config that reads `process.env` itself still reads the environment of the process, and Node.js loads a config once in a process.
 
 ## Conditions
 

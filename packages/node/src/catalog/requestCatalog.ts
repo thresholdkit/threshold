@@ -75,7 +75,7 @@ const parseJson = (text: string): unknown => {
   }
 };
 
-// Reads the grants of the catalog from the server, or throws a `ThresholdError`.
+// Reads the grants of the catalog, and its version, from the server, or throws a `ThresholdError`.
 export const requestCatalog = async (settings: Settings) => {
   const response = await send(settings);
   const { ok, status } = response;
@@ -100,9 +100,9 @@ export const requestCatalog = async (settings: Settings) => {
     }
   }
 
-  const grants = ok ? parseCatalog(body) : null;
+  const catalog = ok ? parseCatalog(body) : null;
 
-  if (grants === null) {
+  if (catalog === null) {
     throw new ThresholdError({
       code: thresholdErrorCodes.invalidResponse,
       message: `The answer with status ${status} is not one of a Threshold server. Check the setting \`host\`.`,
@@ -111,5 +111,5 @@ export const requestCatalog = async (settings: Settings) => {
     });
   }
 
-  return { grants, requestId, status };
+  return { ...catalog, requestId, status };
 };

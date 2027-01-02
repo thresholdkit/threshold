@@ -1,7 +1,12 @@
 // The SDK against the instance served over a socket on PostgreSQL: a key with the viewer role reads the grants that
-// migrations stored, and an unknown key is refused.
-import { createThreshold } from "@thresholdkit/node";
+// migrations stored and generates a structure of them, and an unknown key is refused.
+import { createThreshold, type Structure } from "@thresholdkit/node";
+import { runThreshold } from "@thresholdkit/node/testing";
 import { createApp, serveApp } from "@thresholdkit/server";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, vi } from "vite-plus/test";
 
 import { type ApiClient, linesOf, startApiClient } from "./apiClient.testUtils";
@@ -77,6 +82,31 @@ const itWithGrants = itWithServer.extend<{ th: ReturnType<typeof clientOf> }>({
   }
 });
 
+// The structure that the command writes for a viewer key, loaded as the app would import it.
+const itWithGeneratedStructure = itWithGrants.extend<{ generated: Structure }>({
+  generated: async ({ served: { host, viewerKey }, th: _stored }, use) => {
+    const directory = await mkdtemp(join(tmpdir(), "app-"));
+
+    try {
+      const exitCode = await runThreshold({
+        args: ["generate"],
+        directory,
+        env: { THRESHOLD_HOST: host, THRESHOLD_KEY: viewerKey },
+        write: () => undefined
+      });
+
+      expect(exitCode).toBe(0);
+
+      const { structure: written } = await import(
+        /* @vite-ignore */ pathToFileURL(join(directory, "src/threshold/structure.ts")).href
+      );
+      await use(written);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  }
+});
+
 describe("the SDK against a server", () => {
   itWithServer("a viewer key reads an empty catalog", async ({ served }) => {
     expect(await clientOf(served).grants()).toStrictEqual([]);
@@ -104,6 +134,15 @@ describe("the SDK against a server", () => {
   itWithGrants.for(["history-days", "models", "sso", "tier"] as const)(
     "reads the definition of %s",
     async (key, { th }) => {
+      expect(await th.grant(key).definition()).toStrictEqual(storedGrants[key]);
+    }
+  );
+
+  itWithGeneratedStructure.for(["history-days", "models", "sso", "tier"] as const)(
+    "reads the definition of %s through the generated structure",
+    async (key, { generated, served: { host, viewerKey } }) => {
+      const th = createThreshold({ host, key: viewerKey, structure: generated });
+
       expect(await th.grant(key).definition()).toStrictEqual(storedGrants[key]);
     }
   );

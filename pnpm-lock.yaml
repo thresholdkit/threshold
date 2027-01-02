@@ -522,6 +522,9 @@ importers:
       '@thresholdkit/utilities':
         specifier: workspace:*
         version: link:../utilities
+      citty:
+        specifier: 'catalog:'
+        version: 0.2.2
       ts-pattern:
         specifier: 'catalog:'
         version: 5.9.2

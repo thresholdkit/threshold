@@ -66,7 +66,7 @@ On Windows, run these in WSL, or use the [PowerShell commands](docs/docker.md) f
 - 🧾 **All or nothing.** A migration is checked and recorded in one transaction, or tried with a dry run.
 - 🧩 **A server of your own.** Declare modules, actions and routes in TypeScript. Most mistakes do not compile, and the rest stop the start.
 - 📖 **An API that describes itself.** OpenAPI 3.1, and a page to try it.
-- 🏷️ **Typed grant names.** The [TypeScript SDK](packages/node#readme) refuses a grant that its structure lacks, and reads grants from a server.
+- 🏷️ **Typed grant names.** The [TypeScript SDK](packages/node#readme) refuses a grant that its structure lacks, reads grants from a server, and generates the structure from it.
 
 [Status](docs/status.md) has the details, and what does not work yet.
 
@@ -76,7 +76,7 @@ Still to come, with no order or date promised:
 
 - **Plans and limits.** Today a migration creates and renames grants, and nothing else of a catalog.
 - **Entitlement and usage checks,** the question that your app will ask.
-- **A CLI, and more in the TypeScript SDK,** where the compiler checks every migration before it reaches your data.
+- **Migrations in the TypeScript SDK and its CLI,** where the compiler checks every migration before it reaches your data.
 
 ## Documentation
 

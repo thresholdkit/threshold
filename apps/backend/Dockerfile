@@ -28,6 +28,12 @@ for project in $projects; do
   if [ -e "$path/node_modules" ]; then cp -a "$path/node_modules" "/tmp/runtime/$path/"; fi
   if [ -e "/build/$path/LICENSE" ]; then cp "/build/$path/LICENSE" "/tmp/runtime/$path/"; fi
 done
+# What the server never reads: the compiler and the Node.js types, which the install resolves for an optional peer and
+# for type packages, and the source maps and TypeScript sources of the dependencies.
+store=/tmp/runtime/node_modules/.pnpm
+rm -rf "$store"/typescript@* "$store"/@typescript+* "$store"/@types+node@* "$store"/undici-types@*
+find /tmp/runtime/node_modules -type f \( -name '*.map' -o -name '*.ts' -o -name '*.mts' -o -name '*.cts' \) -delete
+find /tmp/runtime -xtype l -delete
 test -f /tmp/runtime/apps/backend/dist/main.mjs
 EOF
 

@@ -1,4 +1,4 @@
-name: Image scan
+name: Server image scan
 
 on:
   pull_request:
@@ -31,7 +31,7 @@ env:
 
 jobs:
   scan:
-    name: scan (${{ matrix.arch }})
+    name: Scan server image (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
@@ -45,15 +45,19 @@ jobs:
     env:
       IMAGE: ghcr.io/thresholdkit/threshold
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - if: env.PUBLISHED != 'true'
+      - name: Create the image directory
+        if: env.PUBLISHED != 'true'
         run: mkdir -p "$RUNNER_TEMP/image"
-      - if: env.PUBLISHED != 'true'
+      - name: Set up Docker Buildx
+        if: env.PUBLISHED != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: env.PUBLISHED != 'true'
+      - name: Build the server image into a tar file
+        if: env.PUBLISHED != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         env:
           DOCKER_BUILD_RECORD_UPLOAD: false
@@ -61,7 +65,8 @@ jobs:
           context: .
           file: apps/backend/Dockerfile
           outputs: type=docker,dest=${{ runner.temp }}/image/image.tar
-      - if: env.PUBLISHED != 'true'
+      - name: Scan the built image for vulnerabilities
+        if: env.PUBLISHED != 'true'
         # No cache in a workflow that a release runs.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -75,7 +80,8 @@ jobs:
           cache: "false"
 
       # Only a missing tag means that the channel has no image yet; any other error fails the job.
-      - id: tags
+      - name: Find which published channel tags exist
+        id: tags
         if: env.PUBLISHED == 'true'
         run: |
           set -euo pipefail
@@ -93,7 +99,8 @@ jobs:
           done
 
       # Each tag is scanned even when the other has findings, so that one finding does not hide the other.
-      - if: ${{ !cancelled() && steps.tags.outputs.next == 'true' }}
+      - name: Scan the published next image
+        if: ${{ !cancelled() && steps.tags.outputs.next == 'true' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_IMAGE_SRC: remote
@@ -107,7 +114,8 @@ jobs:
           exit-code: "1"
           trivyignores: .trivyignore.yaml
           cache: "false"
-      - if: ${{ !cancelled() && steps.tags.outputs.latest == 'true' }}
+      - name: Scan the published latest image
+        if: ${{ !cancelled() && steps.tags.outputs.latest == 'true' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_IMAGE_SRC: remote
@@ -124,13 +132,14 @@ jobs:
 
   # The one check to require: it passes only when every job above has passed.
   image-scan:
+    name: All image scans passed
     # Without this, a failure above would skip the job, and GitHub counts a skipped check as passed.
     if: always()
     needs: [scan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Look at the results
+      - name: Fail unless every job passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

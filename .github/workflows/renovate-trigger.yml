@@ -12,6 +12,7 @@ permissions: {}
 
 jobs:
   trigger:
+    name: Start a Renovate run
     # A person ticks a box on the dashboard or on a Renovate PR (e.g. rebase), or a Renovate PR merges. Renovate's own edits must not start a run.
     if: >-
       (github.event_name == 'issues' && github.event.issue.user.login == 'thresholdkit-renovate[bot]' && github.event.sender.type != 'Bot') ||

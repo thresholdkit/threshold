@@ -12,7 +12,8 @@ import type { BootComposition } from "./bootComposition";
 
 import { grantServerRights } from "./grantServerRights";
 
-type PrepareDatabaseResult = SuccessOutput | Extract<PrepareStorageResult, { ok: false }>;
+// `isDatabaseAhead` says that the database is newer than the tracks, so the login's rights are those of a newer version.
+type PrepareDatabaseResult = SuccessOutput<{ isDatabaseAhead: boolean }> | Extract<PrepareStorageResult, { ok: false }>;
 
 const migrationLines = {
   [trackStates.codeAhead]: "Migrated the database.",
@@ -46,6 +47,7 @@ export const prepareDatabase = async ({
   }
 
   report(migrationLines[prepared.state]);
+  let isDatabaseAhead = prepared.state === trackStates.databaseAhead;
 
   if (mode === reconcileModes.apply && serverLogin !== undefined) {
     const granted = await grantServerRights({
@@ -60,6 +62,8 @@ export const prepareDatabase = async ({
       return granted;
     }
 
+    // The grant reads the state later, under its lock.
+    isDatabaseAhead = !granted.isGiven;
     report(
       granted.isGiven
         ? `Gave ${serverLogin} the rights of a server.`
@@ -67,5 +71,5 @@ export const prepareDatabase = async ({
     );
   }
 
-  return ok();
+  return ok({ isDatabaseAhead });
 };

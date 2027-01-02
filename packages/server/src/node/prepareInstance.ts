@@ -101,17 +101,19 @@ const toOwnerProblem = ({
     .exhaustive();
 };
 
-// Asks why row level security does not hold the server's login, on a connection as the server makes it, so that one
-// that cannot connect is found before anything is served.
+// Asks what is wrong with the rights of the server's login, on a connection as the server makes it, so that one that
+// cannot connect is found before anything is served.
 const checkServerLogin = async ({
   connection,
+  isDatabaseAhead,
   password,
   setting,
   tracks
 }: Parameters<typeof createDb>[0] & {
   setting: string;
-  tracks: Parameters<typeof checkRuntimeLogin>[0]["tracks"];
-}): Promise<SuccessOutput<{ findings: readonly LoginFinding[] }> | FailureOutput<{ problem: ConfigProblem }>> => {
+} & Pick<Parameters<typeof checkRuntimeLogin>[0], "isDatabaseAhead" | "tracks">): Promise<
+  SuccessOutput<{ findings: readonly LoginFinding[] }> | FailureOutput<{ problem: ConfigProblem }>
+> => {
   const db = createDb({ connection, password });
 
   try {
@@ -121,7 +123,7 @@ const checkServerLogin = async ({
       return nook({ problem: { message: `cannot connect: ${describeCause(reached.cause)}`, setting } });
     }
 
-    return ok({ findings: await checkRuntimeLogin({ db, tracks }) });
+    return ok({ findings: await checkRuntimeLogin({ db, isDatabaseAhead, tracks }) });
   } catch (error) {
     return nook({ problem: { message: `the login check failed: ${describeFailure(error)}`, setting } });
   } finally {
@@ -235,6 +237,7 @@ export const prepareInstance = async <TenantRef, Kind extends string>({
 
     const login = await checkServerLogin({
       connection: database.connection,
+      isDatabaseAhead: prepared.isDatabaseAhead,
       password: serverPassword,
       setting: serverSetting,
       tracks: composition.tracks

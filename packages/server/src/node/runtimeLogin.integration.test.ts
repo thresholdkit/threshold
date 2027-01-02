@@ -1,6 +1,6 @@
 // The check of the login that serves requests, on PostgreSQL: what a start finds that keeps row level security from
-// holding it, and that a refusal leaves no owner. It runs on the oldest and the newest PostgreSQL, whose role
-// memberships differ.
+// holding it, or lets it update more than the tracks list, and that a refusal leaves no owner. It runs on the oldest and
+// the newest PostgreSQL, whose role memberships differ.
 import { loginPolicies, ownerPolicies } from "@thresholdkit/boot";
 import { GATEWAY_SCHEMA } from "@thresholdkit/gateway";
 import { LEDGER_SCHEMA } from "@thresholdkit/postgres";
@@ -14,11 +14,14 @@ import {
   addMemberWith,
   allowSchemaCreation,
   giveTable,
+  grantUpdate,
+  grantUpdateToPublic,
   letBypassRls,
   makeSuperuser,
   partitionedByList,
   stopInheriting
 } from "./expressions/loginRights.testUtils";
+import { LIBRARY_SCHEMA, libraryWith } from "./library.testUtils";
 import {
   type Connection,
   itWithStart,
@@ -44,7 +47,10 @@ const BYPASSES_REFUSAL =
   "DATABASE_URL, DATABASE_PASSWORD: the server's login has BYPASSRLS, so row level security does not protect it: login_bypasses_rls";
 const OWNS_REFUSAL =
   "DATABASE_URL, DATABASE_PASSWORD: the server's login owns tables of the app, or may act as their owner, so row level security does not protect it: login_owns_tables";
-const LIBRARY_SCHEMA = "library";
+const WIDER_LINE =
+  "Warning: DATABASE_URL, DATABASE_PASSWORD: the server's login may update columns that a track does not let it update: login_updates_unlisted_columns";
+const WIDER_REFUSAL =
+  "DATABASE_URL, DATABASE_PASSWORD: the server's login may update columns that a track does not let it update: login_updates_unlisted_columns";
 const WRONG_PASSWORD = "not-to-be-printed";
 // Nothing listens there.
 const SILENT_PORT = 1;
@@ -112,8 +118,184 @@ const useNewestPostgres = () => {
   });
 };
 
+const titleOnly = { updatableColumns: { books: ["title"] } };
+
+// Migrates the library and gives the server's login its rights, and leaves the instance without an owner.
+const prepareLibrary = async ({
+  database,
+  library,
+  serverLogin,
+  start
+}: {
+  database: TestDatabase;
+  library: Parameters<typeof libraryWith>[0];
+  serverLogin: Connection;
+  start: Start;
+}) => {
+  const variables = variablesOf({ maintenance: database.connection, server: serverLogin });
+  await start({ app: libraryWith(library), ownerPolicy: ownerPolicies.setupOnly, variables });
+  process.exitCode = undefined;
+
+  return { checking: { ...variables, [settingNames.autoMigrate]: "false" }, migrating: variables };
+};
+
+const booksOfTheLibrary = { schema: LIBRARY_SCHEMA, table: "books" };
+
+type Widening = { database: TestDatabase; otherLogin: Connection; serverLogin: Connection };
+
+const widenings = [
+  {
+    columns: ["title"],
+    what: "a grant on the whole table",
+    widen: async ({ database, serverLogin }: Widening) =>
+      grantUpdate({ ...booksOfTheLibrary, role: serverLogin.user }).execute(database.db)
+  },
+  {
+    columns: ["title"],
+    what: "a grant on one more column",
+    widen: async ({ database, serverLogin }: Widening) =>
+      grantUpdate({ ...booksOfTheLibrary, columns: ["note"], role: serverLogin.user }).execute(database.db)
+  },
+  {
+    columns: ["title"],
+    what: "a grant to public",
+    widen: async ({ database }: Widening) =>
+      grantUpdateToPublic({ ...booksOfTheLibrary, column: "note" }).execute(database.db)
+  },
+  {
+    columns: ["title"],
+    what: "a role that it may switch to and does not inherit from",
+    widen: async ({ database, otherLogin, serverLogin }: Widening) => {
+      await grantUpdate({ ...booksOfTheLibrary, columns: ["note"], role: otherLogin.user }).execute(database.db);
+      await stopInheriting({ role: serverLogin.user }).execute(database.db);
+      await addMember({ member: serverLogin.user, role: otherLogin.user }).execute(database.db);
+    }
+  },
+  {
+    columns: [],
+    what: "a grant on one column of a table with an empty list",
+    widen: async ({ database, serverLogin }: Widening) =>
+      grantUpdate({ ...booksOfTheLibrary, columns: ["title"], role: serverLogin.user }).execute(database.db)
+  }
+];
+
+const describeUnlistedColumns = () => {
+  describe("a login of the server that may update what a track does not list", () => {
+    itWithOtherLogin.for(widenings)(
+      "is warned about, and starts, after $what",
+      async ({ columns, widen }, { database, otherLogin, serverLogin, start }) => {
+        const library = { updatableColumns: { books: columns } };
+        const { checking } = await prepareLibrary({ database, library, serverLogin, start });
+        await widen({ database, otherLogin, serverLogin });
+
+        const { output, server } = await start({ app: libraryWith(library), variables: checking });
+
+        expect(server, output()).toBeDefined();
+        expect(loginLines(output)).toStrictEqual([WIDER_LINE]);
+      }
+    );
+
+    itWithStart(
+      "is refused, with no owner, until a migrating start takes the grant back",
+      async ({ database, directory, serverLogin, start }) => {
+        const app = libraryWith(titleOnly);
+        const { checking, migrating } = await prepareLibrary({ database, library: titleOnly, serverLogin, start });
+        await grantUpdate({ ...booksOfTheLibrary, role: serverLogin.user }).execute(database.db);
+
+        const refused = await start({ app, loginPolicy: loginPolicies.refuse, variables: checking });
+
+        expect(refused.server).toBeUndefined();
+        expect(process.exitCode).toBe(1);
+        expect(refused.output().split("\n")).toContain(WIDER_REFUSAL);
+        expect(await madeBy({ db: database.db, directory })).toStrictEqual(nothing);
+
+        const narrowed = await start({ app, loginPolicy: loginPolicies.refuse, variables: migrating });
+
+        expect(narrowed.server, narrowed.output()).toBeDefined();
+        expect(loginLines(narrowed.output)).toStrictEqual([]);
+      }
+    );
+  });
+
+  describe("nothing about unlisted columns", () => {
+    itWithStart.for([
+      { checked: titleOnly, given: titleOnly, what: "the rights are as listed, beside a table not listed" },
+      {
+        checked: { updatableColumns: { books: [] } },
+        given: { updatableColumns: { books: [] } },
+        what: "a table with an empty list can be updated nowhere"
+      },
+      {
+        checked: { updatableColumns: { magazines: [] } },
+        given: {},
+        what: "the listed table is not there"
+      }
+    ])("is said when $what", async ({ checked, given }, { database, serverLogin, start }) => {
+      const { checking } = await prepareLibrary({ database, library: given, serverLogin, start });
+
+      const { output, server } = await start({
+        app: libraryWith(checked),
+        loginPolicy: loginPolicies.refuse,
+        variables: checking
+      });
+
+      expect(server, output()).toBeDefined();
+      expect(loginLines(output)).toStrictEqual([]);
+    });
+
+    itWithStart("is said to a login that owns the tables", async ({ database, serverLogin, start }) => {
+      await allowSchemaCreation({ database: database.connection.database, role: serverLogin.user }).execute(
+        database.db
+      );
+
+      const { output } = await start({ app: libraryWith(titleOnly), variables: variablesOf({ server: serverLogin }) });
+
+      expect(loginLines(output)).toStrictEqual([OWNS_LINE]);
+    });
+
+    itWithStart("is said to a superuser", async ({ database, serverLogin, start }) => {
+      const { checking } = await prepareLibrary({ database, library: titleOnly, serverLogin, start });
+      await makeSuperuser({ role: serverLogin.user }).execute(database.db);
+
+      const { output } = await start({ app: libraryWith(titleOnly), variables: checking });
+
+      expect(loginLines(output)).toStrictEqual([SUPERUSER_LINE]);
+    });
+
+    itWithOtherLogin(
+      "is said for a superuser role that the login may switch to",
+      async ({ database, otherLogin, serverLogin, start }) => {
+        const { checking } = await prepareLibrary({ database, library: titleOnly, serverLogin, start });
+        await makeSuperuser({ role: otherLogin.user }).execute(database.db);
+        await addMember({ member: serverLogin.user, role: otherLogin.user }).execute(database.db);
+
+        const { output } = await start({ app: libraryWith(titleOnly), variables: checking });
+
+        expect(loginLines(output)).toStrictEqual([BECOMES_SUPERUSER_LINE]);
+      }
+    );
+
+    itWithStart.for(["true", "false"])(
+      "is said on a newer database, which allows more, with AUTO_MIGRATE=%s",
+      async (autoMigrate, { database, serverLogin, start }) => {
+        const newer = { newer: true, updatableColumns: { books: ["title", "note"] } };
+        const { migrating } = await prepareLibrary({ database, library: newer, serverLogin, start });
+
+        const { output, server } = await start({
+          app: libraryWith(titleOnly),
+          loginPolicy: loginPolicies.refuse,
+          variables: { ...migrating, [settingNames.autoMigrate]: autoMigrate }
+        });
+
+        expect(server, output()).toBeDefined();
+        expect(loginLines(output)).toStrictEqual([]);
+      }
+    );
+  });
+};
+
 const describeLoginCheck = () => {
-  describe("a login of the server that row level security holds", () => {
+  describe("a login of the server with nothing to find", () => {
     itWithStart(
       "starts where a finding would refuse it, and nothing is said of it",
       async ({ database, serverLogin, start }) => {
@@ -391,11 +573,15 @@ const describeLoginCheck = () => {
   });
 };
 
-describe("on the oldest PostgreSQL", describeLoginCheck);
+describe("on the oldest PostgreSQL", () => {
+  describeLoginCheck();
+  describeUnlistedColumns();
+});
 
 describe("on the newest PostgreSQL", () => {
   useNewestPostgres();
   describeLoginCheck();
+  describeUnlistedColumns();
 
   describe("memberships that grant one of inheriting and switching", () => {
     // The server's login may switch to a role that inherits the owner of a table.

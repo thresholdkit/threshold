@@ -32,3 +32,24 @@ export const allowSchemaCreation = ({ database, role }: { database: string; role
 
 // For `modifyEnd` of a table that is made with partitions by the values of `column`.
 export const partitionedByList = ({ column }: { column: string }) => sql`partition by list (${sql.ref(column)})`;
+
+// On the whole table without `columns`.
+export const grantUpdate = ({
+  columns,
+  role,
+  schema,
+  table
+}: {
+  columns?: readonly string[];
+  role: string;
+  schema: string;
+  table: string;
+}) => {
+  const limit = columns === undefined ? sql`` : sql` (${sql.join(columns.map((column) => sql.id(column)))})`;
+
+  return sql`grant update${limit} on table ${sql.id(schema, table)} to ${sql.id(role)}`;
+};
+
+// `public` is a word of the statement and not a role, so it takes no quotes.
+export const grantUpdateToPublic = ({ column, schema, table }: { column: string; schema: string; table: string }) =>
+  sql`grant update (${sql.id(column)}) on table ${sql.id(schema, table)} to public`;

@@ -31,7 +31,7 @@ export const startServer = async <TenantRef, Kind extends string>({
   env: ServerConfig;
   // How long a stop still takes new requests. The default is 5 seconds.
   gracePeriodMs?: number;
-  // What a start does about a login of the server that row level security does not hold. It has no default.
+  // What a start does about a finding on the server's login. It has no default.
   loginPolicy: LoginPolicy;
   output?: Output;
   // Whether a start may create the first owner. It has no default.

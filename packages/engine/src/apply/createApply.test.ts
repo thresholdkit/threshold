@@ -34,7 +34,7 @@ const fileNamed = ({ migration, ops = 1 }: { migration: string; ops?: number }):
   migration,
   ops: Array.from({ length: ops }, (_unused, index) => ({
     id: index + 1,
-    op: { definition: "namespace", op: "create" },
+    op: { definition: "grant", key: `sso-${migration}-${index}`, op: "create", spec: { type: "boolean" } },
     path: `items/n${index}`
   }))
 });

@@ -5,9 +5,9 @@ import { sql } from "kysely";
 import { assert, describe, expect, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { type ApiClient, itWithApi } from "./apiClient.testUtils";
+import { type ApiClient, itWithApi, linesOf } from "./apiClient.testUtils";
 import { transactionsOf } from "./database.testUtils";
-import { applyRequest } from "./runtime.testUtils";
+import { applyRequest, createGrantOps } from "./runtime.testUtils";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -31,18 +31,17 @@ const emptyCatalog = { grants: {}, limits: {}, namespaces: {}, plans: {} };
 const requestOf = ({
   checksum = file.checksum,
   expectedHeadVersion = null,
+  key = "sso",
   migration = FIRST_NAME
-}: { checksum?: string; expectedHeadVersion?: Nullable<number>; migration?: string } = {}) => ({
+}: { checksum?: string; expectedHeadVersion?: Nullable<number>; key?: string; migration?: string } = {}) => ({
   ...applyRequest,
   expectedHeadVersion,
-  files: [{ ...file, checksum, migration }]
+  files: [{ ...file, checksum, migration, ops: createGrantOps(key) }]
 });
 
 const ready = { headVersion: null, type: "ready" };
 const result = { id: 1, type: "result", warnings: [] };
 const done = { after: 1, before: null, status: "success", type: "done", warnings: [] };
-
-const linesOf = (text: string) => text.split("\n").flatMap((line) => (line ? [JSON.parse(line) as unknown] : []));
 
 // The next part of a streamed answer as text, or null at its end.
 const chunkOf = async (reader: ReadableStreamDefaultReader<Uint8Array>) => {
@@ -250,9 +249,10 @@ describe("the app's catalog routes", () => {
     expect(await read("/threshold/v1/catalog")).toStrictEqual({ ...emptyCatalog, version: null });
 
     await client.applied();
+    const applied = { ...emptyCatalog, grants: { sso: { type: "boolean" } }, version: 1 };
 
-    expect(await read("/threshold/v1/catalog")).toStrictEqual({ ...emptyCatalog, version: 1 });
-    expect(await read("/threshold/v1/catalog?version=1")).toStrictEqual({ ...emptyCatalog, version: 1 });
+    expect(await read("/threshold/v1/catalog")).toStrictEqual(applied);
+    expect(await read("/threshold/v1/catalog?version=1")).toStrictEqual(applied);
   });
 
   itWithClient("answers 404 to a catalog version that does not exist", async ({ client }) => {
@@ -467,11 +467,9 @@ describe("the app's catalog routes", () => {
     // The rest is not read yet, and the apply commits.
     await vi.waitFor(async () => expect(await client.ledger()).toHaveLength(1));
 
-    expect(await client.applied(requestOf({ expectedHeadVersion: 1, migration: SECOND_NAME }))).toMatchObject([
-      { headVersion: 1, type: "ready" },
-      result,
-      { after: 2, type: "done" }
-    ]);
+    expect(
+      await client.applied(requestOf({ expectedHeadVersion: 1, key: "history-days", migration: SECOND_NAME }))
+    ).toMatchObject([{ headVersion: 1, type: "ready" }, result, { after: 2, type: "done" }]);
     await client.createRole("auditor");
     expect(await next()).toStrictEqual(result);
     expect(await next()).toMatchObject(done);

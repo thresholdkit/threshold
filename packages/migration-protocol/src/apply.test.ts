@@ -10,7 +10,7 @@ const DRY_RUN_FILE_COUNT = 3;
 const DRY_RUN_HEAD_VERSION = 4;
 const GAP_ID = 3;
 
-const grantOp = { definition: "grant", key: "sso", op: "create" } satisfies Op;
+const grantOp = { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } } satisfies Op;
 
 const realRequest = {
   dryRun: false,

@@ -4,6 +4,7 @@ import type { ApplyStore } from "./applyStore";
 import { carryManifests } from "../catalog/carryManifests";
 import { readLedger } from "../catalog/catalogQueries";
 import { readCatalogModel } from "../catalog/readCatalogModel";
+import { writeOp } from "../catalog/writeOp";
 import { type InstanceGate, type TenantTransaction, constraintModes } from "../runtime/storagePort";
 
 export const createKyselyApplyStore = ({
@@ -28,6 +29,5 @@ export const createKyselyApplyStore = ({
   },
   tryCatalogLock: () => tx.tryCatalogLock(),
   tryInstanceGate: () => instanceGate.tryShared({ tx }),
-  // No operation is stored yet, so this writes nothing.
-  writeOp: async () => undefined
+  writeOp: ({ op, version }) => writeOp({ op, tx, version })
 });

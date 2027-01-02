@@ -1,4 +1,7 @@
+import type { CatalogGrant } from "@thresholdkit/migration-protocol";
+
 import { type NumberValueType, type GrantType, grantTypes, numberValueTypes } from "@thresholdkit/domain";
+import { P, match } from "ts-pattern";
 
 import type { EngineDB } from "../database/engineDb";
 
@@ -16,3 +19,11 @@ export const catalogGrantTypes = {
   enumSet: { type: grantTypes.enumSet },
   integer: { type: grantTypes.number, valueType: numberValueTypes.integer }
 } as const satisfies Record<StoredGrantType, CatalogGrantType>;
+
+// The way back: a kind of number is stored under the name of its value type.
+export const toStoredGrantType = (grant: CatalogGrant) =>
+  match(grant)
+    .returnType<StoredGrantType>()
+    .with({ type: grantTypes.number, valueType: P.select() }, (valueType) => valueType)
+    .with({ type: P.select(P.union(grantTypes.boolean, grantTypes.enum, grantTypes.enumSet)) }, (type) => type)
+    .exhaustive();

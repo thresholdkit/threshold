@@ -23,7 +23,13 @@ const applyCall = (): Authorized<ApplyCommand, TestTenantRef> => ({
         {
           checksum: CHECKSUM,
           migration: "init",
-          ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
+          ops: [
+            {
+              id: 1,
+              op: { definition: "grant", key: "sso", op: "create", spec: { type: "boolean" } },
+              path: "items/alpha"
+            }
+          ]
         }
       ]
     },

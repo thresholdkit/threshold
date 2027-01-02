@@ -34,7 +34,14 @@ const busy = { code: "in_progress", detail: "Another migration is running", type
 const fileOf = (migration: string): ApplyCommand["request"]["files"][number] => ({
   checksum: CHECKSUM,
   migration,
-  ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
+  // A key can be created once, so each migration creates its own.
+  ops: [
+    {
+      id: 1,
+      op: { definition: "grant", key: migration, op: "create", spec: { type: "boolean" } },
+      path: `grant:${migration}`
+    }
+  ]
 });
 
 const requestOf = ({
@@ -312,8 +319,14 @@ describe("reading the catalog from Postgres", () => {
     await collect(runtime.apply());
     await collect(runtime.apply({ request: requestOf({ expectedHeadVersion: 1, migration: SECOND_MIGRATION }) }));
 
-    expect(await runtime.read(null)).toStrictEqual({ catalog: { ...emptyModel, version: 2 }, ok: true });
-    expect(await runtime.read(1)).toStrictEqual({ catalog: { ...emptyModel, version: 1 }, ok: true });
+    const first = { [MIGRATION]: { type: "boolean" } };
+    const second = { ...first, [SECOND_MIGRATION]: { type: "boolean" } };
+
+    expect(await runtime.read(null)).toStrictEqual({
+      catalog: { ...emptyModel, grants: second, version: 2 },
+      ok: true
+    });
+    expect(await runtime.read(1)).toStrictEqual({ catalog: { ...emptyModel, grants: first, version: 1 }, ok: true });
     expect(await runtime.read(MISSING_VERSION)).toStrictEqual(notFound);
   });
 

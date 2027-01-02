@@ -8,6 +8,7 @@ Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under
 - Every action is authenticated by an API key and authorized by permissions or ownership before it runs. The status and the description of the API need no key. Keys, roles, role bindings and ownership are managed the same way.
 - The gateway's tables have row level security. It protects a server only when its login does not own the tables and cannot bypass it.
 - A migration can be applied: its name, checksum and order are checked and it is recorded in a ledger, in one transaction. A dry run makes the same checks and keeps nothing.
+- A migration creates [grants](../packages/engine#migrations): boolean, number, enum and enum set. A catalog read returns the grants of a version.
 - An instance starts from settings and secrets, and runs requests in the process that made it.
 - The Community Edition [sets up its database](../apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner. Its `recover` gives the instance a [new owner key](../packages/setup#recover-the-owner) when the old one is lost or has leaked.
 - The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, and describes itself in an [OpenAPI document](../packages/docs#readme), and shows it on a [page](../packages/docs#the-page) at `/docs`.
@@ -15,7 +16,7 @@ Pre-1.0. APIs will change until 1.0. The packages go to npm as prereleases under
 
 ## What does not work yet
 
-- **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns the version number and the grants stored for that version, which a new version keeps, but no migration creates one yet. It returns no plans, limits or namespaces.
+- **No plans, limits or namespaces.** No migration creates them, and a catalog read returns none. A grant cannot be renamed, changed or removed.
 - **No entitlement checks.** You cannot ask what a customer may use.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.

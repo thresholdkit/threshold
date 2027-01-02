@@ -25,8 +25,19 @@ const request: ApplyRequest = {
   files: [
     {
       checksum: "a".repeat(64),
-      migration: "2026_add_seat_limit",
-      ops: [{ id: 1, op: { definition: "plan", op: "create" }, path: "catalog/seats" }]
+      migration: "2026_add_history_days",
+      ops: [
+        {
+          id: 1,
+          op: {
+            definition: "grant",
+            key: "history-days",
+            op: "create",
+            spec: { max: 90, type: "number", valueType: "integer" }
+          },
+          path: "grant:history-days"
+        }
+      ]
     }
   ]
 };
@@ -42,15 +53,19 @@ if (parsed.success) {
 
 ## Exports
 
-| Export                                                                      | What it does                                                                       |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `applyRequestSchema`, `ApplyRequest`                                        | Schema and type for an apply request, either a dry run or a real apply             |
-| `applyMessageSchema`, `ApplyMessage`                                        | Schema and type for the messages of an apply stream: ready, result, error and done |
-| `opSchema`, `Op`                                                            | Schema and type for one migration op, discriminated by `definition`                |
-| `catalogGrantSchema`, `CatalogGrant`                                        | Schema and type for one grant of a catalog, discriminated by `type`                |
-| `catalogResponseSchema`, `CatalogResponse`                                  | Schema and type for a catalog read response                                        |
-| `ledgerResponseSchema`, `LedgerResponse`                                    | Schema and type for a ledger response                                              |
-| `keySchema`, `checksumSchema`, `opIdSchema`, `issueSchema`, `ProtocolIssue` | Shared field schemas and the issue shape                                           |
+| Export                                                                      | What it does                                                                                                 |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `applyRequestSchema`, `ApplyRequest`                                        | Schema and type for an apply request, either a dry run or a real apply                                       |
+| `applyMessageSchema`, `ApplyMessage`                                        | Schema and type for the messages of an apply stream: ready, result, error and done                           |
+| `opSchema`, `Op`                                                            | Schema and type for one migration op, discriminated by `definition`, then `op`. Today a grant can be created |
+| `grantSpecSchema`, `GrantSpec`                                              | Schema and type for what a grant is created with, discriminated by `type`                                    |
+| `normalizeGrant`                                                            | Turns a `GrantSpec` into the `CatalogGrant` that a catalog read answers                                      |
+| `catalogGrantSchema`, `CatalogGrant`                                        | Schema and type for one grant of a catalog, discriminated by `type`                                          |
+| `catalogResponseSchema`, `CatalogResponse`                                  | Schema and type for a catalog read response                                                                  |
+| `ledgerResponseSchema`, `LedgerResponse`                                    | Schema and type for a ledger response                                                                        |
+| `keySchema`, `checksumSchema`, `opIdSchema`, `issueSchema`, `ProtocolIssue` | Shared field schemas and the issue shape                                                                     |
+
+The schemas check the shape of a request. The engine checks the contents of an operation, such as the characters of a key, and refuses it in the apply stream with issue codes.
 
 ## Requirements
 

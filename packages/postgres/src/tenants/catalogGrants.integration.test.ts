@@ -1,7 +1,6 @@
-// What a catalog read answers from the stored grants of a version, and which of them a new version keeps.
+// What a migration stores of a grant, what a catalog read answers from it, and which grants a new version keeps.
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
 import type { Nullable } from "@thresholdkit/utilities";
-import type { Insertable } from "kysely";
 
 import {
   type ApplyCommand,
@@ -23,25 +22,23 @@ import { passthroughBinding } from "./storageHooks.testUtils";
 
 const CHECKSUM_LENGTH = 64;
 const CHECKSUM = "a".repeat(CHECKSUM_LENGTH);
+// Two parameters each: above the 65,535 that PostgreSQL takes in one statement.
+const MANY_OPTIONS = 40_000;
 
 type CatalogGrant = Extract<CommandResult<ReadCommand>, { ok: true }>["catalog"]["grants"][string];
 
-type GrantFixture = {
-  key: string;
-  type: EngineDB["grant_defs"]["type"];
-  bounds?: Pick<
-    Insertable<EngineDB["grant_def_revisions"]>,
-    "number_decimal_max" | "number_decimal_min" | "number_integer_max" | "number_integer_min"
-  >;
-  deprecated?: boolean;
-  options?: string[];
-};
+type ApplyOp = ApplyCommand["request"]["files"][number]["ops"][number]["op"];
+
+type CreateGrant = { description?: string; key: string; spec: ApplyOp["spec"] };
+
+// Rows that no operation writes: a definition outside a version, and options out of order.
+type GrantFixture = { key: string; type: EngineDB["grant_defs"]["type"]; options?: string[] };
 
 const engineTables = ({ db }: TestDatabase) => db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>();
 
 const addDefinition = async ({
   database,
-  grant: { bounds, key, options = [], type }
+  grant: { key, options = [], type }
 }: {
   database: TestDatabase;
   grant: GrantFixture;
@@ -50,7 +47,7 @@ const addDefinition = async ({
   const def = await db.insertInto("grant_defs").values({ key, type }).returning("id").executeTakeFirstOrThrow();
   const revision = await db
     .insertInto("grant_def_revisions")
-    .values({ ...bounds, grant_def_id: def.id, grant_type: type, revision: 1 })
+    .values({ grant_def_id: def.id, grant_type: type, revision: 1 })
     .returning("id")
     .executeTakeFirstOrThrow();
 
@@ -61,7 +58,6 @@ const addDefinition = async ({
   return { grant_def_id: def.id, grant_def_revision_id: revision.id };
 };
 
-// No migration operation writes a grant yet, so the rows are put into an applied version.
 const addGrant = async ({
   database,
   grant,
@@ -75,7 +71,7 @@ const addGrant = async ({
 
   await engineTables(database)
     .insertInto("catalog_version_grants")
-    .values({ ...definition, catalog_version: version, deprecated: grant.deprecated })
+    .values({ ...definition, catalog_version: version })
     .execute();
 };
 
@@ -88,19 +84,58 @@ const readManifest = (database: TestDatabase) =>
     .orderBy("grant_defs.key")
     .execute();
 
+// No operation deprecates a grant yet.
+const deprecate = ({ database, key }: { database: TestDatabase; key: string }) =>
+  engineTables(database)
+    .updateTable("catalog_version_grants")
+    .set({ deprecated: true })
+    .where("grant_def_id", "in", (eb) => eb.selectFrom("grant_defs").select("id").where("key", "=", key))
+    .execute();
+
+const readDescriptions = (database: TestDatabase) =>
+  engineTables(database)
+    .selectFrom("grant_def_revisions")
+    .innerJoin("grant_defs", "grant_defs.id", "grant_def_revisions.grant_def_id")
+    .select(["grant_defs.key", "description"])
+    .orderBy("grant_defs.key")
+    .execute();
+
+const countRows = async (database: TestDatabase) => {
+  const db = engineTables(database);
+  const [definitions, options, revisions] = await Promise.all([
+    db.selectFrom("grant_defs").select("id").execute(),
+    db.selectFrom("grant_def_enum_values").select("id").execute(),
+    db.selectFrom("grant_def_revisions").select("id").execute()
+  ]);
+
+  return { definitions: definitions.length, options: options.length, revisions: revisions.length };
+};
+
 const createRuntime = (pool: ReturnType<typeof createPool>) => {
   const storage = createTenantStorage({ binding: passthroughBinding, pool, schema: ENGINE_SCHEMA });
   const { engine, issue } = defineEngine({ instanceGate, storage });
   const caller = { actor: "actor", requestId: "request", tenant: null };
 
-  // Applies the migration after the head, and returns what the apply answered.
-  const apply = async ({ dryRun = false, head }: { dryRun?: boolean; head: Nullable<number> }) => {
-    const file = {
+  // Applies one migration for each list of grants after the head, and returns what the apply answered.
+  const apply = async ({
+    dryRun = false,
+    head,
+    migrations = [[]]
+  }: {
+    dryRun?: boolean;
+    head: Nullable<number>;
+    migrations?: CreateGrant[][];
+  }) => {
+    const files = migrations.map((grants, index) => ({
       checksum: CHECKSUM,
-      migration: `after-${head ?? 0}`,
-      ops: [{ id: 1, op: { definition: "namespace", op: "create" }, path: "items/alpha" }]
-    } satisfies ApplyCommand["request"]["files"][number];
-    const request = { dryRun, expectedHeadVersion: head, files: [file] } satisfies ApplyCommand["request"];
+      migration: `after-${(head ?? 0) + index}`,
+      ops: grants.map((grant, position) => ({
+        id: position + 1,
+        op: { ...grant, definition: "grant", op: "create" } as const,
+        path: `grant:${grant.key}`
+      }))
+    }));
+    const request = { dryRun, expectedHeadVersion: head, files } as ApplyCommand["request"];
     const messages = [];
 
     for await (const message of engine.apply({
@@ -128,35 +163,160 @@ const itWithRuntime = itWithEngine.extend<{ runtime: ReturnType<typeof createRun
   runtime: async ({ pool }, use) => use(createRuntime(pool))
 });
 
-const sso = { key: "sso", type: "boolean" } satisfies GrantFixture;
-const historyDays = { key: "history-days", type: "integer" } satisfies GrantFixture;
+const sso = { key: "sso", spec: { type: "boolean" } } satisfies CreateGrant;
+const historyDays = { key: "history-days", spec: { type: "number", valueType: "integer" } } satisfies CreateGrant;
+const emptyCatalog = { grants: {}, limits: {}, namespaces: {}, plans: {} };
 
-describe("reading the grants of a catalog version from Postgres", () => {
-  itWithRuntime.for<{ expected: CatalogGrant; grant: GrantFixture }>([
-    { expected: { type: "boolean" }, grant: sso },
+describe("creating grants in Postgres", () => {
+  itWithRuntime.for<{ expected: CatalogGrant; grant: CreateGrant; what: string }>([
+    { expected: { type: "boolean" }, grant: sso, what: "a boolean grant" },
     {
       expected: { max: 90, min: 1, type: "number", valueType: "integer" },
-      grant: { ...historyDays, bounds: { number_integer_max: 90, number_integer_min: 1 } }
+      grant: { key: "history-days", spec: { max: 90, min: 1, type: "number", valueType: "integer" } },
+      what: "an integer grant"
     },
     {
       expected: { max: 1, min: 0, type: "number", valueType: "decimal" },
-      grant: { bounds: { number_decimal_max: 1, number_decimal_min: 0 }, key: "sample-rate", type: "decimal" }
+      grant: { key: "sample-rate", spec: { max: 1, min: 0, type: "number", valueType: "decimal" } },
+      what: "a decimal grant"
+    },
+    {
+      expected: { max: 9_007_199_254_740_991, min: -9_007_199_254_740_991, type: "number", valueType: "integer" },
+      grant: {
+        key: "history-days",
+        spec: {
+          max: Number.MAX_SAFE_INTEGER,
+          min: -Number.MAX_SAFE_INTEGER,
+          type: "number",
+          valueType: "integer"
+        }
+      },
+      what: "the widest integer bounds"
+    },
+    {
+      expected: { max: 70_368_744_177_663.99, min: -12.75, type: "number", valueType: "decimal" },
+      grant: {
+        key: "sample-rate",
+        spec: { max: 70_368_744_177_663.99, min: -12.75, type: "number", valueType: "decimal" }
+      },
+      what: "two-decimal bounds"
+    },
+    {
+      expected: { max: 30, min: null, type: "number", valueType: "integer" },
+      grant: { key: "history-days", spec: { max: 30, type: "number", valueType: "integer" } },
+      what: "an unset integer minimum"
+    },
+    {
+      expected: { max: null, min: 0.5, type: "number", valueType: "decimal" },
+      grant: { key: "sample-rate", spec: { min: 0.5, type: "number", valueType: "decimal" } },
+      what: "an unset decimal maximum"
+    },
+    {
+      expected: { max: null, min: null, type: "number", valueType: "integer" },
+      grant: historyDays,
+      what: "a number grant without bounds"
     },
     {
       expected: { options: ["email", "phone"], type: "enum" },
-      grant: { key: "support-tier", options: ["email", "phone"], type: "enum" }
+      grant: { key: "support-tier", spec: { options: ["phone", "email"], type: "enum" } },
+      what: "an enum grant"
     },
     {
       expected: { options: ["large", "small"], type: "enumSet" },
-      grant: { key: "models", options: ["large", "small"], type: "enumSet" }
+      grant: { key: "models", spec: { options: ["small", "large"], type: "enumSet" } },
+      what: "an enum set grant"
     }
-  ])("reads a $grant.type grant", async ({ expected, grant }, { database, runtime }) => {
-    await runtime.apply({ head: null });
-    await addGrant({ database, grant, version: 1 });
+  ])("creates $what and reads it back", async ({ expected, grant }, { runtime }) => {
+    const messages = await runtime.apply({ head: null, migrations: [[grant]] });
 
+    expect(messages.map(({ type }) => type)).toStrictEqual(["ready", "result", "done"]);
     expect(await runtime.readGrants(1)).toStrictEqual({ [grant.key]: expected });
   });
 
+  itWithRuntime("stores a grant named constructor", async ({ runtime }) => {
+    await runtime.apply({ head: null, migrations: [[{ key: "constructor", spec: { type: "boolean" } }]] });
+
+    expect(Object.entries(await runtime.readGrants(1))).toStrictEqual([["constructor", { type: "boolean" }]]);
+  });
+
+  itWithRuntime("creates a grant with more options than one statement holds", async ({ runtime }) => {
+    const options = Array.from({ length: MANY_OPTIONS }, (_unused, index) => `o${index}`);
+
+    await runtime.apply({ head: null, migrations: [[{ key: "models", spec: { options, type: "enumSet" } }]] });
+
+    const grants = await runtime.readGrants(1);
+
+    expect(grants).toMatchObject({ models: { options: { length: 40_000 }, type: "enumSet" } });
+  });
+
+  itWithRuntime("stores the description, and an empty one without it", async ({ database, runtime }) => {
+    await runtime.apply({ head: null, migrations: [[{ ...sso, description: "Single sign-on" }, historyDays]] });
+
+    expect(await readDescriptions(database)).toStrictEqual([
+      { description: "", key: "history-days" },
+      { description: "Single sign-on", key: "sso" }
+    ]);
+  });
+
+  itWithRuntime("a dry run stores nothing", async ({ database, runtime }) => {
+    const models = { key: "models", spec: { options: ["large"], type: "enumSet" } } satisfies CreateGrant;
+
+    const messages = await runtime.apply({ dryRun: true, head: null, migrations: [[models]] });
+
+    expect(messages.at(-1)).toMatchObject({ after: 1, type: "done" });
+    expect(await countRows(database)).toStrictEqual({ definitions: 0, options: 0, revisions: 0 });
+    expect(await readManifest(database)).toStrictEqual([]);
+  });
+
+  itWithRuntime("a refusal in the second operation stores neither", async ({ database, runtime }) => {
+    const messages = await runtime.apply({
+      head: null,
+      migrations: [[sso, { key: "models", spec: { options: [], type: "enumSet" } }]]
+    });
+
+    expect(messages.at(-1)).toMatchObject({ code: "invalid_configuration", id: 2, type: "error" });
+    expect(await countRows(database)).toStrictEqual({ definitions: 0, options: 0, revisions: 0 });
+    expect(await runtime.read(null)).toStrictEqual({ catalog: { ...emptyCatalog, version: null }, ok: true });
+  });
+
+  itWithRuntime("refuses a second migration that creates an existing key", async ({ database, runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+
+    const messages = await runtime.apply({ head: 1, migrations: [[{ ...historyDays, key: "sso" }]] });
+
+    expect(messages.at(-1)).toStrictEqual({
+      code: "already_exists",
+      detail: '"sso" already exists as a grant',
+      id: 1,
+      path: [{ key: "sso", kind: "grant" }],
+      type: "error"
+    });
+    expect(await countRows(database)).toStrictEqual({ definitions: 1, options: 0, revisions: 1 });
+  });
+
+  itWithRuntime("a dry run shows a later file the grants of the earlier one", async ({ runtime }) => {
+    const messages = await runtime.apply({ dryRun: true, head: null, migrations: [[sso], [sso]] });
+
+    expect(messages.map(({ type }) => type)).toStrictEqual(["ready", "result", "done", "ready", "error"]);
+    expect(messages.at(-1)).toMatchObject({ code: "already_exists" });
+  });
+
+  // The engine is called without the request schema, which refuses a zero character, so one reaches the database.
+  itWithRuntime("refuses a value that the database cannot hold", async ({ database, runtime }) => {
+    const messages = await runtime.apply({ head: null, migrations: [[{ ...sso, description: "a\u0000b" }]] });
+
+    expect(messages.at(-1)).toStrictEqual({
+      code: "invalid_configuration",
+      detail: "The database refuses a value of the migration",
+      id: 1,
+      type: "error"
+    });
+    expect(await countRows(database)).toStrictEqual({ definitions: 0, options: 0, revisions: 0 });
+  });
+});
+
+describe("reading the grants of a catalog version from Postgres", () => {
+  // A migration stores options sorted, so the rows are put in directly.
   itWithRuntime("reads options in code unit order", async ({ database, runtime }) => {
     await runtime.apply({ head: null });
     await addGrant({ database, grant: { key: "models", options: ["b", "A", "a", "B"], type: "enumSet" }, version: 1 });
@@ -166,57 +326,9 @@ describe("reading the grants of a catalog version from Postgres", () => {
     });
   });
 
-  itWithRuntime.for<{ bounds: string; expected: CatalogGrant; grant: GrantFixture }>([
-    {
-      bounds: "the widest integer bounds",
-      expected: {
-        max: 9_007_199_254_740_991,
-        min: -9_007_199_254_740_991,
-        type: "number",
-        valueType: "integer"
-      },
-      grant: {
-        ...historyDays,
-        bounds: { number_integer_max: Number.MAX_SAFE_INTEGER, number_integer_min: -Number.MAX_SAFE_INTEGER }
-      }
-    },
-    {
-      bounds: "two-decimal bounds",
-      expected: { max: 0.25, min: -12.75, type: "number", valueType: "decimal" },
-      grant: {
-        bounds: { number_decimal_max: "0.25", number_decimal_min: "-12.75" },
-        key: "sample-rate",
-        type: "decimal"
-      }
-    },
-    {
-      bounds: "an unset integer minimum",
-      expected: { max: 30, min: null, type: "number", valueType: "integer" },
-      grant: { ...historyDays, bounds: { number_integer_max: 30 } }
-    },
-    {
-      bounds: "an unset decimal maximum",
-      expected: { max: null, min: 0.5, type: "number", valueType: "decimal" },
-      grant: { bounds: { number_decimal_min: "0.5" }, key: "sample-rate", type: "decimal" }
-    }
-  ])("reads $bounds exactly", async ({ expected, grant }, { database, runtime }) => {
-    await runtime.apply({ head: null });
-    await addGrant({ database, grant, version: 1 });
-
-    expect(await runtime.readGrants(1)).toStrictEqual({ [grant.key]: expected });
-  });
-
-  itWithRuntime("reads a grant named constructor", async ({ database, runtime }) => {
-    await runtime.apply({ head: null });
-    await addGrant({ database, grant: { key: "constructor", type: "boolean" }, version: 1 });
-
-    expect(Object.entries(await runtime.readGrants(1))).toStrictEqual([["constructor", { type: "boolean" }]]);
-  });
-
   itWithRuntime("a new version keeps the grants of the one before", async ({ database, runtime }) => {
-    await runtime.apply({ head: null });
-    await addGrant({ database, grant: sso, version: 1 });
-    await addGrant({ database, grant: { ...historyDays, deprecated: true }, version: 1 });
+    await runtime.apply({ head: null, migrations: [[sso, historyDays]] });
+    await deprecate({ database, key: "history-days" });
 
     await runtime.apply({ head: 1 });
 
@@ -234,18 +346,15 @@ describe("reading the grants of a catalog version from Postgres", () => {
     ]);
   });
 
-  itWithRuntime("reads an older version without later grants", async ({ database, runtime }) => {
-    await runtime.apply({ head: null });
-    await addGrant({ database, grant: sso, version: 1 });
-    await runtime.apply({ head: 1 });
-    await addGrant({ database, grant: historyDays, version: 2 });
+  itWithRuntime("reads an older version without later grants", async ({ runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+    await runtime.apply({ head: 1, migrations: [[historyDays]] });
 
     expect(await runtime.readGrants(1)).toStrictEqual({ sso: { type: "boolean" } });
   });
 
   itWithRuntime("a dry run keeps no carried grants", async ({ database, runtime }) => {
-    await runtime.apply({ head: null });
-    await addGrant({ database, grant: sso, version: 1 });
+    await runtime.apply({ head: null, migrations: [[sso]] });
 
     const messages = await runtime.apply({ dryRun: true, head: 1 });
 
@@ -254,11 +363,8 @@ describe("reading the grants of a catalog version from Postgres", () => {
   });
 
   itWithRuntime("a catalog without a version reads empty", async ({ database, runtime }) => {
-    await addDefinition({ database, grant: sso });
+    await addDefinition({ database, grant: { key: "sso", type: "boolean" } });
 
-    expect(await runtime.read(null)).toStrictEqual({
-      catalog: { grants: {}, limits: {}, namespaces: {}, plans: {}, version: null },
-      ok: true
-    });
+    expect(await runtime.read(null)).toStrictEqual({ catalog: { ...emptyCatalog, version: null }, ok: true });
   });
 });

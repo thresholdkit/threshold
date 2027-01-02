@@ -1,5 +1,6 @@
 export * from "./instance/createThreshold";
 export * from "./http/createApp";
+export { bodyLimits } from "./http/bodyLimits";
 export { type FailureBody, failureBodySchema, failureCodeDescription } from "./http/failureBody";
 export type * from "./node/servedComposition";
 export { JSON_CONTENT_TYPE, APPLY_CONTENT_TYPE } from "./http/contentTypes";

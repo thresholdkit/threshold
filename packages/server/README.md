@@ -120,6 +120,8 @@ const response = await app.request("/threshold/v1/roles", { headers: { Authoriza
 | Target     | `Threshold-Target: instance` or `<kind>:<id>`. Some routes take it from their path, and a header that differs is refused  |
 | Body       | JSON with `Content-Type: application/json`, at most 64 KiB, or 4 MiB for an apply. `GET` and `DELETE` bodies are not read |
 
+The two limits are `bodyLimits.other` and `bodyLimits.apply`, exported from the package.
+
 The credential is checked first. A caller without a valid key learns nothing about its target, query or body, and the body is read only after the [Door](https://github.com/thresholdkit/threshold/blob/main/packages/gateway/README.md#run-a-request) has let the request through.
 
 ### Answer

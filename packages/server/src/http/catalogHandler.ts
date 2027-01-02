@@ -8,18 +8,13 @@ import type { Threshold } from "../instance/createThreshold";
 
 import { answerDoor, type AppContext, callOf, fail, sendJson } from "./answers";
 import { createFailureReport, toLines } from "./applyStream";
+import { bodyLimits } from "./bodyLimits";
 import { checked, toQuery } from "./checked";
 import { APPLY_CONTENT_TYPE } from "./contentTypes";
 import { errorOf } from "./errorOf";
 import { headerNames } from "./headerNames";
 import { toDoorInput } from "./inputRefusal";
 import { readBody } from "./readBody";
-
-const BYTES_PER_MIB = 1_048_576;
-// An apply request bounds neither its files nor their ops, so this is a size for migrations written by people.
-const APPLY_BODY_LIMIT_MIB = 4;
-// One dry run holds every pending file, so a long history has to fit.
-const APPLY_BODY_LIMIT = APPLY_BODY_LIMIT_MIB * BYTES_PER_MIB;
 
 type CatalogOperation = CatalogRoute["action"];
 
@@ -82,7 +77,7 @@ const applyMigrations = async (
   const leave = new AbortController();
   const signal = AbortSignal.any([c.req.raw.signal, leave.signal]);
   const { input, refused } = toDoorInput(async () => {
-    const read = await readBody({ limit: APPLY_BODY_LIMIT, request: c.req.raw });
+    const read = await readBody({ limit: bodyLimits.apply, request: c.req.raw });
 
     if (!read.ok) {
       return read;

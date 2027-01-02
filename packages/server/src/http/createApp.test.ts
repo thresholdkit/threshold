@@ -24,6 +24,7 @@ import { z } from "zod";
 
 import type { Threshold } from "../instance/createThreshold";
 
+import { bodyLimits } from "./bodyLimits";
 import { createApp } from "./createApp";
 
 const pagePermissions = createPermissions("pages", ["manage"]);
@@ -34,8 +35,8 @@ const NAME_LENGTH = 3;
 const ROLE_ID = "00000000-0000-4000-8000-000000000000";
 const NEW_ROLE = { name: "auditor", permissions: [], scopeKind: "instance" };
 const CHUNK = 1024;
-// One byte more than the 64 KiB that a body may have.
-const OVER_LIMIT = 65_537;
+// Over the limit of the routes other than apply, which the 413 cases need.
+const OVER_LIMIT = bodyLimits.other + 1;
 const statuses = {
   badRequest: 400,
   contentTooLarge: 413,

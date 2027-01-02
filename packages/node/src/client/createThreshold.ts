@@ -1,6 +1,6 @@
 import type { Structure } from "../structure/structure";
-import type { GrantReference } from "./grantReference";
 
+import { defineGrantReference, type GrantReference } from "./grantReference";
 import { ThresholdError, thresholdErrorCodes } from "./thresholdError";
 
 // The names that the grants have at run time: a name written as a number, `{ 123: ... }`, is the text "123".
@@ -42,6 +42,6 @@ export const createThreshold = <const Given extends Structure>({
       });
     }
 
-    return { key, type: definition.type };
+    return defineGrantReference({ definition, key });
   }
 });

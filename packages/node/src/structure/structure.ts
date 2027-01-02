@@ -1,8 +1,8 @@
 import type { CatalogGrant } from "@thresholdkit/migration-protocol";
-import type { Nullable } from "@thresholdkit/utilities";
+import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
 
 type ReadonlyGrant<Grant> = Grant extends CatalogGrant
-  ? { readonly [Field in keyof Grant]: Grant[Field] extends (infer Item)[] ? readonly Item[] : Grant[Field] }
+  ? { readonly [Field in keyof Grant]: Grant[Field] extends (infer Item)[] ? ReadonlyList<Item> : Grant[Field] }
   : never;
 
 export type StructureGrant = ReadonlyGrant<CatalogGrant>;

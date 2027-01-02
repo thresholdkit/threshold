@@ -32,7 +32,7 @@ You define plans and limits in code, review them like any other change, and ship
 
 ## Quick start
 
-All you need is Docker:
+You need Docker. On Linux and macOS:
 
 ```sh
 docker network create threshold
@@ -58,11 +58,13 @@ This is for trying it out: the server uses the superuser of the database, and wa
 
 Remove it all with `docker rm -f -v threshold threshold-db` and `docker network rm threshold`.
 
+On Windows, run these in WSL, or use the [PowerShell commands](docs/docker.md) for Compose.
+
 ## What works today
 
 - 🔐 **Access control.** API keys, roles and ownership. Every action is authorized before it runs.
 - 🧾 **All or nothing.** A migration is checked and recorded in one transaction, or tried with a dry run.
-- 🧩 **A server of your own.** Declare modules, actions and routes in TypeScript. What does not fit together does not compile.
+- 🧩 **A server of your own.** Declare modules, actions and routes in TypeScript. Most mistakes do not compile, and the rest stop the start.
 - 📖 **An API that describes itself.** OpenAPI 3.1, and a page to try it.
 
 [Status](docs/status.md) has the details, and what does not work yet.

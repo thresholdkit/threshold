@@ -37,6 +37,6 @@ export const newMigration = async ({ directory, given }: { directory: string; gi
   const written = await createFile({ content: renderMigration(name), file });
 
   return written.ok
-    ? ok({ line: `Wrote ${path}.` })
+    ? ok({ line: `Wrote ${path}. Run \`threshold generate\` to type it.` })
     : failed({ code: commandErrorCodes.writeFailed, message: `${path} could not be written${written.reason}.` });
 };

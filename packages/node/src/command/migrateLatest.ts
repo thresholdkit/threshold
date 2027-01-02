@@ -11,6 +11,7 @@ import { readSettings, type Settings } from "../client/readSettings";
 import { type Environment, readCommandSettings } from "../config/readCommandSettings";
 import { askServer } from "./askServer";
 import { commandErrorCodes, type CommandFailure, failed } from "./commandFailure";
+import { countOf } from "./countOf";
 import { findPending } from "./findPending";
 import { loadMigration } from "./loadMigration";
 import { type MigrationFile, readMigrationFiles } from "./readMigrationFiles";
@@ -33,8 +34,6 @@ type Applying = Readonly<{
   report: Report;
   settings: Settings;
 }>;
-
-const countOf = ({ count, noun }: { count: number; noun: string }) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 const toSentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 

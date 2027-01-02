@@ -56,7 +56,8 @@ export const runThreshold = async ({
   const generate = defineCommand({
     meta: { description: "Writes the structure of the server's grants", name: `${NAME} generate` },
     plugins: [strictArguments],
-    run: async () => report(await generateStructure({ directory, env }))
+    run: async () =>
+      report(await generateStructure({ directory, env, report: (line) => print({ isError: false, line }) }))
   });
   const migrateNew = defineCommand({
     args: {

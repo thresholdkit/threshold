@@ -10,24 +10,36 @@ import { type Environment, readCommandSettings } from "../config/readCommandSett
 import { renderStructure } from "../structure/renderStructure";
 import { askServer } from "./askServer";
 import { commandErrorCodes, failed } from "./commandFailure";
+import { countOf } from "./countOf";
+import { generateCatalog } from "./generateCatalog";
+import { readMigrationFiles } from "./readMigrationFiles";
 import { replaceFile } from "./replaceFile";
 
-// Writes the structure of the grants that the server has, and says in one line what it did.
-export const generateStructure = async ({ directory, env }: { directory: string; env: Environment }) => {
+// Writes the structure of the grants that the server has, then, where there are migration files, what types the
+// pending ones. The last line or the failure is returned, and a line before it goes to `report`.
+export const generateStructure = async ({
+  directory,
+  env,
+  report
+}: {
+  directory: string;
+  env: Environment;
+  report: (line: string) => void;
+}) => {
   const settings = await readCommandSettings({ directory, env });
 
   if (!settings.ok) {
     return settings;
   }
 
-  const { given, structureFile } = settings;
-  const read = await askServer(async () => requestCatalog(readSettings(given)));
+  const { given, migrationsFolder, structureFile } = settings;
+  const asked = await askServer(async () => requestCatalog(readSettings(given)));
 
-  if (!read.ok) {
-    return read;
+  if (!asked.ok) {
+    return asked;
   }
 
-  const { grants, requestId, version } = read.answer;
+  const { grants, requestId, version } = asked.answer;
   // Nothing that the server sends may carry the key into the output or the file.
   const redact = (text: string) => text.replaceAll(given.key, "[key]");
   const known: [string, StructureGrant][] = [];
@@ -49,7 +61,8 @@ export const generateStructure = async ({ directory, env }: { directory: string;
     });
   }
 
-  const content = renderStructure({ grants: Object.fromEntries(known), version });
+  const catalog = { grants: Object.fromEntries(known), version };
+  const content = renderStructure(catalog);
   const path = redact(relative(directory, structureFile));
 
   if (content.includes(given.key)) {
@@ -70,7 +83,16 @@ export const generateStructure = async ({ directory, env }: { directory: string;
     });
   }
 
-  const summary = `catalog version ${version ?? "none"}, ${known.length} ${known.length === 1 ? "grant" : "grants"}`;
+  const summary = `catalog version ${version ?? "none"}, ${countOf({ count: known.length, noun: "grant" })}`;
+  const line = written.isWritten ? `Wrote ${path}: ${summary}.` : `${path} is up to date: ${summary}.`;
+  const read = await readMigrationFiles(migrationsFolder);
 
-  return ok({ line: written.isWritten ? `Wrote ${path}: ${summary}.` : `${path} is up to date: ${summary}.` });
+  if (read.ok && read.migrations.length === 0) {
+    return ok({ line });
+  }
+
+  // The structure is written, whatever becomes of the rest.
+  report(line);
+
+  return read.ok ? generateCatalog({ catalog, directory, files: read.migrations, given, structureFile }) : read;
 };

@@ -4,6 +4,7 @@ import type { ThresholdErrorCode } from "../client/thresholdError";
 
 // The codes of the command, beside those of the client and the server.
 export const commandErrorCodes = {
+  fileNotGenerated: "file_not_generated",
   invalidConfig: "invalid_config",
   invalidMigration: "invalid_migration",
   invalidName: "invalid_name",

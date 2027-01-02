@@ -23,7 +23,11 @@ describe("threshold migrate new", () => {
   itWithProject("writes an empty migration, typed from where it starts, without a server", async ({ project }) => {
     const result = await project.run({ args: ["migrate", "new", "add-sso"] });
 
-    expect(result).toStrictEqual({ err: [], exitCode: 0, out: [`Wrote ${FILE}.`] });
+    expect(result).toStrictEqual({
+      err: [],
+      exitCode: 0,
+      out: [`Wrote ${FILE}. Run \`threshold generate\` to type it.`]
+    });
     expect(await project.read(FILE)).toMatchInlineSnapshot(`
       "import { defineMigration, type MigrationRunner } from "@thresholdkit/node/migration";
 
@@ -39,7 +43,9 @@ describe("threshold migrate new", () => {
 
     const result = await project.run({ args: ["migrate", "new", "add_sso"] });
 
-    expect(result.out).toStrictEqual([`Wrote app/migrations/${NOW}_add_sso.ts.`]);
+    expect(result.out).toStrictEqual([
+      `Wrote app/migrations/${NOW}_add_sso.ts. Run \`threshold generate\` to type it.`
+    ]);
   });
 
   itWithProject.for(["add sso", "../add", "add.sso", "_add", "add__sso", "", "é", "a".repeat(TOO_LONG)])(

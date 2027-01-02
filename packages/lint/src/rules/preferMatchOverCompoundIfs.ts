@@ -73,6 +73,47 @@ const absorbingBranch = ({ statement, sourceCode }: { statement: Node; sourceCod
     ? constantMember({ sourceCode, test: statement.argument.test })
     : null;
 
+// `return x satisfies never`: the last return already proves nothing is left to take.
+const provesRestEmpty = (statement: Node): boolean =>
+  statement.type === "ReturnStatement" &&
+  statement.argument?.type === "TSSatisfiesExpression" &&
+  statement.argument.typeAnnotation.type === "TSNeverKeyword";
+
+// `policy === policies.onStart` → `policy`: the member chain that a plain `===` compares with a member
+// of a constant object. Any other test gives null.
+const constantSubject = ({ test, sourceCode }: { test: Node; sourceCode: SourceCode }): Nullable<string> => {
+  if (test.type !== "BinaryExpression" || test.operator !== "===") {
+    return null;
+  }
+  const member = constantMember({ sourceCode, test });
+
+  if (!member) {
+    return null;
+  }
+  const subject = member === test.right ? test.left : test.right;
+
+  return isConstantObjectMember({ node: subject, sourceCode }) ? null : sourceCode.getText(subject);
+};
+
+// Early returns on one subject against members of a constant object, ending in a plain `return`: the
+// last return takes every member the tests do not name.
+const constantChainSubject = ({
+  last,
+  sourceCode,
+  tests
+}: {
+  last: Node;
+  sourceCode: SourceCode;
+  tests: Node[];
+}): Nullable<string> => {
+  if (tests.length < 2 || provesRestEmpty(last)) {
+    return null;
+  }
+  const [subject, ...rest] = tests.map((test) => constantSubject({ sourceCode, test }));
+
+  return subject && rest.every((other) => other === subject) ? subject : null;
+};
+
 const earlyReturnTest = (statement: Node): Nullable<Node> => {
   if (statement.type !== "IfStatement" || statement.alternate) {
     return null;
@@ -119,10 +160,11 @@ const compoundSubject = ({ tests, sourceCode }: { tests: Node[]; sourceCode: Sou
     : sharedSide(tests.map((test) => comparedSides({ sourceCode, test })));
 
 /**
- * `prefer-match-in-jsx` covers early returns on plain `===` tests. This catches the ones it can't
- * fix: a discriminant compared in two or more tests, mixed with other conditions by `||`/`&&`.
- * Also reports an early-return chain whose final ternary compares a member of a constant object:
- * one branch takes every member the test does not name, so a new member is never a compile error.
+ * Reports early-return chains that pick a value from one discriminant in a way a new member can slip
+ * through: a discriminant compared in two or more tests, mixed with other conditions by `||`/`&&`;
+ * a final ternary that compares a member of a constant object, where one branch takes every other
+ * member; or early returns on members of a constant object that end in a plain `return`, which takes
+ * every member the tests do not name. Each chain gets one report.
  * Report only: the match has to be built from what the conditions mean.
  */
 export const preferMatchOverCompoundIfs = defineRule({
@@ -142,6 +184,16 @@ export const preferMatchOverCompoundIfs = defineRule({
 
           if (member) {
             context.report({ data: { value: sourceCode.getText(member) }, messageId: "absorbedMembers", node: last });
+            continue;
+          }
+          const constantSubjectText = constantChainSubject({ last, sourceCode, tests });
+
+          if (constantSubjectText) {
+            context.report({
+              data: { subject: constantSubjectText },
+              messageId: "constantMemberChain",
+              node: first
+            });
           }
         }
       }
@@ -150,13 +202,15 @@ export const preferMatchOverCompoundIfs = defineRule({
   meta: {
     docs: {
       description:
-        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions, or a ternary of which one branch takes the other members of a constant object."
+        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions, early returns on members of a constant object whose last return takes the rest, or a ternary of which one branch takes the other members of a constant object."
     },
     messages: {
       absorbedMembers:
         "One branch of this ternary takes every member besides `{{value}}`, so a new one never fails to compile — `match` an object of the values with `.exhaustive()` instead (conditional-code skill).",
       compoundIfs:
-        "These early returns test `{{subject}}` mixed with other conditions — `match` an object of the values instead (conditional-code skill)."
+        "These early returns test `{{subject}}` mixed with other conditions — `match` an object of the values instead (conditional-code skill).",
+      constantMemberChain:
+        "The last return of these early returns takes every member of `{{subject}}` that they do not name, so a new member never fails to compile — `match` an object of the values with `.exhaustive()` instead (conditional-code skill)."
     },
     schema: [],
     type: "suggestion"

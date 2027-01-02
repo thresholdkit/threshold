@@ -101,9 +101,110 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
         };
       `,
       errors: [{ data: { value: "policies.onStart" }, messageId: "absorbedMembers" }]
+    },
+    {
+      code: `
+        const grantTypes = { boolean: "boolean", number: "number", options: "options" } as const;
+        const toSpec = (spec) => {
+          if (spec.type === grantTypes.boolean) { return { type: spec.type }; }
+          if (spec.type === grantTypes.number) { return { max: spec.max, type: spec.type }; }
+          return { options: spec.options.toSorted(), type: spec.type };
+        };
+      `,
+      errors: [{ data: { subject: "spec.type" }, messageId: "constantMemberChain" }]
+    },
+    {
+      code: `
+        import { policies } from "./policies";
+        const toSteps = (row) => {
+          if (row.policy === policies.onStart) return 1;
+          if (row.policy === policies.setupOnly) return 2;
+          return 3;
+        };
+      `,
+      errors: [{ data: { subject: "row.policy" }, messageId: "constantMemberChain" }]
+    },
+    {
+      code: `
+        const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+        const toKind = (row) => {
+          if (policies.onStart === row.kind) return 1;
+          if (row.kind === policies.setupOnly) return 2;
+          return 3;
+        };
+      `,
+      errors: [{ data: { subject: "row.kind" }, messageId: "constantMemberChain" }]
     }
   ],
   valid: [
+    `
+      const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+      const toKind = (row) => {
+        if (row.kind === policies.onStart) return 1;
+        return 2;
+      };
+    `,
+    `
+      const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+      const toKind = (row, other) => {
+        if (row.kind === policies.onStart) return 1;
+        if (other.kind === policies.setupOnly) return 2;
+        return 3;
+      };
+    `,
+    `
+      const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+      const toKind = (row) => {
+        if (row.kind === policies.onStart) return 1;
+        if (row.kind === policies.setupOnly) return 2;
+        persist(row);
+      };
+    `,
+    `
+      const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+      const toKind = (row) => {
+        if (row.kind === policies.onStart) return 1;
+        if (row.kind === policies.setupOnly) return 2;
+        return row.kind satisfies never;
+      };
+    `,
+    `
+      const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
+      const toKind = (row) => {
+        if (row.kind !== policies.onStart) return 1;
+        if (row.kind !== policies.setupOnly) return 2;
+        return 3;
+      };
+    `,
+    `
+      const toKind = (row) => {
+        if (row.kind === null) return 1;
+        if (row.kind === undefined) return 2;
+        return 3;
+      };
+    `,
+    `
+      const toKind = (row) => {
+        if (row.kind === "onStart") return 1;
+        if (row.kind === "setupOnly") return 2;
+        return 3;
+      };
+    `,
+    `
+      const toKind = (row, wanted, other) => {
+        if (row.kind === wanted) return 1;
+        if (row.kind === other) return 2;
+        return 3;
+      };
+    `,
+    `
+      const limits = { max: 3, min: 1 };
+      const fits = (item) => {
+        if (item.size === limits.max) return 1;
+        if (item.size === limits.min) return 2;
+        return 3;
+      };
+    `,
     `
       const shade = (cell) => {
         if (cell.tone === Tone.hot) return "r";

@@ -47,35 +47,44 @@ const write = async ({ files, project }: { files: Record<string, string>; projec
 
 const twoFiles = { "1_a": migrationOf("sso", "audit"), "2_b": migrationOf("export") };
 
+// The answer to the dry run that a real run of `twoFiles` starts with.
+const checked = linesOf(doneOf(1), doneOf(2));
+
 const runLatest = async ({ args = [], host, project }: { args?: string[]; host: string; project: Project }) =>
   project.run({ args: ["migrate", "latest", ...args], env: { THRESHOLD_HOST: host, THRESHOLD_KEY: key } });
 
 describe("threshold migrate latest", () => {
-  itWithProject("applies each pending file in a request of its own", async ({ project, server }) => {
-    await write({ files: twoFiles, project });
-    server.routes[LEDGER] = ledgerOf();
-    server.routes[APPLY] = [
-      linesOf(doneOf(1, [{ code: "unused_grant", message: "Nothing\nreads it.", opId: 2, params: {}, path: [] }])),
-      linesOf(doneOf(2))
-    ];
+  itWithProject(
+    "checks all pending files first, then applies each in a request of its own",
+    async ({ project, server }) => {
+      await write({ files: twoFiles, project });
+      server.routes[LEDGER] = ledgerOf();
+      const warnings = [{ code: "unused_grant", message: "Nothing\nreads it.", opId: 2, params: {}, path: [] }];
+      server.routes[APPLY] = [
+        linesOf(doneOf(1, warnings), doneOf(2)),
+        linesOf(doneOf(1, warnings)),
+        linesOf(doneOf(2))
+      ];
 
-    const result = await runLatest({ host: server.host, project });
+      const result = await runLatest({ host: server.host, project });
 
-    expect(result).toStrictEqual({
-      err: [],
-      exitCode: 0,
-      out: [
-        "Applied 1_a: 2 steps, catalog version 1.",
-        "Warning (unused_grant) in 1_a, step 2: Nothing reads it.",
-        "Applied 2_b: 1 step, catalog version 2.",
-        "Applied 2 migrations. Run `threshold generate` to update the structure."
-      ]
-    });
-    expect(server.requests.slice(1).map(({ body }) => JSON.parse(body))).toMatchObject([
-      { dryRun: false, expectedHeadVersion: null, files: [{ migration: "1_a", ops: [{ id: 1 }, { id: 2 }] }] },
-      { dryRun: false, expectedHeadVersion: 1, files: [{ migration: "2_b", ops: [{ path: "steps[0]" }] }] }
-    ]);
-  });
+      expect(result).toStrictEqual({
+        err: [],
+        exitCode: 0,
+        out: [
+          "Applied 1_a: 2 steps, catalog version 1.",
+          "Warning (unused_grant) in 1_a, step 2: Nothing reads it.",
+          "Applied 2_b: 1 step, catalog version 2.",
+          "Applied 2 migrations. Run `threshold generate` to update the structure."
+        ]
+      });
+      expect(server.requests.slice(1).map(({ body }) => JSON.parse(body))).toMatchObject([
+        { dryRun: true, expectedHeadVersion: null, files: [{ migration: "1_a" }, { migration: "2_b" }] },
+        { dryRun: false, expectedHeadVersion: null, files: [{ migration: "1_a", ops: [{ id: 1 }, { id: 2 }] }] },
+        { dryRun: false, expectedHeadVersion: 1, files: [{ migration: "2_b", ops: [{ path: "steps[0]" }] }] }
+      ]);
+    }
+  );
 
   itWithProject("checks all pending files in one request of a dry run", async ({ project, server }) => {
     await write({ files: twoFiles, project });
@@ -101,7 +110,10 @@ describe("threshold migrate latest", () => {
 
     await runLatest({ args: ["--dry-run=false"], host: server.host, project });
 
-    expect(server.requests.slice(1).map(({ body }) => JSON.parse(body))).toMatchObject([{ dryRun: false }]);
+    expect(server.requests.slice(1).map(({ body }) => JSON.parse(body))).toMatchObject([
+      { dryRun: true },
+      { dryRun: false }
+    ]);
   });
 
   itWithProject.for([
@@ -123,7 +135,7 @@ describe("threshold migrate latest", () => {
   itWithProject("shows what was applied above an unknown outcome", async ({ project, server }) => {
     await write({ files: twoFiles, project });
     server.routes[LEDGER] = ledgerOf();
-    server.routes[APPLY] = [linesOf(doneOf(1)), linesOf({ headVersion: 1, type: "ready" })];
+    server.routes[APPLY] = [checked, linesOf(doneOf(1)), linesOf({ headVersion: 1, type: "ready" })];
 
     const result = await runLatest({ host: server.host, project });
 
@@ -140,6 +152,7 @@ describe("threshold migrate latest", () => {
     await write({ files: twoFiles, project });
     server.routes[LEDGER] = ledgerOf();
     server.routes[APPLY] = [
+      checked,
       linesOf({ code: "already_applied", detail: "Migration 1_a is already applied", type: "error" })
     ];
 
@@ -148,6 +161,46 @@ describe("threshold migrate latest", () => {
     expect(result.err).toStrictEqual([
       "Failed (already_applied): 1_a: Migration 1_a is already applied. Not applied. The catalog changed during this run: run the command again."
     ]);
+  });
+
+  itWithProject("shows what was applied above a file refused after the check", async ({ project, server }) => {
+    await write({ files: twoFiles, project });
+    server.routes[LEDGER] = ledgerOf();
+    server.routes[APPLY] = [
+      checked,
+      linesOf(doneOf(1)),
+      linesOf({ code: "already_exists", detail: '"export" already exists.', id: 1, type: "error" })
+    ];
+
+    const result = await runLatest({ host: server.host, project });
+
+    expect(result).toStrictEqual({
+      err: ['Failed (already_exists): 2_b, step 1: "export" already exists. Not applied.'],
+      exitCode: 1,
+      out: ["Applied 1_a: 2 steps, catalog version 1."]
+    });
+  });
+
+  itWithProject.for([
+    {
+      answer: linesOf(doneOf(1), { code: "already_exists", detail: '"sso" already exists.', id: 1, type: "error" }),
+      line: 'Failed (already_exists): 2_b, step 1: "sso" already exists. Nothing was applied.',
+      name: "refused"
+    },
+    {
+      answer: linesOf({ headVersion: null, type: "ready" }),
+      line: "Failed (invalid_response): 1_a: The answer of the server ended without a result. Nothing was applied.",
+      name: "cut off"
+    }
+  ])("executes nothing when the check is $name", async ({ answer, line }, { project, server }) => {
+    await write({ files: twoFiles, project });
+    server.routes[LEDGER] = ledgerOf();
+    server.routes[APPLY] = [answer];
+
+    const result = await runLatest({ host: server.host, project });
+
+    expect(result).toStrictEqual({ err: [line], exitCode: 1, out: [] });
+    expect(server.requests.slice(1).map(({ body }) => JSON.parse(body))).toMatchObject([{ dryRun: true }]);
   });
 
   itWithProject("names the file at which a dry run is refused", async ({ project, server }) => {
@@ -181,12 +234,12 @@ describe("threshold migrate latest", () => {
   itWithProject.for([
     {
       answer: { body: JSON.stringify({ code: "forbidden", message: `Not\nfor ${key}.` }), status: 403 },
-      line: "Failed (forbidden): 1_a: Not for [key]. Not applied.",
+      line: "Failed (forbidden): 1_a: Not for [key]. Nothing was applied.",
       name: "a refusal"
     },
     {
       answer: linesOf({ code: key, detail: key, type: "error" }),
-      line: "Failed ([key]): 1_a: [key]. Not applied.",
+      line: "Failed ([key]): 1_a: [key]. Nothing was applied.",
       name: "a refusal in the stream"
     }
   ])("keeps the key out of $name", async ({ answer, line }, { project, server }) => {

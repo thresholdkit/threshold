@@ -93,9 +93,11 @@ const itWithProject = itWithServer.extend<{ project: Project; migrator: Migrator
 
 // The line of an apply that says a file is committed.
 const DONE_MARKER = '"type":"done"';
+// In the request of an execution, and not in that of the dry run before it, whose answer ends files with the same line.
+const EXECUTION_MARKER = '"dryRun":false';
 
-// A way to the server that drops the connection in place of passing on the end of an apply, which is sent only after
-// the commit.
+// A way to the server that drops the connection in place of passing on the end of an execution, which is sent only
+// after the commit. It reads what the client has sent on a connection to know whether an execution is being answered.
 const startCuttingProxy = async (host: string) => {
   const { hostname, port } = new URL(host);
   const sockets = new Set<Socket>();
@@ -107,7 +109,11 @@ const startCuttingProxy = async (host: string) => {
       socket.on("error", () => undefined);
     }
 
-    client.on("data", (data) => upstream.write(data));
+    let sent = "";
+    client.on("data", (data) => {
+      sent += data.toString();
+      upstream.write(data);
+    });
     client.on("close", () => upstream.destroy());
     upstream.on("close", () => client.destroy());
     // The end of what came before, one byte short of the marker, as a read can split it.
@@ -116,7 +122,7 @@ const startCuttingProxy = async (host: string) => {
       const seen = Buffer.concat([tail, data]);
       tail = seen.subarray(1 - DONE_MARKER.length);
 
-      if (seen.includes(DONE_MARKER)) {
+      if (sent.includes(EXECUTION_MARKER) && seen.includes(DONE_MARKER)) {
         client.destroy();
       } else {
         client.write(data);
@@ -187,7 +193,7 @@ describe("threshold migrate latest against a server", () => {
     await project.write(twoFiles);
 
     expect(await project.run({ host: served.host, key: served.viewerKey })).toStrictEqual({
-      err: [expect.stringMatching(/^Failed \(forbidden\): 1_first: .+ Not applied\./)],
+      err: [expect.stringMatching(/^Failed \(forbidden\): 1_first: .+ Nothing was applied\./)],
       exitCode: 1,
       out: []
     });
@@ -196,17 +202,17 @@ describe("threshold migrate latest against a server", () => {
   });
 
   itWithProject(
-    "keeps the files before a refused one, and applies the corrected file on the next run",
+    "applies nothing when a later file cannot apply, and both files once it is corrected",
     async ({ migrator, project }) => {
       await project.write({ ...twoFiles, [SECOND]: migrationOf(create("audit"), create("sso")) });
 
       expect(await migrator.latest()).toStrictEqual({
-        err: [expect.stringMatching(/^Failed \(already_exists\): 2_second, step 2: .+ Not applied\./)],
+        err: [expect.stringMatching(/^Failed \(already_exists\): 2_second, step 2: .+ Nothing was applied\./)],
         exitCode: 1,
-        out: ["Applied 1_first: 1 step, catalog version 1."]
+        out: []
       });
-      expect(await migrator.ledger()).toMatchObject([appliedAs(FIRST, 1)]);
-      expect(await migrator.catalog()).toMatchObject({ grants: { sso: { type: "boolean" } }, version: 1 });
+      expect(await migrator.ledger()).toStrictEqual([]);
+      expect(await migrator.catalog()).toStrictEqual(emptyCatalog);
 
       await project.write({ [SECOND]: migrationOf(create("audit")) });
 

@@ -11,8 +11,8 @@ import { applyRequest, createGrantOps } from "./runtime.testUtils";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
-// One byte more than the 1 MiB of an apply.
-const OVER_APPLY_LIMIT = 1_048_577;
+// One byte more than the 4 MiB of an apply.
+const OVER_APPLY_LIMIT = 4_194_305;
 const statuses = {
   badRequest: 400,
   conflict: 409,

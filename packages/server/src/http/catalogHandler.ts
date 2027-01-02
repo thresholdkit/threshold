@@ -17,7 +17,9 @@ import { readBody } from "./readBody";
 
 const BYTES_PER_MIB = 1_048_576;
 // An apply request bounds neither its files nor their ops, so this is a size for migrations written by people.
-const APPLY_BODY_LIMIT = BYTES_PER_MIB;
+const APPLY_BODY_LIMIT_MIB = 4;
+// One dry run holds every pending file, so a long history has to fit.
+const APPLY_BODY_LIMIT = APPLY_BODY_LIMIT_MIB * BYTES_PER_MIB;
 
 type CatalogOperation = CatalogRoute["action"];
 

@@ -9,7 +9,7 @@ import { type OwnerReader, type OwnerStore, defineOwnerStore } from "./defineOwn
 
 export const accepted = defineOwnerStore({
   ownedBy: async ({ subjects }) => {
-    expectTypeOf(subjects).toEqualTypeOf<readonly Subject[]>();
+    expectTypeOf(subjects).toEqualTypeOf<ReadonlyArray<Subject>>();
 
     return [];
   },
@@ -26,7 +26,7 @@ export const accepted = defineOwnerStore({
   },
   transferAll: async ({ ownedBy, previousOwners, tx, within }) => {
     expectTypeOf(ownedBy).toEqualTypeOf<OwnerReader["ownedBy"]>();
-    expectTypeOf(previousOwners).toEqualTypeOf<readonly Subject[]>();
+    expectTypeOf(previousOwners).toEqualTypeOf<ReadonlyArray<Subject>>();
     expectTypeOf(within).toEqualTypeOf<Nullable<{ id: string; kind: string }>>();
 
     return ownedBy({ db: tx, subjects: previousOwners });

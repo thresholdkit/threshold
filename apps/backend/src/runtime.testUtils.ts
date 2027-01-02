@@ -1,6 +1,5 @@
 import type { ApplyCommand } from "@thresholdkit/engine";
 import type { TestDatabase } from "@thresholdkit/postgres-testkit";
-import type { ReadonlyList } from "@thresholdkit/utilities";
 
 import { composition } from "@thresholdkit/community";
 import { createPool } from "@thresholdkit/postgres";
@@ -45,7 +44,7 @@ export const applyRequestOf = ({
 }: {
   expectedHeadVersion?: ApplyCommand["request"]["expectedHeadVersion"];
   migration?: string;
-  ops: ReadonlyList<unknown>;
+  ops: ReadonlyArray<unknown>;
 }) => ({
   ...applyRequest,
   expectedHeadVersion,

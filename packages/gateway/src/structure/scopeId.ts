@@ -20,4 +20,4 @@ export const storedScopeIdOf = (scope: ScopeRef) => (hasId(scope) ? scope.id : n
 // For what only a scope with an id can do, such as own a role.
 export const scopeWithIdOrNull = (scope: ScopeRef) => (hasId(scope) ? scope : null);
 
-export const scopesWithId = (scopes: readonly ScopeRef[]) => scopes.filter(hasId);
+export const scopesWithId = (scopes: ReadonlyArray<ScopeRef>) => scopes.filter(hasId);

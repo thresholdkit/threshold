@@ -2,14 +2,7 @@ import type { Kysely, Transaction } from "kysely";
 
 import { type RunCommand, type RunResult, type defineEngine, catalogCommands } from "@thresholdkit/engine";
 import { type ApplyMessage, applyRequestSchema } from "@thresholdkit/migration-protocol";
-import {
-  type FailureOutput,
-  type Nullable,
-  type SuccessOutput,
-  nook,
-  ok,
-  type ReadonlyList
-} from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 import { match } from "ts-pattern";
 
 import type { Composition } from "../composition/defineComposition";
@@ -36,7 +29,7 @@ import { toTargetScope } from "./targetScope";
 
 export type DoorCall = { credential: Nullable<string>; requestId: string; target: Nullable<string> };
 
-export type DoorOutput<Result> = SuccessOutput<{ notices: ReadonlyList<Notice>; result: Result }> | GateRefusal;
+export type DoorOutput<Result> = SuccessOutput<{ notices: ReadonlyArray<Notice>; result: Result }> | GateRefusal;
 
 // What a method of the Door gets from the function that reads a request's input: the input, or that it has none.
 export type DoorInput<Input = unknown> =
@@ -182,7 +175,7 @@ export const defineDoor = <TenantRef, Kind extends string>({
         tx
       }: {
         countsInstance: boolean;
-        ownedScopes: ReadonlyList<ScopeRef>;
+        ownedScopes: ReadonlyArray<ScopeRef>;
         tx: Transaction<unknown>;
       }) => {
         const again = await findCaller({ db: tx, key: credential });

@@ -21,14 +21,14 @@ export type ActionError = ErrorDefinition<Lowercase<string>, FailureStatus>;
 
 type ErrorSet<Errors extends Readonly<Record<string, ErrorDefinition>>> = Readonly<{
   // The errors of the set in the order written.
-  all: () => readonly Errors[keyof Errors][];
+  all: () => ReadonlyArray<Errors[keyof Errors]>;
 }> &
   Errors;
 
 // "all" is a member of every set already.
 type NamesFit<Errors> = "all" extends keyof Errors ? Refused<'"all" lists the errors of a set'> : unknown;
 
-export type CodeOf<Errors extends { all: () => readonly ErrorDefinition[] }> = ReturnType<
+export type CodeOf<Errors extends { all: () => ReadonlyArray<ErrorDefinition> }> = ReturnType<
   Errors["all"]
 >[number]["code"];
 

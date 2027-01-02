@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ScopeChain, ScopeRef } from "../structure/defineStructure";
@@ -29,9 +27,9 @@ const permissionsWith = ({
   chain = [workspace, region, instance],
   ownedScopes = []
 }: {
-  boundRoles?: ReadonlyList<BoundRole>;
+  boundRoles?: ReadonlyArray<BoundRole>;
   chain?: ScopeChain;
-  ownedScopes?: ReadonlyList<ScopeRef>;
+  ownedScopes?: ReadonlyArray<ScopeRef>;
 }) => [...effectivePermissions({ boundRoles, catalog, chain, ownedScopes })].toSorted();
 
 describe("effectivePermissions", () => {

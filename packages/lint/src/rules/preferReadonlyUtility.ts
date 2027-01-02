@@ -15,8 +15,6 @@ type Part = LiteralPart | { kind: typeof PART_KINDS.other; node: Node };
 
 type MemberText = { body: string; leading: Comment[]; member: Member; trailing: Comment[] };
 
-const LIST_TYPE = "ReadonlyList";
-
 const isReadonlyMember = (member: Member) =>
   (member.type === "TSPropertySignature" || member.type === "TSIndexSignature") && member.readonly === true;
 
@@ -292,83 +290,6 @@ const checkParts = ({
   });
 };
 
-// Every `readonly X[]` written in a field's type; a nested literal's fields are visited on their own.
-type ReadonlyArrays = (type: Node) => ESTree.TSTypeOperator[];
-
-const readonlyArrays: ReadonlyArrays = (type) =>
-  match(type)
-    .returnType<ESTree.TSTypeOperator[]>()
-    .with({ operator: "readonly", type: "TSTypeOperator", typeAnnotation: { type: "TSArrayType" } }, (operator) => [
-      operator,
-      ...readonlyArrays(operator.typeAnnotation)
-    ])
-    .with({ type: P.union("TSUnionType", "TSIntersectionType"), types: P.select() }, (types) =>
-      types.flatMap(readonlyArrays)
-    )
-    .with(
-      { type: "TSTypeReference", typeArguments: P.select() },
-      (typeArguments) => typeArguments?.params.flatMap(readonlyArrays) ?? []
-    )
-    .with({ elementType: P.select(), type: P.union("TSArrayType", "TSNamedTupleMember") }, (elementType) =>
-      readonlyArrays(elementType)
-    )
-    .with({ elementTypes: P.select(), type: "TSTupleType" }, (elementTypes) => elementTypes.flatMap(readonlyArrays))
-    .with(
-      { type: P.union("TSTypeOperator", "TSOptionalType", "TSRestType"), typeAnnotation: P.select() },
-      (typeAnnotation) => readonlyArrays(typeAnnotation)
-    )
-    .with({ type: "TSConditionalType" }, (conditional) =>
-      [conditional.checkType, conditional.extendsType, conditional.trueType, conditional.falseType].flatMap(
-        readonlyArrays
-      )
-    )
-    .otherwise(() => []);
-
-const importsListType = ({ ast }: SourceCode) =>
-  ast.body.some(
-    (statement) =>
-      statement.type === "ImportDeclaration" &&
-      statement.specifiers.some(
-        (specifier) =>
-          specifier.type === "ImportSpecifier" &&
-          specifier.local.name === LIST_TYPE &&
-          specifier.imported.type === "Identifier" &&
-          specifier.imported.name === LIST_TYPE
-      )
-  );
-
-const checkListField = ({ context, type }: { context: Context; type: Node }) => {
-  const { sourceCode } = context;
-
-  for (const operator of readonlyArrays(type)) {
-    const array = operator.typeAnnotation;
-
-    if (array.type !== "TSArrayType") {
-      continue;
-    }
-    const { elementType } = array;
-    const replaced: [number, number][] = [
-      [operator.start, elementType.start],
-      [elementType.end, operator.end]
-    ];
-    const losesComment = sourceCode
-      .getCommentsInside(operator)
-      .some(({ end, start }) => replaced.some(([from, to]) => start >= from && end <= to));
-
-    context.report({
-      fix:
-        importsListType(sourceCode) && !losesComment
-          ? (fixer) => [
-              fixer.replaceTextRange([operator.start, elementType.start], `${LIST_TYPE}<`),
-              fixer.replaceTextRange([elementType.end, operator.end], ">")
-            ]
-          : undefined,
-      messageId: "readonlyList",
-      node: operator
-    });
-  }
-};
-
 export const preferReadonlyUtility = defineRule({
   create(context) {
     const ownReadonly = declaresReadonly(context.sourceCode);
@@ -382,11 +303,6 @@ export const preferReadonlyUtility = defineRule({
         const parts = flattenIntersection(node).map((member) => toPart({ node: member, ownReadonly }));
 
         checkParts({ context, ownReadonly, parts, root: node });
-      },
-      TSPropertySignature(node) {
-        if (node.typeAnnotation) {
-          checkListField({ context, type: node.typeAnnotation.typeAnnotation });
-        }
       },
       TSTypeLiteral(node) {
         const { parent } = node;
@@ -409,13 +325,12 @@ export const preferReadonlyUtility = defineRule({
   },
   meta: {
     docs: {
-      description: "Write read-only fields as `Readonly<{ ... }>` and `ReadonlyList<X>`, not `readonly` on each."
+      description: "Write read-only fields as `Readonly<{ ... }>`, not `readonly` on each."
     },
     fixable: "code",
     messages: {
       groupReadonly:
         "Group the read-only fields in one `Readonly<{ ... }>` and `&` it with the rest, instead of `readonly` on each.",
-      readonlyList: "Use `ReadonlyList<Item>` from `@thresholdkit/utilities` for a `readonly` array field.",
       redundantReadonly: "`Readonly<>` already makes these fields read-only: drop `readonly`.",
       wrapReadonly: "Every field is `readonly`: wrap the type in `Readonly<{ ... }>` instead."
     },

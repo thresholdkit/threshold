@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import type { PermissionCatalog } from "../authorization/permissionCatalog";
 import type { OwnerStores } from "../ownership/ownerStoreOf";
 
@@ -19,7 +17,7 @@ export const defineAccessActions = ({
   catalog: PermissionCatalog;
   membershipKind: string;
   owners: OwnerStores;
-  scopeKinds: ReadonlyList<string>;
+  scopeKinds: ReadonlyArray<string>;
 }) => ({
   bindings: defineBindingActions({ catalog }),
   keys: defineKeyActions({ catalog, owners, scopeKinds }),

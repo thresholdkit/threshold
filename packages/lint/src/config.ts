@@ -193,6 +193,7 @@ export const lintRules = {
   "threshold/prefer-satisfies-fixtures": "warn",
   // The console apps enable this with their own src path; the rule matches any `src/` path.
   "threshold/require-module-folder": "off",
+  "typescript/array-type": ["error", { default: "array", readonly: "generic" }],
   "typescript/consistent-type-definitions": ["error", "type"],
   "unicorn/filename-case": ["error", { cases: { camelCase: true } }],
   "unicorn/no-null": "off"

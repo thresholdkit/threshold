@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 
-import { nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { nook, ok } from "@thresholdkit/utilities";
 
 import { ruleErrors } from "../authorization/rules";
 import { lockKeys } from "../identity/lockKeys";
@@ -29,7 +29,7 @@ export const revokeAndTakeOver = async ({
   keyId: string;
   owners: OwnerStores;
   principal: Subject;
-  scopeKinds: ReadonlyList<string>;
+  scopeKinds: ReadonlyArray<string>;
 }) =>
   writeTransaction({
     db,

@@ -1,5 +1,5 @@
 import type { RoutedAction } from "@thresholdkit/routes";
-import type { UnionOf, ReadonlyList } from "@thresholdkit/utilities";
+import type { UnionOf } from "@thresholdkit/utilities";
 
 import { catalogCommands, catalogReadErrorCodes, FIRST_CATALOG_VERSION } from "@thresholdkit/engine";
 import {
@@ -19,7 +19,7 @@ type CatalogCommand = UnionOf<typeof catalogCommands>;
 
 // An operation is what a router reads of an action, with the errors that it can answer. The engine runs it as a command.
 type Operation<Name extends CatalogCommand = CatalogCommand> = RoutedAction & {
-  errors: ReadonlyList<ErrorDefinition>;
+  errors: ReadonlyArray<ErrorDefinition>;
   name: Name;
   summary: string;
 };

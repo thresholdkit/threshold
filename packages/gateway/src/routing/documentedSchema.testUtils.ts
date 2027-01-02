@@ -8,7 +8,7 @@ type Side = UnionOf<typeof schemaSides>;
 
 type Example = { example: unknown; schema: z.core.$ZodType; side: Side };
 
-const examplesOf = (schema: z.core.$ZodType): readonly unknown[] => {
+const examplesOf = (schema: z.core.$ZodType): ReadonlyArray<unknown> => {
   const meta = z.globalRegistry.get(schema) ?? {};
 
   return [...(Array.isArray(meta.examples) ? meta.examples : []), ...("example" in meta ? [meta.example] : [])];
@@ -19,7 +19,7 @@ const ignore = () => {};
 // Why a schema refuses an example. A request's example is parsed, and an answer's is encoded, which checks it as what
 // comes out of the schema. Two cases cannot be checked and pass: an async step, since the check is synchronous, and
 // in an answer a one-way transform, which cannot be run backwards.
-const refusalsOf = ({ example, schema, side }: Example): readonly { message: string; path: PropertyKey[] }[] => {
+const refusalsOf = ({ example, schema, side }: Example): ReadonlyArray<{ message: string; path: PropertyKey[] }> => {
   try {
     const run = schema._zod.run(
       { issues: [], value: example },
@@ -46,7 +46,7 @@ const refusalsOf = ({ example, schema, side }: Example): readonly { message: str
 };
 
 // The names of the fields on the way to a place in a JSON Schema.
-const fieldsOf = (path: readonly PropertyKey[]) => path.filter((_, index) => path[index - 1] === "properties");
+const fieldsOf = (path: ReadonlyArray<PropertyKey>) => path.filter((_, index) => path[index - 1] === "properties");
 
 // What keeps a schema out of an API document, each as the end of a sentence: it has no JSON Schema form, or it refuses
 // one of the examples that `.meta` gives it or a schema inside it.

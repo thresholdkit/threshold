@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { it } from "vitest";
 
 import type { TestDatabase } from "./databaseHandle";
@@ -24,7 +22,7 @@ export const createItWithServerLogin = <Prepared>({
   schemas
 }: {
   prepare: (database: TestDatabase) => Promise<Prepared>;
-  schemas: ReadonlyList<string>;
+  schemas: ReadonlyArray<string>;
 }) =>
   createItWithDatabase(prepare).extend<{ server: TestDatabase }>({
     server: async ({ database }, use) => withServerLogin({ database, schemas, work: use })

@@ -1,13 +1,6 @@
 import type { Kysely } from "kysely";
 
-import {
-  type FailureOutput,
-  type Nullable,
-  type SuccessOutput,
-  nook,
-  ok,
-  type ReadonlyList
-} from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 import { isDeepStrictEqual } from "node:util";
 
 import type { Authorizer } from "../authorization/authorizer";
@@ -27,7 +20,7 @@ import { toTargetScope } from "./targetScope";
 
 export type GateRefusal =
   | FailureOutput<{ code: Exclude<GateErrorCode, typeof gateErrors.admissionDenied.code> }>
-  | FailureOutput<{ code: typeof gateErrors.admissionDenied.code; notices: ReadonlyList<Notice>; reason: string }>;
+  | FailureOutput<{ code: typeof gateErrors.admissionDenied.code; notices: ReadonlyArray<Notice>; reason: string }>;
 
 export type GateOperation<TenantRef, Bound> = {
   actionClass: ActionClass;
@@ -51,7 +44,7 @@ export type GateOutput<TenantRef, Kind extends string, Bound> =
       access: () => Promise<ScopeAccess>;
       bound: Bound;
       caller: Caller;
-      notices: ReadonlyList<Notice>;
+      notices: ReadonlyArray<Notice>;
       principal: Subject;
       // Asks again, from the credential on, whether the caller may still do this, on what was bound at first.
       recheck: () => Promise<boolean>;

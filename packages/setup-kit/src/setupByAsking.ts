@@ -1,5 +1,5 @@
 import { isTaken, type OwnerPolicy, ownerPolicies, probe, writeSecretFile } from "@thresholdkit/boot";
-import { type Nullable, nook, ok, unique, type ReadonlyList } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok, unique } from "@thresholdkit/utilities";
 import { match, P } from "ts-pattern";
 
 import type { SetupComposition } from "./setupInstance";
@@ -51,7 +51,7 @@ const toSteps = ({
   parts: { database, owner, server },
   settingsFile
 }: {
-  ownerSteps: ReadonlyList<string>;
+  ownerSteps: ReadonlyArray<string>;
   parts: MissingParts;
   settingsFile: string;
 }) => [

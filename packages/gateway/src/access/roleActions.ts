@@ -1,4 +1,4 @@
-import { nook, ok, unique, createCommands, type ReadonlyList } from "@thresholdkit/utilities";
+import { nook, ok, unique, createCommands } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 import { z } from "zod";
 
@@ -61,7 +61,7 @@ export const defineRoleActions = ({
 }: {
   catalog: PermissionCatalog;
   membershipKind: string;
-  scopeKinds: ReadonlyList<string>;
+  scopeKinds: ReadonlyArray<string>;
 }) =>
   defineActions({
     actions: {

@@ -1,4 +1,4 @@
-import type { UnionOf, ReadonlyList } from "@thresholdkit/utilities";
+import type { UnionOf } from "@thresholdkit/utilities";
 import type { MigrationProvider } from "kysely/migration";
 
 import type { NamedRows } from "../namedRows/namedRowPolicy";
@@ -21,7 +21,7 @@ export type ComponentDescriptor = {
   namedRows?: NamedRows;
   // By table, the columns that the server's login may update. A table not named here may be updated whole, and an empty
   // list allows no update, nor a locking read such as `for update`.
-  updatableColumns?: Readonly<Record<string, ReadonlyList<string>>>;
+  updatableColumns?: Readonly<Record<string, ReadonlyArray<string>>>;
 };
 
 /** A descriptor whose name, schema and tenancy are known to the types. */

@@ -1,11 +1,9 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import { accessPermissions } from "./permissions";
 import { checkGrant, checkNewRole, checkRevoke, isAllowed } from "./rules";
 
-const accessWith = (...permissions: readonly string[]) => ({ isOwner: false, permissions: new Set(permissions) });
+const accessWith = (...permissions: ReadonlyArray<string>) => ({ isOwner: false, permissions: new Set(permissions) });
 
 const catalog = new Map([
   [accessPermissions.catalogRead, ["instance", "workspace"]],
@@ -57,7 +55,7 @@ describe("checkGrant", () => {
 
 describe("checkRevoke", () => {
   const access = accessWith(accessPermissions.bindingsManage, accessPermissions.catalogRead);
-  const revoke = ({ permissions, targetKind }: { permissions: ReadonlyList<string>; targetKind: string }) =>
+  const revoke = ({ permissions, targetKind }: { permissions: ReadonlyArray<string>; targetKind: string }) =>
     checkRevoke({ access, catalog, role: { permissions }, targetKind });
 
   it.each([
@@ -100,7 +98,7 @@ describe("checkNewRole", () => {
 
   it("lets an owner give a permission it does not hold, but not one that does not apply", () => {
     const owner = { ...accessWith(accessPermissions.rolesManage), isOwner: true };
-    const check = (...permissions: readonly string[]) =>
+    const check = (...permissions: ReadonlyArray<string>) =>
       checkNewRole({ access: owner, catalog, role: { permissions, scopeKind: "workspace" } });
 
     expect(check(accessPermissions.keysManage)).toStrictEqual({ ok: true });

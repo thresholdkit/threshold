@@ -2,14 +2,7 @@ import { hasOwner, INSUFFICIENT_PRIVILEGE, probe, writeSecretFile } from "@thres
 import { type Composition, recoverOwner } from "@thresholdkit/gateway";
 import { type MaintenanceDb, prepareStorage, reconcileModes, trackStates } from "@thresholdkit/postgres";
 import { errorCode } from "@thresholdkit/settings";
-import {
-  type FailureOutput,
-  type Nullable,
-  nook,
-  ok,
-  type SuccessOutput,
-  type ReadonlyList
-} from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, nook, ok, type SuccessOutput } from "@thresholdkit/utilities";
 import { match, P } from "ts-pattern";
 
 import type { SetupComposition } from "./setupInstance";
@@ -42,7 +35,7 @@ const isDatabaseFailure = (error: unknown) => {
 // What a recovery reads of a composition: also what owns its scopes.
 export type RecoverComposition = Omit<SetupComposition, "modules"> & {
   modules: Composition<unknown, string>["modules"];
-  structure: { scopeKinds: ReadonlyList<string> };
+  structure: { scopeKinds: ReadonlyArray<string> };
 };
 
 type RecoverResult = SuccessOutput | FailureOutput<{ problem: RecoverProblem }>;

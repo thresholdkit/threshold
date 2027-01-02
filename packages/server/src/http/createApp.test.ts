@@ -18,7 +18,7 @@ import {
   ruleErrors
 } from "@thresholdkit/gateway";
 import { failureStatuses } from "@thresholdkit/routes";
-import { nook, ok, createCommands, type ReadonlyList } from "@thresholdkit/utilities";
+import { nook, ok, createCommands } from "@thresholdkit/utilities";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -174,7 +174,7 @@ const startApp = ({
   refusal,
   result
 }: {
-  notices?: ReadonlyList<Notice>;
+  notices?: ReadonlyArray<Notice>;
   refusal?: GateRefusal;
   result?: Extract<Answer, { ok: true }>["result"];
 } = {}) => {

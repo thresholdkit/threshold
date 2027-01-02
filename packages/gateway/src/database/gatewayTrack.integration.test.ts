@@ -1,4 +1,4 @@
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 
 // Only a server shows that Postgres accepts this DDL, what the constraints then refuse, that the seeded names are the
 // ones the code declares, and that down reverses it without losing rows.
@@ -78,10 +78,10 @@ const workspacesTrack = createModuleTrack({
   permission: workspacePermissions.create
 });
 
-const prepare = ({ components, db }: Database & { components: ReadonlyList<ComponentDescriptor> }) =>
+const prepare = ({ components, db }: Database & { components: ReadonlyArray<ComponentDescriptor> }) =>
   prepareStorage({ components, db, mode: "apply", scoping: null });
 
-const createItPrepared = (components: readonly ComponentDescriptor[]) =>
+const createItPrepared = (components: ReadonlyArray<ComponentDescriptor>) =>
   createItWithDatabase(async ({ db }) => {
     expect(await prepare({ components, db })).toMatchObject({ ok: true });
   });

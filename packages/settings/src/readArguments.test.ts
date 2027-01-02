@@ -4,7 +4,7 @@ import { readArguments } from "./readArguments";
 import { settingNames } from "./settingNames";
 
 const names = [settingNames.databaseHost, settingNames.databaseName];
-const read = (args: Record<string, unknown>, rawArgs: readonly string[] = []) =>
+const read = (args: Record<string, unknown>, rawArgs: ReadonlyArray<string> = []) =>
   readArguments({ args: { _: [], ...args }, names, rawArgs });
 // Stands for a password that was typed by mistake.
 const SECRET = "postgres://app:hunter2@db.example/app";

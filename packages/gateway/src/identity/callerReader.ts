@@ -1,4 +1,4 @@
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
 import { prepared } from "@thresholdkit/postgres";
@@ -19,7 +19,7 @@ import { hashKey, isKey } from "./keyFormat";
 
 export type Caller = {
   // Every binding of the subject, whatever its scope.
-  boundRoles: ReadonlyList<BoundRole>;
+  boundRoles: ReadonlyArray<BoundRole>;
   ownsInstance: boolean;
   subject: Subject;
 };

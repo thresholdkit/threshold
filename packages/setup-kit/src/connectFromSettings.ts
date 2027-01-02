@@ -12,7 +12,7 @@ import {
   settingNames,
   withSource
 } from "@thresholdkit/settings";
-import { nook, ok, unique, type ReadonlyList } from "@thresholdkit/utilities";
+import { nook, ok, unique } from "@thresholdkit/utilities";
 
 import { describeProblem } from "./describeProblem";
 import { type SetupAction, setupRefusals } from "./setupProblems";
@@ -25,9 +25,9 @@ export const readConnection = ({
 }: {
   action: SetupAction;
   // What a problem of a value calls its source.
-  sourceNames: ReadonlyList<string>;
+  sourceNames: ReadonlyArray<string>;
   // The strongest first.
-  sources: ReadonlyList<Environment>;
+  sources: ReadonlyArray<Environment>;
 }) => {
   const settings = readConfig(sources, { sourceNames });
 
@@ -40,7 +40,7 @@ export const readConnection = ({
     origins
   } = settings;
   const named = ({ setting, source }: Origin) => withSource({ sourceName: sourceNames[source], text: setting });
-  const namedSettings = (given: readonly Origin[]) => unique(given.map(named)).join(", ");
+  const namedSettings = (given: ReadonlyArray<Origin>) => unique(given.map(named)).join(", ");
   const passwordSetting = named(origins.passwords.maintenance);
   const { isElsewhere, isTwoDatabases } = compareDatabases({
     database: database.connection,

@@ -1,4 +1,4 @@
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 
 // Servers start safely: what a start applies, refuses and leaves behind, proven on the real ledgers, locks and logins.
 import { ENGINE_SCHEMA } from "@thresholdkit/engine";
@@ -115,7 +115,7 @@ const start = ({
   mode = reconcileModes.apply,
   scoping = null
 }: {
-  components: ReadonlyList<ComponentDescriptor>;
+  components: ReadonlyArray<ComponentDescriptor>;
   db: Kysely<unknown>;
   mode?: ReconcileMode;
   scoping?: Nullable<TrackScoping>;
@@ -396,7 +396,7 @@ describe("the reconcile of a start", () => {
   itWithDatabase.for<[ReconcileMode]>([["apply"], ["check"]])(
     "of a current database gets the mode %s and the scoped schemas only",
     async ([mode], { database: { db } }) => {
-      const calls: { mode: ReconcileMode; schemas: ReadonlyList<string> }[] = [];
+      const calls: { mode: ReconcileMode; schemas: ReadonlyArray<string> }[] = [];
       const scoping = scopingOf({
         reconcile: async (input) => {
           calls.push({ mode: input.mode, schemas: input.schemas });

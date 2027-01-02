@@ -1,7 +1,7 @@
 import type { PoolConnection } from "@thresholdkit/postgres";
 import type { z } from "zod";
 
-import { type FailureOutput, type SuccessOutput, nook, ok, unique, type ReadonlyList } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { SecretLocation } from "./defineSecretLocation";
 
@@ -24,8 +24,8 @@ export type Origin = { setting: SettingName; source: number };
 
 // Where every value of a connection and its password came from.
 export type ConnectionOrigins = {
-  database: ReadonlyList<Origin>;
-  maintenance: ReadonlyList<Origin>;
+  database: ReadonlyArray<Origin>;
+  maintenance: ReadonlyArray<Origin>;
   // Those of the database names alone, and of the passwords.
   names: { database: Origin; maintenance: Origin };
   passwords: { database: Origin; maintenance: Origin };
@@ -40,10 +40,10 @@ export type Config = {
   autoMigrate: boolean;
   database: DatabaseConfig;
   // The settings that gave the server's connection, for a problem with it.
-  databaseSettings: ReadonlyList<SettingName>;
+  databaseSettings: ReadonlyArray<SettingName>;
   maintenance: DatabaseConfig;
   // The settings that gave the maintenance connection, for a problem with it.
-  maintenanceSettings: ReadonlyList<SettingName>;
+  maintenanceSettings: ReadonlyArray<SettingName>;
   poolSize: number;
   port: number;
   // Where a start writes the key that it makes for the first owner.
@@ -56,7 +56,7 @@ export type ConfigProblem = { message: string; setting: string };
 
 export type ConfigResult =
   | SuccessOutput<{ config: Config; origins: ConnectionOrigins }>
-  | FailureOutput<{ problems: ReadonlyList<ConfigProblem> }>;
+  | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }>;
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -107,12 +107,12 @@ const readSource = (source: Environment) => {
 // Merges the sources value by value, the strongest first, such as the environment before a file; `mergeConnections` says
 // how. Takes plain records and reads nothing else, so the caller decides where the settings come from.
 export const readConfig = (
-  sources: readonly Environment[],
+  sources: ReadonlyArray<Environment>,
   {
     sourceNames = []
   }: {
     // What the problem of a value calls its source, in the order of `sources`.
-    sourceNames?: ReadonlyList<string>;
+    sourceNames?: ReadonlyArray<string>;
   } = {}
 ): ConfigResult => {
   const read = sources.map(readSource);

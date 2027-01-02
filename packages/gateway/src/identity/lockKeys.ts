@@ -1,4 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
 import type { Transaction } from "kysely";
 
 import { arrayAgg, anyOf } from "@thresholdkit/postgres";
@@ -35,7 +34,7 @@ export const lockKeys = async ({
   subjects,
   tx
 }: {
-  subjects: ReadonlyList<Subject>;
+  subjects: ReadonlyArray<Subject>;
   tx: Transaction<unknown>;
 }): Promise<ReadonlySet<Subject>> => {
   const { keyIds, users } = splitSubjects(subjects);

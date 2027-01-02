@@ -1,4 +1,4 @@
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 // Rows of the gateway's own tables, as a fixture writes them: through the owner's login, past every rule of an action.
 import type { Kysely } from "kysely";
 
@@ -39,7 +39,7 @@ export const insertRole = async ({
   db: Kysely<unknown>;
   name: string;
   owner?: Nullable<Extract<ScopeRef, { id: string }>>;
-  permissions?: ReadonlyList<string>;
+  permissions?: ReadonlyArray<string>;
   scopeKind: string;
 }) => {
   const tables = gatewayTables(db);

@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { sql } from "kysely";
 
 export const tableAccess = { read: "read", write: "write" } as const;
@@ -25,7 +23,7 @@ export const grantColumnUpdate = ({
   schema,
   table
 }: {
-  columns: ReadonlyList<string>;
+  columns: ReadonlyArray<string>;
   role: string;
   schema: string;
   table: string;

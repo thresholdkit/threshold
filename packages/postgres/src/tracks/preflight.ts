@@ -1,12 +1,4 @@
-import {
-  type FailureOutput,
-  type Nullable,
-  type SuccessOutput,
-  type UnionOf,
-  nook,
-  ok,
-  type ReadonlyList
-} from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, type SuccessOutput, type UnionOf, nook, ok } from "@thresholdkit/utilities";
 
 import type { MaintenanceDb } from "../connections/pools";
 
@@ -33,19 +25,25 @@ export type PreflightRefusal = UnionOf<typeof preflightRefusals>;
 
 export type TrackReport = { known: boolean; state: TrackState; track: string };
 
-export type KnownTrack = { migrations: ReadonlyList<string>; name: string; tenancy: ComponentTenancy };
+export type KnownTrack = { migrations: ReadonlyArray<string>; name: string; tenancy: ComponentTenancy };
 
 export type PreflightResult =
-  | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: ReadonlyList<TrackReport> }>
-  | FailureOutput<{ code: PreflightRefusal; tracks: ReadonlyList<string> }>;
+  | SuccessOutput<{ state: Exclude<TrackState, "diverged">; tracks: ReadonlyArray<TrackReport> }>
+  | FailureOutput<{ code: PreflightRefusal; tracks: ReadonlyArray<string> }>;
 
-const isPrefix = ({ longer, prefix }: { longer: ReadonlyList<string>; prefix: ReadonlyList<string> }) =>
+const isPrefix = ({ longer, prefix }: { longer: ReadonlyArray<string>; prefix: ReadonlyArray<string> }) =>
   prefix.length <= longer.length && prefix.every((name, index) => name === longer[index]);
 
 // Default sort compares UTF-16 code units, as the Migrator sorts provider keys.
-const sortNames = (names: readonly string[]) => names.toSorted();
+const sortNames = (names: ReadonlyArray<string>) => names.toSorted();
 
-const classifyTrack = ({ code, ledger }: { code: ReadonlyList<string>; ledger: ReadonlyList<string> }): TrackState => {
+const classifyTrack = ({
+  code,
+  ledger
+}: {
+  code: ReadonlyArray<string>;
+  ledger: ReadonlyArray<string>;
+}): TrackState => {
   if (isPrefix({ longer: code, prefix: ledger })) {
     return ledger.length === code.length ? trackStates.current : trackStates.codeAhead;
   }
@@ -62,10 +60,10 @@ const findPolicyMismatch = ({
   ledgers,
   policyTrack
 }: {
-  known: ReadonlyList<KnownTrack>;
+  known: ReadonlyArray<KnownTrack>;
   ledgers: TrackLedgers;
   policyTrack: Nullable<string>;
-}): readonly string[] => {
+}): ReadonlyArray<string> => {
   const policyLedgers = [...ledgers.keys()].filter((name) => isPolicyTrack({ name }));
 
   if (policyTrack === null) {
@@ -87,7 +85,7 @@ const findPolicyMismatch = ({
   );
 };
 
-const reportsOf = ({ known, ledgers }: { known: ReadonlyList<KnownTrack>; ledgers: TrackLedgers }) => {
+const reportsOf = ({ known, ledgers }: { known: ReadonlyArray<KnownTrack>; ledgers: TrackLedgers }) => {
   const knownNames = new Set(known.map(({ name }) => name));
   const knownReports = known.map(({ migrations, name }): TrackReport => {
     const ledger = ledgers.get(name) ?? [];
@@ -110,7 +108,7 @@ export const classifyLedgers = ({
   ledgers,
   policyTrack
 }: {
-  known: ReadonlyList<KnownTrack>;
+  known: ReadonlyArray<KnownTrack>;
   ledgers: TrackLedgers;
   policyTrack: Nullable<string>;
 }): PreflightResult => {
@@ -161,7 +159,7 @@ export const preflight = async ({
   db,
   policyTrack
 }: {
-  components: ReadonlyList<ComponentDescriptor>;
+  components: ReadonlyArray<ComponentDescriptor>;
   db: MaintenanceDb;
   policyTrack: Nullable<string>;
 }): Promise<PreflightResult> => {

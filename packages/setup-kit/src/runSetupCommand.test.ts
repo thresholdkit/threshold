@@ -37,7 +37,7 @@ const UNANSWERED =
   "DATABASE_URL (from settings.env), DATABASE_PASSWORD (from settings.env): cannot connect: nothing answers at that host and port (ECONNREFUSED)";
 
 // A file that says where nothing answers, named so that no `.env` is read.
-const it = base.extend<{ run: (args: readonly string[]) => Promise<{ exitCode: unknown; output: string }> }>({
+const it = base.extend<{ run: (args: ReadonlyArray<string>) => Promise<{ exitCode: unknown; output: string }> }>({
   // oxlint-disable-next-line no-empty-pattern
   run: async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), "command-"));

@@ -9,7 +9,7 @@ import {
   trackStates,
   waitTransactionLock
 } from "@thresholdkit/postgres";
-import { type Nullable, ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { type Nullable, ok } from "@thresholdkit/utilities";
 
 import { grantColumnUpdate, grantSchemaUse, grantTables, revokeTableUpdate, tableAccess } from "./expressions/grants";
 import { readSchemas } from "./readSchemas";
@@ -41,7 +41,7 @@ export const grantServerRights = async ({
   lockTimeoutMs?: number;
   login: string;
   scoping: Nullable<TrackScoping>;
-  tracks: ReadonlyList<ComponentDescriptor>;
+  tracks: ReadonlyArray<ComponentDescriptor>;
 }) => {
   const rights = [
     ...tracks.map(({ schema }) => ({ access: tableAccess.write, schema })),

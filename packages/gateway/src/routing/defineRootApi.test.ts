@@ -37,7 +37,7 @@ describe("the root API", () => {
   // `defineRootApi` registers each by hand, which the compiler does not prove.
   it("runs every one of the gateway's actions and catalog operations", () => {
     const actions = Object.values(access).flatMap((group) => Object.values(group).map(({ name }) => name));
-    const given: readonly string[] = [...actions, ...Object.values(catalogCommands)];
+    const given: ReadonlyArray<string> = [...actions, ...Object.values(catalogCommands)];
 
     expect(routes.map(({ action }) => action.name).toSorted()).toStrictEqual(given.toSorted());
   });

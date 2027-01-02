@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { sql } from "kysely";
 
 // Kysely 0.29 has no builder for role attributes, memberships, grants, the owner of a table (its `alterTable` renames,
@@ -42,7 +40,7 @@ export const grantUpdate = ({
   schema,
   table
 }: {
-  columns?: ReadonlyList<string>;
+  columns?: ReadonlyArray<string>;
   role: string;
   schema: string;
   table: string;

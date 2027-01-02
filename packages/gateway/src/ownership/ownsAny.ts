@@ -1,4 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
 import type { Transaction } from "kysely";
 
 import type { Subject } from "../identity/subject";
@@ -12,7 +11,7 @@ export const ownsAny = async ({
   tx
 }: {
   owners: OwnerStores;
-  subjects: ReadonlyList<Subject>;
+  subjects: ReadonlyArray<Subject>;
   tx: Transaction<unknown>;
 }) => {
   // One at a time: a transaction has one connection.

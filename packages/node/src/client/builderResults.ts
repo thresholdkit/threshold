@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import type { StructureGrant } from "../structure/structure";
 
 import { ThresholdError, thresholdErrorCodes } from "./thresholdError";
@@ -41,7 +39,7 @@ export const defineResultReading = <Content extends Origin>({ grant, item, key }
   };
 
   // An empty list must never pass: every option of an empty `all` is in any set, so it would be true for everyone.
-  const readEach = <Item, Read>({ items, read }: { items: ReadonlyList<Item>; read: (item: Item) => Read }) => {
+  const readEach = <Item, Read>({ items, read }: { items: ReadonlyArray<Item>; read: (item: Item) => Read }) => {
     if (items.length === 0) {
       throw new ThresholdError({
         code: thresholdErrorCodes.emptyCondition,

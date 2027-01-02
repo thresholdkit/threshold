@@ -1,6 +1,6 @@
 import type { Transaction } from "kysely";
 
-import { type FailureOutput, type SuccessOutput, nook, ok, unique, type ReadonlyList } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { ScopeChain, ScopeRef } from "../structure/defineStructure";
 
@@ -37,7 +37,7 @@ export const checkMembership = async ({
 }: {
   owner: Subject;
   owners: OwnerStores;
-  scopes: ReadonlyList<ScopeRef>;
+  scopes: ReadonlyArray<ScopeRef>;
   tx: Transaction<unknown>;
 }) => {
   for (const scope of unique(scopes)) {
@@ -103,14 +103,14 @@ export const checkNewOwner = async ({
   tx
 }: {
   chain: ScopeChain;
-  memberOf: ReadonlyList<ScopeRef>;
+  memberOf: ReadonlyArray<ScopeRef>;
   owner: Subject;
   owners: OwnerStores;
   principal: Subject;
-  scopeKinds: ReadonlyList<string>;
+  scopeKinds: ReadonlyArray<string>;
   // Whether the action's policy still lets the caller run it, when it owns `ownedScopes` of the chain and, if
   // `countsInstance`, whatever else the caller holds as the instance owner.
-  stillAllowed: (a: { countsInstance: boolean; ownedScopes: ReadonlyList<ScopeRef> }) => Promise<boolean>;
+  stillAllowed: (a: { countsInstance: boolean; ownedScopes: ReadonlyArray<ScopeRef> }) => Promise<boolean>;
   tx: Transaction<unknown>;
 }): Promise<SuccessOutput | FailureOutput<{ code: NewOwnerErrorCode }>> => {
   const wasInstanceLevel = await isInstanceLevel({ db: tx, subject: owner });

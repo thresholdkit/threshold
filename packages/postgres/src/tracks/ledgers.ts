@@ -12,7 +12,7 @@ export const ledgerTableNames = (name: string) => ({
 });
 
 // Track name to applied migration names; an empty array is a ledger table with no rows.
-export type TrackLedgers = ReadonlyMap<string, readonly string[]>;
+export type TrackLedgers = ReadonlyMap<string, ReadonlyArray<string>>;
 
 type CatalogTables = {
   "pg_catalog.pg_tables": { schemaname: string; tablename: string };
@@ -33,7 +33,7 @@ export const readLedgers = async ({ db }: { db: MaintenanceDb }): Promise<TrackL
     .orderBy("tablename")
     .execute();
   const ledgers = db.withTables<LedgerTables>().withSchema(LEDGER_SCHEMA);
-  const entries: [string, readonly string[]][] = [];
+  const entries: [string, ReadonlyArray<string>][] = [];
 
   for (const { tablename, track } of ledgerTables) {
     const { names } = await ledgers

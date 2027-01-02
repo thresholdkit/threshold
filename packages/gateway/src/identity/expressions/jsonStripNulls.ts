@@ -1,7 +1,7 @@
 import { type Expression, expressionBuilder } from "kysely";
 
 // json_strip_nulls removes null object fields at every depth, but keeps null array items and a top-level null.
-type StripNulls<Value> = Value extends readonly (infer Item)[] ? StripNullsOfArray<Item> : StripNullsOfValue<Value>;
+type StripNulls<Value> = Value extends ReadonlyArray<infer Item> ? StripNullsOfArray<Item> : StripNullsOfValue<Value>;
 
 type StripNullsOfArray<Item> = StripNulls<Item>[];
 

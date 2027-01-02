@@ -30,7 +30,7 @@ export const setSetting = ({ setting, value }: { setting: string; value: RawBuil
   sql<string>`set_config(${sql.lit(setting)}, ${value}, true)`;
 
 // One value that exists only after every list is set.
-export const allSet = (settings: readonly RawBuilder<string>[]) => sql<string>`concat(${sql.join(settings)})`;
+export const allSet = (settings: ReadonlyArray<RawBuilder<string>>) => sql<string>`concat(${sql.join(settings)})`;
 
 // Always 0. It makes the read depend on the names.
 export const noRowsSkippedAfter = (named: Expression<string>) => sql<number>`length(${named}) * 0`;

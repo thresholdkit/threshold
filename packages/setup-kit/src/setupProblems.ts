@@ -1,4 +1,4 @@
-import type { UnionOf, ReadonlyList } from "@thresholdkit/utilities";
+import type { UnionOf } from "@thresholdkit/utilities";
 
 import { bootRefusals } from "@thresholdkit/boot";
 
@@ -32,12 +32,12 @@ export type SetupProblem =
   | { code: typeof setupRefusals.keyNotWritten; cause: unknown; keyFile: string }
   | { code: typeof setupRefusals.loginNotOwner }
   | { code: typeof setupRefusals.loginRefused; cause: unknown; login: string }
-  | { code: typeof setupRefusals.notCreated; cause: unknown; leftBehind: ReadonlyList<string> }
+  | { code: typeof setupRefusals.notCreated; cause: unknown; leftBehind: ReadonlyArray<string> }
   | { code: typeof setupRefusals.rightMissing; login: string; right: string }
   | { code: typeof setupRefusals.seedKeyInactive }
   | { code: typeof setupRefusals.seedKeyRequired }
   | { code: typeof setupRefusals.serverLoginMissing; login: string }
   | { code: typeof setupRefusals.settingsFileInTheWay; settingsFile: string }
   | { code: typeof setupRefusals.socketPath }
-  | { code: typeof setupRefusals.storageRefused; cause: unknown; refusal: string; tracks: ReadonlyList<string> }
+  | { code: typeof setupRefusals.storageRefused; cause: unknown; refusal: string; tracks: ReadonlyArray<string> }
   | { action: SetupAction; code: typeof setupRefusals.twoDatabases; maintenance: string; server: string };

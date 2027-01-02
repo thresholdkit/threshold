@@ -1,4 +1,4 @@
-import { createCommands, nook, type Nullable, ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { createCommands, nook, type Nullable, ok } from "@thresholdkit/utilities";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { BoundRole } from "../authorization/effectivePermissions";
@@ -47,7 +47,7 @@ const createFixture = ({
   owner = null
 }: {
   admits?: boolean;
-  boundRoles?: ReadonlyList<BoundRole>;
+  boundRoles?: ReadonlyArray<BoundRole>;
   known?: boolean;
   owner?: Nullable<"user:1">;
 } = {}) => {

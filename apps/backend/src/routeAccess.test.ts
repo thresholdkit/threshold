@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { routeRows } from "./routeAccess.testUtils";
 
-const byRoute = <Row extends { method: string; path: string }>(rows: readonly Row[]) =>
+const byRoute = <Row extends { method: string; path: string }>(rows: ReadonlyArray<Row>) =>
   rows.toSorted((first, second) => `${first.method} ${first.path}`.localeCompare(`${second.method} ${second.path}`));
 
 describe("who may use the app's routes", () => {

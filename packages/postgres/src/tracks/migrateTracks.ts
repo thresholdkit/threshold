@@ -1,4 +1,4 @@
-import { nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { nook, ok } from "@thresholdkit/utilities";
 import { Migrator } from "kysely/migration";
 
 import type { MaintenanceDb } from "../connections/pools";
@@ -14,7 +14,7 @@ export const migrateTracks = async ({
   tracks
 }: {
   db: MaintenanceDb;
-  tracks: ReadonlyList<ComponentDescriptor>;
+  tracks: ReadonlyArray<ComponentDescriptor>;
 }) => {
   for (const { name, provider } of tracks) {
     const { lockTable, table } = ledgerTableNames(name);

@@ -1,5 +1,5 @@
 import type { GrantSpec, IssuePath, ProtocolIssue } from "@thresholdkit/migration-protocol";
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import {
   type BoundsProblem,
@@ -154,7 +154,7 @@ const boundsIssues = ({
   ];
 };
 
-const optionIssues = ({ options, path }: { options: ReadonlyList<string>; path: IssuePath }): ProtocolIssue[] => {
+const optionIssues = ({ options, path }: { options: ReadonlyArray<string>; path: IssuePath }): ProtocolIssue[] => {
   if (options.length === 0) {
     return [
       toIssue({

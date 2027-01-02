@@ -1,4 +1,4 @@
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { numberValueTypes } from "@thresholdkit/domain";
 import { match, P } from "ts-pattern";
@@ -30,8 +30,13 @@ const overlap = ({ left, right }: { left: Interval; right: Interval }): Interval
 };
 
 /** The values that are in both lists. */
-export const intersectIntervals = ({ left, right }: { left: ReadonlyList<Interval>; right: ReadonlyList<Interval> }) =>
-  left.flatMap((one) => right.map((other) => overlap({ left: one, right: other }))).filter(hasValues);
+export const intersectIntervals = ({
+  left,
+  right
+}: {
+  left: ReadonlyArray<Interval>;
+  right: ReadonlyArray<Interval>;
+}) => left.flatMap((one) => right.map((other) => overlap({ left: one, right: other }))).filter(hasValues);
 
 const joinsTo = ({ earlier, later }: { earlier: Interval; later: Interval }) =>
   later.from < earlier.to || (later.from === earlier.to && !(later.fromOpen && earlier.toOpen));
@@ -52,7 +57,7 @@ const byStart = (left: Interval, right: Interval) =>
   left.from === right.from ? Number(left.fromOpen) - Number(right.fromOpen) : left.from - right.from;
 
 /** The values that are in any of the intervals, with those that overlap or touch joined into one. */
-export const uniteIntervals = (intervals: ReadonlyList<Interval>) =>
+export const uniteIntervals = (intervals: ReadonlyArray<Interval>) =>
   intervals.toSorted(byStart).reduce<Interval[]>((united, later) => {
     const earlier = united.at(-1);
 

@@ -1,4 +1,4 @@
-import { type FailureOutput, type SuccessOutput, nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 
 import type { ConfigProblem, DatabaseConfig, Origin } from "./readConfig";
 
@@ -25,7 +25,7 @@ export type InvalidValue = ConfigProblem & { namesSslMode: boolean };
 
 export type SourceConnections = {
   // The settings whose value cannot be read.
-  invalid: ReadonlyList<InvalidValue>;
+  invalid: ReadonlyArray<InvalidValue>;
   maintenance: Said;
   server: Said;
 };
@@ -33,7 +33,12 @@ export type SourceConnections = {
 // `source` is the place of its source among the sources.
 type SourcedProblem = ConfigProblem & { source: number };
 
-type Connection = { config: DatabaseConfig; nameOrigin: Origin; origins: ReadonlyList<Origin>; passwordOrigin: Origin };
+type Connection = {
+  config: DatabaseConfig;
+  nameOrigin: Origin;
+  origins: ReadonlyArray<Origin>;
+  passwordOrigin: Origin;
+};
 
 const labels = {
   database: "the database",
@@ -61,10 +66,10 @@ const partsOfSettings = {
   [settingNames.databaseUser]: ["user"]
 } as const satisfies Record<
   keyof typeof serverSchema.shape | keyof typeof maintenanceSchema.shape,
-  readonly PartName[]
+  ReadonlyArray<PartName>
 >;
 
-const onePasswordOf = ({ others, url }: { others: ReadonlyList<SettingName>; url: SettingName }): ConfigProblem => ({
+const onePasswordOf = ({ others, url }: { others: ReadonlyArray<SettingName>; url: SettingName }): ConfigProblem => ({
   message: `set the password in exactly one of ${[url, ...others].join(", ")}`,
   setting: url
 });
@@ -125,7 +130,7 @@ const addressOf = ({ database, host, port, ssl }: Known): Known => ({
   ...(ssl && { ssl })
 });
 
-const readSources = (sources: readonly SourceConnections[]) =>
+const readSources = (sources: ReadonlyArray<SourceConnections>) =>
   sources.map(({ invalid, maintenance, server }, source) => ({
     invalid,
     maintenance: readSaid({ password: onePassword.maintenance, said: maintenance, source }),
@@ -147,19 +152,19 @@ const toKnown = (read: ReturnType<typeof readSources>) => {
 
 // What stronger sources have to give, so that a wrong value counts as replaced. One that cannot be read and names an
 // sslmode needs one from above too, or the connection could be made with less encryption than it asks for.
-const replacingParts = ({ namesSslMode, setting }: InvalidValue): readonly PartName[] => {
+const replacingParts = ({ namesSslMode, setting }: InvalidValue): ReadonlyArray<PartName> => {
   const parts = partsOfSettings[setting as keyof typeof partsOfSettings];
 
   return namesSslMode ? [...parts, "ssl"] : parts;
 };
 
 // The values that are wrong. One that stronger sources replace is no problem.
-export const connectionProblems = (sources: readonly SourceConnections[]): readonly SourcedProblem[] => {
+export const connectionProblems = (sources: ReadonlyArray<SourceConnections>): ReadonlyArray<SourcedProblem> => {
   const read = readSources(sources);
 
   return read.flatMap(({ invalid, maintenance, server }, source) => {
     const stronger = toKnown(read.slice(0, source));
-    const isReplaced = ({ known, parts }: { known: Known; parts: ReadonlyList<PartName> }) =>
+    const isReplaced = ({ known, parts }: { known: Known; parts: ReadonlyArray<PartName> }) =>
       parts.every((part) => known[part] !== undefined);
     const knownFor = (setting: string) => (setting in serverSchema.shape ? stronger.server : stronger.own);
 
@@ -219,9 +224,9 @@ const missingOfMaintenance = ({ password, user }: Known): ConfigProblem[] => [
 
 // Both connections from every source, the strongest first, or what is missing. `connectionProblems` comes first.
 export const mergeConnections = (
-  sources: readonly SourceConnections[]
+  sources: ReadonlyArray<SourceConnections>
 ):
-  | FailureOutput<{ problems: ReadonlyList<ConfigProblem> }>
+  | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }>
   | SuccessOutput<{ database: Connection; maintenance: Connection }> => {
   const { own, server } = toKnown(readSources(sources));
   const hasOwnLogin = Boolean(own.user ?? own.password);

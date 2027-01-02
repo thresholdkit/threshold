@@ -70,7 +70,7 @@ const isArrayValue = (node: Node): boolean => {
     : ARRAY_RETURNING.has(property.name);
 };
 
-const ARRAY_TYPES = new Set(["Array", "ReadonlyArray", "ReadonlyList"]);
+const ARRAY_TYPES = new Set(["Array", "ReadonlyArray"]);
 
 type IsArrayType = (type: Node) => boolean;
 

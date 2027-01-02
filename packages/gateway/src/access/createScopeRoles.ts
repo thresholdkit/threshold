@@ -1,4 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
 import type { Transaction } from "kysely";
 
 import { randomUUID } from "node:crypto";
@@ -8,7 +7,7 @@ import type { ScopeWithId } from "../structure/scopeId";
 import { gatewayRows } from "../database/gatewayRows";
 import { gatewayTables } from "../database/gatewayTables";
 
-type NewScopeRole = { name: string; permissions: ReadonlyList<string>; scopeKind: string };
+type NewScopeRole = { name: string; permissions: ReadonlyArray<string>; scopeKind: string };
 
 // For the roles an app gives every new scope, so they are stored as predefined. It checks no caller, and not whether a
 // permission applies at the role's kind.
@@ -17,7 +16,7 @@ export const createScopeRoles = async ({
   scope,
   tx
 }: {
-  roles: ReadonlyList<NewScopeRole>;
+  roles: ReadonlyArray<NewScopeRole>;
   scope: ScopeWithId;
   tx: Transaction<unknown>;
 }) => {

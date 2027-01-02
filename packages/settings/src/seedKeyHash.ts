@@ -1,11 +1,4 @@
-import {
-  type FailureOutput,
-  type Nullable,
-  type SuccessOutput,
-  nook,
-  ok,
-  type ReadonlyList
-} from "@thresholdkit/utilities";
+import { type FailureOutput, type Nullable, type SuccessOutput, nook, ok } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { ConfigProblem, Environment } from "./readConfig";
@@ -42,11 +35,11 @@ export const oneSeedKey: ConfigProblem = {
 // Where the strongest source that says something about the hash has it, whichever of the two settings it uses, and the
 // place of that source among the sources. A value of a weaker source is replaced, so it is no problem.
 export const readSeedKeyLocation = (
-  sources: readonly Environment[],
-  { sourceNames = [] }: { sourceNames?: ReadonlyList<string> } = {}
+  sources: ReadonlyArray<Environment>,
+  { sourceNames = [] }: { sourceNames?: ReadonlyArray<string> } = {}
 ):
   | SuccessOutput<{ location: SecretLocation | undefined; source: number }>
-  | FailureOutput<{ problems: ReadonlyList<ConfigProblem> }> => {
+  | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }> => {
   const given = sources.map((source) =>
     Object.fromEntries(seedKeySettings.flatMap((name) => (source[name] ? [[name, source[name]]] : [])))
   );

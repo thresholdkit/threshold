@@ -1,5 +1,5 @@
 import { failureStatuses } from "@thresholdkit/routes";
-import { ok, createCommands, type ReadonlyList } from "@thresholdkit/utilities";
+import { ok, createCommands } from "@thresholdkit/utilities";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
@@ -215,7 +215,7 @@ describe("checkComposition", () => {
   type TestError = Readonly<{ code: "forbidden" | "page-gone" | "page_gone" }> & ActionError;
 
   // A module of its own name, with one action that declares `errors`.
-  const failingModule = ({ errors, name }: { errors: ReadonlyList<TestError>; name: string }) => {
+  const failingModule = ({ errors, name }: { errors: ReadonlyArray<TestError>; name: string }) => {
     const failing = defineAction({
       class: actionClasses.read,
       errors,

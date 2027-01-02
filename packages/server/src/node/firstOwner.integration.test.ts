@@ -53,11 +53,11 @@ const togetherAtKeyInsert = async <Result>({
   begin,
   db
 }: {
-  begin: () => readonly Promise<Result>[];
+  begin: () => ReadonlyArray<Promise<Result>>;
   db: TestDatabase["db"];
 }) => {
   const holder = await holdTable({ db, schema: GATEWAY_SCHEMA, table: "keys" });
-  let pending: readonly Promise<Result>[] = [];
+  let pending: ReadonlyArray<Promise<Result>> = [];
 
   try {
     pending = begin();

@@ -106,7 +106,7 @@ defineAction({
   summary: "A test action."
 });
 
-declare const anyErrors: readonly ActionError[];
+declare const anyErrors: ReadonlyArray<ActionError>;
 declare const enabled: boolean;
 
 defineAction({

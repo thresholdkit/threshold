@@ -1,6 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 
-import { ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { ok } from "@thresholdkit/utilities";
 
 import type { Subject } from "../identity/subject";
 
@@ -22,8 +22,8 @@ export const inLockOrder = ({
   scopeKinds,
   scopes
 }: {
-  scopeKinds: ReadonlyList<string>;
-  scopes: ReadonlyList<ScopeRef>;
+  scopeKinds: ReadonlyArray<string>;
+  scopes: ReadonlyArray<ScopeRef>;
 }) => {
   const distinct = new Map(scopes.map((scope) => [scopeKeyOf(scope), scope]));
 
@@ -73,7 +73,7 @@ export const readOwnerRows = async ({
 }: {
   db: Kysely<unknown>;
   owners: OwnerStores;
-  scopes: ReadonlyList<ScopeRef>;
+  scopes: ReadonlyArray<ScopeRef>;
 }) => {
   const rows: OwnerRow[] = [];
 
@@ -99,7 +99,7 @@ export const lockOwnerRows = async ({
 }: {
   instance: boolean;
   owners: OwnerStores;
-  rows: ReadonlyList<OwnerRow>;
+  rows: ReadonlyArray<OwnerRow>;
   tx: Transaction<unknown>;
 }) => {
   if (instance) {

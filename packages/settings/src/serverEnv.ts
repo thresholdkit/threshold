@@ -1,4 +1,4 @@
-import { unique, type ReadonlyList } from "@thresholdkit/utilities";
+import { unique } from "@thresholdkit/utilities";
 import { z } from "zod";
 
 import type { Config } from "./readConfig";
@@ -96,7 +96,7 @@ export const serverEnv = {
   createFinalSchema: (shape: typeof server) => z.object(shape).transform(toServerConfig),
   emptyStringAsUndefined: true,
   onValidationError: (
-    issues: readonly { message: string; path?: ReadonlyList<PropertyKey | { key: PropertyKey }> }[]
+    issues: ReadonlyArray<{ message: string; path?: ReadonlyArray<PropertyKey | { key: PropertyKey }> }>
   ): never => {
     printProblems({
       output: console,

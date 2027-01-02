@@ -36,14 +36,14 @@ type GrantRevisionValues = Omit<Insertable<EngineDB["grant_def_revisions"]>, "gr
 type RevisionCase = { definitionType: GrantType; values: GrantRevisionValues };
 type LayerValues = Pick<Insertable<EngineDB["pool_layers"]>, "custom_minutes" | "ordinal" | "period" | "window_kind">;
 
-const revisionAccepted: readonly RevisionCase[] = [
+const revisionAccepted = [
   { definitionType: "boolean", values: { grant_type: "boolean" } },
   { definitionType: "enum", values: { grant_type: "enum" } },
   { definitionType: "integer", values: { grant_type: "integer", number_integer_max: 5, number_integer_min: 1 } },
   { definitionType: "decimal", values: { grant_type: "decimal", number_decimal_max: 2.5, number_decimal_min: 1.5 } }
-];
+] as const satisfies ReadonlyArray<RevisionCase>;
 
-const revisionRefused: readonly (RevisionCase & { constraint: string; fault: string })[] = [
+const revisionRefused = [
   {
     constraint: GRANT_NUMBER_FIELDS_CHECK,
     definitionType: "boolean",
@@ -92,16 +92,16 @@ const revisionRefused: readonly (RevisionCase & { constraint: string; fault: str
     fault: "whose bound is not a number",
     values: { grant_type: "decimal", number_decimal_min: "NaN" }
   }
-];
+] as const satisfies ReadonlyArray<RevisionCase & { constraint: string; fault: string }>;
 
-const valueAccepted: readonly ValueCase[] = [
+const valueAccepted = [
   { definitionType: "boolean", grantType: "boolean", scalars: { boolean_value: true } },
   { definitionType: "integer", grantType: "integer", scalars: { number_integer_value: 5 } },
   { definitionType: "decimal", grantType: "decimal", scalars: { number_decimal_value: 1.5 } },
   { definitionType: "enum", grantType: "enum", withOption: true }
-];
+] as const satisfies ReadonlyArray<ValueCase>;
 
-const valueRefused: readonly (ValueCase & { constraint: string; fault: string })[] = [
+const valueRefused = [
   { constraint: GRANT_KIND_CHECK, definitionType: "boolean", fault: "with no value", grantType: "boolean" },
   {
     constraint: GRANT_KIND_CHECK,
@@ -146,7 +146,7 @@ const valueRefused: readonly (ValueCase & { constraint: string; fault: string })
     grantType: "integer",
     scalars: { number_integer_value: "9007199254740992" }
   }
-];
+] as const satisfies ReadonlyArray<ValueCase & { constraint: string; fault: string }>;
 
 const layer = (values: Partial<LayerValues> & Pick<LayerValues, "window_kind">): LayerValues => ({
   custom_minutes: null,

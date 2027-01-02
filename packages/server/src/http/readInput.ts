@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 import { type RouteDefinition } from "@thresholdkit/gateway";
 import { routeMethods } from "@thresholdkit/routes";
-import { ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { ok } from "@thresholdkit/utilities";
 
 import { checked, toQuery } from "./checked";
 import { readBody } from "./readBody";
@@ -24,7 +24,7 @@ export const readInput = async ({
   route
 }: {
   params: Readonly<Record<string, string>>;
-  queries: Readonly<Record<string, ReadonlyList<string> | undefined>>;
+  queries: Readonly<Record<string, ReadonlyArray<string> | undefined>>;
   request: Request;
   route: RouteDefinition;
 }) => {

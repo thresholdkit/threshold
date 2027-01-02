@@ -1,5 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
-
 import { type GrantType, grantTypes } from "@thresholdkit/domain";
 import { match } from "ts-pattern";
 
@@ -17,7 +15,7 @@ import {
 } from "./optionBuilders";
 
 type OptionOf<Definition> =
-  Definition extends Readonly<{ options: ReadonlyList<infer Option extends string> }> ? Option : never;
+  Definition extends Readonly<{ options: ReadonlyArray<infer Option extends string> }> ? Option : never;
 
 // Refuses a map that leaves out a type of grant. Its keys come from `grantTypes`, so that it cannot invent one.
 type ForEveryGrantType<ByType extends Record<GrantType, unknown>> = Readonly<ByType>;

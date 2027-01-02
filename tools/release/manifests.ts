@@ -19,7 +19,7 @@ export const toManifest = (raw: RawManifest): Manifest => ({
   version: raw.version
 });
 
-export const packageManifestPaths = (): readonly string[] =>
+export const packageManifestPaths = (): ReadonlyArray<string> =>
   readdirSync(packagesDir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? [join(packagesDir, entry.name, manifestFile)] : []
   );

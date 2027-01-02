@@ -14,7 +14,7 @@ const SUBJECT_PATTERN = "^(key:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|user:[!
 
 const permissions = ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage", "roles:manage"];
 
-const instanceRoles: Record<string, readonly string[]> = {
+const instanceRoles: Record<string, ReadonlyArray<string>> = {
   admin: ["bindings:manage", "catalog:migrate", "catalog:read", "keys:manage"],
   migrator: ["catalog:migrate", "catalog:read"],
   viewer: ["catalog:read"]

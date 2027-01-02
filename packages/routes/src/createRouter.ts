@@ -58,7 +58,7 @@ export type CollectedRouter<
   kinds?: () => Targeted;
   listed?: () => Listed;
   names?: () => Routed;
-  getRoutes: () => readonly RouteDefinition<Bound>[];
+  getRoutes: () => ReadonlyArray<RouteDefinition<Bound>>;
 }>;
 
 type Join<Base extends string, Path extends string> = Path extends typeof ROOT_PATH
@@ -241,7 +241,7 @@ type SharedCanStay<Action extends RoutedAction, Shared> = [
 // A query is an object, so it cannot make the input of an action that takes none.
 type TakesObject<Input> = unknown extends Input
   ? true
-  : [Exclude<Extract<Input, object>, readonly unknown[]>] extends [never]
+  : [Exclude<Extract<Input, object>, ReadonlyArray<unknown>>] extends [never]
     ? false
     : true;
 
@@ -528,8 +528,8 @@ export type Router<
 
 type Build = (router: unknown) => CollectedRouter;
 
-const toRouter = (routes: readonly RouteDefinition[]) => {
-  const append = (added: readonly RouteDefinition[]) => toRouter([...routes, ...added]);
+const toRouter = (routes: ReadonlyArray<RouteDefinition>) => {
+  const append = (added: ReadonlyArray<RouteDefinition>) => toRouter([...routes, ...added]);
   const add = (method: RouteMethod) => (path: string, action: RoutedAction, options?: object) =>
     append([{ ...options, action, method, path }]);
 

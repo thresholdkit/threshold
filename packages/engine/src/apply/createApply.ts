@@ -9,8 +9,7 @@ import {
   type UnionOf,
   nook,
   ok,
-  toSafeListener,
-  type ReadonlyList
+  toSafeListener
 } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 
@@ -85,7 +84,7 @@ const refused = (refusal: ErrorRefusal): Refused => nook({ kind: applyOutcomeKin
 
 const stopped = (): Stopped => nook({ kind: applyOutcomeKinds.stopped });
 
-const ofOp = ({ id, issues }: { id: number; issues: ReadonlyList<ProtocolIssue> }) =>
+const ofOp = ({ id, issues }: { id: number; issues: ReadonlyArray<ProtocolIssue> }) =>
   issues.map((issue) => ({ ...issue, opId: id }));
 
 // A write that the data makes impossible refuses the migration; any other error is thrown on.
@@ -275,7 +274,7 @@ export const createApply = <TenantRef>({
       files,
       store
     }: {
-      files: ReadonlyList<ApplyFile>;
+      files: ReadonlyArray<ApplyFile>;
       store: ApplyStore;
     }): Promise<DryRun | Refused | Stopped> => {
       let expectedHead = request.expectedHeadVersion;

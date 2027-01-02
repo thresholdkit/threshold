@@ -1,4 +1,3 @@
-import type { ReadonlyList } from "@thresholdkit/utilities";
 import type { Kysely } from "kysely";
 
 import type { NamedRowPolicy } from "./namedRowPolicy";
@@ -14,7 +13,7 @@ export const protectNamedRows = async ({
   table
 }: {
   db: Kysely<unknown>;
-  policies: ReadonlyList<NamedRowPolicy>;
+  policies: ReadonlyArray<NamedRowPolicy>;
   schema: string;
   table: string;
 }) => {

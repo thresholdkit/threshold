@@ -1,4 +1,4 @@
-import { type FailureOutput, nook, ok, type SuccessOutput, unique, type ReadonlyList } from "@thresholdkit/utilities";
+import { type FailureOutput, nook, ok, type SuccessOutput, unique } from "@thresholdkit/utilities";
 
 import type { ConfigProblem } from "./readConfig";
 import type { SettingName } from "./settingNames";
@@ -18,11 +18,12 @@ export const argumentName = (setting: SettingName) => setting.toLowerCase().repl
 const toCamelCase = (name: string) => name.replace(/-(?<letter>\w)/gu, (_, letter: string) => letter.toUpperCase());
 
 // Where the names end: after a "--" everything is a value.
-const endOfNames = (rawArgs: readonly string[]) => (rawArgs.includes("--") ? rawArgs.indexOf("--") : rawArgs.length);
+const endOfNames = (rawArgs: ReadonlyArray<string>) =>
+  rawArgs.includes("--") ? rawArgs.indexOf("--") : rawArgs.length;
 
 // A parser reads every value of a flag but "false" as yes, so a flag is refused with any. Read from the command line
 // as typed, since of a flag given twice the parser keeps only the last.
-const hasValue = ({ flag, rawArgs }: { flag: string; rawArgs: ReadonlyList<string> }) => {
+const hasValue = ({ flag, rawArgs }: { flag: string; rawArgs: ReadonlyArray<string> }) => {
   const spellings = [`--${flag}`, `--${toCamelCase(flag)}`];
 
   return rawArgs
@@ -47,8 +48,8 @@ const placeStrays = ({
   // Every argument of the command, and those of them that take the next one as their value.
   known: ReadonlySet<string>;
   named: ReadonlySet<string>;
-  rawArgs: ReadonlyList<string>;
-  strays: ReadonlyList<string>;
+  rawArgs: ReadonlyArray<string>;
+  strays: ReadonlyArray<string>;
 }) => {
   const end = endOfNames(rawArgs);
   const nameBefore = (index: number) => (index < end ? (rawArgs[index - 1] ?? "") : "");
@@ -71,7 +72,7 @@ const placeStrays = ({
 const toUnknownSetting = (name: string) => (name.length === 1 ? "a single dash" : `--${name.split("=")[0]}`);
 
 type ArgumentsResult =
-  | FailureOutput<{ problems: ReadonlyList<ConfigProblem> }>
+  | FailureOutput<{ problems: ReadonlyArray<ConfigProblem> }>
   | SuccessOutput<{
       // The file that `--env-file` names.
       envFile?: string;
@@ -88,13 +89,13 @@ export const readArguments = ({
   rawArgs
 }: {
   // By name, and in `_` those that have none.
-  args: Readonly<Record<string, unknown>> & { _: ReadonlyList<string> };
+  args: Readonly<Record<string, unknown>> & { _: ReadonlyArray<string> };
   // The arguments that take no value, which are not among `args`.
-  flags?: ReadonlyList<string>;
+  flags?: ReadonlyArray<string>;
   // The settings that the command takes as arguments.
-  names: ReadonlyList<SettingName>;
+  names: ReadonlyArray<SettingName>;
   // The command line that `args` were read from.
-  rawArgs: ReadonlyList<string>;
+  rawArgs: ReadonlyArray<string>;
 }): ArgumentsResult => {
   const taken = [envFileArgument, ...names.map(argumentName)];
   const known = new Set(taken.flatMap((name) => [name, toCamelCase(name)]));

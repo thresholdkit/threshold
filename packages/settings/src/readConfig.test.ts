@@ -252,7 +252,7 @@ describe("readConfig", () => {
 
 // What the sources come to: a connection written as `login:secret@host:port/database sslmode`. No file of these
 // tests exists, so a secret in a file is written as the path that could not be read.
-const written = async (sources: readonly Environment[]) => {
+const written = async (sources: ReadonlyArray<Environment>) => {
   const result = readConfig(sources);
 
   if (!result.ok) {

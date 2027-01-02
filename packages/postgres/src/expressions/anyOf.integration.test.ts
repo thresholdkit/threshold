@@ -1,5 +1,4 @@
 // Only a server shows what `any` matches with an empty list, and that one parameter carries more values than a statement can have parameters.
-import type { ReadonlyList } from "@thresholdkit/utilities";
 
 import { itWithDatabase } from "@thresholdkit/postgres-testkit/vitest";
 import { type Kysely } from "kysely";
@@ -27,7 +26,7 @@ const createBoards = async (db: Kysely<unknown>) => {
   return boards;
 };
 
-const ownersAmong = async ({ db, owners }: { db: Kysely<Tables>; owners: ReadonlyList<string> }) => {
+const ownersAmong = async ({ db, owners }: { db: Kysely<Tables>; owners: ReadonlyArray<string> }) => {
   const { found } = await db
     .selectFrom("boards")
     .select((eb) => arrayAgg(eb.ref("owner")).as("found"))

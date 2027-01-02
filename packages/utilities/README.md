@@ -56,7 +56,6 @@ if (result.ok) {
 | `unique(values)`                                 | The values of any iterable, each once, in the order they first appear. Objects are compared by reference |
 | `SuccessOutput`, `FailureOutput`                 | Types for the results that `ok` and `nook` return                                                        |
 | `Nullable`, `UnionOf`                            | Types: `Nullable<Value>` is `Value \| null`; `UnionOf` is the union of a `const` object's values         |
-| `ReadonlyList`                                   | Type: a list that its reader cannot change, the same as `readonly Item[]`                                |
 | `MS_PER_SECOND`, `MINUTE`, `HOUR`, `DAY`, `WEEK` | Time constants in milliseconds                                                                           |
 
 ## Requirements

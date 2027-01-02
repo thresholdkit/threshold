@@ -1,6 +1,5 @@
 // Over the app and PostgreSQL, with real keys: each route lets in a caller that holds what its row names, answers 403 to
 // one that lacks it although it holds all else, and 401 to a request without a key. A refused request writes nothing.
-import type { ReadonlyList } from "@thresholdkit/utilities";
 
 import { accessPermissions, createKeySubject } from "@thresholdkit/gateway";
 import { assert, describe, expect } from "vite-plus/test";
@@ -19,7 +18,7 @@ const listedBinding = z.object({ id: z.string(), subject: z.string() });
 const listedBindings = listedBinding.array();
 const listedBindingsSchema = z.object({ bindings: listedBindings });
 
-const callerWith = async ({ api, permissions }: { api: ApiClient; permissions: ReadonlyList<string> }) => {
+const callerWith = async ({ api, permissions }: { api: ApiClient; permissions: ReadonlyArray<string> }) => {
   const roleId = await api.createRole({ name: "caller", permissions });
 
   return api.createKey(roleId);

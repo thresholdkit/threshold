@@ -124,7 +124,7 @@ const expectedPolicies = ({
   }));
 };
 
-const byName = <Policy extends { name: string }>(policies: readonly Policy[]) =>
+const byName = <Policy extends { name: string }>(policies: ReadonlyArray<Policy>) =>
   policies.toSorted((left, right) => left.name.localeCompare(right.name));
 
 const setForTransaction = ({ db, settings }: { db: MaintenanceDb; settings: Readonly<Record<string, string>> }) =>

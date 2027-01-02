@@ -8,12 +8,9 @@ RuleTester.it = it;
 
 const ruleTester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 
-const listImport = `import type { ReadonlyList } from "@thresholdkit/utilities"; `;
-
 const wrap = { messageId: "wrapReadonly" } as const;
 const group = { messageId: "groupReadonly" } as const;
 const redundant = { messageId: "redundantReadonly" } as const;
-const list = { messageId: "readonlyList" } as const;
 
 ruleTester.run("prefer-readonly-utility", preferReadonlyUtility, {
   invalid: [
@@ -163,32 +160,9 @@ ruleTester.run("prefer-readonly-utility", preferReadonlyUtility, {
     { code: `type Foo = { readonly a: string } & { a: "x" };`, errors: [group], output: null },
     { code: `type Foo = { readonly a: string; b: number;\n  /* dangling */\n};`, errors: [group], output: null },
     { code: `type Foo = Base /* between */ & { readonly a: string };`, errors: [group], output: null },
-    // `readonly` arrays inside tuples and conditional types.
-    {
-      code: `${listImport}type Foo = { a: [readonly string[], readonly number[]] };`,
-      errors: [list, list],
-      output: `${listImport}type Foo = { a: [ReadonlyList<string>, ReadonlyList<number>] };`
-    },
-    {
-      code: `${listImport}type Foo = { a: [...b: readonly string[]]; e: [c?: readonly B[]]; d: readonly [readonly C[]] };`,
-      errors: [list, list, list],
-      output: `${listImport}type Foo = { a: [...b: ReadonlyList<string>]; e: [c?: ReadonlyList<B>]; d: readonly [ReadonlyList<C>] };`
-    },
-    {
-      code: `${listImport}type Foo = { a: T extends readonly A[] ? readonly B[] : readonly C[] };`,
-      errors: [list, list, list],
-      output: `${listImport}type Foo = { a: T extends ReadonlyList<A> ? ReadonlyList<B> : ReadonlyList<C> };`
-    },
     // Computed literal keys are the same keys.
     { code: `type Foo = Readonly<{ a: string }> & { ["a"]: number; readonly b: 1 };`, errors: [group], output: null },
     { code: `type Foo = Readonly<{ 0: string }> & { [0]: number; readonly b: 1 };`, errors: [group], output: null },
-    // `ReadonlyList` that is not the named import.
-    ...[
-      `import type ReadonlyList from "./list"; `,
-      `import type * as ReadonlyList from "./list"; `,
-      `import type { Other as ReadonlyList } from "./list"; `,
-      `import type { ReadonlyList as Other } from "./list"; `
-    ].map((header) => ({ code: `${header}type Foo = { a: readonly string[] };`, errors: [list], output: null })),
     // The file's own `Readonly` is not the built-in one.
     ...[
       `type Readonly<Value> = Value; `,
@@ -204,37 +178,12 @@ ruleTester.run("prefer-readonly-utility", preferReadonlyUtility, {
       code: `type Foo = { readonly a: string }; type Readonly<Value> = Value;`,
       errors: [wrap],
       output: null
-    },
-    // `readonly` arrays.
-    {
-      code: `${listImport}type Foo = { a: readonly string[] };`,
-      errors: [list],
-      output: `${listImport}type Foo = { a: ReadonlyList<string> };`
-    },
-    {
-      code: `${listImport}type Foo = { a: Map<string, readonly (A | B)[]> | readonly number[] };`,
-      errors: [list, list],
-      output: `${listImport}type Foo = { a: Map<string, ReadonlyList<A | B>> | ReadonlyList<number> };`
-    },
-    {
-      code: `${listImport}interface Foo { a?: readonly (readonly string[])[] }`,
-      errors: [list, list],
-      output: `${listImport}interface Foo { a?: ReadonlyList<ReadonlyList<string>> }`,
-      recursive: true
-    },
-    {
-      code: `${listImport}type Foo = { readonly a: readonly string[] };`,
-      errors: [wrap, list],
-      output: `${listImport}type Foo = Readonly<{ a: ReadonlyList<string> }>;`,
-      recursive: true
-    },
-    { code: `type Foo = { a: readonly string[] };`, errors: [list], output: null }
+    }
   ],
   valid: [
     `type Readonly<Value> = Value; type Foo = Readonly<{ readonly a: string }>;`,
     `import type { Readonly } from "./types"; type Foo = Readonly<{ readonly a: string }> & { b: number };`,
     `import type { Readonly } from "./types"; type Foo = Readonly<{ a: string }> & Readonly<{ b: number }>;`,
-    `type Foo = { a: [(list: readonly string[]) => void] };`,
     `type Foo = { a: string; b: number };`,
     `type Foo = {};`,
     `type Foo = Readonly<{ a: string }>;`,
@@ -246,7 +195,7 @@ ruleTester.run("prefer-readonly-utility", preferReadonlyUtility, {
     `type Foo = { readonly [Key in Keys]: string };`,
     `type Foo = { readonly [brand]: true };`,
     `type Foo = Base & { readonly [brand]: true };`,
-    `type Foo = { a: ReadonlyList<string>; b: readonly [string, number]; c: (list: readonly string[]) => void };`,
+    `type Foo = { a: readonly string[]; b: readonly [string, number] };`,
     `type Foo = readonly string[];`,
     `const sum = (list: readonly number[]): readonly number[] => list;`,
     `class Foo { readonly a: readonly string[] = []; }`

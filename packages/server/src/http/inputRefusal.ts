@@ -1,11 +1,12 @@
 import { actionErrors, type DoorInput, httpErrors } from "@thresholdkit/gateway";
 import { nook, type Nullable, ok, type SuccessOutput } from "@thresholdkit/utilities";
 
-export type FieldPath = readonly (number | string)[];
+export type FieldPath = ReadonlyArray<number | string>;
 
 export const tooLarge = () => nook({ code: httpErrors.bodyTooLarge.code });
 
-export const refusedFields = (fields: readonly FieldPath[]) => nook({ code: actionErrors.invalidInput.code, fields });
+export const refusedFields = (fields: ReadonlyArray<FieldPath>) =>
+  nook({ code: actionErrors.invalidInput.code, fields });
 
 export type InputRefusal = ReturnType<typeof refusedFields> | ReturnType<typeof tooLarge>;
 

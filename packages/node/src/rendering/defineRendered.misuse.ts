@@ -1,5 +1,4 @@
 // Every case here must fail to compile. An unused directive fails `vp check`, so a check that stops refusing is noticed.
-import type { ReadonlyList } from "@thresholdkit/utilities";
 
 import type { StructureGrant } from "../structure/structure";
 
@@ -9,7 +8,7 @@ const count = defineRendered({ text: (value: number) => `${value}` });
 const pair = defineRendered({ fields: { first: count, second: count } });
 const kindOnly = defineRendered({ fields: {} });
 
-export const definitionOfAnotherType = (): Rendered<ReadonlyList<string>> =>
+export const definitionOfAnotherType = (): Rendered<ReadonlyArray<string>> =>
   // @ts-expect-error a definition of numbers does not render a list of strings
   defineRendered({ items: count });
 

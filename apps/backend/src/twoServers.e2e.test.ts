@@ -73,14 +73,14 @@ const serverAt = (url: string) => {
     return response.json();
   };
 
-  const createRole = async (permissions: readonly string[]) => {
+  const createRole = async (permissions: ReadonlyArray<string>) => {
     const body = { name: `e2e-${randomUUID()}`, permissions, scopeKind: "instance" };
 
     return createdSchema.parse(await post({ body, path: "/threshold/v1/roles" })).id;
   };
 
   // A key with a new role of these permissions.
-  const createKey = async (permissions: readonly string[]) => {
+  const createKey = async (permissions: ReadonlyArray<string>) => {
     const body = { name: "e2e", roleId: await createRole(permissions) };
 
     return createdKeySchema.parse(await post({ body, path: "/threshold/v1/keys" }));

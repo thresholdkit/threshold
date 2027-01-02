@@ -1,14 +1,6 @@
 import type { MaintenanceDb } from "@thresholdkit/postgres";
 
-import {
-  type FailureOutput,
-  type SuccessOutput,
-  type UnionOf,
-  nook,
-  ok,
-  unique,
-  type ReadonlyList
-} from "@thresholdkit/utilities";
+import { type FailureOutput, type SuccessOutput, type UnionOf, nook, ok, unique } from "@thresholdkit/utilities";
 
 import type { Composition } from "../composition/defineComposition";
 import type { DeliverRootKey } from "./bootstrapOwner";
@@ -37,7 +29,7 @@ const errorCodes = {
 const RECOVERY_KEY_NAME = "recovery";
 
 type RecoverOutput<Failure> =
-  | SuccessOutput<{ revoked: ReadonlyList<string>; transferred: ReadonlyList<ScopeRef> }>
+  | SuccessOutput<{ revoked: ReadonlyArray<string>; transferred: ReadonlyArray<ScopeRef> }>
   | FailureOutput<{ code: Exclude<UnionOf<typeof errorCodes>, typeof errorCodes.rootKeyNotDelivered> }>
   // The failure of `deliver` is kept apart, so that none of its codes can be taken for one of the gateway.
   | FailureOutput<{ code: typeof errorCodes.rootKeyNotDelivered; failure: Failure }>;
@@ -55,7 +47,7 @@ export const recoverOwner = async <Failure extends FailureOutput = never>({
 }: {
   composition: {
     modules: Composition<unknown, string>["modules"];
-    structure: { scopeKinds: ReadonlyList<string> };
+    structure: { scopeKinds: ReadonlyArray<string> };
   };
   db: MaintenanceDb;
   deliver: DeliverRootKey<Failure>;

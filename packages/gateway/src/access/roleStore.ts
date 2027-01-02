@@ -2,7 +2,7 @@ import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
 import { getErrorConstraint } from "@thresholdkit/engine";
 import { anyOf } from "@thresholdkit/postgres";
-import { type Nullable, nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 
 import type { GatewayDB } from "../database/gatewayDb";
 import type { ScopeWithId } from "../structure/scopeId";
@@ -25,11 +25,11 @@ const isOwnedBy = (scope: Nullable<ScopeWithId>) => (eb: ExpressionBuilder<Gatew
     : eb.and([eb("roles.owner_scope_kind", "=", scope.kind), eb("roles.owner_scope_id", "=", scope.id)]);
 
 // The roles without an owner and those that one of `scopes` owns. Any other role answers like a missing one.
-export const isUnownedOrOwnedBy = (scopes: readonly ScopeWithId[]) => (eb: ExpressionBuilder<GatewayDB, "roles">) =>
+export const isUnownedOrOwnedBy = (scopes: ReadonlyArray<ScopeWithId>) => (eb: ExpressionBuilder<GatewayDB, "roles">) =>
   eb.or([null, ...scopes].map((scope) => isOwnedBy(scope)(eb)));
 
 // The lists that open the roles without an owner and those that one of `scopes` owns.
-export const namedRolesOf = (scopes: readonly ScopeWithId[]) =>
+export const namedRolesOf = (scopes: ReadonlyArray<ScopeWithId>) =>
   ({ role_owners: scopes.map(({ id }) => id), shared_roles: true }) as const;
 
 // The list that opens the roles of exactly this owner.
@@ -45,7 +45,7 @@ export const insertRole = async ({
 }: {
   name: string;
   owner: Nullable<ScopeWithId>;
-  permissions: ReadonlyList<string>;
+  permissions: ReadonlyArray<string>;
   scopeKind: string;
   tx: Transaction<unknown>;
 }) => {
@@ -128,8 +128,8 @@ export const listRoles = async ({
   withInstanceRoles
 }: {
   db: Kysely<unknown>;
-  ownerScopes: ReadonlyList<ScopeWithId>;
-  scopeKinds: ReadonlyList<string>;
+  ownerScopes: ReadonlyArray<ScopeWithId>;
+  scopeKinds: ReadonlyArray<string>;
   withInstanceRoles: boolean;
 }) =>
   gatewayRows.readNamed({

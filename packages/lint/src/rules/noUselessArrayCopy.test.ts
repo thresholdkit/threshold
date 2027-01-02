@@ -41,9 +41,9 @@ ruleTester.run("no-useless-array-copy", noUselessArrayCopy, {
       output: `const sortNames = (names: ReadonlyArray<string>) => names.toSorted();`
     },
     {
-      code: `const sortNames = ({ names }: { names: ReadonlyList<string> }) => [...names].toSorted();`,
+      code: `const sortNames = ({ names }: { names: ReadonlyArray<string> }) => [...names].toSorted();`,
       errors: [{ data: { method: "toSorted" }, messageId: "dropCopy" }],
-      output: `const sortNames = ({ names }: { names: ReadonlyList<string> }) => names.toSorted();`
+      output: `const sortNames = ({ names }: { names: ReadonlyArray<string> }) => names.toSorted();`
     },
     {
       code: `const turn = ({ pair: both }: { pair: [string, string] }) => [...both].toReversed();`,

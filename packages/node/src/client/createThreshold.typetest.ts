@@ -1,4 +1,4 @@
-import type { Nullable, ReadonlyList } from "@thresholdkit/utilities";
+import type { Nullable } from "@thresholdkit/utilities";
 
 import { expectTypeOf } from "vite-plus/test";
 
@@ -81,15 +81,15 @@ expectTypeOf<Awaited<ReturnType<typeof days.definition>>>().toEqualTypeOf<
 expectTypeOf<Awaited<ReturnType<typeof tier.definition>>>().toEqualTypeOf<
   Readonly<{
     key: "tier";
-    options: ReadonlyList<string>;
+    options: ReadonlyArray<string>;
     type: "enum";
   }>
 >();
 expectTypeOf<Awaited<ReturnType<typeof models.definition>>>().toEqualTypeOf<
   Readonly<{
     key: "models";
-    options: ReadonlyList<string>;
+    options: ReadonlyArray<string>;
     type: "enumSet";
   }>
 >();
-expectTypeOf(th.grants).returns.resolves.toEqualTypeOf<ReadonlyList<GrantDefinition>>();
+expectTypeOf(th.grants).returns.resolves.toEqualTypeOf<ReadonlyArray<GrantDefinition>>();

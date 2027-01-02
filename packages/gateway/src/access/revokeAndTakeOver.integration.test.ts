@@ -26,7 +26,7 @@ import {
 
 const MISSING_ID = "0190a3c1-5b7e-4c3d-9f21-8a6b4d2e1f99";
 
-const took = (transferred: readonly { id: string; kind: string }[]) => ({
+const took = (transferred: ReadonlyArray<{ id: string; kind: string }>) => ({
   notices: [],
   ok: true,
   result: { ok: true, output: { transferred: expect.arrayContaining([...transferred]) } }

@@ -1,6 +1,6 @@
 // The app over a prepared instance, and what an HTTP client sends it, with the first owner's key unless it names another.
 import { createApp, type App } from "@thresholdkit/server";
-import { type Nullable, type ReadonlyList } from "@thresholdkit/utilities";
+import { type Nullable } from "@thresholdkit/utilities";
 import { assert, expect, type Mock, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -45,7 +45,7 @@ export const startApiClient = ({ app, ownerKey }: { app: App; ownerKey: string }
       signal
     });
 
-  const createRole = async ({ name, permissions }: { name: string; permissions: ReadonlyList<string> }) => {
+  const createRole = async ({ name, permissions }: { name: string; permissions: ReadonlyArray<string> }) => {
     const response = await send({
       body: { name, permissions, scopeKind: "instance" },
       method: "POST",

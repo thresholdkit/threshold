@@ -38,7 +38,7 @@ export const createApp = ({
 }): App => {
   const report = toSafeListener(onError);
   const { router } = threshold.composition;
-  const served: readonly ServedRoute[] = router.getRoutes();
+  const served: ReadonlyArray<ServedRoute> = router.getRoutes();
   const app: App = new Hono<AppEnv>();
 
   app.use(async (c, next) => {

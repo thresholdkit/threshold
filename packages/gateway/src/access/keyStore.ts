@@ -1,7 +1,7 @@
 import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
 import { arrayAgg, anyOf } from "@thresholdkit/postgres";
-import { type Nullable, nook, ok, type ReadonlyList } from "@thresholdkit/utilities";
+import { type Nullable, nook, ok } from "@thresholdkit/utilities";
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { GatewayDB } from "../database/gatewayDb";
@@ -202,7 +202,7 @@ export const revokeKey = async ({ keyId, tx }: { keyId: string; tx: Transaction<
 
 // Revokes those of the keys that are not revoked yet, and returns their ids. One statement takes the rows in no set
 // order, so the caller has locked them by id already.
-export const revokeLockedKeys = async ({ keyIds, tx }: { keyIds: ReadonlyList<string>; tx: Transaction<unknown> }) => {
+export const revokeLockedKeys = async ({ keyIds, tx }: { keyIds: ReadonlyArray<string>; tx: Transaction<unknown> }) => {
   const { revokedIds } = await gatewayRows.withNamed({
     db: tx,
     named: { key_ids: keyIds },

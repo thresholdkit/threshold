@@ -20,7 +20,7 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 
 ## Image scan
 
-[Trivy](https://trivy.dev) scans the server image for vulnerabilities. It fails on a high or critical vulnerability that has a fix. The scan runs on pull requests, before a release, and daily on the published image. To accept a vulnerability that the image is published with anyway, add an entry to `.trivyignore.yaml` with its `id`, a `statement` of why, and an `expired_at` date when it is looked at again.
+[Trivy](https://trivy.dev) scans the server image for vulnerabilities. It fails on a high or critical vulnerability that has a fix. The scan runs on pull requests, on `main`, before a release, and daily on the published image. To accept a vulnerability that the image is published with anyway, add an entry to `.trivyignore.yaml` with its `id`, a `statement` of why, and an `expired_at` date when it is looked at again.
 
 To run the scan locally, build the image, then scan it with Trivy installed:
 

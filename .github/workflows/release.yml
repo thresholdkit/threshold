@@ -76,7 +76,7 @@ jobs:
     if: needs.gate.outputs.release == 'true'
     permissions:
       contents: read
-    uses: $/.github/workflows/image-scan.yml
+    uses: ./.github/workflows/image-scan.yml # zizmor: ignore[self-repository] actionlint does not know `$/` yet
 
   publish:
     needs: [verify, scan]

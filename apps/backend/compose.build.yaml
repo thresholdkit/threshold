@@ -1,0 +1,7 @@
+# Beside compose.yaml, this builds the server from this repository in place of pulling its published image.
+services:
+  server:
+    image: threshold-server
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile

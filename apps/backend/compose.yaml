@@ -27,9 +27,8 @@ services:
       start_interval: 1s
 
   server:
-    build:
-      context: ../..
-      dockerfile: apps/backend/Dockerfile
+    # `next` is the last prerelease. There is no `latest` before the first stable version.
+    image: ghcr.io/thresholdkit/threshold:${THRESHOLD_VERSION:-next}
     restart: unless-stopped
     # A process of its own gets the signals, so that a stop also ends a server that is still preparing the database.
     init: true

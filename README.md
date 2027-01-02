@@ -19,13 +19,12 @@ What works today:
 - An instance starts from settings and secrets, and runs requests in the process that made it.
 - The Community Edition [sets up its database](apps/backend#set-up-the-database) with `npx @thresholdkit/setup`: the logins, the database, the rights of the server's login and the first owner. Its `recover` gives the instance a [new owner key](packages/setup#recover-the-owner) when the old one is lost or has leaked.
 - The declared routes make an HTTP app, with authentication by API key, input checks and a status for each failure. The app also serves the catalog and the ledger, applies migrations as a stream of JSON lines, and describes itself in an [OpenAPI document](packages/docs#readme), and shows it on a [page](packages/docs#the-page) at `/docs`.
-- The Community Edition [starts as a server](#start-the-community-edition) over HTTP, creates its first owner on an empty database, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way.
+- The Community Edition [starts as a server](#start-the-community-edition) over HTTP, creates its first owner on an empty database, answers [`/status`](packages/server#status), and stops on `SIGTERM` without losing work under way. Each release publishes it as a [Docker image](apps/backend#run-it-with-docker), `ghcr.io/thresholdkit/threshold`.
 
 What does not work yet:
 
 - **Migrations change no catalog.** The kind of each operation is checked, its contents are not, and nothing is written for it. A catalog read returns a version number and no plans, limits, grants or namespaces.
 - **No entitlement checks.** You cannot ask what a customer may use.
-- **No published Docker image.** You [build and run it](apps/backend#run-it-with-docker) from this repository.
 - **No CLI and no SDK.**
 - **No user sign-in.** Callers authenticate with API keys.
 
@@ -40,7 +39,7 @@ npx @thresholdkit/setup   # asks for the PostgreSQL administrator, creates what 
 vp run dev
 ```
 
-[apps/backend](apps/backend#set-up-the-database) says what the setup asks for, [then](apps/backend#develop) what to request, and [how to run it in production](apps/backend#production). It also [runs with Docker](apps/backend#run-it-with-docker), with a PostgreSQL of its own and without the tools above.
+[apps/backend](apps/backend#set-up-the-database) says what the setup asks for, [then](apps/backend#develop) what to request, and [how to run it in production](apps/backend#production). Without the tools above, [run the published image with Docker](apps/backend#run-it-with-docker), with a PostgreSQL of its own.
 
 ## How the packages fit together
 
@@ -62,9 +61,9 @@ An app declares its shape with `gateway`, prepares its database with `setup-kit`
 
 | Package                                                                                              | What it is for                                                                              | License       |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
-| [`@thresholdkit/boot`](packages/boot#readme)                                                         | Steps that prepare an instance: migrations, server rights and the first owner               | AGPL-3.0-only |
-| [`@thresholdkit/community`](packages/community#readme)                                               | The composition of the Community Edition                                                    | AGPL-3.0-only |
-| [`@thresholdkit/docs`](packages/docs#readme)                                                         | Describes the API of an instance and shows it on a page                                     | AGPL-3.0-only |
+| [`@thresholdkit/boot`](https://www.npmjs.com/package/@thresholdkit/boot)                             | Steps that prepare an instance: migrations, server rights and the first owner               | AGPL-3.0-only |
+| [`@thresholdkit/community`](https://www.npmjs.com/package/@thresholdkit/community)                   | The composition of the Community Edition                                                    | AGPL-3.0-only |
+| [`@thresholdkit/docs`](https://www.npmjs.com/package/@thresholdkit/docs)                             | Describes the API of an instance and shows it on a page                                     | AGPL-3.0-only |
 | [`@thresholdkit/domain`](https://www.npmjs.com/package/@thresholdkit/domain)                         | Shared constants and types for catalog paths, ops and apply messages                        | MIT           |
 | [`@thresholdkit/engine`](https://www.npmjs.com/package/@thresholdkit/engine)                         | Migration applies, ledger reads and catalog reads for an authorized caller                  | AGPL-3.0-only |
 | [`@thresholdkit/gateway`](https://www.npmjs.com/package/@thresholdkit/gateway)                       | Declares an app and its routes, checks and runs requests, manages keys, roles and ownership | AGPL-3.0-only |
@@ -72,11 +71,11 @@ An app declares its shape with `gateway`, prepares its database with `setup-kit`
 | [`@thresholdkit/migration-protocol`](https://www.npmjs.com/package/@thresholdkit/migration-protocol) | Zod schemas and types for the migration apply protocol                                      | MIT           |
 | [`@thresholdkit/postgres`](https://www.npmjs.com/package/@thresholdkit/postgres)                     | PostgreSQL storage: pools, migration tracks, tenant transactions and row level security     | AGPL-3.0-only |
 | [`@thresholdkit/postgres-testkit`](https://www.npmjs.com/package/@thresholdkit/postgres-testkit)     | Helpers that run tests against a throwaway PostgreSQL database                              | MIT           |
-| [`@thresholdkit/routes`](packages/routes#readme)                                                     | Declares HTTP routes, each running one action, and checks them in the types                 | AGPL-3.0-only |
-| [`@thresholdkit/server`](packages/server#readme)                                                     | Starts one instance and serves its routes                                                   | AGPL-3.0-only |
-| [`@thresholdkit/settings`](packages/settings#readme)                                                 | Reads the settings and secrets of an instance                                               | AGPL-3.0-only |
-| [`@thresholdkit/setup`](packages/setup#readme)                                                       | The setup command of the Community Edition                                                  | AGPL-3.0-only |
-| [`@thresholdkit/setup-kit`](packages/setup-kit#readme)                                               | Prepares a PostgreSQL database for an instance                                              | AGPL-3.0-only |
+| [`@thresholdkit/routes`](https://www.npmjs.com/package/@thresholdkit/routes)                         | Declares HTTP routes, each running one action, and checks them in the types                 | AGPL-3.0-only |
+| [`@thresholdkit/server`](https://www.npmjs.com/package/@thresholdkit/server)                         | Starts one instance and serves its routes                                                   | AGPL-3.0-only |
+| [`@thresholdkit/settings`](https://www.npmjs.com/package/@thresholdkit/settings)                     | Reads the settings and secrets of an instance                                               | AGPL-3.0-only |
+| [`@thresholdkit/setup`](https://www.npmjs.com/package/@thresholdkit/setup)                           | The setup command of the Community Edition                                                  | AGPL-3.0-only |
+| [`@thresholdkit/setup-kit`](https://www.npmjs.com/package/@thresholdkit/setup-kit)                   | Prepares a PostgreSQL database for an instance                                              | AGPL-3.0-only |
 | [`@thresholdkit/tsconfig`](https://www.npmjs.com/package/@thresholdkit/tsconfig)                     | Shared TypeScript compiler presets                                                          | MIT           |
 | [`@thresholdkit/utilities`](https://www.npmjs.com/package/@thresholdkit/utilities)                   | Result outputs, nullable and union types, and time constants                                | MIT           |
 

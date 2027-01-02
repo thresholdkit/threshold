@@ -19,7 +19,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      COMPOSE_FILE: apps/backend/compose.yaml
+      COMPOSE_FILE: apps/backend/compose.yaml:apps/backend/compose.build.yaml
       # A port for each of the two servers.
       THRESHOLD_PORT: 3100-3101
       THRESHOLD_E2E_FIRST_URL: http://127.0.0.1:3100
@@ -53,19 +53,21 @@ jobs:
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           source: .
-          files: apps/backend/compose.yaml
+          files: |
+            apps/backend/compose.yaml
+            apps/backend/compose.build.yaml
           targets: server
           load: true
-          # Bake reads the context from here and not from the Compose file, which looks for the image under this name.
-          set: |
-            server.context=.
-            server.tags=threshold-server
+          # Bake takes the context of a Compose file from here, and not from the directory of that file.
+          set: server.context=.
 
       # Afterwards it prints the logs and removes everything.
       - name: Start two servers
         uses: hoverkraft-tech/compose-action@e8592fde6da0e5061cc1e8db89fbcc18b927787d # v3.2.5
         with:
-          compose-file: apps/backend/compose.yaml
+          compose-file: |
+            apps/backend/compose.yaml
+            apps/backend/compose.build.yaml
           up-flags: --no-build --wait --scale server=2
           down-flags: --volumes --rmi local
           services-log-level: info

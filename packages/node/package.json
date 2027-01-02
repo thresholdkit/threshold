@@ -47,5 +47,8 @@
     "citty": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "orval": "catalog:"
   }
 }

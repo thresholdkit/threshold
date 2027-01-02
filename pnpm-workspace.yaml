@@ -25,6 +25,7 @@ catalog:
   kysely: ^0.29.10
   kysely-codegen: ^0.20.0
   kysely-ctl: ^0.22.0
+  orval: ^8.57.0
   pg: ^8.23.1
   swagger-ui-dist: ^5.36.0
   ts-pattern: ^5.9.2

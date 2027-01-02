@@ -78,6 +78,11 @@ export default defineConfig({
           "vpx --watch --kill-signal=SIGKILL --env-file-if-exists=.env apps/backend/src/main.ts"
         ]
       },
+      // Reads the API document of a server that runs on port 3000, such as that of `vp run dev`.
+      "gen:api": {
+        cache: false,
+        command: ["vp exec --filter @thresholdkit/node orval", "vp check --fix packages/node/src/gen/rootApi.ts"]
+      },
       "gen:db": {
         cache: false,
         command: [

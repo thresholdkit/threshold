@@ -1,6 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreDependencies": ["@typescript/native-preview"],
+  // Generated whole, also what nothing uses yet.
+  "ignoreIssues": { "packages/node/src/gen/**": ["exports", "types"] },
   "workspaces": {
     ".": {
       "entry": ["tools/**/*.ts", "vite.integration.config.ts", "vite.benchmark.config.ts"],

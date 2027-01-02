@@ -29,6 +29,7 @@ vp run test:benchmark    # how long things take; see docs/testing.md
 vp run knip              # unused files, exports and dependencies
 vp run check:all         # check, tests and Knip together
 vp run gen:db            # regenerate database types
+vp run gen:api           # regenerate the requests of packages/node, with `vp run dev` running
 ```
 
 Setup for these is in the [development guide](docs/development.md).

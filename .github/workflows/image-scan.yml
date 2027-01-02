@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 env:
-  # Pinned by digest, never a tag alone: release tags of Trivy's tooling were once moved to malicious code.
-  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  # The action's own default version is older.
+  TRIVY_VERSION: v0.77.0
   PUBLISHED: ${{ github.event_name == 'schedule' || inputs.published == true }}
 
 jobs:
@@ -44,7 +44,6 @@ jobs:
     timeout-minutes: 30
     env:
       IMAGE: ghcr.io/thresholdkit/threshold
-      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -63,40 +62,65 @@ jobs:
           file: apps/backend/Dockerfile
           outputs: type=docker,dest=${{ runner.temp }}/image/image.tar
       - if: env.PUBLISHED != 'true'
-        run: |
-          set -euo pipefail
-          docker run --rm \
-            -v "$RUNNER_TEMP/image:/scan:ro" \
-            -v "$GITHUB_WORKSPACE/.trivyignore.yaml:/.trivyignore.yaml:ro" \
-            "$TRIVY_IMAGE" image --input /scan/image.tar \
-            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-            --exit-code 1 --ignorefile /.trivyignore.yaml --no-progress
+        # No cache in a workflow that a release runs.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/image/image.tar
+          version: ${{ env.TRIVY_VERSION }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+          cache: "false"
 
-      # Both tags are scanned even when the first has findings, and the step fails at the end if any scan failed.
-      - if: env.PUBLISHED == 'true'
+      # Only a missing tag means that the channel has no image yet; any other error fails the job.
+      - id: tags
+        if: env.PUBLISHED == 'true'
         run: |
           set -euo pipefail
-          failed=0
           for tag in next latest; do
             ref="$IMAGE:$tag"
-            # Only a missing tag means that the channel has no image yet; any other error fails the job.
             if output="$(docker buildx imagetools inspect "$ref" 2>&1)"; then
-              :
+              echo "$tag=true" >>"$GITHUB_OUTPUT"
             elif grep -qF "$ref: not found" <<<"$output"; then
               echo "::notice::$ref is not published yet, so it is not scanned"
-              continue
+              echo "$tag=false" >>"$GITHUB_OUTPUT"
             else
               echo "$output" >&2
               exit 1
             fi
-            docker run --rm \
-              -v "$GITHUB_WORKSPACE/.trivyignore.yaml:/.trivyignore.yaml:ro" \
-              "$TRIVY_IMAGE" image --image-src remote --platform "linux/$ARCH" \
-              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-              --exit-code 1 --ignorefile /.trivyignore.yaml --no-progress \
-              "$ref" || failed=1
           done
-          exit "$failed"
+
+      # Each tag is scanned even when the other has findings, so that one finding does not hide the other.
+      - if: ${{ !cancelled() && steps.tags.outputs.next == 'true' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
+        with:
+          image-ref: ${{ env.IMAGE }}:next
+          version: ${{ env.TRIVY_VERSION }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+          cache: "false"
+      - if: ${{ !cancelled() && steps.tags.outputs.latest == 'true' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
+        with:
+          image-ref: ${{ env.IMAGE }}:latest
+          version: ${{ env.TRIVY_VERSION }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+          cache: "false"
 
   # The one check to require: it passes only when every job above has passed.
   image-scan:

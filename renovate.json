@@ -6,13 +6,12 @@
   "minimumReleaseAge": "3 days",
   "customManagers": [
     {
-      "description": "The Trivy image in the image scan workflow, pinned by digest.",
+      "description": "The Trivy version that the image scan workflow runs.",
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/image-scan\\.yml$/"],
-      "matchStrings": [
-        "TRIVY_IMAGE: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
-      ],
-      "datasourceTemplate": "docker"
+      "matchStrings": ["TRIVY_VERSION: (?<currentValue>v\\S+)"],
+      "depNameTemplate": "aquasecurity/trivy",
+      "datasourceTemplate": "github-releases"
     }
   ],
   "packageRules": [

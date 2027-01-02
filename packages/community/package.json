@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/community",
-  "version": "0.1.0-alpha.15",
+  "version": "0.1.0-alpha.16",
   "description": "The composition of the Threshold Community Edition: no modules and no tenants.",
   "keywords": [
     "composition",

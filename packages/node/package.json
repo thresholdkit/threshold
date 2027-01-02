@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/node",
-  "version": "0.1.0-alpha.15",
+  "version": "0.1.0-alpha.16",
   "description": "The Node.js SDK for Threshold: typed references to the grants of a catalog.",
   "keywords": [
     "entitlements",

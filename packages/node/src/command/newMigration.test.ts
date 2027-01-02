@@ -2,6 +2,7 @@ import { chmod, mkdir } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, vi } from "vite-plus/test";
 
 import { configOf, itWithProject } from "./project.testUtils";
+import { runThreshold } from "./runThreshold";
 
 const NOW = 1_795_600_000_000;
 const FILE = `src/threshold/migrations/${NOW}_add-sso.ts`;
@@ -75,12 +76,38 @@ describe("threshold migrate new", () => {
       line: "Failed (unknown_command): Unknown command. `threshold migrate --help` lists the commands."
     },
     {
+      args: ["toString"],
+      line: "Failed (unknown_command): Unknown command. `threshold --help` lists the commands."
+    },
+    {
+      args: ["migrate", "nope", "--help"],
+      line: "Failed (unknown_command): Unknown command. `threshold migrate --help` lists the commands."
+    },
+    {
+      args: ["migrate", "new", "add", "--name=key"],
+      line: "Failed (unknown_option): Unknown option. `threshold --help` shows what there is."
+    },
+    {
       args: ["migrate", "new", "add", "--force"],
       line: "Failed (unknown_option): Unknown option. `threshold --help` shows what there is."
     }
   ])("refuses $args", async ({ args, line }, { project }) => {
     expect(await project.run({ args })).toStrictEqual({ err: [line], exitCode: 1, out: [] });
     expect(await project.list()).toStrictEqual([]);
+  });
+
+  itWithProject("lets an error that it does not expect through", async ({ project }) => {
+    const broken = new Error("broken");
+    const run = runThreshold({
+      args: ["migrate", "new", "add-sso"],
+      directory: project.path("."),
+      env: {},
+      write: () => {
+        throw broken;
+      }
+    });
+
+    await expect(run).rejects.toBe(broken);
   });
 
   itWithProject("says when the file cannot be written", async ({ project }) => {

@@ -1,21 +1,22 @@
-import { renderUsage } from "citty";
+import { type FailureOutput, type SuccessOutput } from "@thresholdkit/utilities";
+import { defineCommand, renderUsage, runCommand } from "citty";
 import { stripVTControlCharacters } from "node:util";
 
 import type { Environment } from "../config/readCommandSettings";
 import type { CommandFailure } from "./commandFailure";
 
-import { findCommand, type CommandGroup, toUsage } from "./commandTree";
 import { generateStructure } from "./generateStructure";
 import { newMigration } from "./newMigration";
+import { CommandStopError, NAME, strictArguments } from "./strictArguments";
 
-const NAME = "threshold";
 const exitCodes = { done: 0, failed: 1 } as const;
-const HELP_FLAGS = ["--help", "-h"];
 
 const description = [
   "The command of the Threshold SDK.",
   "The server and the API key come from threshold.config.ts, else from THRESHOLD_HOST and THRESHOLD_KEY."
 ].join(" ");
+
+type Result = SuccessOutput<{ line: string }> | FailureOutput<{ failure: CommandFailure }>;
 
 type Write = (output: { line: string; isError: boolean }) => void;
 
@@ -44,54 +45,53 @@ export const runThreshold = async ({
     exitCode = exitCodes.failed;
   };
 
-  const main: CommandGroup = {
-    commands: {
-      generate: {
-        description: "Writes the structure of the server's grants",
-        run: async () => generateStructure({ directory, env })
-      },
-      migrate: {
-        commands: {
-          new: {
-            argument: "name",
-            description: "Writes an empty migration file",
-            run: async ({ argument }) => newMigration({ directory, given: argument })
-          }
-        },
-        description: "Writes the migrations of the grants"
+  const report = (result: Result) => (result.ok ? print({ isError: false, line: result.line }) : fail(result.failure));
+
+  // Each `meta.name` is the whole command, which is what its help and its failures call it.
+  const generate = defineCommand({
+    meta: { description: "Writes the structure of the server's grants", name: `${NAME} generate` },
+    plugins: [strictArguments],
+    run: async () => report(await generateStructure({ directory, env }))
+  });
+  const migrateNew = defineCommand({
+    args: {
+      name: {
+        description: "Required. The name of the migration, such as add_sso",
+        // The plugin requires it: citty would do so before any plugin, with its own message.
+        required: false,
+        type: "positional"
       }
     },
-    description
-  };
-
-  // `npx <package> -- <command>` hands the "--" on.
-  const rawArgs = args[0] === "--" ? args.slice(1) : args;
-  const isHelp = rawArgs.some((argument) => HELP_FLAGS.includes(argument));
-  const found = findCommand({
-    args: rawArgs.filter((argument) => !HELP_FLAGS.includes(argument)),
-    isHelp,
-    main,
-    name: NAME
+    meta: { description: "Writes an empty migration file", name: `${NAME} migrate new` },
+    plugins: [strictArguments],
+    run: async ({ args: { name } }) => report(await newMigration({ directory, given: name ?? "" }))
+  });
+  const migrate = defineCommand({
+    meta: { description: "Writes the migrations of the grants", name: `${NAME} migrate` },
+    plugins: [strictArguments],
+    subCommands: { new: migrateNew }
+  });
+  const main = defineCommand({
+    meta: { description, name: NAME },
+    plugins: [strictArguments],
+    subCommands: { generate, migrate }
   });
 
-  if (!found.ok) {
-    fail(found.failure);
+  // `npx <package> -- <command>` hands the "--" on.
+  const rawArgs = args[0] === "--" ? args.slice(1) : [...args];
 
-    return exitCode;
-  }
+  try {
+    await runCommand(main, { rawArgs });
+  } catch (error) {
+    if (!(error instanceof CommandStopError)) {
+      throw error;
+    }
 
-  if (found.run === null) {
-    print({ isError: false, line: await renderUsage(...toUsage(found.path)) });
-
-    return exitCode;
-  }
-
-  const result = await found.run();
-
-  if (result.ok) {
-    print({ isError: false, line: result.line });
-  } else {
-    fail(result.failure);
+    if (error.failure === null) {
+      print({ isError: false, line: await renderUsage(error.command) });
+    } else {
+      fail(error.failure);
+    }
   }
 
   return exitCode;

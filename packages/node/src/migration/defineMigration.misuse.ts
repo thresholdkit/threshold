@@ -153,3 +153,45 @@ export const optionWithSpace = () =>
     // @ts-expect-error an option has no spaces
     t.step((t) => t.grants.create("plan", { options: ["very large"], type: "enum" }))
   );
+
+declare const isPaid: boolean;
+
+export const optionOfTwo = () =>
+  defineMigration((t: MigrationRunner<Start>) =>
+    t.step((t) =>
+      // @ts-expect-error an option is one of several, so the option recorded is chosen at runtime
+      t.grants.create("plan", { options: [isPaid ? "free" : "pro"], type: "enum" })
+    )
+  );
+
+export const optionsOfTwo = () =>
+  defineMigration((t: MigrationRunner<Start>) =>
+    t.step((t) =>
+      // @ts-expect-error the options are one of several, so the options recorded are chosen at runtime
+      t.grants.create("plan", { options: isPaid ? ["free"] : ["pro"], type: "enum" })
+    )
+  );
+
+export const definitionOfTwo = () =>
+  defineMigration((t: MigrationRunner<Start>) =>
+    t.step((t) =>
+      // @ts-expect-error the definition is one of several, so the grant recorded is chosen at runtime
+      t.grants.create("plan", isPaid ? { options: ["free"], type: "enum" } : { options: ["pro"], type: "enum" })
+    )
+  );
+
+export const typeOfTwo = () =>
+  defineMigration((t: MigrationRunner<Start>) =>
+    t.step((t) =>
+      // @ts-expect-error the type is one of several, so the type recorded is chosen at runtime
+      t.grants.create("plan", { options: ["free"], type: isPaid ? "enum" : "enumSet" })
+    )
+  );
+
+export const valueTypeOfTwo = () =>
+  defineMigration((t: MigrationRunner<Start>) =>
+    t.step((t) =>
+      // @ts-expect-error the value type is one of several, so the value type recorded is chosen at runtime
+      t.grants.create("seats", { type: "number", valueType: isPaid ? "integer" : "decimal" })
+    )
+  );

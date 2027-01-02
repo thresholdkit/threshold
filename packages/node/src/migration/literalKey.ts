@@ -1,6 +1,7 @@
 import type { Alphanumeric, MadeOf, Refused, Widened } from "@thresholdkit/utilities";
 
-type IsUnion<Value, Whole = Value> = Value extends unknown ? ([Whole] extends [Value] ? false : true) : never;
+/** Contains `true` when the type is a union, such as `boolean`: test it with `true extends IsUnion<...>`. */
+export type IsUnion<Value, Whole = Value> = Value extends unknown ? ([Whole] extends [Value] ? false : true) : never;
 
 /** Accepts one text that is known when the code compiles: nothing could check a later step against another. */
 export type LiteralKey<Key extends string> =

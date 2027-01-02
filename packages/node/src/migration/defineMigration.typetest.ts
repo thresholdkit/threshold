@@ -66,3 +66,24 @@ type Numbered = Readonly<{ grants: Readonly<{ [NUMBER]: Readonly<{ type: "boolea
 const renamedNumber = defineMigration((t: MigrationRunner<Numbered>) => t.step((t) => t.grants.rename("123", "456")));
 
 expectTypeOf<keyof CatalogAfter<typeof renamedNumber>["grants"]>().toEqualTypeOf<"456">();
+
+// A bound may be optional or chosen at runtime: only the bound is one of several, which is allowed.
+const SMALL_LIMIT = 5;
+const LARGE_LIMIT = 10;
+declare const limit: number;
+declare const isBig: boolean;
+
+const runtimeBound = defineMigration((t: MigrationRunner<EmptyCatalog>) =>
+  t.step((t) => t.grants.create("cap", { max: limit, min: 1, type: "number", valueType: "integer" }))
+);
+
+const chosenBound = defineMigration((t: MigrationRunner<EmptyCatalog>) =>
+  t.step((t) =>
+    t.grants.create("cap", { max: isBig ? SMALL_LIMIT : LARGE_LIMIT, type: "number", valueType: "integer" })
+  )
+);
+
+expectTypeOf<CatalogAfter<typeof runtimeBound>["grants"]["cap"]["max"]>().toEqualTypeOf<number>();
+expectTypeOf<CatalogAfter<typeof chosenBound>["grants"]["cap"]["max"]>().toEqualTypeOf<
+  typeof SMALL_LIMIT | typeof LARGE_LIMIT
+>();

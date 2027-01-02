@@ -197,6 +197,7 @@ What does not compile:
 - a key that the catalog already has, or one to rename that it does not have at that step
 - a key or an option that is not written out, is one of several, or has other characters than letters, digits and `. _ : -`
 - a setting that the type of the grant does not have, a number without `valueType`, and options that are empty or repeat
+- a type or value type that is one of several, or a definition whose options or type differ by a choice made at runtime
 - a step that branches into changes that lead to different catalogs, returns a change of an earlier step, or makes none
 
 The server checks the rest when it applies the file, such as the length of a key and whether `min` is above `max`.

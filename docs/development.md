@@ -18,6 +18,22 @@ With rootless Podman, point Testcontainers at the Podman socket before running t
 export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 ```
 
+## Image scan
+
+[Trivy](https://trivy.dev) scans the server image for vulnerabilities. It fails on a high or critical vulnerability that has a fix. The scan runs on pull requests, before a release, and daily on the published image. To accept a vulnerability that the image is published with anyway, add an entry to `.trivyignore.yaml` with its `id`, a `statement` of why, and an `expired_at` date when it is looked at again.
+
+To run the scan locally, build the image, save it to a tar file in a temporary directory, and scan that file with the pinned Trivy image:
+
+```sh
+docker build -f apps/backend/Dockerfile -t threshold-scan . \
+  && dir="$(mktemp -d)" \
+  && docker save threshold-scan -o "$dir/image.tar" \
+  && docker run --rm -v "$dir:/scan:ro" -v "$PWD/.trivyignore.yaml:/.trivyignore.yaml:ro" \
+    ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --input /scan/image.tar \
+    --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+    --exit-code 1 --ignorefile /.trivyignore.yaml --no-progress
+```
+
 ## Repository layout
 
 | Path        | Contents                                                           |

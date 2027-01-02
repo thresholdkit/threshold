@@ -4,6 +4,17 @@
   "timezone": "Europe/Berlin",
   "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
+  "customManagers": [
+    {
+      "description": "The Trivy image in the image scan workflow, pinned by digest.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/image-scan\\.yml$/"],
+      "matchStrings": [
+        "TRIVY_IMAGE: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
   "packageRules": [
     {
       "groupName": "vite-plus",

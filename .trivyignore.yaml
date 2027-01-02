@@ -1,0 +1,12 @@
+# Vulnerabilities that the image is published with anyway. Each entry needs:
+#   id          the vulnerability ID, such as CVE-2024-0001
+#   statement   why it is accepted
+#   expired_at  the date (yyyy-mm-dd) when it is looked at again
+#
+# Example:
+# vulnerabilities:
+#   - id: CVE-2024-0001
+#     statement: The vulnerable code path is not reachable from the server.
+#     expired_at: 2027-06-30
+
+vulnerabilities: []

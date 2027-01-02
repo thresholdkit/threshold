@@ -1,0 +1,116 @@
+name: Image scan
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    # Daily, at an odd minute, so that it does not run with the busy full-hour schedules.
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      published:
+        description: Scan the image that is published under the next and latest tags, not one built from this commit
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      published:
+        description: Scan the image that is published under the next and latest tags, not one built from this commit
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # Pinned by digest, never a tag alone: release tags of Trivy's tooling were once moved to malicious code.
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  PUBLISHED: ${{ github.event_name == 'schedule' || inputs.published == true }}
+
+jobs:
+  scan:
+    name: scan (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/thresholdkit/threshold
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - if: env.PUBLISHED != 'true'
+        run: mkdir -p "$RUNNER_TEMP/image"
+      - if: env.PUBLISHED != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: env.PUBLISHED != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          outputs: type=docker,dest=${{ runner.temp }}/image/image.tar
+      - if: env.PUBLISHED != 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$RUNNER_TEMP/image:/scan:ro" \
+            -v "$GITHUB_WORKSPACE/.trivyignore.yaml:/.trivyignore.yaml:ro" \
+            "$TRIVY_IMAGE" image --input /scan/image.tar \
+            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --ignorefile /.trivyignore.yaml --no-progress
+
+      # Both tags are scanned even when the first has findings, and the step fails at the end if any scan failed.
+      - if: env.PUBLISHED == 'true'
+        run: |
+          set -euo pipefail
+          failed=0
+          for tag in next latest; do
+            ref="$IMAGE:$tag"
+            # Only a missing tag means that the channel has no image yet; any other error fails the job.
+            if output="$(docker buildx imagetools inspect "$ref" 2>&1)"; then
+              :
+            elif grep -qF "$ref: not found" <<<"$output"; then
+              echo "::notice::$ref is not published yet, so it is not scanned"
+              continue
+            else
+              echo "$output" >&2
+              exit 1
+            fi
+            docker run --rm \
+              -v "$GITHUB_WORKSPACE/.trivyignore.yaml:/.trivyignore.yaml:ro" \
+              "$TRIVY_IMAGE" image --image-src remote --platform "linux/$ARCH" \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+              --exit-code 1 --ignorefile /.trivyignore.yaml --no-progress \
+              "$ref" || failed=1
+          done
+          exit "$failed"
+
+  # The one check to require: it passes only when every job above has passed.
+  image-scan:
+    # Without this, a failure above would skip the job, and GitHub counts a skipped check as passed.
+    if: always()
+    needs: [scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

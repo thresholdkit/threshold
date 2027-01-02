@@ -70,8 +70,16 @@ jobs:
             vp run release:verify
           fi
 
+  # A finding stops the release before anything reaches npm or the registry.
+  scan:
+    needs: gate
+    if: needs.gate.outputs.release == 'true'
+    permissions:
+      contents: read
+    uses: $/.github/workflows/image-scan.yml
+
   publish:
-    needs: verify
+    needs: [verify, scan]
     runs-on: ubuntu-latest # trusted publishing supports GitHub-hosted runners only
     environment: npm-publish # waits for the user's approval
     permissions:

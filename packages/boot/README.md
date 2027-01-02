@@ -35,6 +35,10 @@ if (prepared.ok) {
 
 `prepareDatabase` reports the migration line, then the grant line, in that order. It returns `{ ok: true }`, or the failure of the storage check unchanged, which is not reported. With `reconcileModes.check` it migrates nothing, and it grants nothing in any mode but `apply`. A grant that throws propagates after the migration line is reported.
 
+The login may read and write the tables of the tracks and read the migration ledger. Where a track lists [`updatableColumns`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md#updatable-columns), it may update only those columns of each table named there, so a shorter list takes rights back. A table or column that does not exist throws PostgreSQL's error, and no right changes.
+
+A database that is newer than the tracks, which includes one with a track that the composition no longer has, is given no rights: an older version would widen what a newer one limited, or name a table that is gone. The login keeps the rights that it has, and `report` gets a line that says so. The ledgers are read again under the lock of the grant, so a server that waited while a newer one migrated gives nothing either, and one whose tracks the ledgers no longer fit returns that refusal.
+
 The grant waits for any other grant on the same database, so servers can start at once. It gives up after 30 seconds of waiting for a lock, or after `lockTimeoutMs`, and throws the `55P03` of PostgreSQL.
 
 `runBootChecks({ modules, now })` runs each module's `bootCheck`, in module order. It returns `{ ok: true, warnings }`, each warning with its module, which `describeBootWarning` makes a line of, or `{ ok: false, code, module, warnings }` at the first refusal, with the warnings of the modules before it.

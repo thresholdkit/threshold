@@ -55,6 +55,34 @@ const wrapScopedTracks = ({
       : descriptor
   );
 
+// A track scoping brings its policy track and its wrapped migrations.
+const tracksOf = ({
+  components,
+  scoping
+}: {
+  components: readonly ComponentDescriptor[];
+  scoping: Nullable<TrackScoping>;
+}) =>
+  scoping === null
+    ? components
+    : wrapScopedTracks({ tracks: [scoping.track, ...components], wrapMigrations: scoping.wrapMigrations });
+
+// The state of the ledgers against the tracks as a server with this scoping runs them.
+export const preflightStorage = async ({
+  components,
+  db,
+  scoping
+}: {
+  components: readonly ComponentDescriptor[];
+  db: MaintenanceDb;
+  scoping: Nullable<TrackScoping>;
+}) =>
+  preflight({
+    components: tracksOf({ components, scoping }),
+    db,
+    policyTrack: scoping === null ? null : scoping.track.name
+  });
+
 // A newer server may migrate between this one's read of the ledgers and its turn at the migration lock. Kysely then
 // finds a migration that this code does not have.
 const whenDatabaseIsNowAhead = async (read: () => Promise<PreflightResult>) => {
@@ -105,12 +133,8 @@ export const prepareStorage = async ({
     return names;
   }
 
-  const tracks =
-    scoping === null
-      ? components
-      : wrapScopedTracks({ tracks: [scoping.track, ...components], wrapMigrations: scoping.wrapMigrations });
-  const readState = () =>
-    preflight({ components: tracks, db, policyTrack: scoping === null ? null : scoping.track.name });
+  const tracks = tracksOf({ components, scoping });
+  const readState = () => preflightStorage({ components, db, scoping });
   const report = await readState();
 
   if (!report.ok) {

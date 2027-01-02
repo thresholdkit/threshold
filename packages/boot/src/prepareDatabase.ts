@@ -21,7 +21,8 @@ const migrationLines = {
 } as const;
 
 // Migrates the tracks, then gives the server's login its rights when there is one and the mode applies. `report` takes
-// one line for each thing done, in order: the migration, then the grant. A failure is returned as it is, unreported.
+// one line for each thing done, in order: the migration, then the grant, or that a newer database got none. A failure is
+// returned as it is, unreported.
 export const prepareDatabase = async ({
   composition: { tenancy, tracks },
   db,
@@ -47,8 +48,23 @@ export const prepareDatabase = async ({
   report(migrationLines[prepared.state]);
 
   if (mode === reconcileModes.apply && serverLogin !== undefined) {
-    await grantServerRights({ db, lockTimeoutMs, login: serverLogin, tracks });
-    report(`Gave ${serverLogin} the rights of a server.`);
+    const granted = await grantServerRights({
+      db,
+      lockTimeoutMs,
+      login: serverLogin,
+      scoping: tenancy.scoping,
+      tracks
+    });
+
+    if (!granted.ok) {
+      return granted;
+    }
+
+    report(
+      granted.isGiven
+        ? `Gave ${serverLogin} the rights of a server.`
+        : `Gave ${serverLogin} no rights: the database is newer than this version.`
+    );
   }
 
   return ok();

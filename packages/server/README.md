@@ -209,7 +209,7 @@ It reads the passwords, [prepares the database](#what-a-start-does-to-the-databa
 Before it listens, `startServer` works on the database with the maintenance connection, which it closes again. The two connections name the same database: two names at one host and port are refused before anything connects, and only behind another host or port, such as a connection pooler, may they differ.
 
 1. It migrates the tracks of the composition. With `AUTO_MIGRATE=false` it only checks them, and refuses a database with migrations to run.
-2. When the server has a login of its own, a start that migrates gives that login its rights, on a database that was already up to date too.
+2. When the server has a login of its own, a start that migrates gives that login its rights, on a database that was already up to date too. Where a track lists [`updatableColumns`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md#updatable-columns), the login may update only those columns of each table named there. A database that is newer than the server is given no rights, so the login keeps those that it has.
 3. It runs the `bootCheck` of each module, in module order. A warning is printed with the module's name, and a refusal ends the start with its code, after the warnings of the modules before it.
 4. It checks the [login that serves](#the-login-that-serves).
 5. It creates the [first owner](#the-first-owner) when the instance has none.
@@ -221,6 +221,7 @@ Keep in mind:
 - The maintenance connection must be direct, or go through a pooler in session mode, because the migration lock belongs to the session. Without `DATABASE_MAINTENANCE_URL` this holds for `DATABASE_URL` while `AUTO_MIGRATE` is on.
 - In a rolling deploy, a server of the old version that grants while one of the new version migrates might make one of them fail its start. The failed transaction is rolled back, and starting that server again is the remedy.
 - A migration can block the queries of servers that are still running.
+- A right that a new version narrows with [`updatableColumns`](https://github.com/thresholdkit/threshold/blob/main/packages/postgres/README.md#updatable-columns) applies at once to servers that are already running. Stop updating a column in one release, and take it off the list in the next.
 
 With a maintenance connection, the server holds the password of the login that owns the tables, which row level security does not restrict. To keep it away from the server, prepare the database with [`setup`](https://github.com/thresholdkit/threshold/blob/main/packages/setup/README.md) and start the server with `DATABASE_URL` alone: it starts when no migration is to run and the instance has an owner, and refuses otherwise.
 

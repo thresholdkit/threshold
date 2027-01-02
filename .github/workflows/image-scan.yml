@@ -1,0 +1,140 @@
+name: Image scan
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    # Daily, at an odd minute, so that it does not run with the busy full-hour schedules.
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      published:
+        description: Scan the image that is published under the next and latest tags, not one built from this commit
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      published:
+        description: Scan the image that is published under the next and latest tags, not one built from this commit
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # The action's own default version is older. Trivy's releases are immutable, so this tag keeps its files.
+  TRIVY_VERSION: v0.77.0
+  PUBLISHED: ${{ github.event_name == 'schedule' || inputs.published == true }}
+
+jobs:
+  scan:
+    name: scan (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/thresholdkit/threshold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - if: env.PUBLISHED != 'true'
+        run: mkdir -p "$RUNNER_TEMP/image"
+      - if: env.PUBLISHED != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: env.PUBLISHED != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          outputs: type=docker,dest=${{ runner.temp }}/image/image.tar
+      - if: env.PUBLISHED != 'true'
+        # No cache in a workflow that a release runs.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/image/image.tar
+          version: ${{ env.TRIVY_VERSION }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+          cache: "false"
+
+      # Only a missing tag means that the channel has no image yet; any other error fails the job.
+      - id: tags
+        if: env.PUBLISHED == 'true'
+        run: |
+          set -euo pipefail
+          for tag in next latest; do
+            ref="$IMAGE:$tag"
+            if output="$(docker buildx imagetools inspect "$ref" 2>&1)"; then
+              echo "$tag=true" >>"$GITHUB_OUTPUT"
+            elif grep -qF "$ref: not found" <<<"$output"; then
+              echo "::notice::$ref is not published yet, so it is not scanned"
+              echo "$tag=false" >>"$GITHUB_OUTPUT"
+            else
+              echo "$output" >&2
+              exit 1
+            fi
+          done
+
+      # Each tag is scanned even when the other has findings, so that one finding does not hide the other.
+      - if: ${{ !cancelled() && steps.tags.outputs.next == 'true' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
+        with:
+          image-ref: ${{ env.IMAGE }}:next
+          version: ${{ env.TRIVY_VERSION }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+          cache: "false"
+      - if: ${{ !cancelled() && steps.tags.outputs.latest == 'true' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
+        with:
+          image-ref: ${{ env.IMAGE }}:latest
+          version: ${{ env.TRIVY_VERSION }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+          cache: "false"
+
+  # The one check to require: it passes only when every job above has passed.
+  image-scan:
+    # Without this, a failure above would skip the job, and GitHub counts a skipped check as passed.
+    if: always()
+    needs: [scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

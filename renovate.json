@@ -4,6 +4,16 @@
   "timezone": "Europe/Berlin",
   "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
+  "customManagers": [
+    {
+      "description": "The Trivy version that the image scan workflow runs.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/image-scan\\.yml$/"],
+      "matchStrings": ["TRIVY_VERSION: (?<currentValue>v\\S+)"],
+      "depNameTemplate": "aquasecurity/trivy",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
   "packageRules": [
     {
       "groupName": "vite-plus",

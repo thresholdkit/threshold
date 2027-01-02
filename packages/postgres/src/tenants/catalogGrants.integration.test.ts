@@ -29,7 +29,18 @@ type CatalogGrant = Extract<CommandResult<ReadCommand>, { ok: true }>["catalog"]
 
 type ApplyOp = ApplyCommand["request"]["files"][number]["ops"][number]["op"];
 
-type CreateGrant = { description?: string; key: string; spec: ApplyOp["spec"] };
+type CreateGrant = { description?: string; key: string; spec: Extract<ApplyOp, { op: "create" }>["spec"] };
+
+type RenameGrant = { from: string; to: string };
+
+type GrantOp = CreateGrant | RenameGrant;
+
+const toOp = (grant: GrantOp) =>
+  "from" in grant
+    ? ({ ...grant, definition: "grant", op: "rename" } as const)
+    : ({ ...grant, definition: "grant", op: "create" } as const);
+
+const keyOf = (grant: GrantOp) => ("from" in grant ? grant.from : grant.key);
 
 // Rows that no operation writes: a definition outside a version, and options out of order.
 type GrantFixture = { key: string; type: EngineDB["grant_defs"]["type"]; options?: string[] };
@@ -124,15 +135,15 @@ const createRuntime = (pool: ReturnType<typeof createPool>) => {
   }: {
     dryRun?: boolean;
     head: Nullable<number>;
-    migrations?: CreateGrant[][];
+    migrations?: GrantOp[][];
   }) => {
     const files = migrations.map((grants, index) => ({
       checksum: CHECKSUM,
       migration: `after-${(head ?? 0) + index}`,
       ops: grants.map((grant, position) => ({
         id: position + 1,
-        op: { ...grant, definition: "grant", op: "create" } as const,
-        path: `grant:${grant.key}`
+        op: toOp(grant),
+        path: `grant:${keyOf(grant)}`
       }))
     }));
     const request = { dryRun, expectedHeadVersion: head, files } as ApplyCommand["request"];
@@ -376,5 +387,163 @@ describe("reading the grants of a catalog version from Postgres", () => {
     await addDefinition({ database, grant: { key: "sso", type: "boolean" } });
 
     expect(await runtime.read(null)).toStrictEqual({ catalog: { ...emptyCatalog, version: null }, ok: true });
+  });
+});
+
+const readDefinitions = (database: TestDatabase) =>
+  engineTables(database).selectFrom("grant_defs").select(["id", "key"]).orderBy("key").execute();
+
+// Four versions: a create, a rename, a create of the freed name, and a rename of that grant.
+const CURRENT_VERSION = 4;
+
+describe("renaming grants in Postgres", () => {
+  itWithRuntime("keeps the definition and its id under the new key", async ({ database, runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+    const [before] = await readDefinitions(database);
+
+    await runtime.apply({ head: 1, migrations: [[{ from: "sso", to: "single-sign-on" }]] });
+
+    expect(await readDefinitions(database)).toStrictEqual([{ id: before?.id, key: "single-sign-on" }]);
+    expect(await runtime.readGrants(2)).toStrictEqual({ "single-sign-on": { type: "boolean" } });
+  });
+
+  itWithRuntime("answers unknown_reference for a key that no grant holds", async ({ database, runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+
+    const messages = await runtime.apply({ head: 1, migrations: [[{ from: "missing", to: "other" }]] });
+
+    expect(messages.at(-1)).toStrictEqual({
+      code: "unknown_reference",
+      detail: '"missing" is not a grant of this version',
+      id: 1,
+      path: [{ key: "missing", kind: "grant" }],
+      type: "error"
+    });
+    expect(await readDefinitions(database)).toStrictEqual([expect.objectContaining({ key: "sso" })]);
+  });
+
+  itWithRuntime("answers already_exists for a key that another grant holds", async ({ runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso, historyDays]] });
+
+    const messages = await runtime.apply({ head: 1, migrations: [[{ from: "sso", to: "history-days" }]] });
+
+    expect(messages.at(-1)).toStrictEqual({
+      code: "already_exists",
+      detail: '"history-days" already exists as a grant',
+      id: 1,
+      path: [{ key: "history-days", kind: "grant" }],
+      type: "error"
+    });
+  });
+
+  itWithRuntime("frees a name for a create, and a later rename touches only the current grant", async ({ runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+    await runtime.apply({ head: 1, migrations: [[{ from: "sso", to: "sso-old" }]] });
+    await runtime.apply({ head: 2, migrations: [[{ ...historyDays, key: "sso" }]] });
+
+    const messages = await runtime.apply({
+      head: 3,
+      migrations: [[{ from: "sso", to: "sso-current" }]]
+    });
+
+    expect(messages.at(-1)).toMatchObject({ type: "done" });
+    expect(await runtime.readGrants(CURRENT_VERSION)).toStrictEqual({
+      "sso-current": { max: null, min: null, type: "number", valueType: "integer" },
+      "sso-old": { type: "boolean" }
+    });
+  });
+
+  itWithRuntime(
+    "keeps the key of a grant outside the version when a current grant of that name is renamed",
+    async ({ database, runtime }) => {
+      await runtime.apply({ head: null, migrations: [[sso]] });
+      await addDefinition({ database, grant: { key: "sso", type: "boolean" } });
+
+      await runtime.apply({ head: 1, migrations: [[{ from: "sso", to: "single-sign-on" }]] });
+
+      expect(await readDefinitions(database)).toStrictEqual([
+        expect.objectContaining({ key: "single-sign-on" }),
+        expect.objectContaining({ key: "sso" })
+      ]);
+      expect(await runtime.readGrants(2)).toStrictEqual({ "single-sign-on": { type: "boolean" } });
+    }
+  );
+
+  itWithRuntime("shows the new key in older versions too", async ({ runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+    await runtime.apply({ head: 1, migrations: [[{ from: "sso", to: "single-sign-on" }]] });
+
+    expect(await runtime.readGrants(1)).toStrictEqual({ "single-sign-on": { type: "boolean" } });
+  });
+
+  itWithRuntime("creates and renames in one file", async ({ runtime }) => {
+    const messages = await runtime.apply({
+      head: null,
+      migrations: [[sso, { from: "sso", to: "single-sign-on" }]]
+    });
+
+    expect(messages.map(({ type }) => type)).toStrictEqual(["ready", "result", "result", "done"]);
+    expect(await runtime.readGrants(1)).toStrictEqual({ "single-sign-on": { type: "boolean" } });
+  });
+
+  itWithRuntime("chains renames from a to b to c in one file", async ({ runtime }) => {
+    await runtime.apply({
+      head: null,
+      migrations: [[sso, { from: "sso", to: "b-key" }, { from: "b-key", to: "c-key" }]]
+    });
+
+    expect(await runtime.readGrants(1)).toStrictEqual({ "c-key": { type: "boolean" } });
+  });
+
+  itWithRuntime("swaps two names through a third in one file", async ({ runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso, historyDays]] });
+
+    await runtime.apply({
+      head: 1,
+      migrations: [
+        [
+          { from: "sso", to: "third" },
+          { from: "history-days", to: "sso" },
+          { from: "third", to: "history-days" }
+        ]
+      ]
+    });
+
+    expect(await runtime.readGrants(2)).toStrictEqual({
+      "history-days": { type: "boolean" },
+      sso: { max: null, min: null, type: "number", valueType: "integer" }
+    });
+  });
+
+  itWithRuntime("a dry run renames nothing", async ({ database, runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+
+    const messages = await runtime.apply({
+      dryRun: true,
+      head: 1,
+      migrations: [[{ from: "sso", to: "single-sign-on" }]]
+    });
+
+    expect(messages.at(-1)).toMatchObject({ after: 2, type: "done" });
+    expect(await readDefinitions(database)).toStrictEqual([expect.objectContaining({ key: "sso" })]);
+    expect(await runtime.readGrants(1)).toStrictEqual({ sso: { type: "boolean" } });
+  });
+
+  itWithRuntime("a refusal after a rename leaves the old key", async ({ database, runtime }) => {
+    await runtime.apply({ head: null, migrations: [[sso]] });
+
+    const messages = await runtime.apply({
+      head: 1,
+      migrations: [
+        [
+          { from: "sso", to: "single-sign-on" },
+          { from: "missing", to: "other" }
+        ]
+      ]
+    });
+
+    expect(messages.at(-1)).toMatchObject({ code: "unknown_reference", id: 2, type: "error" });
+    expect(await readDefinitions(database)).toStrictEqual([expect.objectContaining({ key: "sso" })]);
+    expect(await runtime.read(null)).toMatchObject({ catalog: { grants: { sso: { type: "boolean" } }, version: 1 } });
   });
 });

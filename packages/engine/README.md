@@ -66,14 +66,15 @@ console.log(
 
 ## Migrations
 
-An apply runs in one transaction. Today one operation exists, `grant.create`, which adds a boolean, number, enum or enum set grant to the new catalog version. Every version keeps the grants of the one before. Nothing creates plans, limits or namespaces yet.
+An apply runs in one transaction. Today two operations exist. `grant.create` adds a boolean, number, enum or enum set grant to the new catalog version. `grant.rename` changes the key of a grant that the new version holds, and keeps its definition, so older versions show the new key too. Every version keeps the grants of the one before. Nothing creates plans, limits or namespaces yet.
 
-- A key has 2 to 100 letters, digits and `. _ : -`, and is created once. `__proto__` is refused.
+- A key has 2 to 100 letters, digits and `. _ : -`, and is held by one grant of a version. `__proto__` is refused.
 - An enum grant has at least one option, each of 1 to 100 of the same characters and listed once.
 - A description has up to 200 characters.
 - Integer bounds are safe integers. Decimal bounds have up to 2 decimal places and are smaller than 2^46 either way. A minimum is not above the maximum.
+- A rename takes a `from` that the version holds, and a `to` that follows the key rules and that no grant of the version holds. `__proto__` is refused as a `to`. A rename can reuse a key that an earlier rename freed in the same file.
 
-A refused operation answers `already_exists`, or `invalid_configuration` with its issues: that of the key alone, or those of the description, bounds and options together.
+A refused operation answers `already_exists`, or `invalid_configuration` with its issues: that of the key alone, or those of the description, bounds and options together. A rename of a key that the version does not hold answers `unknown_reference`.
 
 ## Exports
 

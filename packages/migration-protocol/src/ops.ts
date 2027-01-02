@@ -20,17 +20,26 @@ export const grantSpecSchema = z
   ])
   .meta({ id: "GrantSpec" });
 
-const grantOpSchema = z.discriminatedUnion("op", [
-  z.strictObject({
-    definition: z.literal(opDefinitions.grant),
-    description: z.string().regex(STORABLE_TEXT_PATTERN).optional(),
-    key: keySchema,
-    op: z.literal(opNames.grant.create),
-    spec: grantSpecSchema
-  })
-]);
+const grantCreateSchema = z.strictObject({
+  definition: z.literal(opDefinitions.grant),
+  description: z.string().regex(STORABLE_TEXT_PATTERN).optional(),
+  key: keySchema,
+  op: z.literal(opNames.grant.create),
+  spec: grantSpecSchema
+});
+
+const grantRenameSchema = z.strictObject({
+  definition: z.literal(opDefinitions.grant),
+  from: keySchema,
+  op: z.literal(opNames.grant.rename),
+  to: keySchema
+});
+
+const grantOpSchema = z.discriminatedUnion("op", [grantCreateSchema, grantRenameSchema]);
 
 export const opSchema = z.discriminatedUnion("definition", [grantOpSchema]).meta({ id: "Op" });
 
 export type GrantSpec = z.infer<typeof grantSpecSchema>;
+export type GrantCreateOp = z.infer<typeof grantCreateSchema>;
+export type GrantRenameOp = z.infer<typeof grantRenameSchema>;
 export type Op = z.infer<typeof opSchema>;

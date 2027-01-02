@@ -28,7 +28,7 @@ describe("opSchema", () => {
     { op: { ...create, definition: "limit", spec: { type: "boolean" } }, what: "a limit operation" },
     { op: { ...create, definition: "namespace", spec: { type: "boolean" } }, what: "a namespace operation" },
     { op: { ...create, definition: "plan", spec: { type: "boolean" } }, what: "a plan operation" },
-    { op: { ...create, op: "rename", spec: { type: "boolean" } }, what: "an unknown grant operation" },
+    { op: { ...create, op: "delete", spec: { type: "boolean" } }, what: "an unknown grant operation" },
     { op: create, what: "a create without a spec" },
     { op: { ...create, key: "", spec: { type: "boolean" } }, what: "an empty key" },
     { op: { ...create, key: "k".repeat(LONGEST_KEY + 1), spec: { type: "boolean" } }, what: "a key of 256 characters" },
@@ -42,6 +42,25 @@ describe("opSchema", () => {
     },
     { op: { ...create, extra: true, spec: { type: "boolean" } }, what: "an unknown key of the operation" },
     { op: { ...create, spec: { extra: true, type: "boolean" } }, what: "an unknown key of the spec" }
+  ])("refuses $what", ({ op }) => {
+    expect(opSchema.safeParse(op).success).toBe(false);
+  });
+});
+
+describe("opSchema for a rename", () => {
+  const rename = { definition: "grant", from: "sso", op: "rename", to: "single-sign-on" } as const;
+
+  it("accepts a rename of a grant to a new key", () => {
+    expect(opSchema.parse(rename)).toStrictEqual(rename);
+  });
+
+  it.each([
+    { op: { ...rename, from: "" }, what: "an empty from" },
+    { op: { ...rename, to: "k".repeat(LONGEST_KEY + 1) }, what: "a to of 256 characters" },
+    { op: { definition: "grant", from: "sso", op: "rename" }, what: "a rename without a to" },
+    { op: { ...rename, key: "sso" }, what: "a rename with a key of create" },
+    { op: { ...rename, spec: { type: "boolean" } }, what: "a rename with a spec" },
+    { op: { ...rename, extra: true }, what: "an unknown key of the rename" }
   ])("refuses $what", ({ op }) => {
     expect(opSchema.safeParse(op).success).toBe(false);
   });

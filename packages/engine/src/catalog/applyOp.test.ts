@@ -232,3 +232,103 @@ describe("creating a grant", () => {
     ]);
   });
 });
+
+describe("renaming a grant", () => {
+  const withGrants = (grants: CatalogModel["grants"]): CatalogModel => ({ ...emptyCatalog, grants });
+
+  const rename = ({ catalog, from, to }: { catalog: CatalogModel; from: string; to: string }) =>
+    applyOp({ catalog, op: { definition: "grant", from, op: "rename", to } });
+
+  it("keeps the definition under the new key, in the same place", () => {
+    const catalog = withGrants({ models: { options: ["large"], type: "enumSet" }, sso: { type: "boolean" } });
+
+    expect(rename({ catalog, from: "sso", to: "single-sign-on" })).toStrictEqual({
+      catalog: withGrants({
+        models: { options: ["large"], type: "enumSet" },
+        "single-sign-on": { type: "boolean" }
+      }),
+      ok: true,
+      warnings: []
+    });
+  });
+
+  it("answers unknown_reference for a key the version does not hold, with the path of from", () => {
+    expect(rename({ catalog: emptyCatalog, from: "sso", to: "single-sign-on" })).toStrictEqual({
+      code: "unknown_reference",
+      detail: '"sso" is not a grant of this version',
+      ok: false,
+      path: [{ key: "sso", kind: "grant" }]
+    });
+  });
+
+  it("refuses constructor as from when the version does not hold it as an own grant", () => {
+    const output = rename({ catalog: withGrants({ sso: { type: "boolean" } }), from: "constructor", to: "a-name" });
+
+    expect(output).toMatchObject({ code: "unknown_reference", ok: false });
+  });
+
+  it("renames a grant named constructor to a new key", () => {
+    // A literal key named constructor is typed as the Object member, so the entry is built at runtime.
+    const grants = Object.fromEntries([["constructor", { type: "boolean" as const }]]);
+    const catalog = withGrants(grants);
+    const output = rename({ catalog, from: "constructor", to: "sso" });
+
+    assert(output.ok);
+    expect(Object.entries(output.catalog.grants)).toStrictEqual([["sso", { type: "boolean" }]]);
+  });
+
+  it.each([
+    { key: "a", what: "of 1 character" },
+    { key: "history days", what: "with a space" },
+    { key: "__proto__", what: "that a catalog read would drop" }
+  ])("refuses a to key $what as invalid_configuration, with the path of to", ({ key }) => {
+    const output = rename({ catalog: withGrants({ sso: { type: "boolean" } }), from: "sso", to: key });
+
+    expect(output).toMatchObject({ code: "invalid_configuration", ok: false });
+    expect(issuesOf(output)).toMatchObject([{ code: "invalid_key", params: { key }, path: [{ key, kind: "grant" }] }]);
+  });
+
+  it("refuses a to key that the version holds, with the path of to", () => {
+    const catalog = withGrants({ models: { options: ["large"], type: "enumSet" }, sso: { type: "boolean" } });
+
+    expect(rename({ catalog, from: "sso", to: "models" })).toStrictEqual({
+      code: "already_exists",
+      detail: '"models" already exists as a grant',
+      ok: false,
+      path: [{ key: "models", kind: "grant" }]
+    });
+  });
+
+  it("refuses a rename to the same key as already_exists", () => {
+    const catalog = withGrants({ sso: { type: "boolean" } });
+
+    expect(rename({ catalog, from: "sso", to: "sso" })).toStrictEqual({
+      code: "already_exists",
+      detail: '"sso" already exists as a grant',
+      ok: false,
+      path: [{ key: "sso", kind: "grant" }]
+    });
+  });
+
+  it("accepts a to key named constructor as an own entry", () => {
+    const output = rename({ catalog: withGrants({ sso: { type: "boolean" } }), from: "sso", to: "constructor" });
+
+    assert(output.ok);
+    expect(Object.hasOwn(output.catalog.grants, "constructor")).toBe(true);
+  });
+
+  it("reuses a key that an earlier rename freed in the same file", () => {
+    const freed = rename({
+      catalog: withGrants({ aa: { type: "boolean" }, cc: { type: "boolean" } }),
+      from: "aa",
+      to: "bb"
+    });
+
+    assert(freed.ok);
+    expect(rename({ catalog: freed.catalog, from: "cc", to: "aa" })).toStrictEqual({
+      catalog: withGrants({ aa: { type: "boolean" }, bb: { type: "boolean" } }),
+      ok: true,
+      warnings: []
+    });
+  });
+});

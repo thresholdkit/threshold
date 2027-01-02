@@ -1,5 +1,10 @@
 import { grantTypes, numberValueTypes } from "@thresholdkit/domain";
-import { type CatalogGrant, type Op, normalizeGrant } from "@thresholdkit/migration-protocol";
+import {
+  type CatalogGrant,
+  type GrantCreateOp,
+  type GrantRenameOp,
+  normalizeGrant
+} from "@thresholdkit/migration-protocol";
 import { P, match } from "ts-pattern";
 
 import type { EngineDB } from "../database/engineDb";
@@ -36,7 +41,7 @@ export const writeGrantCreate = async ({
   tx,
   version
 }: {
-  op: Op;
+  op: GrantCreateOp;
   tx: TenantTransaction<EngineDB>;
   version: number;
 }) => {
@@ -73,4 +78,29 @@ export const writeGrantCreate = async ({
     .insertInto("catalog_version_grants")
     .values({ catalog_version: version, grant_def_id: definition.id, grant_def_revision_id: revision.id })
     .execute();
+};
+
+// The key is not unique in the table, so the version narrows the update to the grant that it holds.
+export const writeGrantRename = async ({
+  op: { from, to },
+  tx,
+  version
+}: {
+  op: GrantRenameOp;
+  tx: TenantTransaction<EngineDB>;
+  version: number;
+}) => {
+  const { numUpdatedRows } = await tx
+    .updateTable("grant_defs")
+    .set({ key: to })
+    .where("key", "=", from)
+    .where("id", "in", (eb) =>
+      eb.selectFrom("catalog_version_grants").select("grant_def_id").where("catalog_version", "=", version)
+    )
+    .executeTakeFirstOrThrow();
+
+  // Anything but one row means the stored version and the model disagree.
+  if (numUpdatedRows !== 1n) {
+    throw new Error(`Renaming "${from}" changed ${numUpdatedRows} rows in version ${version}, not one`);
+  }
 };

@@ -1,7 +1,7 @@
 // The app over a prepared instance, and what an HTTP client sends it, with the first owner's key unless it names another.
 import { createApp, type App } from "@thresholdkit/server";
 import { type Nullable } from "@thresholdkit/utilities";
-import { expect, type Mock, vi } from "vite-plus/test";
+import { assert, expect, type Mock, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { itWithOwnedInstance } from "./database.testUtils";
@@ -9,6 +9,8 @@ import { startTestThreshold } from "./runtime.testUtils";
 
 const OK = 200;
 
+const roleSchema = z.object({ id: z.string(), name: z.string() });
+const rolesSchema = z.object({ roles: roleSchema.array() });
 const createdSchema = z.object({ id: z.string() });
 const createdKeySchema = z.object({ id: z.string(), key: z.string() });
 
@@ -16,7 +18,7 @@ const createdKeySchema = z.object({ id: z.string(), key: z.string() });
 export const linesOf = (text: string) =>
   text.split("\n").flatMap((line) => (line ? [JSON.parse(line) as unknown] : []));
 
-const startApiClient = ({ app, ownerKey }: { app: App; ownerKey: string }) => {
+export const startApiClient = ({ app, ownerKey }: { app: App; ownerKey: string }) => {
   const send = async ({
     body,
     key = ownerKey,
@@ -63,7 +65,21 @@ const startApiClient = ({ app, ownerKey }: { app: App; ownerKey: string }) => {
     return createdKeySchema.parse(await response.json());
   };
 
-  return { app, createKey, createRole, send };
+  // A key of the role that the instance has for reading.
+  const createViewerKey = async () => {
+    const response = await send({ path: "/threshold/v1/roles" });
+
+    expect(response.status).toBe(OK);
+
+    const { roles } = rolesSchema.parse(await response.json());
+    const viewer = roles.find(({ name }) => name === "viewer");
+
+    assert(viewer);
+
+    return createKey(viewer.id);
+  };
+
+  return { app, createKey, createRole, createViewerKey, send };
 };
 
 // A test that expects a failure checks `onError` and then clears it.

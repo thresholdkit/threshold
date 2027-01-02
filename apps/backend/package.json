@@ -17,6 +17,7 @@
   "devDependencies": {
     "@thresholdkit/engine": "workspace:*",
     "@thresholdkit/gateway": "workspace:*",
+    "@thresholdkit/node": "workspace:*",
     "@thresholdkit/postgres": "workspace:*",
     "@thresholdkit/postgres-testkit": "workspace:*",
     "@thresholdkit/setup-kit": "workspace:*",

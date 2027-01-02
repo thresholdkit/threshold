@@ -15,7 +15,7 @@ const structure = defineStructure({
 expectTypeOf(structure.grants.tier.options).toEqualTypeOf<readonly ["standard", "priority"]>();
 
 // A number and the same text are one name.
-const th = createThreshold({ structure });
+const th = createThreshold({ host: "http://localhost:3000", key: "key", structure });
 
 expectTypeOf(th.grant).parameter(0).toEqualTypeOf<"123" | "456" | "tier">();
 expectTypeOf(th.grant("123").type).toEqualTypeOf<"boolean">();

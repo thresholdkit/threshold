@@ -3,6 +3,8 @@ import { createThreshold } from "../client/createThreshold";
 import { defineStructure } from "./defineStructure";
 
 const th = createThreshold({
+  host: "http://localhost:3000",
+  key: "key",
   structure: defineStructure({ grants: { 123: { type: "boolean" }, sso: { type: "boolean" } }, version: null })
 });
 

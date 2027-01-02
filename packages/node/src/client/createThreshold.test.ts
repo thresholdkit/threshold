@@ -7,7 +7,8 @@ import { createThreshold } from "./createThreshold";
 import { ThresholdError } from "./thresholdError";
 
 // A wide structure type takes any name, as a caller in plain JavaScript can.
-const untyped = createThreshold<Structure>({ structure });
+const connection = { host: "http://localhost:3000", key: "key" };
+const untyped = createThreshold<Structure>({ ...connection, structure });
 
 describe("createThreshold", () => {
   it.each([
@@ -24,7 +25,7 @@ describe("createThreshold", () => {
   it.each(["unknown", "constructor", "toString", "__proto__"])(
     "an unknown name throws in plain JavaScript: %s",
     (key) => {
-      const empty = createThreshold<Structure>({ structure: { grants: {}, version: null } });
+      const empty = createThreshold<Structure>({ ...connection, structure: { grants: {}, version: null } });
       const named = () => empty.grant(key);
 
       expect(named).toThrow(ThresholdError);

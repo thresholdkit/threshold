@@ -3,6 +3,7 @@ import type { ReadonlyList } from "@thresholdkit/utilities";
 import { type GrantType, grantTypes } from "@thresholdkit/domain";
 import { match } from "ts-pattern";
 
+import type { GrantDefinition, ReferenceDefinition } from "../catalog/grantDefinition";
 import type { StructureGrant } from "../structure/structure";
 
 import { type Condition, type Conditions, defineBooleanCondition, type operators } from "./conditions";
@@ -31,26 +32,57 @@ type ConditionsByType<Option extends string> = ForEveryGrantType<{
 }>;
 
 export type GrantReference<Key extends string, Definition extends StructureGrant> = Definition extends StructureGrant
-  ? Readonly<{ key: Key; type: Definition["type"] }> & ConditionsByType<OptionOf<Definition>>[Definition["type"]]
+  ? Readonly<{
+      key: Key;
+      type: Definition["type"];
+      /** Reads the grant from the server, and throws when the structure no longer holds for it. */
+      definition: () => Promise<ReferenceDefinition<Key, Definition>>;
+    }> &
+      ConditionsByType<OptionOf<Definition>>[Definition["type"]]
   : never;
+
+// What is built for any grant: `definition` reads whatever the server has, and the overload narrows it to the grant.
+type BuiltReference = {
+  [Type in StructureGrant["type"]]: Readonly<{
+    key: string;
+    type: Type;
+    definition: () => Promise<GrantDefinition>;
+  }> &
+    ConditionsByType<string>[Type];
+}[StructureGrant["type"]];
 
 // The overload carries the narrowing: TypeScript cannot follow it through a `match` on a generic definition.
 export function defineGrantReference<Key extends string, Definition extends StructureGrant>(params: {
   key: Key;
   definition: Definition;
+  read: () => Promise<GrantDefinition>;
 }): GrantReference<Key, Definition>;
-export function defineGrantReference({ key, definition }: { key: string; definition: StructureGrant }) {
+export function defineGrantReference({
+  key,
+  definition,
+  read
+}: {
+  key: string;
+  definition: StructureGrant;
+  read: () => Promise<GrantDefinition>;
+}) {
+  const common = { definition: read, key };
+
   return match(definition)
-    .returnType<GrantReference<string, StructureGrant>>()
-    .with({ type: grantTypes.boolean }, () => ({ key, type: grantTypes.boolean, ...defineBooleanCondition(key) }))
+    .returnType<BuiltReference>()
+    .with({ type: grantTypes.boolean }, () => ({ ...common, type: grantTypes.boolean, ...defineBooleanCondition(key) }))
     .with({ type: grantTypes.number }, (grant) => ({
-      key,
+      ...common,
       type: grantTypes.number,
       ...numberConditions({ grant, key })
     }))
-    .with({ type: grantTypes.enum }, (grant) => ({ key, type: grantTypes.enum, ...enumConditions({ grant, key }) }))
+    .with({ type: grantTypes.enum }, (grant) => ({
+      ...common,
+      type: grantTypes.enum,
+      ...enumConditions({ grant, key })
+    }))
     .with({ type: grantTypes.enumSet }, (grant) => ({
-      key,
+      ...common,
       type: grantTypes.enumSet,
       ...enumSetConditions({ grant, key })
     }))

@@ -202,7 +202,7 @@ await startServer({
 });
 ```
 
-It reads the passwords, [prepares the database](#what-a-start-does-to-the-database), checks the [login that serves](#the-login-that-serves), creates the [first owner](#the-first-owner) when there is none, makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`.
+It reads the passwords, [prepares the database](#what-a-start-does-to-the-database), checks the [login that serves](#the-login-that-serves), creates the [first owner](#the-first-owner) when there is none, makes the instance, serves it on `PORT` and stops on `SIGTERM` and `SIGINT`. A secret that cannot be read or a port that is taken is printed with the name of its variable, on `output`, which is the console unless said, and the exit code of the process is `1`. `startServer` reads no file and nothing of the environment: it takes `env`. A stop keeps taking new requests for `gracePeriodMs` before it closes the server, which is 5 seconds unless another number is given.
 
 ### What a start does to the database
 

@@ -57,8 +57,6 @@ const OWNER_ONLY = 0o600;
 const READ_ONLY = 0o500;
 const OWNER_DIRECTORY = 0o700;
 const statuses = { ok: 200 } as const;
-// The server waits out its grace period when the test stops it.
-const SETUP_AND_START_MS = 60_000;
 
 type Connection = TestDatabase["connection"];
 
@@ -1574,6 +1572,7 @@ describe("a setup and a start at once", () => {
             startServer({
               composition,
               env: { ...settings.config, port: 0 },
+              gracePeriodMs: 0,
               loginPolicy: loginPolicies.warn,
               output: { error: print, log: print },
               ownerPolicy: ownerPolicies.onStart,
@@ -1611,7 +1610,6 @@ describe("a setup and a start at once", () => {
           }
         }
       }
-    },
-    SETUP_AND_START_MS
+    }
   );
 });

@@ -34,8 +34,6 @@ const STARTS_AT_ONCE = 5;
 const KEY_PREFIX = "th_sk_";
 const SOME_HASH = createSeedKey().hash;
 const statuses = { ok: 200 } as const;
-// Every server waits out its grace period when the test stops it.
-const TWO_STOPS_MS = 60_000;
 const IGNORED = `Warning: SEED_KEY_HASH: seed_key_ignored`;
 const ROOT_USER = 0;
 
@@ -170,8 +168,7 @@ describe("servers that start at once on an empty database", () => {
         expect(output()).not.toContain(key);
       }
       expect(await madeBy({ db: database.db, directory })).toStrictEqual({ files: ["root.key"], keys: 1, owners: 1 });
-    },
-    TWO_STOPS_MS
+    }
   );
 
   itWithStart(
@@ -191,8 +188,7 @@ describe("servers that start at once on an empty database", () => {
         expect(output()).not.toContain(seed.hash);
       }
       expect(await madeBy({ db: database.db, directory })).toStrictEqual({ files: [], keys: 1, owners: 1 });
-    },
-    TWO_STOPS_MS
+    }
   );
 
   itWithStart(
@@ -246,8 +242,7 @@ describe("servers that start at once on an empty database", () => {
         expect(server, output()).toBeDefined();
       }
       expect(await madeBy({ db: database.db, directory })).toStrictEqual({ files: ["root.key"], keys: 1, owners: 1 });
-    },
-    TWO_STOPS_MS
+    }
   );
 });
 
@@ -271,8 +266,7 @@ describe("more starts than two, and starts that differ", () => {
         expect(output()).not.toContain(key);
       }
       expect(await madeBy({ db: database.db, directory })).toStrictEqual({ files: ["root.key"], keys: 1, owners: 1 });
-    },
-    TWO_STOPS_MS
+    }
   );
 
   itWithStart(
@@ -296,8 +290,7 @@ describe("more starts than two, and starts that differ", () => {
         expect(output).not.toContain(key);
       }
       expect(await madeBy({ db: database.db, directory })).toStrictEqual({ files: [], keys: 1, owners: 1 });
-    },
-    TWO_STOPS_MS
+    }
   );
 });
 
@@ -469,7 +462,6 @@ describe("a start of an instance that has an owner", () => {
     { isLimited: true, login: "a login that does not own them" }
   ])(
     "goes on with $login, and warns about a seed key that is not the owner's",
-    { timeout: TWO_STOPS_MS },
     async ({ isLimited }, { database, directory, serverLogin, start }) => {
       await start({ variables: variablesOf({ maintenance: database.connection, server: serverLogin }) });
       const seed = createSeedKey();
@@ -488,70 +480,54 @@ describe("a start of an instance that has an owner", () => {
     }
   );
 
-  itWithStart(
-    "says nothing about the seed key that is the owner's",
-    async ({ database, start }) => {
-      const seed = createSeedKey();
-      const variables = {
-        ...variablesOf({ server: database.connection }),
-        [settingNames.seedKeyHash]: seed.hash
-      };
-      await start({ variables });
+  itWithStart("says nothing about the seed key that is the owner's", async ({ database, start }) => {
+    const seed = createSeedKey();
+    const variables = {
+      ...variablesOf({ server: database.connection }),
+      [settingNames.seedKeyHash]: seed.hash
+    };
+    await start({ variables });
 
-      const { output, server } = await start({ variables });
+    const { output, server } = await start({ variables });
 
-      expect(server, output()).toBeDefined();
-      expect(output()).not.toContain(IGNORED);
-    },
-    TWO_STOPS_MS
-  );
+    expect(server, output()).toBeDefined();
+    expect(output()).not.toContain(IGNORED);
+  });
 
-  itWithStart(
-    "goes on with the key file still there, and leaves it as it is",
-    async ({ database, keyFile, start }) => {
-      const variables = variablesOf({ server: database.connection });
-      await start({ variables });
-      const key = await readFile(keyFile, "utf8");
-      const { mtimeMs } = await stat(keyFile);
+  itWithStart("goes on with the key file still there, and leaves it as it is", async ({ database, keyFile, start }) => {
+    const variables = variablesOf({ server: database.connection });
+    await start({ variables });
+    const key = await readFile(keyFile, "utf8");
+    const { mtimeMs } = await stat(keyFile);
 
-      const { output, server } = await start({ variables });
+    const { output, server } = await start({ variables });
 
-      expect(server, output()).toBeDefined();
-      expect(await readFile(keyFile, "utf8")).toBe(key);
-      expect(await stat(keyFile)).toMatchObject({ mtimeMs });
-      expect(output()).not.toContain(key);
-    },
-    TWO_STOPS_MS
-  );
+    expect(server, output()).toBeDefined();
+    expect(await readFile(keyFile, "utf8")).toBe(key);
+    expect(await stat(keyFile)).toMatchObject({ mtimeMs });
+    expect(output()).not.toContain(key);
+  });
 
-  itWithStart(
-    "takes the hash of the owner's seed key in upper case as the same key",
-    async ({ database, start }) => {
-      const seed = createSeedKey();
-      const variables = variablesOf({ server: database.connection });
-      await start({ variables: { ...variables, [settingNames.seedKeyHash]: seed.hash } });
+  itWithStart("takes the hash of the owner's seed key in upper case as the same key", async ({ database, start }) => {
+    const seed = createSeedKey();
+    const variables = variablesOf({ server: database.connection });
+    await start({ variables: { ...variables, [settingNames.seedKeyHash]: seed.hash } });
 
-      const { output, server } = await start({
-        variables: { ...variables, [settingNames.seedKeyHash]: seed.hash.toUpperCase() }
-      });
+    const { output, server } = await start({
+      variables: { ...variables, [settingNames.seedKeyHash]: seed.hash.toUpperCase() }
+    });
 
-      assert(server, output());
-      expect(output()).not.toContain(IGNORED);
-      expect(await answerTo({ key: seed.key, port: server.port })).toBe(statuses.ok);
-    },
-    TWO_STOPS_MS
-  );
+    assert(server, output());
+    expect(output()).not.toContain(IGNORED);
+    expect(await answerTo({ key: seed.key, port: server.port })).toBe(statuses.ok);
+  });
 
-  itWithStart(
-    "goes on where only the setup creates the owner",
-    async ({ database, start }) => {
-      const variables = variablesOf({ server: database.connection });
-      await start({ variables });
+  itWithStart("goes on where only the setup creates the owner", async ({ database, start }) => {
+    const variables = variablesOf({ server: database.connection });
+    await start({ variables });
 
-      const { output, server } = await start({ ownerPolicy: ownerPolicies.setupOnly, variables });
+    const { output, server } = await start({ ownerPolicy: ownerPolicies.setupOnly, variables });
 
-      expect(server, output()).toBeDefined();
-    },
-    TWO_STOPS_MS
-  );
+    expect(server, output()).toBeDefined();
+  });
 });

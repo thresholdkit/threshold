@@ -10,7 +10,9 @@ The Node.js SDK for Threshold. A structure describes the grants of a catalog, an
 
 `createThreshold` takes a structure, the host of a server and an API key. `grant` returns a reference to one grant of the structure, which builds the [conditions](#conditions) that its kind allows. `grants` and `definition` [read the server](#read-grants). `threshold generate` [writes the structure](#generate-the-structure).
 
-Not built yet: **nothing evaluates a condition**, and there are **no migrations**: nothing here creates or changes a grant.
+`defineMigration` [writes a typed migration](#write-a-migration) of the grants.
+
+Not built yet: **nothing evaluates a condition**, and **nothing applies a migration**.
 
 ## Install
 
@@ -170,6 +172,37 @@ const exitCode = await runThreshold({
 ```
 
 `env` fills what the config leaves out. A config that reads `process.env` itself still reads the environment of the process, and Node.js loads a config once in a process.
+
+## Write a migration
+
+The grants of a catalog change only through migrations: files that are applied in order and never edited afterwards. Each file exports one:
+
+```ts
+import { defineMigration, type EmptyCatalog, type MigrationRunner } from "@thresholdkit/node/migration";
+
+export default defineMigration((t: MigrationRunner<EmptyCatalog>) =>
+  t
+    .step((t) => t.grants.create("sso", { type: "boolean", description: "Single sign-on" }))
+    .step((t) => t.grants.create("history-days", { type: "number", valueType: "integer", min: 1, max: 365 }))
+    .step((t) => t.grants.create("tier", { type: "enum", options: ["standard", "priority"] }))
+    .step((t) => t.grants.create("models", { type: "enumSet", options: ["gpt", "claude"] }))
+    .step((t) => t.grants.rename("history-days", "retention-days"))
+);
+```
+
+`MigrationRunner` takes the catalog that the file starts from: `EmptyCatalog` for the first file, and `CatalogAfter<typeof first>` for the one after `first`. Each step makes one change, and the next step sees the catalog with it.
+
+What does not compile:
+
+- a key that the catalog already has, or one to rename that it does not have at that step
+- a key or an option that is not written out, is one of several, or has other characters than letters, digits and `. _ : -`
+- a setting that the type of the grant does not have, a number without `valueType`, and options that are empty or repeat
+- a type or value type that is one of several, or a definition whose options or type differ by a choice made at runtime
+- a step that branches into changes that lead to different catalogs, returns a change of an earlier step, or makes none
+
+The server checks the rest when it applies the file, such as the length of a key and whether `min` is above `max`.
+
+Renaming keeps the grant and changes only its key. The type of a grant cannot change. A file of 100 steps type-checks in well under a second, and one of 250 in a few seconds: split a longer one.
 
 ## Conditions
 

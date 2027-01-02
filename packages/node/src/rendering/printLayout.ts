@@ -1,4 +1,4 @@
-import type { UnionOf } from "@thresholdkit/utilities";
+import type { UnionOf, ReadonlyList } from "@thresholdkit/utilities";
 
 import { P, match } from "ts-pattern";
 
@@ -20,10 +20,10 @@ type LayoutType = UnionOf<typeof layoutTypes>;
 type LayoutOf<Type extends LayoutType, Content> = Readonly<{ type: Type }> & Readonly<Content>;
 
 export type Layout =
-  | LayoutOf<typeof layoutTypes.list, { items: readonly Layout[] }>
+  | LayoutOf<typeof layoutTypes.list, { items: ReadonlyList<Layout> }>
   | LayoutOf<
       typeof layoutTypes.object,
-      { isExpanded: boolean; members: readonly (readonly [key: string, layout: Layout])[] }
+      { isExpanded: boolean; members: ReadonlyList<readonly [key: string, layout: Layout]> }
     >
   | LayoutOf<typeof layoutTypes.text, { text: string }>;
 
@@ -32,7 +32,7 @@ type Group = Readonly<{
   close: string;
   padding: string;
   isAlwaysExpanded: boolean;
-  members: readonly (readonly [lead: string, layout: Layout])[];
+  members: ReadonlyList<readonly [lead: string, layout: Layout]>;
 }>;
 
 const renderKey = (key: string) => {

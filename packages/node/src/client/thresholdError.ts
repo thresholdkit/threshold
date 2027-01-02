@@ -1,7 +1,12 @@
 import type { UnionOf } from "@thresholdkit/utilities";
 
 export const thresholdErrorCodes = {
-  unknownGrant: "unknown_grant"
+  emptyCondition: "empty_condition",
+  impossibleCondition: "impossible_condition",
+  invalidBound: "invalid_bound",
+  invalidCondition: "invalid_condition",
+  unknownGrant: "unknown_grant",
+  unknownOption: "unknown_option"
 } as const satisfies Record<string, Lowercase<string>>;
 
 export type ThresholdErrorCode = UnionOf<typeof thresholdErrorCodes>;

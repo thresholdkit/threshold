@@ -16,7 +16,9 @@ describe("createThreshold", () => {
     { key: "constructor", type: "boolean" },
     { key: "__proto__", type: "boolean" }
   ])("refers to the grant $key of the structure", ({ key, type }) => {
-    expect(untyped.grant(key)).toStrictEqual({ key, type });
+    const reference = untyped.grant(key);
+
+    expect({ key: reference.key, type: reference.type }).toStrictEqual({ key, type });
   });
 
   it.each(["unknown", "constructor", "toString", "__proto__"])(

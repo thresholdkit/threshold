@@ -9,7 +9,7 @@ const ledger = [appliedOf("1_a", 1), appliedOf("3_c", 2)];
 const restore = "Restore each file under its name.";
 
 describe("the pending migrations", () => {
-  it.for([
+  it.each([
     { files: [], head: null, ledger: [], name: "none without files", pending: [] },
     { files: ["1_a", "2_b"], head: null, ledger: [], name: "all on a new server", pending: ["1_a", "2_b"] },
     { files: ["1_a", "3_c"], head: 2, ledger, name: "none when all are applied", pending: [] },
@@ -22,7 +22,7 @@ describe("the pending migrations", () => {
     });
   });
 
-  it.for([
+  it.each([
     {
       code: "migration_missing",
       files: [fileOf("1_a")],

@@ -1,11 +1,11 @@
 import { opSchema } from "@thresholdkit/migration-protocol";
 import { ok } from "@thresholdkit/utilities";
+import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
-import type { MigrationFile } from "./readMigrationFiles";
-
 import { commandErrorCodes, failed } from "./commandFailure";
+import { checksumOf, type MigrationFile } from "./readMigrationFiles";
 
 // Not `instanceof` or a symbol: a project can have two copies of the package.
 const migrationSchema = z.object({
@@ -36,6 +36,13 @@ export const loadMigration = async ({ checksum, file, name }: MigrationFile) => 
     // Node.js strips the types itself, and keeps a module for as long as its URL is the same.
     const url = `${pathToFileURL(file).href}?checksum=${checksum}`;
     const loaded: { default?: unknown } = await import(/* @vite-ignore */ url);
+
+    // The import reads the file after it was hashed. An edit between the two would be applied, and recorded for good
+    // under the checksum of the content before it.
+    if (checksumOf(await readFile(file, "utf8")) !== checksum) {
+      return invalid("it changed while the command read it: run the command again.");
+    }
+
     const exported = migrationSchema.safeParse(loaded.default);
 
     if (!exported.success) {

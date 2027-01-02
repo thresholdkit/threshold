@@ -1,6 +1,7 @@
+import { rm } from "node:fs/promises";
 import { describe, expect } from "vite-plus/test";
 
-import { catalogOf, type CatalogServer } from "../catalog/catalogServer.testUtils";
+import { type CatalogServer } from "../catalog/catalogServer.testUtils";
 import { configOf, itWithProject, type Project, STRUCTURE_FILE } from "./project.testUtils";
 
 const key = "thr_secret-key";
@@ -26,9 +27,7 @@ const serve = ({
   grants?: object;
   server: CatalogServer;
 }) => {
-  server.routes["/threshold/v1/catalog"] = [
-    applied.length > 0 ? catalogOf(grants) : { body: JSON.stringify({ grants, version: null }) }
-  ];
+  server.routes["/threshold/v1/catalog"] = [{ body: JSON.stringify({ grants, version: applied.length || null }) }];
   server.routes["/threshold/v1/catalog/ledger"] = [
     {
       body: JSON.stringify(applied.map((name, index) => ({ catalogVersion: index + 1, checksum: "other", name })))
@@ -188,6 +187,70 @@ describe("the typing of pending migrations", () => {
       files: ["catalog.ts", "migrations/0_early.ts"]
     });
   });
+
+  itWithProject("types nothing when another run applied between the two reads", async ({ project, server }) => {
+    serve({ applied: ["1_a", "2_b"], server });
+    server.routes["/threshold/v1/catalog"] = [{ body: JSON.stringify({ grants: {}, version: 1 }) }];
+    await write({ files: [FIRST, SECOND, THIRD], project });
+
+    const result = await generate({ project, server });
+
+    expect(result).toStrictEqual({
+      err: ["Failed (head_mismatch): The catalog changed during this run: run the command again."],
+      exitCode: 1,
+      out: ["Wrote src/threshold/structure.ts: catalog version 1, 0 grants."]
+    });
+    expect(await project.list()).not.toContain(CATALOG);
+    expect(await project.list()).not.toContain(CONFIG);
+  });
+
+  itWithProject("is written anew when the last migration file is removed", async ({ project, server }) => {
+    serve({ server });
+    await write({ files: [FIRST], project });
+    await generate({ project, server });
+    await rm(project.path(FIRST));
+
+    const result = await generate({ project, server });
+
+    expect(result.out.at(-1)).toBe("Wrote src/threshold/catalog.ts and tsconfig.json: 0 pending migrations.");
+    expect(await project.read(CATALOG)).toContain("type PendingMigrations = Record<never, never>;");
+    expect(await project.read(CONFIG)).not.toContain("1_a");
+  });
+
+  itWithProject("leaves a catalog.ts of the app alone without migration files", async ({ project, server }) => {
+    serve({ server });
+    await project.write({ content: "export const products = [];\n", file: CATALOG });
+
+    const result = await generate({ project, server });
+
+    expect(result).toStrictEqual({
+      err: [],
+      exitCode: 0,
+      out: ["Wrote src/threshold/structure.ts: catalog version none, 0 grants."]
+    });
+    expect(await project.read(CATALOG)).toBe("export const products = [];\n");
+    expect(await project.list()).not.toContain(CONFIG);
+  });
+
+  itWithProject.for([{ args: ["generate"] }, { args: ["migrate", "new", "add_sso"] }, { args: ["migrate", "latest"] }])(
+    "refuses a structureFile named catalog.ts before it writes, for $args",
+    async ({ args }, { project, server }) => {
+      await project.write({ content: configOf({ structureFile: "app/catalog.ts" }), file: "threshold.config.ts" });
+      const before = await project.list();
+
+      const result = await project.run({ args, env: { THRESHOLD_HOST: server.host, THRESHOLD_KEY: key } });
+
+      expect(result).toStrictEqual({
+        err: [
+          "Failed (invalid_config): threshold.config.ts names the `structureFile` catalog.ts, but `generate` writes a catalog.ts itself. Give it another name."
+        ],
+        exitCode: 1,
+        out: []
+      });
+      expect(await project.list()).toStrictEqual(before);
+      expect(server.requests).toStrictEqual([]);
+    }
+  );
 
   itWithProject("says that the files are up to date", async ({ project, server }) => {
     serve({ server });

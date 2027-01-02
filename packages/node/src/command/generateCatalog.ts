@@ -1,3 +1,4 @@
+import { applyErrorCodes } from "@thresholdkit/domain";
 import { nook, ok } from "@thresholdkit/utilities";
 import { readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
@@ -38,6 +39,13 @@ const checkOwn = async ({ file, path }: Target) => {
       });
 };
 
+// Whether this command has written typing beside the structure before. A `catalog.ts` of the app is not one.
+export const hasTypingFiles = async (structureFile: string) =>
+  readFile(join(dirname(structureFile), CATALOG_FILE), "utf8").then(
+    (content) => content.startsWith(GENERATED_LINE),
+    () => false
+  );
+
 // Writes what types the pending migrations, from the applied catalog. Which files are pending is all it asks of the
 // ledger: whether they can be applied is for `migrate latest` to say.
 export const generateCatalog = async ({
@@ -57,6 +65,15 @@ export const generateCatalog = async ({
 
   if (!ledger.ok) {
     return ledger;
+  }
+
+  // Read after the catalog, so another run can have applied in between. The pending files would then be typed against
+  // a catalog that does not hold what the ledger counts as applied.
+  if ((ledger.answer.at(-1)?.catalogVersion ?? null) !== catalog.version) {
+    return failed({
+      code: applyErrorCodes.headMismatch,
+      message: "The catalog changed during this run: run the command again."
+    });
   }
 
   const pending = pendingOf({ files, ledger: ledger.answer }).map(({ name }) => name);

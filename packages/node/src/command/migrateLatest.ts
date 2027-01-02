@@ -223,7 +223,9 @@ export const migrateLatest = async ({
 
   const { given, migrationsFolder } = settings;
   // Every line of this command, as a file, its error and the server can each quote the key.
-  const redact = (text: string) => text.replaceAll(given.key, "[key]").replaceAll(/\s+/g, " ");
+  // An empty key is refused further on, and replacing it would put `[key]` between all letters of that failure.
+  const hideKey = (text: string) => (given.key === "" ? text : text.replaceAll(given.key, "[key]"));
+  const redact = (text: string) => hideKey(text).replaceAll(/\s+/g, " ");
   const result = await applyPending({
     directory,
     given,

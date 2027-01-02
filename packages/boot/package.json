@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/boot",
-  "version": "0.1.0-alpha.15",
+  "version": "0.1.0-alpha.16",
   "description": "The steps that prepare a Threshold instance: migrates the database, gives the server's login its rights and creates the first owner.",
   "keywords": [
     "entitlements",

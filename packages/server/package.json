@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/server",
-  "version": "0.1.0-alpha.15",
+  "version": "0.1.0-alpha.16",
   "description": "Threshold server: the wiring of one instance and its HTTP app.",
   "keywords": [
     "entitlements",

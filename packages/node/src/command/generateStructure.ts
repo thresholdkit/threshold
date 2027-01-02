@@ -5,24 +5,12 @@ import type { StructureGrant } from "../structure/structure";
 
 import { requestCatalog } from "../catalog/requestCatalog";
 import { readSettings } from "../client/readSettings";
-import { ThresholdError, thresholdErrorCodes } from "../client/thresholdError";
+import { thresholdErrorCodes } from "../client/thresholdError";
 import { type Environment, readCommandSettings } from "../config/readCommandSettings";
 import { renderStructure } from "../structure/renderStructure";
+import { askServer } from "./askServer";
 import { commandErrorCodes, failed } from "./commandFailure";
 import { replaceFile } from "./replaceFile";
-
-// The one place where an error of the client becomes a failure of the command.
-const readCatalog = async (given: Parameters<typeof readSettings>[0]) => {
-  try {
-    return ok({ catalog: await requestCatalog(readSettings(given)) });
-  } catch (error) {
-    if (!(error instanceof ThresholdError)) {
-      throw error;
-    }
-
-    return failed({ code: error.code, message: error.message, requestId: error.requestId });
-  }
-};
 
 // Writes the structure of the grants that the server has, and says in one line what it did.
 export const generateStructure = async ({ directory, env }: { directory: string; env: Environment }) => {
@@ -33,13 +21,13 @@ export const generateStructure = async ({ directory, env }: { directory: string;
   }
 
   const { given, structureFile } = settings;
-  const read = await readCatalog(given);
+  const read = await askServer(async () => requestCatalog(readSettings(given)));
 
   if (!read.ok) {
     return read;
   }
 
-  const { grants, requestId, version } = read.catalog;
+  const { grants, requestId, version } = read.answer;
   // Nothing that the server sends may carry the key into the output or the file.
   const redact = (text: string) => text.replaceAll(given.key, "[key]");
   const known: [string, StructureGrant][] = [];

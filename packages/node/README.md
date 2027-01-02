@@ -10,9 +10,9 @@ The Node.js SDK for Threshold. A structure describes the grants of a catalog, an
 
 `createThreshold` takes a structure, the host of a server and an API key. `grant` returns a reference to one grant of the structure, which builds the [conditions](#conditions) that its kind allows. `grants` and `definition` [read the server](#read-grants). `threshold generate` [writes the structure](#generate-the-structure).
 
-`threshold migrate new` and `defineMigration` [write a typed migration](#write-a-migration) of the grants.
+`threshold migrate new` and `defineMigration` [write a typed migration](#write-a-migration) of the grants, and `threshold migrate latest` [applies it](#apply-migrations).
 
-Not built yet: **nothing evaluates a condition**, and **nothing applies a migration**.
+Not built yet: **nothing evaluates a condition**.
 
 ## Install
 
@@ -116,7 +116,7 @@ const th = createThreshold({ structure, host: "https://threshold.example.com", k
 
 **Commit the file.** The app then type-checks without a server, and a change of the grants shows in review. Do not edit it: run the command again.
 
-The file is written only when its content changes, and a failure leaves the old one as it was. The command exits with `1` and prints one line with a code and, when a server answered, its request id. A key with the `viewer` role is enough.
+The file is written only when its content changes, and a failure leaves the old one as it was. The command exits with `1` and prints one line with a code and, when a server answered, its request id. A key with the `viewer` role is enough for `generate`.
 
 A grant that this version cannot read, such as one of a newer kind, fails the command with `unreadable_grant`, so that a structure never lacks a grant in silence: update the package.
 
@@ -155,6 +155,8 @@ Besides the codes of [the client](#errors) and the server, the command fails wit
 | `unknown_command`  | there is no such command                                                                 |
 | `unknown_option`   | there is no such option                                                                  |
 | `unknown_argument` | a command got an argument that it does not take                                          |
+
+[`migrate latest`](#apply-migrations) has more codes.
 
 An error of the config is not printed, as it can quote the key: `node threshold.config.ts` shows it.
 
@@ -221,6 +223,33 @@ It writes `src/threshold/migrations/{timestamp}_add_sso.ts`, a migration without
 ### What a migration can do
 
 Renaming keeps the grant and changes only its key. The type of a grant cannot change. A file of 100 steps type-checks in well under a second, and one of 250 in a few seconds: split a longer one.
+
+## Apply migrations
+
+```sh
+npx threshold migrate latest --dry-run
+npx threshold migrate latest
+```
+
+`migrate latest` sends the server the files that it has not applied, in the order of their names. The key needs `catalog:read` and `catalog:migrate`. It reads the same [config](#config) as `generate`, and writes no file.
+
+Each file is applied in a transaction of its own: when one fails, those before it stay applied, and their `Applied` lines are printed. Every pending file is loaded before the first is sent. Afterwards, run [`generate`](#generate-the-structure) to update the structure.
+
+`--dry-run` has the server check all pending files in one request, which may hold 1 MiB, and changes nothing.
+
+Nothing is sent unless the applied migrations are exactly the start of the files:
+
+| Code                | When                                                |
+| ------------------- | --------------------------------------------------- |
+| `migration_missing` | an applied migration has no file, as after a rename |
+| `checksum_mismatch` | a file was changed after it was applied             |
+| `out_of_order`      | a pending file is named before the last applied one |
+
+A refusal of the server names the file and the step, and keeps the server's code, such as `forbidden`, `already_exists` or `in_progress`, which says that another run is applying. `invalid_migration` means that a file cannot be loaded.
+
+### When the outcome is unknown
+
+A connection that breaks, an answer that does not end, a server error or `internal_error` do not say whether the server committed. The command then exits with `1` and prints a line that starts with `Outcome unknown (outcome_unknown):`, not `Failed`. Run it again: it reads from the server what is applied. It never retries by itself. A dry run changes nothing, so its failures are plain ones.
 
 ## Conditions
 

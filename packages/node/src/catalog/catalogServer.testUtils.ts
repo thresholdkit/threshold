@@ -8,32 +8,52 @@ const OK = 200;
 type Answer = {
   body: string;
   headers?: Record<string, string>;
-  // Closes the connection after the body, which is shorter than its `Content-Length`.
+  // Closes the connection after the body, before the answer is complete.
   isCutOff?: boolean;
+  // Closes the connection without an answer.
+  isDropped?: boolean;
   status?: number;
 };
 
 export type CatalogServer = Readonly<{
   host: string;
   // What the server has received.
-  requests: { headers: IncomingHttpHeaders; url: string }[];
+  requests: { body: string; headers: IncomingHttpHeaders; url: string }[];
 }> & {
   answer: Answer;
+  // The answers of one path each, over `answer`. Each request takes the next one, and the last one stays.
+  routes: Record<string, Answer[]>;
 };
 
 export const catalogOf = (grants: object): Answer => ({ body: JSON.stringify({ grants, version: 1 }) });
 
 export const startCatalogServer = async () => {
   const requests: CatalogServer["requests"] = [];
-  const state: { answer: Answer; requests: typeof requests } = { answer: catalogOf({}), requests };
-  const server = createServer((request, response) => {
-    state.requests.push({ headers: request.headers, url: request.url ?? "" });
-    response.writeHead(state.answer.status ?? OK, state.answer.headers);
+  const answer: Answer = catalogOf({});
+  const routes: CatalogServer["routes"] = {};
+  const state = { answer, requests, routes };
+  const take = (url: string) => {
+    const queue = state.routes[url] ?? [];
 
-    if (state.answer.isCutOff) {
-      response.write(state.answer.body, () => response.destroy());
+    return (queue.length > 1 ? queue.shift() : queue[0]) ?? state.answer;
+  };
+  const server = createServer(async (request, response) => {
+    const chunks = await Array.fromAsync(request);
+    const url = request.url ?? "";
+    state.requests.push({ body: Buffer.concat(chunks).toString(), headers: request.headers, url });
+    const { body, headers, isCutOff, isDropped, status = OK } = take(url);
+
+    if (isDropped) {
+      request.socket.destroy();
+      return;
+    }
+
+    response.writeHead(status, headers);
+
+    if (isCutOff) {
+      response.write(body, () => response.destroy());
     } else {
-      response.end(state.answer.body);
+      response.end(body);
     }
   });
   server.listen(0, "127.0.0.1");

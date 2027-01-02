@@ -5,6 +5,7 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { describe, expect } from "vite-plus/test";
 
 import { createPool } from "../connections/pools";
+import { whenDisconnected } from "../testing/whenDisconnected.testUtils";
 import { arrayAgg } from "./arrayAgg";
 
 const AMOUNT = 1.25;
@@ -119,7 +120,6 @@ describe("arrayAgg against Postgres", () => {
       limits,
       password: async () => connection.password
     });
-    pool.on("error", () => undefined);
     const db = new Kysely<{ readings: Readings }>({ dialect: new PostgresDialect({ pool }) });
 
     try {
@@ -157,7 +157,9 @@ describe("arrayAgg against Postgres", () => {
       expect(collected.times).toStrictEqual(expect.arrayContaining([seen, null]));
       expect(collected.details).toStrictEqual(expect.arrayContaining([{ level: 1 }, null]));
     } finally {
+      const disconnected = whenDisconnected(pool);
       await db.destroy();
+      await disconnected;
     }
   });
 

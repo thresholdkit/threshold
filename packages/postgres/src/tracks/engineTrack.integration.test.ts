@@ -10,6 +10,7 @@ import { describe, expect } from "vite-plus/test";
 import type { ComponentDescriptor } from "./componentDescriptor";
 
 import { reconcileModes } from "../tenants/storageHooks";
+import { whenDisconnected } from "../testing/whenDisconnected.testUtils";
 import { engineOf } from "./engineRules.testUtils";
 import { LEDGER_SCHEMA, ledgerTableNames, readLedgers } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
@@ -192,7 +193,6 @@ describe("engineTrack against Postgres", () => {
     expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
     await engineOf({ db }).insertInto("grant_defs").values({ key: "grant", type: "boolean" }).execute();
     const timedPool = new Pool({ ...connection, max: 2, options: `-c lock_timeout=${LOCK_TIMEOUT_MS}` });
-    timedPool.on("error", () => undefined);
     const timedDb = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: timedPool }) });
 
     try {
@@ -211,7 +211,9 @@ describe("engineTrack against Postgres", () => {
         expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
       });
     } finally {
+      const disconnected = whenDisconnected(timedPool);
       await timedDb.destroy();
+      await disconnected;
     }
   });
 

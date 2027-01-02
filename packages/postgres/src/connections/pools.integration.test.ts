@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { describe, expect, vi } from "vite-plus/test";
 
+import { whenDisconnected } from "../testing/whenDisconnected.testUtils";
 import { createPool, type PoolLimits, type PoolPassword } from "./pools";
 
 const limits = {
@@ -152,7 +153,9 @@ describe("createPool against Postgres", () => {
         await expect(reported).resolves.toMatchObject([{ code: ADMIN_SHUTDOWN }, expect.anything()]);
         await expect(pool.query("select 1 as value")).resolves.toMatchObject({ rows: [{ value: 1 }] });
       } finally {
+        const disconnected = whenDisconnected(pool);
         await pool.end();
+        await disconnected;
       }
     }
   );

@@ -10,6 +10,7 @@ import { describe, expect } from "vite-plus/test";
 import type { ComponentDescriptor } from "./componentDescriptor";
 
 import { reconcileModes } from "../tenants/storageHooks";
+import { whenDisconnected } from "../testing/whenDisconnected.testUtils";
 import { engineOf } from "./engineRules.testUtils";
 import { LEDGER_SCHEMA, ledgerTableNames, readLedgers } from "./ledgers";
 import { prepareStorage } from "./prepareStorage";
@@ -210,7 +211,9 @@ describe("engineTrack against Postgres", () => {
         expect(error).toMatchObject({ code: NOT_NULL_VIOLATION, column: "type", table: "grant_defs" });
       });
     } finally {
+      const disconnected = whenDisconnected(timedPool);
       await timedDb.destroy();
+      await disconnected;
     }
   });
 

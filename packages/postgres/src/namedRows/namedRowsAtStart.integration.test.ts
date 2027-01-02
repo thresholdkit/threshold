@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { describe, expect } from "vite-plus/test";
 
 import { reconcileModes } from "../tenants/storageHooks";
+import { whenDisconnected } from "../testing/whenDisconnected.testUtils";
 import { componentTenancies, defineComponentDescriptor } from "../tracks/componentDescriptor";
 import { prepareStorage } from "../tracks/prepareStorage";
 import { BOARDS_SCHEMA, BOARDS_TRACK, boardsTrack, startBoards, itWithBoards } from "./boards.testUtils";
@@ -130,7 +131,9 @@ const itWithDatabaseSettings = itWithBoards.extend<{
 
       return db;
     });
+    const disconnected = whenDisconnected(pool);
     await db.destroy();
+    await disconnected;
   }
 });
 

@@ -53,11 +53,14 @@ const fileSchema = z
   })
   .meta({ id: "MigrationFile" });
 
+// The file of an execution also carries what the server answered for it in the dry run.
+const agreedFileSchema = fileSchema.extend({ agreement: checksumSchema }).meta({ id: "AgreedMigrationFile" });
+
 const realApplyRequestSchema = z
   .strictObject({
     dryRun: z.literal(false),
     expectedHeadVersion: nullableIntSchema,
-    files: z.tuple([fileSchema])
+    files: z.tuple([agreedFileSchema])
   })
   .meta({ id: "RealApplyRequest" });
 
@@ -104,6 +107,8 @@ const errorSchema = z
 const doneSchema = z
   .strictObject({
     after: nullableIntSchema,
+    // Only the server computes it. A client sends it back with the file, and reads nothing from it.
+    agreement: checksumSchema,
     before: nullableIntSchema,
     report: z.strictObject({
       durationMs: z.number().nonnegative(),

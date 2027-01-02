@@ -4,11 +4,11 @@ import { type EngineDB, ENGINE_SCHEMA } from "@thresholdkit/engine";
 import { createApp, type ServedApp, serveApp, type Threshold } from "@thresholdkit/server";
 import { once } from "node:events";
 import { connect } from "node:net";
-import { describe, expect, vi } from "vite-plus/test";
+import { assert, describe, expect, vi } from "vite-plus/test";
 
 import { itWithOwnedInstance, transactionsOf } from "./database.testUtils";
 import { startProxy } from "./proxy.testUtils";
-import { applyRequest, startTestThreshold } from "./runtime.testUtils";
+import { agreeOn, applyRequest, startTestThreshold } from "./runtime.testUtils";
 
 const statuses = { ok: 200, unavailable: 503 } as const;
 // More than the pool of an instance holds.
@@ -107,9 +107,26 @@ const ledgerOf = async ({ authorization, url }: Served) => {
   return response.json();
 };
 
+const agreedOver = async ({ authorization, url }: Served) => {
+  const { agreed } = await agreeOn({
+    request: applyRequest,
+    send: (body) =>
+      fetch(`${url}/threshold/v1/catalog/apply`, {
+        body: JSON.stringify(body),
+        headers: { ...authorization, "Content-Type": "application/json" },
+        method: "POST"
+      })
+  });
+
+  assert(agreed);
+
+  return JSON.stringify(agreed);
+};
+
 describe("an apply over a socket", () => {
   itWithServer("rolls back when its client disconnects before the commit", async ({ database, served }) => {
     const [file] = applyRequest.files;
+    const body = await agreedOver(served);
     // Takes the version that the apply will write, so that the apply waits in its transaction until the rollback.
     const holder = await database.db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>().startTransaction().execute();
     await holder
@@ -118,7 +135,7 @@ describe("an apply over a socket", () => {
       .execute();
     const abort = new AbortController();
     const response = await fetch(`${served.url}/threshold/v1/catalog/apply`, {
-      body: JSON.stringify(applyRequest),
+      body,
       headers: { ...served.authorization, "Content-Type": "application/json" },
       method: "POST",
       signal: abort.signal
@@ -127,7 +144,7 @@ describe("an apply over a socket", () => {
 
     await vi.waitFor(async () => expect(await served.transactions()).toContainEqual({ waitEventType: "Lock" }));
     abort.abort();
-    await vi.waitFor(() => expect(served.signals[0]?.aborted).toBe(true));
+    await vi.waitFor(() => expect(served.signals.at(-1)?.aborted).toBe(true));
     await holder.rollback().execute();
 
     expect(await read).toBeNull();
@@ -137,7 +154,7 @@ describe("an apply over a socket", () => {
   });
 
   itWithServer("commits and holds no transaction while its client does not read", async ({ served }) => {
-    const body = JSON.stringify(applyRequest);
+    const body = await agreedOver(served);
     const socket = connect(served.server.port, "127.0.0.1");
     await once(socket, "connect");
     socket.pause();

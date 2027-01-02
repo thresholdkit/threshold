@@ -19,6 +19,7 @@ const realRequest = {
   expectedHeadVersion: null,
   files: [
     {
+      agreement: HASH,
       checksum: "b".repeat(CHECKSUM_LENGTH),
       migration: "1796855800165_init",
       ops: [{ hash: HASH, id: 1, op: grantOp, path: "grant:sso" }]
@@ -48,6 +49,17 @@ describe("applyRequestSchema", () => {
     };
 
     expect(applyRequestSchema.parse(request)).toStrictEqual(request);
+  });
+
+  it("rejects a real run whose file has no agreement", () => {
+    const [{ agreement: _agreement, ...file }] = realRequest.files;
+    const result = applyRequestSchema.safeParse({ ...realRequest, files: [file] });
+
+    expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([["files", 0, "agreement"]]);
+  });
+
+  it("rejects a dry run whose file has an agreement", () => {
+    expect(applyRequestSchema.safeParse({ ...realRequest, dryRun: true }).success).toBe(false);
   });
 
   it("rejects a real run with two files", () => {
@@ -178,6 +190,7 @@ describe("applyMessageSchema", () => {
     {
       message: {
         after: 1,
+        agreement: HASH,
         before: null,
         report: { durationMs: 12, ops: 1 },
         status: "success",

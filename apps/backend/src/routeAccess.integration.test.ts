@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { type ApiClient, itWithApi } from "./apiClient.testUtils";
 import { type Named, routeRows, routeTable } from "./routeAccess.testUtils";
-import { applyRequest } from "./runtime.testUtils";
+import { applyAgreed, applyRequest } from "./runtime.testUtils";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 const statuses = { forbidden: 403, ok: 200, unauthorized: 401 } as const;
@@ -86,11 +86,9 @@ describe("a route that takes a permission", () => {
   itWithApi("applies the migration of a key that may only migrate", async ({ api }) => {
     const caller = await callerWith({ api, permissions: [accessPermissions.catalogMigrate] });
 
-    const response = await api.send({
-      body: applyRequest,
-      key: caller.key,
-      method: "POST",
-      path: "/threshold/v1/catalog/apply"
+    const response = await applyAgreed({
+      request: applyRequest,
+      send: (body) => api.send({ body, key: caller.key, method: "POST", path: "/threshold/v1/catalog/apply" })
     });
     await response.text();
     const ledger = await api.send({ path: "/threshold/v1/catalog/ledger" });

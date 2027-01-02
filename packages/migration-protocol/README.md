@@ -14,7 +14,7 @@ npm install @thresholdkit/migration-protocol
 
 ## Usage
 
-Validate an apply request before it is sent or processed. Each operation carries `hash`, the `hashValue` of its `op`:
+Validate an apply request before it is sent or processed. Each operation carries `hash`, the `hashValue` of its `op`. A real apply (`dryRun: false`) has one file, which also carries `agreement`: the value that the `done` message of a dry run gave for it. Only the server computes it, and a dry run refuses it.
 
 ```ts
 import { applyRequestSchema, hashValue, type ApplyRequest, type Op } from "@thresholdkit/migration-protocol";
@@ -63,6 +63,8 @@ if (parsed.success) {
 | `keySchema`, `checksumSchema`, `opIdSchema`, `issueSchema`, `ProtocolIssue` | Shared field schemas and the issue shape                                                                                |
 
 The hash of an operation covers what is sent: an absent field and an `undefined` one are the same, an empty text is not, and the order of a list counts. `hashValue` uses Web Crypto, so it needs no Node.js module.
+
+Every `done` message has `agreement`. To a client it is an opaque value of 64 hex characters.
 
 The schemas check the shape of a request. The engine checks the contents of an operation, such as the characters of a key, and refuses it in the apply stream with issue codes.
 

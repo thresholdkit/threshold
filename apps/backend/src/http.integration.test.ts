@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { type ApiClient, itWithApi, linesOf } from "./apiClient.testUtils";
 import { transactionsOf } from "./database.testUtils";
-import { applyRequest, createGrantOps } from "./runtime.testUtils";
+import { agreeOn, applyRequest, applyRequestOf, createGrantOps, dryRunOf } from "./runtime.testUtils";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -100,6 +100,18 @@ const startClient = (api: ApiClient) => {
     return linesOf(await response.text());
   };
 
+  // The request as a dry run has agreed to it.
+  const agreed = async (request?: Awaited<ReturnType<typeof applyRequestOf>>) => {
+    const output = await agreeOn({
+      request: request ?? (await requestOf()),
+      send: (body) => apply({ body })
+    });
+
+    assert(output.agreed);
+
+    return output.agreed;
+  };
+
   const ledger = async () => {
     const response = await send({ path: "/threshold/v1/catalog/ledger" });
 
@@ -118,7 +130,7 @@ const startClient = (api: ApiClient) => {
     return found.id;
   };
 
-  return { ...api, applied, apply, createKey, createRole, ledger, roleNamed };
+  return { ...api, agreed, applied, apply, createKey, createRole, ledger, roleNamed };
 };
 
 type Client = ReturnType<typeof startClient> & { transactions: () => ReturnType<typeof transactionsOf> };
@@ -247,7 +259,7 @@ describe("the app's catalog routes", () => {
 
     expect(await read("/threshold/v1/catalog")).toStrictEqual({ ...emptyCatalog, version: null });
 
-    await client.applied();
+    await client.applied(await client.agreed());
     const applied = { ...emptyCatalog, grants: { sso: { type: "boolean" } }, version: 1 };
 
     expect(await read("/threshold/v1/catalog")).toStrictEqual(applied);
@@ -265,7 +277,7 @@ describe("the app's catalog routes", () => {
   });
 
   itWithClient("applies a migration line by line and records it in the ledger", async ({ client }) => {
-    const response = await client.apply();
+    const response = await client.apply({ body: await client.agreed() });
 
     expect(response.status).toBe(statuses.ok);
     expect(response.headers.get("Content-Type")).toBe("application/x-ndjson");
@@ -274,7 +286,9 @@ describe("the app's catalog routes", () => {
   });
 
   itWithClient("answers a dry run like an apply and keeps nothing", async ({ client }) => {
-    expect(await client.applied({ ...(await requestOf()), dryRun: true })).toMatchObject([ready, result, done]);
+    const request = await requestOf();
+
+    expect(await client.applied(dryRunOf(request))).toMatchObject([ready, result, done]);
     expect(await client.ledger()).toStrictEqual([]);
   });
 
@@ -300,7 +314,7 @@ describe("the app's catalog routes", () => {
       what: "an outdated expected head"
     }
   ])("answers $code in the stream to $what", async ({ code, next }, { client }) => {
-    await client.applied();
+    await client.applied(await client.agreed());
 
     expect(await client.applied(await next())).toMatchObject([{ code, type: "error" }]);
     expect(await client.ledger()).toHaveLength(1);
@@ -332,7 +346,8 @@ describe("the app's catalog routes", () => {
         {
           pull: async (controller) => {
             await client.send({ body: { keyId: migrator.id }, method: "POST", path: "/threshold/v1/keys/revoke" });
-            const request = JSON.stringify({ ...(await requestOf()), dryRun });
+            const given = await requestOf();
+            const request = JSON.stringify(dryRun ? dryRunOf(given) : given);
             controller.enqueue(new TextEncoder().encode(request));
             controller.close();
           }
@@ -390,6 +405,7 @@ describe("the app's catalog routes", () => {
   ])(
     "rolls back an apply whose client $what before the commit, and lets the next one in",
     async ({ leave }, { client, database }) => {
+      const agreed = await client.agreed();
       // Takes the version that the apply will write, so that the apply waits in its transaction until the rollback.
       const holder = await database.db.withSchema(ENGINE_SCHEMA).withTables<EngineDB>().startTransaction().execute();
       try {
@@ -398,7 +414,7 @@ describe("the app's catalog routes", () => {
           .values({ checksum: file.checksum, migration_name: "held", version: 1 })
           .execute();
         const abort = new AbortController();
-        const response = await client.apply({ signal: abort.signal });
+        const response = await client.apply({ body: agreed, signal: abort.signal });
 
         assert(response.body);
 
@@ -413,7 +429,7 @@ describe("the app's catalog routes", () => {
         expect(await first).toBeNull();
         await vi.waitFor(async () => expect(await client.transactions()).toStrictEqual([]));
         expect(await client.ledger()).toStrictEqual([]);
-        expect(await client.applied()).toMatchObject([ready, result, done]);
+        expect(await client.applied(agreed)).toMatchObject([ready, result, done]);
       } finally {
         // A failed test must not leave the transaction open: the database could not be dropped.
         if (!holder.isRolledBack) {
@@ -426,6 +442,8 @@ describe("the app's catalog routes", () => {
   itWithClient(
     "tells onError of a failed apply at once, also to a client that reads no further",
     async ({ client, database }) => {
+      // Before the trigger, which would refuse the dry run too.
+      const agreed = await client.agreed();
       const ledger = sql.table(`${ENGINE_SCHEMA}.catalog_versions`);
       const refuse = sql.id(ENGINE_SCHEMA, "refuse_at_commit");
       // Deferred, so that every line before the commit is made and only the commit fails.
@@ -435,7 +453,7 @@ describe("the app's catalog routes", () => {
       await sql`create constraint trigger refuse_at_commit after insert on ${ledger} deferrable initially deferred for each row execute function ${refuse}()`.execute(
         database.db
       );
-      const response = await client.apply();
+      const response = await client.apply({ body: agreed });
 
       assert(response.body);
 
@@ -465,7 +483,9 @@ describe("the app's catalog routes", () => {
     const earlier = await requestOf({ migration: EARLIER_NAME });
     const files = [...second.files, ...earlier.files];
 
-    expect(await client.applied({ ...(await requestOf()), dryRun: true, files })).toMatchObject([
+    const request = await requestOf();
+
+    expect(await client.applied(dryRunOf({ ...request, files }))).toMatchObject([
       ready,
       result,
       done,
@@ -475,7 +495,7 @@ describe("the app's catalog routes", () => {
   });
 
   itWithClient("does not hold the transaction of an apply for a client that reads slowly", async ({ client }) => {
-    const response = await client.apply();
+    const response = await client.apply({ body: await client.agreed() });
 
     assert(response.body);
 
@@ -486,13 +506,110 @@ describe("the app's catalog routes", () => {
     // The rest is not read yet, and the apply commits.
     await vi.waitFor(async () => expect(await client.ledger()).toHaveLength(1));
 
-    expect(
-      await client.applied(await requestOf({ expectedHeadVersion: 1, key: "history-days", migration: SECOND_NAME }))
-    ).toMatchObject([{ headVersion: 1, type: "ready" }, result, { after: 2, type: "done" }]);
+    const second = await requestOf({ expectedHeadVersion: 1, key: "history-days", migration: SECOND_NAME });
+
+    expect(await client.applied(await client.agreed(second))).toMatchObject([
+      { headVersion: 1, type: "ready" },
+      result,
+      { after: 2, type: "done" }
+    ]);
     await client.createRole("auditor");
     expect(await next()).toStrictEqual(result);
     expect(await next()).toMatchObject(done);
     expect(await next()).toBeNull();
+  });
+});
+
+const booleanOp = (key: string) => ({ definition: "grant", key, op: "create", spec: { type: "boolean" } });
+
+const fileOf = async (...keys: ReadonlyArray<string>) => {
+  const {
+    files: [file]
+  } = await applyRequestOf({ ops: keys.map(booleanOp) });
+
+  assert(file);
+
+  return file;
+};
+
+type File = Awaited<ReturnType<typeof fileOf>>;
+
+const refusedAs = (migration: string) => [
+  {
+    code: "step_mismatch",
+    detail: `The migration ${migration}, or the catalog before it, is not what was agreed on`,
+    type: "error"
+  }
+];
+
+// The ops of a file with these grants, each with its valid hash.
+const opsOf = async (...keys: ReadonlyArray<string>) => {
+  const { ops } = await fileOf(...keys);
+
+  return ops;
+};
+
+describe("the app's agreement on a migration", () => {
+  const twoSteps = async () => {
+    const given = await fileOf("sso", "audit");
+
+    return { ...applyRequest, files: [given] };
+  };
+
+  itWithClient.for<{ change: (file: File) => Promise<File> | File; what: string }>([
+    { change: async (file) => ({ ...file, ops: await opsOf("sso", "export") }), what: "other steps" },
+    { change: async (file) => ({ ...file, ops: await opsOf("sso") }), what: "a dropped step" },
+    { change: async (file) => ({ ...file, ops: await opsOf("audit", "sso") }), what: "swapped steps" },
+    { change: (file) => ({ ...file, checksum: "b".repeat(file.checksum.length) }), what: "a changed checksum" },
+    { change: (file) => ({ ...file, migration: SECOND_NAME }), what: "another file name" }
+  ])("refuses $what, each with a valid hash, and writes nothing", async ({ change }, { client }) => {
+    const agreed = await client.agreed(await twoSteps());
+    const [file] = agreed.files;
+    assert(file);
+    const sent = await change(file);
+
+    expect(await client.applied({ ...agreed, files: [sent] })).toStrictEqual(refusedAs(sent.migration));
+    expect(await client.ledger()).toStrictEqual([]);
+  });
+
+  itWithClient(
+    "refuses a file once the last applied migration is not what the dry run saw",
+    async ({ client, database }) => {
+      await client.applied(await client.agreed());
+      const agreed = await client.agreed(
+        await requestOf({ expectedHeadVersion: 1, key: "audit", migration: SECOND_NAME })
+      );
+      const changed = "b".repeat(file.checksum.length);
+      await database.db
+        .withSchema(ENGINE_SCHEMA)
+        .withTables<EngineDB>()
+        .updateTable("catalog_versions")
+        .set({ checksum: changed })
+        .where("version", "=", 1)
+        .execute();
+
+      expect(await client.applied(agreed)).toStrictEqual(refusedAs(SECOND_NAME));
+      expect(await client.ledger()).toStrictEqual([{ catalogVersion: 1, checksum: changed, name: FIRST_NAME }]);
+    }
+  );
+
+  itWithClient("answers already_applied to the same execution sent again", async ({ client }) => {
+    const agreed = await client.agreed();
+    await client.applied(agreed);
+
+    expect(await client.applied(agreed)).toMatchObject([{ code: "already_applied", type: "error" }]);
+    expect(await client.ledger()).toHaveLength(1);
+  });
+
+  itWithClient.for([
+    { body: async () => dryRunOf(await requestOf()), dryRun: false, what: "an apply without an agreement" },
+    { body: requestOf, dryRun: true, what: "a dry run with an agreement" }
+  ])("answers 400 to $what", async ({ body, dryRun }, { client }) => {
+    const response = await client.apply({ body: { ...(await body()), dryRun } });
+
+    expect(response.status).toBe(statuses.badRequest);
+    expect(await response.json()).toMatchObject({ code: "invalid_input", fields: [["files", 0, "agreement"]] });
+    expect(await client.ledger()).toStrictEqual([]);
   });
 });
 

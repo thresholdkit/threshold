@@ -27,7 +27,9 @@ const statuses = {
 const applyRequest = {
   dryRun: false,
   expectedHeadVersion: null,
-  files: [{ checksum: "a".repeat(CHECKSUM_LENGTH), migration: "001-first", ops: [] }]
+  files: [
+    { agreement: "a".repeat(CHECKSUM_LENGTH), checksum: "a".repeat(CHECKSUM_LENGTH), migration: "001-first", ops: [] }
+  ]
 };
 const ready = { headVersion: null, type: "ready" } satisfies ApplyMessage;
 const failed = {

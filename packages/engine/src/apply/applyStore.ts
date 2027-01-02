@@ -1,5 +1,7 @@
-import type { ApplyRequest, LedgerResponse } from "@thresholdkit/migration-protocol";
+import type { ApplyRequest, LedgerResponse, Op } from "@thresholdkit/migration-protocol";
 import type { Nullable } from "@thresholdkit/utilities";
+
+import type { CatalogModel } from "../catalog/readCatalogModel";
 
 export type LedgerEntry = LedgerResponse[number];
 export type ApplyFile = ApplyRequest["files"][number];
@@ -17,4 +19,8 @@ export type ApplyStore = {
     migrationName: string;
     version: number;
   }) => Promise<void>;
+  readCatalog: (a: { version: number }) => Promise<CatalogModel>;
+  writeOp: (a: { op: Op; version: number }) => Promise<void>;
+  // Checks the deferred constraints now, then defers them again.
+  settleConstraints: () => Promise<void>;
 };

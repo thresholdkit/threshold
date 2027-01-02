@@ -1,9 +1,10 @@
 import type { EngineDB } from "../database/engineDb";
-import type { InstanceGate, TenantTransaction } from "../runtime/storagePort";
 import type { ApplyStore } from "./applyStore";
 
 import { carryManifests } from "../catalog/carryManifests";
 import { readLedger } from "../catalog/catalogQueries";
+import { readCatalogModel } from "../catalog/readCatalogModel";
+import { type InstanceGate, type TenantTransaction, constraintModes } from "../runtime/storagePort";
 
 export const createKyselyApplyStore = ({
   instanceGate,
@@ -19,7 +20,14 @@ export const createKyselyApplyStore = ({
       await carryManifests({ from: carryFrom, to: version, tx });
     }
   },
+  readCatalog: ({ version }) => readCatalogModel({ tx, version }),
   readLedger: () => readLedger(tx),
+  settleConstraints: async () => {
+    await tx.setConstraints(constraintModes.immediate);
+    await tx.setConstraints(constraintModes.deferred);
+  },
   tryCatalogLock: () => tx.tryCatalogLock(),
-  tryInstanceGate: () => instanceGate.tryShared({ tx })
+  tryInstanceGate: () => instanceGate.tryShared({ tx }),
+  // No operation is stored yet, so this writes nothing.
+  writeOp: async () => undefined
 });

@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   tests:
-    name: e2e (${{ matrix.runner }})
+    name: End-to-end tests (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
@@ -25,15 +25,18 @@ jobs:
       THRESHOLD_E2E_FIRST_URL: http://127.0.0.1:3100
       THRESHOLD_E2E_SECOND_URL: http://127.0.0.1:3101
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
           node-version-file: .node-version
           cache: true
           run-install: false
-      - run: vp install --frozen-lockfile
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
 
       - name: Make the passwords
         run: |
@@ -45,7 +48,8 @@ jobs:
             echo "THRESHOLD_${name}_PASSWORD=$password" >>"$GITHUB_ENV"
           done
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build the image
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
@@ -82,7 +86,7 @@ jobs:
           echo "THRESHOLD_E2E_OWNER_KEY=$key" >>"$GITHUB_ENV"
           echo "THRESHOLD_E2E_OWNER_SUBJECT=$subject" >>"$GITHUB_ENV"
 
-      - name: Test
+      - name: Run the end-to-end tests
         run: vp run test:e2e
 
       - name: Restart both servers
@@ -90,7 +94,7 @@ jobs:
           docker compose restart server
           docker compose up -d --wait --no-recreate --scale server=2
 
-      - name: Test again
+      - name: Run the end-to-end tests again after the restart
         run: vp run test:e2e
 
       - name: Stop one server, and ask the other
@@ -114,13 +118,14 @@ jobs:
 
   # The one check to require: it passes only when every job above has passed.
   e2e:
+    name: All end-to-end tests passed
     # Without this, a failure above would skip the job, and GitHub counts a skipped check as passed.
     if: always()
     needs: [tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Look at the results
+      - name: Fail unless every job passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

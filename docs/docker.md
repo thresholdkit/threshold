@@ -107,7 +107,7 @@ docker compose -f apps/backend/compose.yaml -f apps/backend/compose.build.yaml u
 
 ## Run a second server
 
-Give the port as a range, one port for each. From then on, every `up` command of this section needs the same port range and `--scale server=2`, also for an upgrade or a new password. Without them, Compose goes back to one server.
+Give the port as a range, one port for each. From then on, every `up` command on this page needs the same port range and `--scale server=2`, also for an upgrade or a new password. Without them, Compose goes back to one server.
 
 On Linux and macOS:
 

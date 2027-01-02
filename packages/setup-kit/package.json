@@ -1,6 +1,6 @@
 {
   "name": "@thresholdkit/setup-kit",
-  "version": "0.1.0-alpha.14",
+  "version": "0.1.0-alpha.15",
   "description": "The parts of a Threshold setup: prepares a PostgreSQL database for a composition, as a command of your own or from code.",
   "keywords": [
     "entitlements",

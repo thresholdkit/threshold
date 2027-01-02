@@ -4,8 +4,8 @@ name: Renovate trigger
 on:
   issues:
     types: [edited]
-  # pull_request_target, not pull_request: GitHub runs no pull_request workflow on a PR with merge conflicts, which is when a rebase is wanted. No PR code is checked out here.
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  # Not pull_request_target: GitHub blocks it on public repositories by default. So a box ticked on a PR with merge conflicts starts nothing.
+  pull_request:
     types: [closed, edited]
 
 permissions: {}
@@ -15,7 +15,7 @@ jobs:
     # A person ticks a box on the dashboard or on a Renovate PR (e.g. rebase), or a Renovate PR merges. Renovate's own edits must not start a run.
     if: >-
       (github.event_name == 'issues' && github.event.issue.user.login == 'thresholdkit-renovate[bot]' && github.event.sender.type != 'Bot') ||
-      (github.event_name == 'pull_request_target' && github.event.pull_request.user.login == 'thresholdkit-renovate[bot]' && ((github.event.action == 'closed' && github.event.pull_request.merged) || (github.event.action == 'edited' && github.event.sender.type != 'Bot')))
+      (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'thresholdkit-renovate[bot]' && ((github.event.action == 'closed' && github.event.pull_request.merged) || (github.event.action == 'edited' && github.event.sender.type != 'Bot')))
     runs-on: ubuntu-latest
     steps:
       - name: Get the app token

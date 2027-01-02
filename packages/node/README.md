@@ -286,9 +286,9 @@ npx threshold migrate latest
 
 `migrate latest` sends the server the files that it has not applied, in the order of their names. The key needs `catalog:read` and `catalog:migrate`. It reads the same [config](#config) as `generate`, and writes no file.
 
-Each file is applied in a transaction of its own: when one fails, those before it stay applied, and their `Applied` lines are printed. Every pending file is loaded before the first is sent. Afterwards, run [`generate`](#generate-the-structure) to update the structure.
+Every pending file is loaded before anything is sent. `migrate latest` first has the server check all of them in one request, which may hold 4 MiB. If the check fails, nothing is applied, and the line ends with `Nothing was applied.` If the files are together too large for that, the line does not name a file: move the later files out of the folder, apply the rest, then put them back and run the command again. Each file is then applied in a transaction of its own. A file can still fail at that point, as when another run applies in between: those before it stay applied, and their `Applied` lines are printed. Afterwards, run [`generate`](#generate-the-structure) to update the structure.
 
-`--dry-run` has the server check all pending files in one request, which may hold 1 MiB, and changes nothing.
+`--dry-run` stops after the check, and changes nothing.
 
 Nothing is sent unless the applied migrations are exactly the start of the files:
 
@@ -302,7 +302,7 @@ A refusal of the server names the file and the step, and keeps the server's code
 
 ### When the outcome is unknown
 
-A connection that breaks, an answer that does not end, a server error or `internal_error` do not say whether the server committed. The command then exits with `1` and prints a line that starts with `Outcome unknown (outcome_unknown):`, not `Failed`. Run it again: it reads from the server what is applied. It never retries by itself. A dry run changes nothing, so its failures are plain ones.
+A connection that breaks, an answer that does not end, a server error or `internal_error` do not say whether the server committed. The command then exits with `1` and prints a line that starts with `Outcome unknown (outcome_unknown):`, not `Failed`. Run it again: it reads from the server what is applied. It never retries by itself. A dry run changes nothing, so its failures are plain ones, also those of the check before a real run.
 
 ## Conditions
 

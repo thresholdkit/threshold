@@ -1,5 +1,6 @@
 // The Community Edition's routes over its own composition and instance, against PostgreSQL, with a real key.
 import { type EngineDB, ENGINE_SCHEMA } from "@thresholdkit/engine";
+import { bodyLimits } from "@thresholdkit/server";
 import { type Nullable } from "@thresholdkit/utilities";
 import { sql } from "kysely";
 import { assert, describe, expect, vi } from "vite-plus/test";
@@ -11,8 +12,6 @@ import { applyRequest, createGrantOps } from "./runtime.testUtils";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
-// One byte more than the 1 MiB of an apply.
-const OVER_APPLY_LIMIT = 1_048_577;
 const statuses = {
   badRequest: 400,
   conflict: 409,
@@ -355,7 +354,7 @@ describe("the app's catalog routes", () => {
   });
 
   itWithClient("answers 413 to a request over the limit", async ({ client }) => {
-    const response = await client.apply({ body: requestOf({ migration: "a".repeat(OVER_APPLY_LIMIT) }) });
+    const response = await client.apply({ body: requestOf({ migration: "a".repeat(bodyLimits.apply + 1) }) });
 
     expect(response.status).toBe(statuses.contentTooLarge);
     expect(await client.ledger()).toStrictEqual([]);

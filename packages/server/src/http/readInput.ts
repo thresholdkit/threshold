@@ -4,13 +4,9 @@ import { type RouteDefinition } from "@thresholdkit/gateway";
 import { routeMethods } from "@thresholdkit/routes";
 import { ok } from "@thresholdkit/utilities";
 
+import { bodyLimits } from "./bodyLimits";
 import { checked, toQuery } from "./checked";
 import { readBody } from "./readBody";
-
-const BYTES_PER_KIB = 1024;
-const BODY_LIMIT_KIB = 64;
-// Far above the largest body of the gateway, a role with its permissions, and small enough that many at once cost little.
-const BODY_LIMIT = BODY_LIMIT_KIB * BYTES_PER_KIB;
 
 // A route need not declare a schema, and then the value is passed as it came.
 const checkedIfDeclared = async ({ schema, value }: { schema?: z.core.$ZodType; value: unknown }) =>
@@ -29,7 +25,7 @@ export const readInput = async ({
   route: RouteDefinition;
 }) => {
   const takesBody = route.method !== routeMethods.get && route.method !== routeMethods.delete;
-  const read = takesBody ? await readBody({ limit: BODY_LIMIT, request }) : ok({ body: undefined });
+  const read = takesBody ? await readBody({ limit: bodyLimits.other, request }) : ok({ body: undefined });
 
   if (!read.ok) {
     return read;

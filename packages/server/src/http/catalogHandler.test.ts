@@ -6,15 +6,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Threshold } from "../instance/createThreshold";
 
+import { bodyLimits } from "./bodyLimits";
 import { createApp } from "./createApp";
 
 type ApplyMessage =
   Extract<ApplyResult, { ok: true }>["messages"] extends AsyncIterable<infer Message> ? Message : never;
 
 const CHECKSUM_LENGTH = 64;
-// More than the 64 KiB of the other routes, and one byte more than the 1 MiB of an apply.
-const LARGE_REQUEST = 100_000;
-const OVER_LIMIT = 1_048_577;
 const statuses = {
   badRequest: 400,
   contentTooLarge: 413,
@@ -274,10 +272,10 @@ describe("POST /threshold/v1/catalog/apply", () => {
     expect(apply.next).toHaveBeenCalledOnce();
   });
 
-  it("takes a request above the limit of the other routes", async () => {
+  it("takes a request of its limit, above that of the other routes", async () => {
     const { app } = startApp();
     // White space around JSON is part of it.
-    const body = JSON.stringify(applyRequest).padEnd(LARGE_REQUEST);
+    const body = JSON.stringify(applyRequest).padEnd(bodyLimits.apply);
     const response = await app.request("/threshold/v1/catalog/apply", post(body));
 
     expect(response.status).toBe(statuses.ok);
@@ -285,7 +283,7 @@ describe("POST /threshold/v1/catalog/apply", () => {
 
   it("answers 413 above its limit", async () => {
     const { app, inputs } = startApp();
-    const response = await app.request("/threshold/v1/catalog/apply", post("a".repeat(OVER_LIMIT)));
+    const response = await app.request("/threshold/v1/catalog/apply", post("a".repeat(bodyLimits.apply + 1)));
 
     expect(await failureOf(response)).toStrictEqual({
       body: {

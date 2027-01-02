@@ -1,7 +1,7 @@
 import type { ApplyRequest } from "@thresholdkit/migration-protocol";
 
 import { applyErrorCodes } from "@thresholdkit/domain";
-import { ok } from "@thresholdkit/utilities";
+import { ok, type UnionOf } from "@thresholdkit/utilities";
 import { relative } from "node:path";
 import { match } from "ts-pattern";
 
@@ -9,6 +9,7 @@ import { applyFailures, type Done, requestApply } from "../catalog/requestApply"
 import { requestLedger } from "../catalog/requestLedger";
 import { readSettings, type Settings } from "../client/readSettings";
 import { type Environment, readCommandSettings } from "../config/readCommandSettings";
+import { N413BodyTooLargeResponseCode } from "../gen/rootApi";
 import { askServer } from "./askServer";
 import { commandErrorCodes, type CommandFailure, failed } from "./commandFailure";
 import { countOf } from "./countOf";
@@ -23,6 +24,9 @@ const raceCodes = new Set<string>([
   applyErrorCodes.headMismatch,
   applyErrorCodes.outOfOrder
 ]);
+
+// How the line of a refusal ends: after one file, or after the check of all of them.
+const untouched = { file: "Not applied.", run: "Nothing was applied." } as const;
 
 type Report = (line: string) => void;
 
@@ -64,9 +68,11 @@ const reportWarnings = ({ done, migration, report }: { done: Done; migration: st
 };
 
 const describeApplyFailure = ({
+  ending,
   migration,
   refusal
 }: {
+  ending: UnionOf<typeof untouched>;
   migration: string;
   refusal: Extract<Awaited<ReturnType<typeof requestApply>>, { ok: false }>;
 }) => {
@@ -77,7 +83,7 @@ const describeApplyFailure = ({
     .with(applyFailures.refused, () => {
       const race = raceCodes.has(code) ? " The catalog changed during this run: run the command again." : "";
 
-      return failed({ code, message: `${at}: ${toSentence(message)} Not applied.${race}`, requestId });
+      return failed({ code, message: `${at}: ${toSentence(message)} ${ending}${race}`, requestId });
     })
     .with(applyFailures.unknown, () =>
       failed({
@@ -100,7 +106,7 @@ const applyEach = async ({ head, migrations, report, settings }: Applying) => {
     });
 
     if (!applied.ok) {
-      return describeApplyFailure({ migration: file.migration, refusal: applied });
+      return describeApplyFailure({ ending: untouched.file, migration: file.migration, refusal: applied });
     }
 
     for (const done of applied.done) {
@@ -117,12 +123,42 @@ const applyEach = async ({ head, migrations, report, settings }: Applying) => {
 };
 
 // All files in one request, as each one starts from what the one before would leave.
-const checkAll = async ({ head, migrations, report, settings }: Applying) => {
+const requestDryRun = async ({ head, migrations, settings }: Applying) => {
   const files = migrations.map(({ file }) => file);
-  const checked = await requestApply({ request: { dryRun: true, expectedHeadVersion: head, files }, settings });
+
+  return requestApply({ request: { dryRun: true, expectedHeadVersion: head, files }, settings });
+};
+
+type DryRun = Awaited<ReturnType<typeof requestDryRun>>;
+
+const describeDryRunFailure = ({
+  ending,
+  migrations,
+  refusal
+}: {
+  ending: UnionOf<typeof untouched>;
+  migrations: Applying["migrations"];
+  refusal: Extract<DryRun, { ok: false }>;
+}) => {
+  // The server refuses the whole check above its limit before it reads any file, so no single file is the cause.
+  if (refusal.code === N413BodyTooLargeResponseCode.body_too_large && migrations.length > 1) {
+    return failed({
+      code: refusal.code,
+      message: `The ${migrations.length} pending migrations are together larger than the server takes in one request. Nothing was applied. Move the later files out of the folder, apply the rest, then put them back and run the command again.`,
+      requestId: refusal.requestId
+    });
+  }
+
+  // The server checks the files in order, so the failing one is the first without a `done`.
+  return describeApplyFailure({ ending, migration: migrations[refusal.done.length]?.file.migration ?? "", refusal });
+};
+
+const checkOnly = async (applying: Applying) => {
+  const { migrations, report } = applying;
+  const checked = await requestDryRun(applying);
 
   for (const [index, done] of checked.done.entries()) {
-    const file = files[index];
+    const file = migrations[index]?.file;
 
     if (file !== undefined) {
       report(`Would apply ${file.migration}: ${countOf({ count: file.ops.length, noun: "step" })}.`);
@@ -131,13 +167,22 @@ const checkAll = async ({ head, migrations, report, settings }: Applying) => {
   }
 
   if (!checked.ok) {
-    // The server checks the files in order, so the failing one is the first without a `done`.
-    return describeApplyFailure({ migration: files[checked.done.length]?.migration ?? "", refusal: checked });
+    return describeDryRunFailure({ ending: untouched.file, migrations, refusal: checked });
   }
 
-  const count = countOf({ count: files.length, noun: "migration" });
+  const count = countOf({ count: migrations.length, noun: "migration" });
 
   return ok({ line: `Dry run: ${count} would apply. Nothing was changed.` });
+};
+
+// Each file commits on its own, so all are checked first: a later one that cannot apply then stops the run before the
+// first is applied.
+const checkAndApply = async (applying: Applying) => {
+  const checked = await requestDryRun(applying);
+
+  return checked.ok
+    ? applyEach(applying)
+    : describeDryRunFailure({ ending: untouched.run, migrations: applying.migrations, refusal: checked });
 };
 
 const applyPending = async ({
@@ -199,7 +244,7 @@ const applyPending = async ({
 
   const applying = { head, migrations: loaded.migrations, report, settings: settings.answer };
 
-  return isDryRun ? checkAll(applying) : applyEach(applying);
+  return isDryRun ? checkOnly(applying) : checkAndApply(applying);
 };
 
 // Applies the pending migration files, or with `isDryRun` only checks them on the server. Each line of the progress

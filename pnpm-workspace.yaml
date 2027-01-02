@@ -50,3 +50,6 @@ minimumReleaseAgeExclude:
 
 overrides:
   vite@*: "catalog:"
+  # Keeps the compiler and the Node.js types out of production installs: the server reads neither of them.
+  "@t3-oss/env-core>typescript": "-"
+  "@types/pg>@types/node": "-"

@@ -255,14 +255,12 @@ catalogs:
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  '@t3-oss/env-core>typescript': '-'
+  '@types/pg>@types/node': '-'
 
 importers:
 
   .:
-    dependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
     devDependencies:
       '@testcontainers/postgresql':
         specifier: 'catalog:'
@@ -312,6 +310,9 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.23.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.12.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)
@@ -320,7 +321,7 @@ importers:
     dependencies:
       '@t3-oss/env-core':
         specifier: 'catalog:'
-        version: 0.13.11(typescript@7.1.2)(zod@4.6.7)
+        version: 0.13.11(zod@4.6.7)
       '@thresholdkit/community':
         specifier: workspace:*
         version: link:../../packages/community
@@ -627,7 +628,7 @@ importers:
     devDependencies:
       '@t3-oss/env-core':
         specifier: 'catalog:'
-        version: 0.13.11(typescript@7.1.2)(zod@4.6.7)
+        version: 0.13.11(zod@4.6.7)
 
   packages/setup:
     dependencies:
@@ -1496,13 +1497,10 @@ packages:
     resolution: {integrity: sha512-sM7GYY+KL7H/Hl0BE0inWfk3nRHZOLhmVn7sHGxaZt9FAR6KqREXAE+6TqKfiavfXmpRxO/OZ2QgKRd+oiBYRQ==}
     peerDependencies:
       arktype: ^2.1.0
-      typescript: '>=5.0.0'
       valibot: ^1.0.0-beta.7 || ^1.0.0
       zod: ^3.24.0 || ^4.0.0
     peerDependenciesMeta:
       arktype:
-        optional: true
-      typescript:
         optional: true
       valibot:
         optional: true
@@ -3859,9 +3857,8 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@t3-oss/env-core@0.13.11(typescript@7.1.2)(zod@4.6.7)':
+  '@t3-oss/env-core@0.13.11(zod@4.6.7)':
     optionalDependencies:
-      typescript: 7.1.2
       zod: 4.6.7
 
   '@testcontainers/postgresql@12.2.4(bare-buffer@3.7.4)(supports-color@7.2.0)':
@@ -3951,7 +3948,6 @@ snapshots:
 
   '@types/pg@8.23.1':
     dependencies:
-      '@types/node': 26.6.12
       pg-protocol: 1.16.1
       pg-types: 2.2.0
 

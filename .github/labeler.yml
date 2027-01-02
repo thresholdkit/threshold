@@ -1,0 +1,70 @@
+# Labels a pull request with the packages, apps and areas that its changed files are in.
+# A new package needs an entry here, or its pull requests get no label for it.
+# packages/node is labeled SDK.
+boot:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/boot/**"]
+community:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/community/**"]
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/docs/**"]
+domain:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/domain/**"]
+engine:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/engine/**"]
+gateway:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/gateway/**"]
+lint:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/lint/**"]
+migration-protocol:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/migration-protocol/**"]
+postgres:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/postgres/**"]
+postgres-testkit:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/postgres-testkit/**"]
+routes:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/routes/**"]
+SDK:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/node/**"]
+server:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/server/**"]
+settings:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/settings/**"]
+setup:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/setup/**"]
+setup-kit:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/setup-kit/**"]
+tsconfig:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/tsconfig/**"]
+utilities:
+  - changed-files:
+      - any-glob-to-any-file: ["packages/utilities/**"]
+app:
+  - changed-files:
+      - any-glob-to-any-file: ["apps/*/**"]
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "README.md", "**/README.md"]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**", "tools/**"]
+deps:
+  - changed-files:
+      - any-glob-to-any-file:
+          ["package.json", "**/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "renovate.json"]

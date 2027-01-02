@@ -2,6 +2,7 @@
 // leaves behind, and what it says when the answer of the server is lost.
 import { accessPermissions } from "@thresholdkit/gateway";
 import { runThreshold } from "@thresholdkit/node/testing";
+import { bodyLimits } from "@thresholdkit/server";
 import { once } from "node:events";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { type AddressInfo, connect, createServer, type Socket } from "node:net";
@@ -20,6 +21,8 @@ const migrationOf = (...ops: ReadonlyArray<object>) => `export default { build: 
 
 const FIRST = "1_first";
 const SECOND = "2_second";
+// Each file of the two-file case is this share of the limit: under it alone, over it together.
+const SHARE_OF_LIMIT = 0.6;
 
 // The second one depends on the first.
 const twoFiles = {
@@ -218,6 +221,29 @@ describe("threshold migrate latest against a server", () => {
 
       expect(await migrator.latest()).toMatchObject({ exitCode: 0 });
       expect(await migrator.ledger()).toMatchObject([appliedAs(FIRST, 1), appliedAs(SECOND, 2)]);
+    }
+  );
+
+  itWithProject(
+    "refuses two files that are each under the limit but together over it, and applies nothing",
+    async ({ migrator, project }) => {
+      const description = "a".repeat(Math.ceil(bodyLimits.apply * SHARE_OF_LIMIT));
+      await project.write({
+        [FIRST]: migrationOf({ ...create("sso"), description }),
+        [SECOND]: migrationOf({ ...create("audit"), description })
+      });
+
+      expect(await migrator.latest()).toStrictEqual({
+        err: [
+          expect.stringMatching(
+            /^Failed \(body_too_large\): The 2 pending migrations are together larger than the server takes in one request\. Nothing was applied\. Move the later files out of the folder, apply the rest, then put them back and run the command again\. Request id: .+\.$/
+          )
+        ],
+        exitCode: 1,
+        out: []
+      });
+      expect(await migrator.ledger()).toStrictEqual([]);
+      expect(await migrator.catalog()).toStrictEqual(emptyCatalog);
     }
   );
 

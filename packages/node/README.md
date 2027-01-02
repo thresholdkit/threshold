@@ -286,7 +286,7 @@ npx threshold migrate latest
 
 `migrate latest` sends the server the files that it has not applied, in the order of their names. The key needs `catalog:read` and `catalog:migrate`. It reads the same [config](#config) as `generate`, and writes no file.
 
-Every pending file is loaded before anything is sent. `migrate latest` first has the server check all of them in one request, which may hold 4 MiB. If the check fails, nothing is applied, and the line ends with `Nothing was applied.` Each file is then applied in a transaction of its own. A file can still fail at that point, as when another run applies in between: those before it stay applied, and their `Applied` lines are printed. Afterwards, run [`generate`](#generate-the-structure) to update the structure.
+Every pending file is loaded before anything is sent. `migrate latest` first has the server check all of them in one request, which may hold 4 MiB. If the check fails, nothing is applied, and the line ends with `Nothing was applied.` If the files are together too large for that, the line does not name a file: move the later files out of the folder, apply the rest, then put them back and run the command again. Each file is then applied in a transaction of its own. A file can still fail at that point, as when another run applies in between: those before it stay applied, and their `Applied` lines are printed. Afterwards, run [`generate`](#generate-the-structure) to update the structure.
 
 `--dry-run` stops after the check, and changes nothing.
 

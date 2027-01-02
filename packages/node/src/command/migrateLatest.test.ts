@@ -219,6 +219,44 @@ describe("threshold migrate latest", () => {
     });
   });
 
+  // The server answers the check of all files with 413, before it reads any of them.
+  const tooLarge = {
+    body: JSON.stringify({
+      code: "body_too_large",
+      message: "The body of the request is too large.",
+      requestId: "req_1"
+    }),
+    status: 413
+  };
+  const sumTooLarge =
+    "Failed (body_too_large): The 2 pending migrations are together larger than the server takes in one request. Nothing was applied. Move the later files out of the folder, apply the rest, then put them back and run the command again. Request id: req_1.";
+
+  itWithProject.for([
+    { args: [], files: twoFiles, line: sumTooLarge, name: "a real run of two files" },
+    { args: ["--dry-run"], files: twoFiles, line: sumTooLarge, name: "a dry run of two files" },
+    {
+      args: [],
+      files: { "1_a": migrationOf("sso") },
+      line: "Failed (body_too_large): 1_a: The body of the request is too large. Nothing was applied. Request id: req_1.",
+      name: "a real run of one file"
+    },
+    {
+      args: ["--dry-run"],
+      files: { "1_a": migrationOf("sso") },
+      line: "Failed (body_too_large): 1_a: The body of the request is too large. Not applied. Request id: req_1.",
+      name: "a dry run of one file"
+    }
+  ])("refuses $name as too large, and sends no execution", async ({ args, files, line }, { project, server }) => {
+    await write({ files, project });
+    server.routes[LEDGER] = ledgerOf();
+    server.routes[APPLY] = [tooLarge];
+
+    const result = await runLatest({ args, host: server.host, project });
+
+    expect(result).toStrictEqual({ err: [line], exitCode: 1, out: [] });
+    expect(server.requests.slice(1).map(({ body }) => JSON.parse(body))).toMatchObject([{ dryRun: true }]);
+  });
+
   itWithProject("sends no file when a later one is broken", async ({ project, server }) => {
     await write({ files: { ...twoFiles, "3_c": "export default {};\n" }, project });
     server.routes[LEDGER] = ledgerOf();

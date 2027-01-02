@@ -9,6 +9,7 @@ import { applyFailures, type Done, requestApply } from "../catalog/requestApply"
 import { requestLedger } from "../catalog/requestLedger";
 import { readSettings, type Settings } from "../client/readSettings";
 import { type Environment, readCommandSettings } from "../config/readCommandSettings";
+import { N413BodyTooLargeResponseCode } from "../gen/rootApi";
 import { askServer } from "./askServer";
 import { commandErrorCodes, type CommandFailure, failed } from "./commandFailure";
 import { countOf } from "./countOf";
@@ -138,9 +139,19 @@ const describeDryRunFailure = ({
   ending: UnionOf<typeof untouched>;
   migrations: Applying["migrations"];
   refusal: Extract<DryRun, { ok: false }>;
-}) =>
+}) => {
+  // The server refuses the whole check above its limit before it reads any file, so no single file is the cause.
+  if (refusal.code === N413BodyTooLargeResponseCode.body_too_large && migrations.length > 1) {
+    return failed({
+      code: refusal.code,
+      message: `The ${migrations.length} pending migrations are together larger than the server takes in one request. Nothing was applied. Move the later files out of the folder, apply the rest, then put them back and run the command again.`,
+      requestId: refusal.requestId
+    });
+  }
+
   // The server checks the files in order, so the failing one is the first without a `done`.
-  describeApplyFailure({ ending, migration: migrations[refusal.done.length]?.file.migration ?? "", refusal });
+  return describeApplyFailure({ ending, migration: migrations[refusal.done.length]?.file.migration ?? "", refusal });
+};
 
 const checkOnly = async (applying: Applying) => {
   const { migrations, report } = applying;

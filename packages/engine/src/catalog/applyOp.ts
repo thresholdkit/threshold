@@ -6,7 +6,7 @@ import { match } from "ts-pattern";
 
 import type { CatalogModel } from "./readCatalogModel";
 
-import { applyGrantCreate } from "./applyGrantOps";
+import { applyGrantCreate, applyGrantRename } from "./applyGrantOps";
 
 // What an `error` message says of a refused operation, without the id that the apply knows.
 type OpRefusal = Omit<Extract<ApplyMessage, { type: "error" }>, "type" | "id">;
@@ -22,5 +22,8 @@ export const applyOp: ApplyOp = ({ catalog, op }) =>
     .returnType<ApplyOpResult>()
     .with({ definition: opDefinitions.grant, op: opNames.grant.create }, (create) =>
       applyGrantCreate({ catalog, op: create })
+    )
+    .with({ definition: opDefinitions.grant, op: opNames.grant.rename }, (rename) =>
+      applyGrantRename({ catalog, op: rename })
     )
     .exhaustive();

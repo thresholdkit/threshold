@@ -19,5 +19,5 @@ export const opDefinitions = {
 
 // Each definition owns its op list; they grow independently.
 export const opNames = {
-  grant: { create: "create" }
+  grant: { create: "create", rename: "rename" }
 } as const;

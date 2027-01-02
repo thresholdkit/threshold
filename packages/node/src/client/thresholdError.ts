@@ -26,17 +26,20 @@ export class ThresholdError extends Error {
   readonly status: Nullable<number>;
 
   constructor({
+    cause,
     code,
     message,
     requestId = null,
     status = null
   }: {
+    /** The code of the network error, such as `ECONNREFUSED`. */
+    cause?: Readonly<{ code: string }>;
     code: ThresholdErrorCode;
     message: string;
     requestId?: Nullable<string>;
     status?: Nullable<number>;
   }) {
-    super(message);
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "ThresholdError";
     this.code = code;
     this.requestId = requestId;

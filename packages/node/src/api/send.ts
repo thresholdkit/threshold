@@ -8,6 +8,8 @@ import { ThresholdError, thresholdErrorCodes } from "../client/thresholdError";
 const REQUEST_ID_HEADER = "Threshold-Request-Id";
 const TARGET_HEADER = "Threshold-Target";
 const TIMEOUT_SECONDS = 30;
+// The answer of an apply: one JSON line for each message, sent while the server works.
+const STREAM_CONTENT_TYPE = "application/x-ndjson";
 
 // The body of a refusal of the server, of which only the code is required.
 const refusalSchema = z.object({
@@ -20,32 +22,31 @@ const refusalSchema = z.object({
 const networkFaultSchema = z.object({ cause: z.object({ code: z.string().regex(/^[A-Z][A-Z\d_]*$/) }) });
 const timeoutSchema = z.object({ name: z.literal("TimeoutError") });
 
-const describeFault = ({ error, hasAnswer }: { error: unknown; hasAnswer: boolean }) => {
-  if (timeoutSchema.safeParse(error).success) {
-    return `The server did not answer in ${TIMEOUT_SECONDS} s.`;
-  }
-
-  const fault = networkFaultSchema.safeParse(error);
-  const reason = fault.success ? ` (${fault.data.cause.code})` : "";
-
-  return hasAnswer ? `The answer of the server broke off${reason}.` : `The server could not be reached${reason}.`;
-};
-
-const unreachable = ({
+export const unreachable = ({
   error,
   requestId = null,
-  status = null
+  status = null,
+  timeoutSeconds = TIMEOUT_SECONDS
 }: {
   error: unknown;
   requestId?: Nullable<string>;
   status?: Nullable<number>;
-}) =>
-  new ThresholdError({
+  timeoutSeconds?: number;
+}) => {
+  const fault = networkFaultSchema.safeParse(error);
+  const cause = fault.success ? fault.data.cause : undefined;
+  const reason = cause === undefined ? "" : ` (${cause.code})`;
+  const broken =
+    status === null ? `The server could not be reached${reason}.` : `The answer of the server broke off${reason}.`;
+
+  return new ThresholdError({
+    cause,
     code: thresholdErrorCodes.unreachable,
-    message: describeFault({ error, hasAnswer: status !== null }),
+    message: timeoutSchema.safeParse(error).success ? `The server did not answer in ${timeoutSeconds} s.` : broken,
     requestId,
     status
   });
+};
 
 export const invalidResponse = ({ requestId, status }: { requestId: Nullable<string>; status: number }) =>
   new ThresholdError({
@@ -58,7 +59,12 @@ export const invalidResponse = ({ requestId, status }: { requestId: Nullable<str
 export const requestIdOf = ({ headers, key }: { headers: Headers; key: string }) =>
   headers.get(REQUEST_ID_HEADER)?.replaceAll(key, "[key]") ?? null;
 
-const request = async ({ path, settings, ...init }: RequestInit & { path: string; settings: Settings }) => {
+const request = async ({
+  path,
+  settings,
+  timeoutSeconds,
+  ...init
+}: RequestInit & { path: string; settings: Settings; timeoutSeconds: number }) => {
   const { host, key, target } = settings;
 
   try {
@@ -72,10 +78,10 @@ const request = async ({ path, settings, ...init }: RequestInit & { path: string
       },
       // A redirect is answered as it is, so the key goes to the given host only, and its status can be told.
       redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_SECONDS * MS_PER_SECOND)
+      signal: AbortSignal.timeout(timeoutSeconds * MS_PER_SECOND)
     });
   } catch (error) {
-    throw unreachable({ error });
+    throw unreachable({ error, timeoutSeconds });
   }
 };
 
@@ -89,22 +95,30 @@ const parseJson = (text: string): unknown => {
 };
 
 // The server of a request, which a generated function passes on and declares as optional.
-type SendOptions = RequestInit & { settings?: Settings };
+type SendOptions = RequestInit & { settings?: Settings; timeoutSeconds?: number };
 
 // Sends each request of `gen/rootApi.ts`, or throws a `ThresholdError`. The body of an answer is what the server sent,
-// unchecked: its generated type is only what this version expects.
-export const send = async <Answer>(path: string, { settings, ...init }: SendOptions = {}): Promise<Answer> => {
+// unchecked: its generated type is only what this version expects. A stream is returned unread, as `stream`.
+export const send = async <Answer>(
+  path: string,
+  { settings, timeoutSeconds = TIMEOUT_SECONDS, ...init }: SendOptions = {}
+): Promise<Answer> => {
   if (settings === undefined) {
     throw new TypeError(`The request of ${path} has no settings.`);
   }
 
-  const response = await request({ ...init, path, settings });
+  const response = await request({ ...init, path, settings, timeoutSeconds });
   const { headers, ok, status } = response;
   // Nothing that the server or a proxy sends back may carry the key into an error.
   const redact = (value: Nullable<string>) => value?.replaceAll(settings.key, "[key]") ?? null;
   const requestId = requestIdOf({ headers, key: settings.key });
+
+  if (ok && headers.get("Content-Type")?.startsWith(STREAM_CONTENT_TYPE)) {
+    return { headers, status, stream: response } as Answer;
+  }
+
   const text = await response.text().catch((error: unknown) => {
-    throw unreachable({ error, requestId, status });
+    throw unreachable({ error, requestId, status, timeoutSeconds });
   });
   const data = parseJson(text);
 

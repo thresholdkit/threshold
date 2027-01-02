@@ -3,9 +3,10 @@ import { defineCommand, renderUsage, runCommand } from "citty";
 import { stripVTControlCharacters } from "node:util";
 
 import type { Environment } from "../config/readCommandSettings";
-import type { CommandFailure } from "./commandFailure";
 
+import { commandErrorCodes, type CommandFailure } from "./commandFailure";
 import { generateStructure } from "./generateStructure";
+import { migrateLatest } from "./migrateLatest";
 import { newMigration } from "./newMigration";
 import { CommandStopError, NAME, strictArguments } from "./strictArguments";
 
@@ -20,8 +21,12 @@ type Result = SuccessOutput<{ line: string }> | FailureOutput<{ failure: Command
 
 type Write = (output: { line: string; isError: boolean }) => void;
 
-const describeFailure = ({ code, message, requestId }: CommandFailure) =>
-  `Failed (${code}): ${message}${requestId === null ? "" : ` Request id: ${requestId}.`}`;
+const describeFailure = ({ code, message, requestId }: CommandFailure) => {
+  // Not a failure: the server may have done what was asked.
+  const title = code === commandErrorCodes.outcomeUnknown ? "Outcome unknown" : "Failed";
+
+  return `${title} (${code}): ${message}${requestId === null ? "" : ` Request id: ${requestId}.`}`;
+};
 
 /** The `threshold` command as a function, which returns the exit code and leaves the process as it is. */
 export const runThreshold = async ({
@@ -66,10 +71,26 @@ export const runThreshold = async ({
     plugins: [strictArguments],
     run: async ({ args: { name } }) => report(await newMigration({ directory, given: name ?? "" }))
   });
+  const migrateLatestCommand = defineCommand({
+    args: {
+      "dry-run": { description: "Checks the pending migrations on the server, and changes nothing", type: "boolean" }
+    },
+    meta: { description: "Applies the pending migration files", name: `${NAME} migrate latest` },
+    plugins: [strictArguments],
+    run: async ({ args }) =>
+      report(
+        await migrateLatest({
+          directory,
+          env,
+          isDryRun: args["dry-run"] === true,
+          report: (line) => print({ isError: false, line })
+        })
+      )
+  });
   const migrate = defineCommand({
     meta: { description: "Writes the migrations of the grants", name: `${NAME} migrate` },
     plugins: [strictArguments],
-    subCommands: { new: migrateNew }
+    subCommands: { latest: migrateLatestCommand, new: migrateNew }
   });
   const main = defineCommand({
     meta: { description, name: NAME },

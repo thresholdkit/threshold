@@ -142,7 +142,11 @@ describe("the help of threshold migrate", () => {
     expect(result).toStrictEqual({
       err: [],
       exitCode: 0,
-      out: [expect.stringMatching(/Writes the migrations of the grants \(threshold migrate\).*threshold migrate new/s)]
+      out: [
+        expect.stringMatching(
+          /Writes the migrations of the grants \(threshold migrate\).*threshold migrate latest\|new/s
+        )
+      ]
     });
   });
 

@@ -144,17 +144,17 @@ Node.js loads the file and strips its types, so it takes only syntax that can be
 
 Besides the codes of [the client](#errors) and the server, the command fails with:
 
-| Code               | When                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------ |
-| `missing_setting`  | neither the config nor the environment gives `host` or `key`                                           |
-| `invalid_config`   | the config cannot be loaded, or has an unknown setting or one of a wrong type                          |
-| `invalid_name`     | a name for `migrate new` has other characters than letters, digits, `_` and `-`, or a file is misnamed |
-| `missing_argument` | a command did not get the argument that it takes                                                       |
-| `unreadable_grant` | the server has a grant that this version cannot read, such as of a newer kind                          |
-| `write_failed`     | a file cannot be written                                                                               |
-| `unknown_command`  | there is no such command                                                                               |
-| `unknown_option`   | there is no such option                                                                                |
-| `unknown_argument` | a command got an argument that it does not take                                                        |
+| Code               | When                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `missing_setting`  | neither the config nor the environment gives `host` or `key`                             |
+| `invalid_config`   | the config cannot be loaded, or has an unknown setting or one of a wrong type            |
+| `invalid_name`     | a name for `migrate new` breaks [the name rule](#migration-files), or a file is misnamed |
+| `missing_argument` | a command did not get the argument that it takes                                         |
+| `unreadable_grant` | the server has a grant that this version cannot read, such as of a newer kind            |
+| `write_failed`     | a file cannot be written                                                                 |
+| `unknown_command`  | there is no such command                                                                 |
+| `unknown_option`   | there is no such option                                                                  |
+| `unknown_argument` | a command got an argument that it does not take                                          |
 
 An error of the config is not printed, as it can quote the key: `node threshold.config.ts` shows it.
 
@@ -212,7 +212,9 @@ npx threshold migrate new add_sso
 
 It writes `src/threshold/migrations/{timestamp}_add_sso.ts`, a migration without steps that is typed from the catalog where it starts. It asks no server and needs no key. The folder `migrations` is beside the [structure file](#config).
 
+- The name is groups of ASCII letters and digits, with a single `_` or `-` between groups: `add_sso`, `add-sso` and `v2` are names, `add__sso`, `_add` and `add.sso` are not. With the timestamp, the file name is 255 characters at most.
 - Files are applied in the order of their names, and the timestamp is the time in milliseconds. Every `.ts` file in the folder has to be named so: `invalid_name` names the others.
+- A file is never written over: a second `migrate new` with the same name in the same millisecond fails with `write_failed`.
 - Commit the files, and do not edit, rename or remove one that is applied. Its name and its checksum tell which files a catalog has. Line endings do not count.
 - Node.js loads the files and strips their types, as with the [config](#config).
 

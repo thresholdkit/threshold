@@ -3,8 +3,8 @@ import { join, relative } from "node:path";
 
 import { readProject } from "../config/readProject";
 import { commandErrorCodes, failed } from "./commandFailure";
+import { createFile } from "./createFile";
 import { fileOfMigration, nameMigration } from "./migrationName";
-import { replaceFile } from "./replaceFile";
 
 const renderMigration = (
   name: string
@@ -34,7 +34,7 @@ export const newMigration = async ({ directory, given }: { directory: string; gi
 
   const file = join(project.migrationsFolder, fileOfMigration(name));
   const path = relative(directory, file);
-  const written = await replaceFile({ content: renderMigration(name), file });
+  const written = await createFile({ content: renderMigration(name), file });
 
   return written.ok
     ? ok({ line: `Wrote ${path}.` })

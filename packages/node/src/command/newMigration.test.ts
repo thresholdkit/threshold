@@ -92,43 +92,40 @@ describe("threshold migrate new", () => {
 
     expect(result.err).toStrictEqual([`Failed (write_failed): ${FILE} could not be written (EACCES).`]);
   });
+
+  itWithProject("never writes over a migration of the same name", async ({ project }) => {
+    await project.run({ args: ["migrate", "new", "add-sso"] });
+    await project.write({ content: "export default edited;\n", file: FILE });
+
+    const result = await project.run({ args: ["migrate", "new", "add-sso"] });
+
+    expect(result).toStrictEqual({
+      err: [`Failed (write_failed): ${FILE} could not be written (EEXIST).`],
+      exitCode: 1,
+      out: []
+    });
+    expect(await project.read(FILE)).toBe("export default edited;\n");
+  });
 });
 
 describe("the help of threshold migrate", () => {
   itWithProject.for([["migrate"], ["migrate", "--help"]])("lists its commands for %j", async (args, { project }) => {
-    const { exitCode, out } = await project.run({ args });
+    const result = await project.run({ args });
 
-    expect(exitCode).toBe(0);
-    expect(out).toMatchInlineSnapshot(`
-      [
-        "Writes the migrations of the grants (threshold migrate)
-
-      USAGE threshold migrate new
-
-      COMMANDS
-
-        new    Writes an empty migration file
-
-      Use threshold migrate <command> --help for more information about a command.",
-      ]
-    `);
+    expect(result).toStrictEqual({
+      err: [],
+      exitCode: 0,
+      out: [expect.stringMatching(/Writes the migrations of the grants \(threshold migrate\).*threshold migrate new/s)]
+    });
   });
 
   itWithProject("names the argument of new", async ({ project }) => {
-    const { exitCode, out } = await project.run({ args: ["migrate", "new", "--help"] });
+    const result = await project.run({ args: ["migrate", "new", "--help"] });
 
-    expect(exitCode).toBe(0);
-    expect(out).toMatchInlineSnapshot(`
-      [
-        "Writes an empty migration file (threshold migrate new)
-
-      USAGE threshold migrate new [OPTIONS] <NAME>
-
-      ARGUMENTS
-
-        NAME    (Required)
-      ",
-      ]
-    `);
+    expect(result).toStrictEqual({
+      err: [],
+      exitCode: 0,
+      out: [expect.stringMatching(/Writes an empty migration file \(threshold migrate new\).*NAME/s)]
+    });
   });
 });

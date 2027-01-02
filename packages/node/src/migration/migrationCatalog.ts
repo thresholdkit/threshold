@@ -12,10 +12,11 @@ export type EmptyCatalog = Readonly<{ grants: Record<never, never> }>;
  * One grant of the catalog. Between the steps the catalog is the union of its entries: as an object, the type of each
  * step would hold that of the step before, and TypeScript gives up after about 50.
  */
-export type GrantEntry<Key extends string = string, Grant extends StructureGrant = StructureGrant> = Readonly<{
-  grant: Grant;
-  key: Key;
-}>;
+// eslint-disable-next-line typescript/consistent-type-definitions -- a file of 250 steps is checked a third faster
+export interface GrantEntry<Key extends string = string, Grant extends StructureGrant = StructureGrant> {
+  readonly grant: Grant;
+  readonly key: Key;
+}
 
 // A key written as a number, `{ 123: ... }`, is the text "123".
 export type EntriesOf<Catalog extends MigrationCatalog> = {

@@ -1,6 +1,6 @@
 # Labels a pull request with what its changed files belong to.
 # apps/<name> gives app, packages/<name> gives <name> (SDK for packages/node), editions/<name> gives <name>;
-# .github and tools files give ci; docs and dependency files give docs and deps.
+# .github and tools files give ci; documentation and dependency files give documentation and deps.
 # Labels are created when first needed. Labels this workflow set (matched by description) that no longer apply are removed, and so are the old prefixed ones (component:*, package:*, edition:*, tool:*).
 # Release pull requests (head branch release/*) and Renovate pull requests (head branch renovate/*) get none of these.
 # Release PRs carry only the release label, which prepare-release applies.
@@ -53,7 +53,7 @@ jobs:
               setup-kit) echo 7e57c2 ;;
               boot) echo 3f51b5 ;;
               tsconfig) echo 2c3e50 ;;
-              docs) echo 00b4d8 ;;
+              documentation) echo 00b4d8 ;;
               ci) echo ff8c00 ;;
               deps) echo 9e9d24 ;;
               *)
@@ -94,7 +94,7 @@ jobs:
               esac
             fi
             case "$path" in
-              docs/* | README.md | */README.md) add_label "docs" ;;
+              docs/* | README.md | */README.md) add_label "documentation" ;;
               .github/* | tools/*) add_label "ci" ;;
               package.json | */package.json | pnpm-lock.yaml | pnpm-workspace.yaml | renovate.json) add_label "deps" ;;
             esac

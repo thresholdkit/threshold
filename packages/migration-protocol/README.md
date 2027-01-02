@@ -47,6 +47,7 @@ if (parsed.success) {
 | `applyRequestSchema`, `ApplyRequest`                                        | Schema and type for an apply request, either a dry run or a real apply             |
 | `applyMessageSchema`, `ApplyMessage`                                        | Schema and type for the messages of an apply stream: ready, result, error and done |
 | `opSchema`, `Op`                                                            | Schema and type for one migration op, discriminated by `definition`                |
+| `catalogGrantSchema`, `CatalogGrant`                                        | Schema and type for one grant of a catalog, discriminated by `type`                |
 | `catalogResponseSchema`, `CatalogResponse`                                  | Schema and type for a catalog read response                                        |
 | `ledgerResponseSchema`, `LedgerResponse`                                    | Schema and type for a ledger response                                              |
 | `keySchema`, `checksumSchema`, `opIdSchema`, `issueSchema`, `ProtocolIssue` | Shared field schemas and the issue shape                                           |

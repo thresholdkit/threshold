@@ -38,6 +38,7 @@ console.log(code, MAX_KEY_LENGTH);
 | `pathSegmentKinds`, `opDefinitions`, `opNames`                               | Catalog path segment kinds, the definitions that have ops, and their op names                      |
 | `applyMessageTypes`, `doneStatuses`                                          | Message types and done statuses of an apply stream                                                 |
 | `applyErrorCodes`, `ApplyErrorCode`                                          | Error codes that an apply can report                                                               |
+| `grantTypes`, `GrantType`, `numberValueTypes`, `NumberValueType`             | Kinds of a grant, and the value types of a number grant                                            |
 | `compareMigrationNames`                                                      | Sort comparator for migration names; compares by code unit, so the order does not depend on locale |
 | `MIN_KEY_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MIGRATION_NAME_LENGTH`, `MIN_OP_ID` | Limits for keys, migration names and op ids                                                        |
 

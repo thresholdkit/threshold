@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
   pull-requests: write
 
 concurrency:
@@ -84,22 +83,17 @@ jobs:
           vp run check:all
           vp run -r build
           vp run release:verify --allow-first-publish
-      - name: Create the release branch and push it
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git switch -c "release/$VERSION"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json packages/*/package.json
-          git commit -m "chore: release $VERSION"
-          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "release/$VERSION"
+      # The commit is made through the API of GitHub, which signs it: `main` takes only verified commits.
       - name: Open the draft release PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh label create release --color 0052cc --description "Release pull request, opened by prepare-release" --force
-          if ! gh pr create --draft --base main --label release --title "chore: release $VERSION" --body-file "$RUNNER_TEMP/notes.md"; then
-            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --force-with-lease="refs/heads/release/$VERSION:$(git rev-parse HEAD)" origin ":release/$VERSION"
-            exit 1
-          fi
+        uses: peter-evans/create-pull-request@ed93a59139395e0bda6bede05b747788823fdab4 # v8.1.7
+        with:
+          add-paths: |
+            package.json
+            packages/*/package.json
+          body-path: ${{ runner.temp }}/notes.md
+          branch: release/${{ inputs.version }}
+          commit-message: "chore: release ${{ inputs.version }}"
+          draft: true
+          labels: release
+          sign-commits: true
+          title: "chore: release ${{ inputs.version }}"

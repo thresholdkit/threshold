@@ -10,7 +10,7 @@ The Node.js SDK for Threshold. A structure describes the grants of a catalog, an
 
 `createThreshold` takes a structure, the host of a server and an API key. `grant` returns a reference to one grant of the structure, which builds the [conditions](#conditions) that its kind allows. `grants` and `definition` [read the server](#read-grants). `threshold generate` [writes the structure](#generate-the-structure).
 
-`threshold migrate new` and `defineMigration` [write a typed migration](#write-a-migration) of the grants, and `threshold migrate latest` [applies it](#apply-migrations).
+`threshold migrate new` and `defineMigration` [write a typed migration](#write-a-migration) of the grants, `threshold generate` [types the pending ones](#types-of-pending-migrations), and `threshold migrate latest` [applies them](#apply-migrations).
 
 Not built yet: **nothing evaluates a condition**.
 
@@ -116,6 +116,8 @@ const th = createThreshold({ structure, host: "https://threshold.example.com", k
 
 **Commit the file.** The app then type-checks without a server, and a change of the grants shows in review. Do not edit it: run the command again.
 
+Where there are migration files, `generate` also writes what [types the pending ones](#types-of-pending-migrations).
+
 The file is written only when its content changes, and a failure leaves the old one as it was. The command exits with `1` and prints one line with a code and, when a server answered, its request id. A key with the `viewer` role is enough for `generate`.
 
 A grant that this version cannot read, such as one of a newer kind, fails the command with `unreadable_grant`, so that a structure never lacks a grant in silence: update the package.
@@ -144,17 +146,19 @@ Node.js loads the file and strips its types, so it takes only syntax that can be
 
 Besides the codes of [the client](#errors) and the server, the command fails with:
 
-| Code               | When                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| `missing_setting`  | neither the config nor the environment gives `host` or `key`                             |
-| `invalid_config`   | the config cannot be loaded, or has an unknown setting or one of a wrong type            |
-| `invalid_name`     | a name for `migrate new` breaks [the name rule](#migration-files), or a file is misnamed |
-| `missing_argument` | a command did not get the argument that it takes                                         |
-| `unreadable_grant` | the server has a grant that this version cannot read, such as of a newer kind            |
-| `write_failed`     | a file cannot be written                                                                 |
-| `unknown_command`  | there is no such command                                                                 |
-| `unknown_option`   | there is no such option                                                                  |
-| `unknown_argument` | a command got an argument that it does not take                                          |
+| Code                 | When                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `missing_setting`    | neither the config nor the environment gives `host` or `key`                                |
+| `invalid_config`     | the config cannot be loaded, or has an unknown setting or one of a wrong type               |
+| `invalid_name`       | a name for `migrate new` breaks [the name rule](#migration-files), or a file is misnamed    |
+| `missing_argument`   | a command did not get the argument that it takes                                            |
+| `unreadable_grant`   | the server has a grant that this version cannot read, such as of a newer kind               |
+| `file_not_generated` | `catalog.ts` or `tsconfig.json` beside the structure is there, and is not one of `generate` |
+| `read_failed`        | a migration file, or a file to write over, cannot be read                                   |
+| `write_failed`       | a file cannot be written                                                                    |
+| `unknown_command`    | there is no such command                                                                    |
+| `unknown_option`     | there is no such option                                                                     |
+| `unknown_argument`   | a command got an argument that it does not take                                             |
 
 [`migrate latest`](#apply-migrations) has more codes.
 
@@ -194,7 +198,7 @@ export default defineMigration((t: MigrationRunner<EmptyCatalog>) =>
 );
 ```
 
-`MigrationRunner` takes the catalog that the file starts from: `EmptyCatalog` for the first file, and `CatalogAfter<typeof first>` for the one after `first`. Each step makes one change, and the next step sees the catalog with it.
+`MigrationRunner` takes the catalog that the file starts from, and each step makes one change that the next step sees. In a project, [`generate`](#types-of-pending-migrations) gives each file its `Before<"...">`. By hand it is `EmptyCatalog` for the first file, and `CatalogAfter<typeof first>` for the one after `first`.
 
 What does not compile:
 
@@ -212,7 +216,7 @@ The server checks the rest when it applies the file, such as the length of a key
 npx threshold migrate new add_sso
 ```
 
-It writes `src/threshold/migrations/{timestamp}_add_sso.ts`, a migration without steps that is typed from the catalog where it starts. It asks no server and needs no key. The folder `migrations` is beside the [structure file](#config).
+It writes `src/threshold/migrations/{timestamp}_add_sso.ts`, a migration without steps. It asks no server and needs no key; run [`generate`](#types-of-pending-migrations) to type it. The folder `migrations` is beside the [structure file](#config).
 
 - The name is groups of ASCII letters and digits, with a single `_` or `-` between groups: `add_sso`, `add-sso` and `v2` are names, `add__sso`, `_add` and `add.sso` are not. With the timestamp, the file name is 255 characters at most.
 - Files are applied in the order of their names, and the timestamp is the time in milliseconds. Every `.ts` file in the folder has to be named so: `invalid_name` names the others.
@@ -223,6 +227,55 @@ It writes `src/threshold/migrations/{timestamp}_add_sso.ts`, a migration without
 ### What a migration can do
 
 Renaming keeps the grant and changes only its key. The type of a grant cannot change. A file of 100 steps type-checks in well under a second, and one of 250 in a few seconds: split a longer one.
+
+## Types of pending migrations
+
+A migration that `migrate new` wrote starts from `Before<"its name">`:
+
+```ts
+import { defineMigration, type MigrationRunner } from "@thresholdkit/node/migration";
+
+import type { Before } from "../catalog";
+
+export default defineMigration((t: MigrationRunner<Before<"1795600000000_add_sso">>) =>
+  t.step((t) => t.grants.create("sso", { type: "boolean" }))
+);
+```
+
+`threshold generate` writes what that takes, beside the structure file:
+
+| File            | What it holds                                                                         |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `catalog.ts`    | what the server has applied, and `Before<Name>` for each file that it has not applied |
+| `tsconfig.json` | the config that type-checks `catalog.ts` and the pending files                        |
+
+```sh
+npx threshold generate
+npx tsc -p src/threshold
+```
+
+The first pending file starts from the applied catalog, and each later one from what the pending file before it leads to. An applied file has no `Before` and no longer type-checks. Run `generate` again after `migrate new` and `migrate latest`, and when files change under you, as after a pull: no other command writes these two.
+
+A file is pending when the server has no applied migration of its name. Whether the files can be applied is for [`migrate latest`](#apply-migrations) to say, so a changed or a missing file does not stop `generate`. The structure is written first, and stays written when the typing fails.
+
+Add both to `.gitignore`, as they say what one server has applied:
+
+```gitignore
+src/threshold/catalog.ts
+src/threshold/tsconfig.json
+```
+
+The app's own `tsconfig.json` has to leave them out too, where it includes `src`:
+
+```json
+{
+  "exclude": ["src/threshold/catalog.ts", "src/threshold/migrations"]
+}
+```
+
+Else the app checks the applied files, which fail once their `Before` is gone, and under `"module": "nodenext"` every migration fails, as the files import without an extension. A checkout without `catalog.ts` would fail too.
+
+`generate` writes over these two files only when their first line says that it wrote them, and else fails with `file_not_generated`. Give the structure a folder of its own: with a `structureFile` at the root of the app, the `tsconfig.json` would be the app's.
 
 ## Apply migrations
 

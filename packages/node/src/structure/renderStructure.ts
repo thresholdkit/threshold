@@ -26,5 +26,8 @@ const structure = defineRendered({
   isExpanded: true
 });
 
+/** The object literal of a catalog, which a structure and the typing of pending migrations hold. */
+export const renderCatalogLiteral = (value: Structure) => printLayout(structure(value));
+
 export const renderStructure = (value: Structure) =>
-  `export const structure = ${printLayout(structure(value))} as const;\n`;
+  `export const structure = ${renderCatalogLiteral(value)} as const;\n`;

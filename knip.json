@@ -10,6 +10,10 @@
       "ignoreDependencies": ["@thresholdkit/setup"]
     },
     "apps/*": { "entry": ["src/**/*.integration.test.ts", "src/**/*.e2e.test.ts"] },
+    // `pendingProject` is a project of an app, which only `vp check` reads.
+    "apps/backend": {
+      "entry": ["src/**/*.integration.test.ts", "src/**/*.e2e.test.ts", "src/testing/pendingProject/**/*.ts"]
+    },
     "packages/*": { "entry": ["src/**/*.integration.test.ts"] },
     "packages/engine": { "entry": ["kysely.config.ts", "src/**/*.misuse.ts"] },
     "packages/node": { "entry": ["src/**/*.misuse.ts", "src/**/*.typetest.ts"] },

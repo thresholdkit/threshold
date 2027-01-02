@@ -17,7 +17,7 @@ const listNames = (names: ReadonlyArray<string>) => {
 };
 
 // The files that the server has not applied, in the order in which they are applied.
-const pendingOf = ({ files, ledger }: Given) => {
+export const pendingOf = ({ files, ledger }: Given) => {
   const applied = new Set(ledger.map(({ name }) => name));
 
   return files.filter(({ name }) => !applied.has(name)).toSorted(compareMigrationNames);

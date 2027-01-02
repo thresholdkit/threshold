@@ -23,7 +23,8 @@ export type Layout =
   | LayoutOf<typeof layoutTypes.list, { items: ReadonlyArray<Layout> }>
   | LayoutOf<
       typeof layoutTypes.object,
-      { isExpanded: boolean; members: ReadonlyArray<readonly [key: string, layout: Layout]> }
+      // A type literal ends each member with `;`, as the formatter writes it.
+      { isExpanded: boolean; isTypeLiteral: boolean; members: ReadonlyArray<readonly [key: string, layout: Layout]> }
     >
   | LayoutOf<typeof layoutTypes.text, { text: string }>;
 
@@ -31,6 +32,9 @@ type Group = Readonly<{
   open: string;
   close: string;
   padding: string;
+  separator: string;
+  // After the last member of an expanded layout.
+  ending: string;
   isAlwaysExpanded: boolean;
   members: ReadonlyArray<readonly [lead: string, layout: Layout]>;
 }>;
@@ -49,17 +53,21 @@ const toGroup = (layout: Exclude<Layout, { type: typeof layoutTypes.text }>) =>
     .returnType<Group>()
     .with({ items: P.select(), type: layoutTypes.list }, (items) => ({
       close: "]",
+      ending: "",
       isAlwaysExpanded: false,
       members: items.map((item) => ["", item] as const),
       open: "[",
-      padding: ""
+      padding: "",
+      separator: ","
     }))
-    .with({ type: layoutTypes.object }, ({ isExpanded, members }) => ({
+    .with({ type: layoutTypes.object }, ({ isExpanded, isTypeLiteral, members }) => ({
       close: "}",
+      ending: isTypeLiteral ? ";" : "",
       isAlwaysExpanded: isExpanded,
       members: members.map(([key, member]) => [`${renderKey(key)}: `, member] as const),
       open: "{",
-      padding: " "
+      padding: " ",
+      separator: isTypeLiteral ? ";" : ","
     }))
     .exhaustive();
 
@@ -96,7 +104,7 @@ const printAt = ({ indent, layout, lead }: { layout: Layout; indent: string; lea
     return layout.text;
   }
 
-  const { close, members, open } = toGroup(layout);
+  const { close, ending, members, open, separator } = toGroup(layout);
   const line = printLine(layout);
 
   // Strictly below the width, which leaves room for the comma.
@@ -112,7 +120,7 @@ const printAt = ({ indent, layout, lead }: { layout: Layout; indent: string; lea
       `${memberIndent}${memberLead}${printAt({ indent: memberIndent, layout: member, lead: memberLead })}`
   );
 
-  return `${open}\n${lines.join(",\n")}\n${indent}${close}`;
+  return `${open}\n${lines.join(`${separator}\n`)}${ending}\n${indent}${close}`;
 };
 
 export const printLayout = (layout: Layout) => printAt({ indent: "", layout, lead: "" });

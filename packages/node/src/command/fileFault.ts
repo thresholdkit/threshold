@@ -8,3 +8,5 @@ export const describeFileFault = (error: unknown) => {
 
   return fault.success ? ` (${fault.data.code})` : "";
 };
+
+export const isMissingFile = (error: unknown) => fileFaultSchema.safeParse(error).data?.code === "ENOENT";

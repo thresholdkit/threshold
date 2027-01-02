@@ -53,7 +53,17 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true
     },
-    overrides: [...lintOverrides, ...engineOverrides, ...postgresOverrides, ...storageOverrides],
+    overrides: [
+      ...lintOverrides,
+      ...engineOverrides,
+      ...postgresOverrides,
+      ...storageOverrides,
+      // A project of an app: migrations are named {timestamp}_{name}, and `catalog.ts` is as `generate` writes it.
+      {
+        files: ["apps/backend/src/testing/pendingProject/**"],
+        rules: { "typescript/consistent-type-imports": "off", "unicorn/filename-case": "off" }
+      }
+    ],
     plugins: lintPlugins,
     rules: {
       ...lintRules,

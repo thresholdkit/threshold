@@ -91,6 +91,6 @@ The goal is that every business scenario and its edge cases are covered, not tha
 - Open each file with a short comment on the business or database behaviour it proves against PostgreSQL.
 - Each test creates its own database and drops it, with the `itWithDatabase` fixture or `withTestDatabase` from [`@thresholdkit/postgres-testkit`](../packages/postgres-testkit/README.md). No compose file.
 - Setup that several tests repeat goes in `createItWithDatabase`, which runs it on each test's own database.
-- Setup, Docker or Podman: [README](../README.md#development).
+- Setup, Docker or Podman: [development guide](development.md).
 - The test run starts PostgreSQL via Testcontainers from `tools/postgresContainer.testUtils.ts`, locally and in CI.
 - Keep testcontainers out of published packages.

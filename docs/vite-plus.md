@@ -1,6 +1,6 @@
 # Vite+ (`vp`)
 
-One CLI for runtime, package management and tooling. Docs: `node_modules/vite-plus/docs` or <https://viteplus.dev/guide/>. Everyday commands are in the [README](../README.md#development).
+One CLI for runtime, package management and tooling. Docs: `node_modules/vite-plus/docs` or <https://viteplus.dev/guide/>. Everyday commands are in the [development guide](development.md).
 
 - `vp <name>` runs a built-in command; `vp run <name>` runs a `package.json` script or a `vite.config.ts` task. Scripts cannot override built-ins, so check both files first.
 - Run TS and JS files with `vpx <file>` (enums, decorators, JSX, tsconfig `paths`). Do not add `tsx` or `ts-node`. `vpx --watch <file>` reruns on change; `vp node <file>` is plain Node.js.

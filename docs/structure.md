@@ -7,7 +7,7 @@ This guide explains how the repository is laid out and where new code goes.
 - `apps/`: deployables built from the packages. They run as services and are never published to npm.
 - `packages/`: libraries published to npm under `@thresholdkit/*`. Each package has its own `README.md`.
 - `tools/`: repository scripts for code generation, releases and test runs.
-- `docs/`: guides for contributors, such as this one.
+- `docs/`: one page for each topic, for users and for contributors. [Its README](README.md) lists them.
 
 ## Rules for source folders
 

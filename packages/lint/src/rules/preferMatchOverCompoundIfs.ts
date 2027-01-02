@@ -114,24 +114,23 @@ const constantChainSubject = ({
   return subject && rest.every((other) => other === subject) ? subject : null;
 };
 
-const earlyReturnTest = (statement: Node): Nullable<Node> => {
+const earlyExitTest = (statement: Node): Nullable<Node> => {
   if (statement.type !== "IfStatement" || statement.alternate) {
     return null;
   }
   const { consequent } = statement;
-  const returned =
-    consequent.type === "BlockStatement" && consequent.body.length === 1 ? consequent.body[0] : consequent;
+  const exit = consequent.type === "BlockStatement" && consequent.body.length === 1 ? consequent.body[0] : consequent;
 
-  return returned?.type === "ReturnStatement" ? statement.test : null;
+  return exit?.type === "ReturnStatement" || exit?.type === "ThrowStatement" ? statement.test : null;
 };
 
-// Consecutive `if (…) return …;` tests that end in a plain `return`, so together they pick a value.
+// Consecutive `if (…) return …;` or `if (…) throw …;` tests that end in a plain `return`, so together they pick a value.
 const collectReturnChains = (statements: Node[]): { first: Node; last: Node; tests: Node[] }[] => {
   const chains: { first: Node; last: Node; tests: Node[] }[] = [];
   let run: { statement: Node; test: Node }[] = [];
 
   for (const statement of statements) {
-    const test = earlyReturnTest(statement);
+    const test = earlyExitTest(statement);
 
     if (test) {
       run.push({ statement, test });
@@ -159,12 +158,60 @@ const compoundSubject = ({ tests, sourceCode }: { tests: Node[]; sourceCode: Sou
     ? undefined
     : sharedSide(tests.map((test) => comparedSides({ sourceCode, test })));
 
+// `"options" in found && "options" in expected` → ["found", "expected"]: the values whose shape the test asks for.
+const shapeSubjects: ComparedSides = ({ test, sourceCode }) =>
+  match(test)
+    .returnType<string[]>()
+    .with({ type: "LogicalExpression" }, ({ left, right }) => [
+      ...shapeSubjects({ sourceCode, test: left }),
+      ...shapeSubjects({ sourceCode, test: right })
+    ])
+    .with({ argument: P.select(), operator: "!", type: "UnaryExpression" }, (argument) =>
+      shapeSubjects({ sourceCode, test: argument })
+    )
+    .with(
+      { left: { type: "Literal", value: P.string }, operator: "in", type: "BinaryExpression" },
+      ({ right }) => isMemberChain(right),
+      ({ right }) => [sourceCode.getText(right)]
+    )
+    .otherwise(() => []);
+
+// The first value of which two or more `if`s of one block ask the shape, and the `if` that asks it first.
+const shapeChain = ({
+  sourceCode,
+  statements
+}: {
+  sourceCode: SourceCode;
+  statements: Node[];
+}): Nullable<{ first: Node; subject: string }> => {
+  const firstBySubject = new Map<string, Node>();
+
+  for (const statement of statements) {
+    if (statement.type !== "IfStatement") {
+      continue;
+    }
+
+    for (const subject of new Set(shapeSubjects({ sourceCode, test: statement.test }))) {
+      const first = firstBySubject.get(subject);
+
+      if (first) {
+        return { first, subject };
+      }
+      firstBySubject.set(subject, statement);
+    }
+  }
+
+  return null;
+};
+
 /**
  * Reports early-return chains that pick a value from one discriminant in a way a new member can slip
  * through: a discriminant compared in two or more tests, mixed with other conditions by `||`/`&&`;
  * a final ternary that compares a member of a constant object, where one branch takes every other
  * member; or early returns on members of a constant object that end in a plain `return`, which takes
- * every member the tests do not name. Each chain gets one report.
+ * every member the tests do not name. An early `throw` counts as an early return. Each chain gets one report.
+ * Also reports a block where two or more `if`s ask for a key of the same value with `in`: they tell the
+ * members of a union apart by shape, so a new member passes through all of them.
  * Report only: the match has to be built from what the conditions mean.
  */
 export const preferMatchOverCompoundIfs = defineRule({
@@ -173,6 +220,12 @@ export const preferMatchOverCompoundIfs = defineRule({
 
     return {
       BlockStatement(node) {
+        const shape = shapeChain({ sourceCode, statements: node.body });
+
+        if (shape) {
+          context.report({ data: { subject: shape.subject }, messageId: "shapeChain", node: shape.first });
+        }
+
         for (const { first, last, tests } of collectReturnChains(node.body)) {
           const subject = compoundSubject({ sourceCode, tests });
 
@@ -202,7 +255,7 @@ export const preferMatchOverCompoundIfs = defineRule({
   meta: {
     docs: {
       description:
-        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions, early returns on members of a constant object whose last return takes the rest, or a ternary of which one branch takes the other members of a constant object."
+        "Use ts-pattern `match` instead of early returns that test a discriminant mixed with other conditions, early returns on members of a constant object whose last return takes the rest, a ternary of which one branch takes the other members of a constant object, or several `if`s that ask for keys of one value."
     },
     messages: {
       absorbedMembers:
@@ -210,7 +263,9 @@ export const preferMatchOverCompoundIfs = defineRule({
       compoundIfs:
         "These early returns test `{{subject}}` mixed with other conditions — `match` an object of the values instead (conditional-code skill).",
       constantMemberChain:
-        "The last return of these early returns takes every member of `{{subject}}` that they do not name, so a new member never fails to compile — `match` an object of the values with `.exhaustive()` instead (conditional-code skill)."
+        "The last return of these early returns takes every member of `{{subject}}` that they do not name, so a new member never fails to compile — `match` an object of the values with `.exhaustive()` instead (conditional-code skill).",
+      shapeChain:
+        "These `if`s ask for keys of `{{subject}}` to tell its members apart, so a new member passes through all of them — `match` its discriminant with `.exhaustive()` instead (conditional-code skill)."
     },
     schema: [],
     type: "suggestion"

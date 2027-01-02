@@ -134,9 +134,73 @@ ruleTester.run("compound if chains on one value", preferMatchOverCompoundIfs, {
         };
       `,
       errors: [{ data: { subject: "row.kind" }, messageId: "constantMemberChain" }]
+    },
+    {
+      code: `
+        import { policies } from "./policies";
+        const toSteps = (row) => {
+          if (row.policy === policies.onStart) { throw new Error("start"); }
+          if (row.policy === policies.setupOnly) throw new Error("setup");
+          return 3;
+        };
+      `,
+      errors: [{ data: { subject: "row.policy" }, messageId: "constantMemberChain" }]
+    },
+    {
+      code: `
+        const compare = ({ found, expected }) => {
+          if (found.type !== expected.type) { throw changed("type"); }
+          if ("valueType" in found && "valueType" in expected && found.valueType !== expected.valueType) {
+            throw changed("values");
+          }
+          if ("options" in found && "options" in expected) {
+            const lost = lostOptions({ expected, found });
+            if (lost.length > 0) { throw changed(lost); }
+          }
+          return found;
+        };
+      `,
+      errors: [{ data: { subject: "found" }, messageId: "shapeChain" }]
+    },
+    {
+      code: `
+        const toLabel = (shape) => {
+          if ("radius" in shape) return "circle";
+          if (!("width" in shape)) return "point";
+          return "box";
+        };
+      `,
+      errors: [{ data: { subject: "shape" }, messageId: "shapeChain" }]
     }
   ],
   valid: [
+    `
+      const toLabel = (shape) => {
+        if ("radius" in shape) return "circle";
+        return "box";
+      };
+    `,
+    `
+      const both = (left, right) => {
+        if ("radius" in left) return 1;
+        if ("radius" in right) return 2;
+        return 3;
+      };
+    `,
+    `
+      const known = (table, first, second) => {
+        if (first in table) return 1;
+        if (second in table) return 2;
+        return 3;
+      };
+    `,
+    `
+      import { policies } from "./policies";
+      const toSteps = (row) => {
+        if (row.policy === policies.onStart) throw new Error("start");
+        return 3;
+      };
+    `,
     `
       const policies = { onStart: "onStart", setupOnly: "setupOnly" } as const;
       const toKind = (row) => {

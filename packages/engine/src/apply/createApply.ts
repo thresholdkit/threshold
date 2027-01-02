@@ -1,6 +1,6 @@
-import type { ApplyMessage } from "@thresholdkit/migration-protocol";
+import type { ApplyMessage, ProtocolIssue } from "@thresholdkit/migration-protocol";
 
-import { type ApplyErrorCode, applyErrorCodes, applyMessageTypes, doneStatuses } from "@thresholdkit/domain";
+import { applyErrorCodes, applyMessageTypes, doneStatuses } from "@thresholdkit/domain";
 import {
   type FailureOutput,
   MINUTE,
@@ -13,11 +13,12 @@ import {
 } from "@thresholdkit/utilities";
 import { P, match } from "ts-pattern";
 
+import type { ApplyOp } from "../catalog/applyOp";
 import type { EngineDB } from "../database/engineDb";
 import type { ApplyCommand } from "../runtime/engineCommand";
 import type { ApplyFile, ApplyStore } from "./applyStore";
 
-import { dbErrorCodes, getErrorCode } from "../database/pgErrors";
+import { dbErrorCodes, getErrorCode, isDataFault } from "../database/pgErrors";
 import { type ApplyGuard, type Authorized, type Engine, MAX_ACTIVE_APPLIES } from "../runtime/engine";
 import {
   type EngineStorage,
@@ -25,11 +26,10 @@ import {
   tenantAccessModes,
   tenantIsolationLevels
 } from "../runtime/storagePort";
-import { applyErrorDetails, toErrorMessage } from "./applyErrors";
+import { type ErrorRefusal, applyErrorDetails, toDataFaultDetail, toErrorMessage } from "./applyErrors";
 import { createApplySlots } from "./applySlots";
 import { checkBegin, headOf } from "./checkBegin";
 import { createMessageQueue } from "./messageQueue";
-import { skeletonApply } from "./skeletonApply";
 
 const APPLY_TIMEOUT_MINUTES = 10;
 
@@ -45,16 +45,22 @@ const stopReasons = {
 
 type StopReason = UnionOf<typeof stopReasons>;
 
-type Committed = { after: number; before: Nullable<number>; ops: number; startedAt: number };
+type Committed = {
+  after: number;
+  before: Nullable<number>;
+  ops: number;
+  startedAt: number;
+  warnings: ProtocolIssue[];
+};
 
-const toDone = ({ after, before, ops, startedAt }: Committed) =>
+const toDone = ({ after, before, ops, startedAt, warnings }: Committed) =>
   ({
     after,
     before,
     report: { durationMs: performance.now() - startedAt, ops },
-    status: doneStatuses.success,
+    status: warnings.length === 0 ? doneStatuses.success : doneStatuses.warning,
     type: applyMessageTypes.done,
-    warnings: []
+    warnings
   }) satisfies ApplyMessage;
 
 // Only `applied` is a success, so the storage commits nothing else, a dry run included.
@@ -68,16 +74,39 @@ const applyOutcomeKinds = {
 
 type Applied = SuccessOutput<Committed & { kind: typeof applyOutcomeKinds.applied }>;
 type DryRun = FailureOutput<{ kind: typeof applyOutcomeKinds.dryRun }>;
-type Refused = FailureOutput<{ code: ApplyErrorCode; detail: string; kind: typeof applyOutcomeKinds.refused }>;
+type Refused = FailureOutput<{ kind: typeof applyOutcomeKinds.refused; refusal: ErrorRefusal }>;
 type Stopped = FailureOutput<{ kind: typeof applyOutcomeKinds.stopped }>;
 type Failed = FailureOutput<{ error: unknown; kind: typeof applyOutcomeKinds.failed }>;
 type WorkOutcome = Applied | DryRun | Refused | Stopped;
 type ApplyOutcome = WorkOutcome | Failed;
 
-const refused = ({ code, detail }: { code: ApplyErrorCode; detail: string }): Refused =>
-  nook({ code, detail, kind: applyOutcomeKinds.refused });
+const refused = (refusal: ErrorRefusal): Refused => nook({ kind: applyOutcomeKinds.refused, refusal });
 
 const stopped = (): Stopped => nook({ kind: applyOutcomeKinds.stopped });
+
+const ofOp = ({ id, issues }: { id: number; issues: readonly ProtocolIssue[] }) =>
+  issues.map((issue) => ({ ...issue, opId: id }));
+
+// A write that the data makes impossible refuses the migration; any other error is thrown on.
+const refuseDataFault = async ({
+  at,
+  write
+}: {
+  at: Pick<ErrorRefusal, "id">;
+  write: () => Promise<void>;
+}): Promise<Refused | SuccessOutput> => {
+  try {
+    await write();
+
+    return ok();
+  } catch (error) {
+    if (!isDataFault(error)) {
+      throw error;
+    }
+
+    return refused({ ...at, code: applyErrorCodes.invalidConfiguration, detail: toDataFaultDetail(error) });
+  }
+};
 
 type UnexpectedFailure = { error: unknown };
 
@@ -118,10 +147,12 @@ const createStopControl = (): StopControl => {
 };
 
 export const createApply = <TenantRef>({
+  applyOp,
   isIssued,
   openStore,
   storage
 }: {
+  applyOp: ApplyOp;
   isIssued: (call: object) => boolean;
   openStore: (tx: TenantTransaction<EngineDB>) => ApplyStore;
   storage: EngineStorage<TenantRef>;
@@ -178,7 +209,7 @@ export const createApply = <TenantRef>({
       const check = checkBegin({ expectedHeadVersion: expectedHead, file, ledger });
 
       if (!check.ok) {
-        return refused(check);
+        return refused({ code: check.code, detail: check.detail });
       }
 
       const after = (before ?? 0) + VERSION_INCREMENT;
@@ -190,23 +221,53 @@ export const createApply = <TenantRef>({
         version: after
       });
 
+      let catalog = await store.readCatalog({ version: after });
+
       if (stop.isStopped()) {
         return stopped();
       }
 
       push({ headVersion: before, type: applyMessageTypes.ready });
 
-      for (const { id, op } of file.ops) {
-        const { warnings } = await skeletonApply(op);
+      const warnings: ProtocolIssue[] = [];
 
-        push({ id, type: applyMessageTypes.result, warnings });
+      for (const { id, op } of file.ops) {
+        const output = applyOp({ catalog, op });
+
+        if (!output.ok) {
+          const { ok: _refused, issues, ...refusal } = output;
+
+          return refused({ ...refusal, id, ...(issues && { issues: ofOp({ id, issues }) }) });
+        }
+
+        const written = await refuseDataFault({ at: { id }, write: () => store.writeOp({ op, version: after }) });
 
         if (stop.isStopped()) {
           return stopped();
         }
+
+        if (!written.ok) {
+          return written;
+        }
+
+        const opWarnings = ofOp({ id, issues: output.warnings });
+
+        ({ catalog } = output);
+        warnings.push(...opWarnings);
+        push({ id, type: applyMessageTypes.result, warnings: opWarnings });
       }
 
-      return ok({ after, before, kind: applyOutcomeKinds.applied, ops: file.ops.length, startedAt });
+      const settled = await refuseDataFault({ at: {}, write: () => store.settleConstraints() });
+
+      if (stop.isStopped()) {
+        return stopped();
+      }
+
+      if (!settled.ok) {
+        return settled;
+      }
+
+      return ok({ after, before, kind: applyOutcomeKinds.applied, ops: file.ops.length, startedAt, warnings });
     };
 
     const applyDryRun = async ({
@@ -336,7 +397,7 @@ export const createApply = <TenantRef>({
 
           return null;
         })
-        .with({ kind: applyOutcomeKinds.refused }, (refusal) => {
+        .with({ kind: applyOutcomeKinds.refused, refusal: P.select() }, (refusal) => {
           queue.push(toErrorMessage(refusal));
 
           return null;

@@ -119,6 +119,7 @@ describe("arrayAgg against Postgres", () => {
       limits,
       password: async () => connection.password
     });
+    pool.on("error", () => undefined);
     const db = new Kysely<{ readings: Readings }>({ dialect: new PostgresDialect({ pool }) });
 
     try {

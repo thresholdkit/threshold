@@ -123,6 +123,9 @@ const itWithDatabaseSettings = itWithBoards.extend<{
     const pool = new Pool({ ...database.connection, max: 1 });
     const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
 
+    // The database is dropped with force, which can end a connection that the destroyed pool has not closed yet.
+    pool.on("error", () => undefined);
+
     await use(async (settings) => {
       for (const setting of settings) {
         await setting.execute(db);

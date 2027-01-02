@@ -192,6 +192,7 @@ describe("engineTrack against Postgres", () => {
     expect(await migrationError({ migrator, name: await latestMigrationName() })).toBeUndefined();
     await engineOf({ db }).insertInto("grant_defs").values({ key: "grant", type: "boolean" }).execute();
     const timedPool = new Pool({ ...connection, max: 2, options: `-c lock_timeout=${LOCK_TIMEOUT_MS}` });
+    timedPool.on("error", () => undefined);
     const timedDb = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: timedPool }) });
 
     try {
